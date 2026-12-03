@@ -2,6 +2,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using Org.BouncyCastle.Crypto.Parameters;
 using Yaparr.Identity;
 
 namespace Yaparr.Transport;
@@ -32,7 +33,13 @@ public sealed class PeerNetworkOptions
         RelayBytesPerSecond = RelayBytesPerSecond,
         RelayBytesPerSender = RelayBytesPerSender,
         MaxRelayedPairs = MaxRelayedPairs,
+        PostQuantum = PostQuantum,
     };
+
+    /// <summary>
+    /// Whether ML-KEM is added to each connection's keys when the other end can too (see <c>docs/post-quantum.md</c>). Off only in tests, to be an older version.
+    /// </summary>
+    internal bool PostQuantum { get; init; } = true;
 
     /// <summary>The most this node forwards for other members, in bytes per second (the default is about 2 Mbit/s).</summary>
     public int RelayBytesPerSecond { get; init; } = 256 * 1024;
@@ -50,7 +57,13 @@ public sealed class PeerConnection : IDisposable
 {
     internal const byte Magic = 0xA7;
     private const byte PacketHello = 1, PacketData = 2;
-    private const byte FrameUnreliable = 1, FrameReliable = 2, FrameAck = 3, FramePing = 4, FrameClose = 5;
+    private const byte FrameUnreliable = 1, FrameReliable = 2, FrameAck = 3, FramePing = 4, FrameClose = 5, FrameKemOffer = 6, FrameKemReply = 7;
+
+    // The byte after FramePing that says what the sender can do. Older versions take a ping of any length and read no further.
+    private const byte PingCanMlKem = 1;
+
+    // An ML-KEM key or ciphertext goes in two frames: a relayed connection carries each inside another's datagram, which has room for this much of it.
+    private const int KemPartLength = 1000;
     private const byte ProtocolVersion = 2;
     private static readonly byte[] HelloContext = Encoding.ASCII.GetBytes("yaparr-hello-v2");
     public const int InstanceIdLength = 8;
@@ -91,6 +104,29 @@ public sealed class PeerConnection : IDisposable
         public required PeerId Id { get; init; }
         public required PeerId Account { get; init; }
         public long At { get; set; }
+        public required byte[] EcdhSecret { get; init; }
+        /// <summary>We are the side that offers an ML-KEM key (the side whose temporary key sorts lower).</summary>
+        public required bool Low { get; init; }
+        /// <summary>Set once the other end, having proved it holds its key, turns out to do ML-KEM: this session counts only with the keys made with both.</summary>
+        public KemUpgrade? Upgrade { get; set; }
+
+        public void Dispose()
+        {
+            Crypto.Dispose();
+            Upgrade?.Hybrid?.Dispose();
+        }
+    }
+
+    // How far the ML-KEM exchange of a candidate has come.
+    private sealed class KemUpgrade
+    {
+        public MLKemPrivateKeyParameters? Key;      // the offering side's
+        public byte[]? PublicKey;                    // what is offered (ours, or theirs once both parts are here)
+        public byte[]? Ciphertext;                   // the answer (ours to repeat, or theirs)
+        public readonly byte[]?[] Parts = new byte[]?[2];
+        public SessionCrypto? Hybrid;
+        public byte[]? SessionId;
+        public long LastSent;
     }
 
     private readonly List<Candidate> _candidates = new();
@@ -141,9 +177,14 @@ public sealed class PeerConnection : IDisposable
     {
         lock (_gate)
         {
-            if (State == ConnectionState.Established) SendFrameLocked(new[] { FramePing });
+            if (State == ConnectionState.Established) SendFrameLocked(PingFrame());
         }
     }
+
+    private byte[] PingFrame() => _options.PostQuantum ? new[] { FramePing, PingCanMlKem } : new[] { FramePing };
+
+    /// <summary>The keys of the session in use were made with ML-KEM as well as ECDH.</summary>
+    public bool IsPostQuantum { get; private set; }
 
     /// <summary>Random id of the remote app run. A different one from the same peer means it restarted.</summary>
     internal byte[]? RemoteInstance { get; private set; }
@@ -220,7 +261,7 @@ public sealed class PeerConnection : IDisposable
             CloseReason = reason;
             _crypto?.Dispose();
             _crypto = null;
-            foreach (var candidate in _candidates) candidate.Crypto.Dispose();
+            foreach (var candidate in _candidates) candidate.Dispose();
             _candidates.Clear();
         }
         _established.TrySetException(new IOException($"Connection to {RemoteEndPoint} {reason}."));
@@ -239,7 +280,11 @@ public sealed class PeerConnection : IDisposable
         lock (_gate)
         {
             for (int i = _candidates.Count - 1; i >= 0; i--)
-                if (now - _candidates[i].At > CandidateLifetime.TotalMilliseconds) { _candidates[i].Crypto.Dispose(); _candidates.RemoveAt(i); }
+                if (now - _candidates[i].At > CandidateLifetime.TotalMilliseconds) { _candidates[i].Dispose(); _candidates.RemoveAt(i); }
+            // The offering side repeats what has not been answered (the other side only answers).
+            foreach (var candidate in _candidates)
+                if (candidate is { Low: true, Upgrade: { } upgrade } && now - upgrade.LastSent >= _options.HelloInterval.TotalMilliseconds)
+                    SendUpgradeLocked(candidate, now);
             switch (State)
             {
                 case ConnectionState.Connecting:
@@ -251,7 +296,7 @@ public sealed class PeerConnection : IDisposable
                     if (now - _lastReceived > _options.IdleTimeout.TotalMilliseconds) { timeout = "went silent"; break; }
                     if (_channels.Values.Any(c => c.OldestUnackedAge(now) > _options.UnackedTimeout.TotalMilliseconds)) { timeout = "did not acknowledge our data"; break; }
                     PumpLocked(now);
-                    if (now - _lastSent >= _options.KeepAliveInterval.TotalMilliseconds) SendFrameLocked(new[] { FramePing });
+                    if (now - _lastSent >= _options.KeepAliveInterval.TotalMilliseconds) SendFrameLocked(PingFrame());
                     break;
             }
         }
@@ -312,37 +357,140 @@ public sealed class PeerConnection : IDisposable
         // new, so it does not count as hearing from the other end (only a sealed frame does).
         if (State == ConnectionState.Established && _remoteEph != null && _remoteEph.AsSpan().SequenceEqual(ephKey))
         {
-            if (now - _lastHelloSent >= 100) SendHelloLocked(now);
+            if (now - _lastHelloSent >= 100)
+            {
+                SendHelloLocked(now);
+                SendFrameLocked(PingFrame());   // it has not heard from us under these keys yet
+            }
             return;
         }
 
         var candidate = _candidates.Find(c => c.Eph.AsSpan().SequenceEqual(ephKey));
         if (candidate == null)
         {
-            var crypto = DeriveSession(ephKey, out var sessionId);
-            candidate = new Candidate { Crypto = crypto, Eph = ephKey, SessionId = sessionId, PublicKey = idKey, Instance = instance, Id = remoteId, Account = remoteAccount, At = now };
+            var crypto = DeriveSession(ephKey, out var sessionId, out var secret, out bool low);
+            candidate = new Candidate { Crypto = crypto, Eph = ephKey, SessionId = sessionId, EcdhSecret = secret, Low = low, PublicKey = idKey, Instance = instance, Id = remoteId, Account = remoteAccount, At = now };
             _candidates.Add(candidate);
-            while (_candidates.Count > MaxCandidates) { _candidates[0].Crypto.Dispose(); _candidates.RemoveAt(0); }
+            // Room is made from the oldest that has proved nothing: a replayed hello must not push out one that is part-way through its exchange.
+            while (_candidates.Count > MaxCandidates) Drop(_candidates.Find(c => c.Upgrade == null) ?? _candidates[0]);
         }
         candidate.At = now;
 
         // Answer with a frame sealed with the candidate's keys. The real owner of the temporary key can open it, and its own answer is
         // what confirms the session on this side.
-        SendFrameWith(candidate.Crypto, new[] { FramePing });
+        SendFrameWith(candidate.Crypto, PingFrame());
         if (now - _lastHelloSent >= 100) SendHelloLocked(now);
     }
+
+    // A frame opened with a candidate's ECDH keys, from an end that does ML-KEM too: it does not count yet. The exchange runs under these keys, and the
+    // session counts once a frame sealed with the keys made from both secrets arrives.
+    private void OnUpgradeFrameLocked(Candidate candidate, byte[] frame, long now)
+    {
+        candidate.At = now;
+        bool first = candidate.Upgrade == null;
+        var upgrade = candidate.Upgrade ??= new KemUpgrade();
+        if (candidate.Low)
+        {
+            if (first)
+            {
+                upgrade.Key = MlKem.GenerateKey(out var publicKey);
+                upgrade.PublicKey = publicKey;
+                SendUpgradeLocked(candidate, now);
+            }
+            if (upgrade.Hybrid == null && frame[0] == FrameKemReply && TakePart(upgrade, frame, MlKem.CiphertextLength) is { } ciphertext)
+            {
+                upgrade.Ciphertext = ciphertext;
+                MakeHybrid(candidate, MlKem.Decapsulate(upgrade.Key!, ciphertext));
+                upgrade.Key = null;
+                SendUpgradeLocked(candidate, now);
+            }
+            return;
+        }
+
+        if (frame[0] != FrameKemOffer) return;
+        if (TakePart(upgrade, frame, MlKem.PublicKeyLength) is not { } offered) return;
+        if (upgrade.Hybrid == null)
+        {
+            byte[] secret;
+            try { (upgrade.Ciphertext, secret) = MlKem.Encapsulate(offered); }
+            catch (ArgumentException) { Drop(candidate); return; }
+            upgrade.PublicKey = offered;
+            MakeHybrid(candidate, secret);
+        }
+        else if (!upgrade.PublicKey!.AsSpan().SequenceEqual(offered)) { Drop(candidate); return; }
+        // A repeated offer gets the same answer again.
+        SendPartsLocked(candidate.Crypto, FrameKemReply, upgrade.Ciphertext!);
+    }
+
+    private void Drop(Candidate candidate)
+    {
+        _candidates.Remove(candidate);
+        candidate.Dispose();
+    }
+
+    // The part of a key or ciphertext in a frame; the whole of it once both parts have come.
+    private static byte[]? TakePart(KemUpgrade upgrade, byte[] frame, int length)
+    {
+        if (frame.Length < 2 || frame[1] > 1) return null;
+        int index = frame[1];
+        if (frame.Length - 2 != (index == 0 ? KemPartLength : length - KemPartLength)) return null;
+        upgrade.Parts[index] = frame[2..];
+        if (upgrade.Parts[0] is not { } head || upgrade.Parts[1] is not { } tail) return null;
+        upgrade.Parts[0] = upgrade.Parts[1] = null;   // a repeat is put together afresh
+        return head.Concat(tail).ToArray();
+    }
+
+    // The offering side's next step: its key until it is answered, then a ping under the new keys until the other end is heard under them.
+    private void SendUpgradeLocked(Candidate candidate, long now)
+    {
+        var upgrade = candidate.Upgrade!;
+        upgrade.LastSent = now;
+        if (upgrade.Hybrid is { } hybrid) SendFrameWith(hybrid, PingFrame());
+        else SendPartsLocked(candidate.Crypto, FrameKemOffer, upgrade.PublicKey!);
+    }
+
+    private void SendPartsLocked(SessionCrypto crypto, byte type, byte[] data)
+    {
+        for (int index = 0; index < 2; index++)
+        {
+            var part = index == 0 ? data.AsSpan(0, KemPartLength) : data.AsSpan(KemPartLength);
+            var frame = new byte[2 + part.Length];
+            frame[0] = type; frame[1] = (byte)index;
+            part.CopyTo(frame.AsSpan(2));
+            SendFrameWith(crypto, frame);
+        }
+    }
+
+    // The session's keys from both secrets, tied to everything that was exchanged. Its id is that transcript, so what proves itself against the
+    // session id (a room membership) is tied to both exchanges too.
+    private void MakeHybrid(Candidate candidate, byte[] kemSecret)
+    {
+        var upgrade = candidate.Upgrade!;
+        var lowEph = candidate.Low ? _ephPublic : candidate.Eph;
+        var highEph = candidate.Low ? candidate.Eph : _ephPublic;
+        var transcript = SHA256.HashData(lowEph.Concat(highEph).Concat(upgrade.PublicKey!).Concat(upgrade.Ciphertext!).ToArray());
+        var keys = HKDF.DeriveKey(HashAlgorithmName.SHA256, candidate.EcdhSecret.Concat(kemSecret).ToArray(), 64, transcript, Encoding.ASCII.GetBytes("yaparr/v2/transport-hybrid"));
+        upgrade.SessionId = transcript;
+        upgrade.Hybrid = Keys(keys, candidate.Low);
+    }
+
+    private static SessionCrypto Keys(byte[] keys, bool low) =>
+        low ? new SessionCrypto(keys[..32], keys[32..]) : new SessionCrypto(keys[32..], keys[..32]);
 
     // A frame opened with a candidate's keys proves the other end holds the temporary key it signed: that session replaces the one in
     // use (a restarted peer), or is the first.
     private void PromoteLocked(Candidate candidate, List<Action> post, long now)
     {
         _crypto?.Dispose();
-        _crypto = candidate.Crypto;
+        var hybrid = candidate.Upgrade?.Hybrid;
+        _crypto = hybrid ?? candidate.Crypto;
+        if (hybrid != null) candidate.Crypto.Dispose();
+        IsPostQuantum = hybrid != null;
         _candidates.Remove(candidate);
-        foreach (var other in _candidates) other.Crypto.Dispose();
+        foreach (var other in _candidates) other.Dispose();
         _candidates.Clear();
         _remoteEph = candidate.Eph;
-        SessionId = candidate.SessionId;
+        SessionId = hybrid != null ? candidate.Upgrade!.SessionId : candidate.SessionId;
         _channels.Clear();
         RemoteId = candidate.Id;
         RemoteAccount = candidate.Account;
@@ -351,7 +499,7 @@ public sealed class PeerConnection : IDisposable
         State = ConnectionState.Established;
         _lastSent = _lastReceived = now;
         // The other end may not have heard from us yet: tell it, so it can confirm on its side without waiting for something to say.
-        SendFrameLocked(new[] { FramePing });
+        SendFrameLocked(PingFrame());
         post.Add(() => { _established.TrySetResult(this); Connected?.Invoke(this); });
     }
 
@@ -360,13 +508,25 @@ public sealed class PeerConnection : IDisposable
         if (_crypto == null && _candidates.Count == 0) return;
         var frame = _crypto?.Decrypt(packet, headerLength: 2);
         Candidate? via = null;
+        bool hybrid = false;
         if (frame == null)
             foreach (var candidate in _candidates)
+            {
+                if (candidate.Upgrade?.Hybrid is { } both && (frame = both.Decrypt(packet, headerLength: 2)) != null) { via = candidate; hybrid = true; break; }
                 if ((frame = candidate.Crypto.Decrypt(packet, headerLength: 2)) != null) { via = candidate; break; }
+            }
         if (frame == null || frame.Length == 0) return;
 
         long now = Environment.TickCount64;
-        if (via != null) PromoteLocked(via, post, now);
+        if (via != null)
+        {
+            // An end that does ML-KEM says so in its pings, and sends nothing else until the exchange is done. So data as the first thing under the
+            // ECDH keys comes from an older version, and there is no going back to those keys once an end has said it can.
+            bool canMlKem = _options.PostQuantum && (via.Upgrade != null || frame[0] is FrameKemOffer or FrameKemReply
+                || (frame[0] == FramePing && frame.Length >= 2 && (frame[1] & PingCanMlKem) != 0));
+            if (!hybrid && canMlKem) { OnUpgradeFrameLocked(via, frame, now); return; }
+            PromoteLocked(via, post, now);
+        }
         _lastReceived = now;
 
         switch (frame[0])
@@ -468,19 +628,17 @@ public sealed class PeerConnection : IDisposable
         _lastHelloSent = now;
     }
 
-    private SessionCrypto DeriveSession(byte[] remoteEph, out byte[] sessionId)
+    private SessionCrypto DeriveSession(byte[] remoteEph, out byte[] sessionId, out byte[] secret, out bool low)
     {
         using var theirs = ECDiffieHellman.Create();
         theirs.ImportSubjectPublicKeyInfo(remoteEph, out _);
-        var secret = _eph.DeriveRawSecretAgreement(theirs.PublicKey);
+        secret = _eph.DeriveRawSecretAgreement(theirs.PublicKey);
 
-        bool low = _ephPublic.AsSpan().SequenceCompareTo(remoteEph) < 0;
+        low = _ephPublic.AsSpan().SequenceCompareTo(remoteEph) < 0;
         var salt = SHA256.HashData(low ? _ephPublic.Concat(remoteEph).ToArray() : remoteEph.Concat(_ephPublic).ToArray());
         sessionId = salt;
         var keys = HKDF.DeriveKey(HashAlgorithmName.SHA256, secret, 64, salt, Encoding.ASCII.GetBytes("yaparr/v1/transport"));
-        var lowToHigh = keys[..32];
-        var highToLow = keys[32..];
-        return low ? new SessionCrypto(lowToHigh, highToLow) : new SessionCrypto(highToLow, lowToHigh);
+        return Keys(keys, low);
     }
 
     private static byte[] SignedHelloData(byte[] ephPublic, byte[] instance) => HelloContext.Concat(ephPublic).Concat(instance).ToArray();

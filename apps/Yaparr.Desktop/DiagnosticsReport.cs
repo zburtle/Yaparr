@@ -50,6 +50,7 @@ public static class DiagnosticsReport
         var paths = node.GetConnectionPaths();
         Line($"  Reached now: {paths.Describe()}; made since start: {paths.MadeDirect} direct, {paths.MadeViaMember} through members, {paths.MadeViaServer} through the shared server; "
              + $"{paths.MovedOffServer} moved off the server, standby took over {paths.StandbyTookOver}x");
+        Line($"  Post-quantum keys (ML-KEM): {paths.PostQuantum} of {paths.Total} connections (the others run an older version)");
         Line($"  Helps others connect: {(node.IsRelayCapable ? "yes" : "no")}; forwarded {relay.ForwardedFrames} frames ({relay.ForwardedBytes / 1024} KB), dropped {relay.DroppedFrames}, {relay.ActivePairs} active");
         Line();
 

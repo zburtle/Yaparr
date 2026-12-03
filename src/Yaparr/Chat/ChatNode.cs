@@ -326,7 +326,7 @@ public sealed partial class ChatNode : IDisposable
         }
         public PeerId Id => Connection.RemoteId!.Value;
         public PeerId AccountId => Connection.RemoteAccount ?? Id;
-        public PeerInfo Info => new(Id, Name ?? Id.Short, Connection.RemoteEndPoint, Connection.IsRelayed, AccountId);
+        public PeerInfo Info => new(Id, Name ?? Id.Short, Connection.RemoteEndPoint, Connection.IsRelayed, AccountId) { IsPostQuantum = Connection.IsPostQuantum };
 
         private readonly Dictionary<string, Dictionary<string, string>> _links = new();
         public void SetLinks(string roomKey, Dictionary<string, string> links) { lock (_gate) _links[roomKey] = links; }

@@ -6,6 +6,9 @@
 
 Identity is an ECDSA P-256 key; `PeerId` = SHA-256 of the public key. The hello carries an ephemeral
 ECDH key signed by the identity key; session keys come from HKDF and traffic is AES-256-GCM with replay protection.
+When both ends can, ML-KEM-768 (FIPS 203) is added right after the handshake and the keys are made from both secrets, so that traffic recorded today stays
+closed to a future computer that breaks the elliptic curve. A connection to an older version uses ECDH alone (see [the design](post-quantum.md)); signatures
+are still ECDSA, and secrets sent earlier over ECDH-only connections are not protected by this.
 **Rooms** (`JoinRoomAsync(RoomKey)`) are invite-only: a room is a random 256-bit key. The DHT topic is derived from it,
 so outsiders can't find the room or its members, and each connection proves key knowledge with an HMAC bound to that
 connection's session and the prover's id (not replayable or reflectable, and it reveals nothing to non-members).

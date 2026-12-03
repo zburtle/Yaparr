@@ -31,6 +31,9 @@ public sealed record ConnectionPaths(
 {
     public int Total => Direct + ViaMember + ViaServer;
 
+    /// <summary>How many of the people reached now are on connections whose keys include ML-KEM.</summary>
+    public int PostQuantum { get; init; }
+
     /// <summary>One sentence for the people reached now, such as "6 directly, 2 through other members, 1 through the shared server".</summary>
     public string Describe()
     {
