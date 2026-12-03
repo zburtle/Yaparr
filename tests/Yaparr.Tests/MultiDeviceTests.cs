@@ -94,6 +94,8 @@ public class MultiDeviceTests
             d.RoomSecond = await d.Second.JoinRoomAsync(room);
             d.RoomOther = await d.Other.JoinRoomAsync(room);
             await TestUtil.WaitFor(() => d.RoomOther.Members.Count == 2 && d.RoomFirst.Members.Count == 2 && d.RoomSecond.Members.Count == 2);
+            // A room also lists someone only heard of through another member. A direct message goes to the devices connected right then, so wait for those.
+            await TestUtil.WaitFor(() => d.Other.ConnectedPeers.Count == 2 && d.First.ConnectedPeers.Count == 2 && d.Second.ConnectedPeers.Count == 2);
             // Seeing each other in the room comes a moment before each device has been told the other is its own (the certificate arrives with its hello):
             // the tests that follow ask about that straight away, so it is waited for here.
             await TestUtil.WaitFor(() => d.First.IsMyDevice(d.Second.Id) && d.Second.IsMyDevice(d.First.Id)
