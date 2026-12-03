@@ -26,6 +26,9 @@ public sealed record PeerInfo(PeerId Id, string DisplayName, IPEndPoint? EndPoin
     /// <summary>The connection's keys were made with ML-KEM as well as ECDH (see <c>docs/post-quantum.md</c>). False for someone reached only through others.</summary>
     public bool IsPostQuantum { get; init; }
 
+    /// <summary>What is known of their post-quantum signing key (see <c>docs/post-quantum-signatures.md</c>).</summary>
+    public PostQuantumIdentity PostQuantumIdentity { get; init; }
+
     public PeerId Account => AccountId ?? Id;
 }
 
@@ -93,6 +96,8 @@ internal sealed class Wire
 {
     [JsonPropertyName("t")] public string Type { get; set; } = "";
     public string? Name { get; set; }
+    public WirePqProof[]? Pq { get; set; }
+    public const string PqIdentity = "pqid";
     public string[]? Rooms { get; set; }
     public string? Room { get; set; }
     public string? Id { get; set; }

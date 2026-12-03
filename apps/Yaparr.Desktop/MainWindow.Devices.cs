@@ -162,7 +162,9 @@ public partial class MainWindow
         if (choice == "Show a QR code")
         {
             // The code for a QR leaves the room list out: it would not fit. The rooms come from this device once the phone is connected.
-            var qrCode = await Task.Run(() => DeviceLink.Create(identity, name, Array.Empty<AccountEntry>(), passphrase));
+            // The post-quantum signing key is small, and goes along so the phone does not make one of its own.
+            var key = node.PostQuantumKeyEntries();
+            var qrCode = await Task.Run(() => DeviceLink.Create(identity, name, key, passphrase));
             await LinkQrDialog.ShowAsync(this, LinkQr.Payload(qrCode, passphrase));
             return;
         }
@@ -179,6 +181,7 @@ public partial class MainWindow
             yes: "I understand, save the file", no: "Cancel");
         if (!understood) return;
 
+        node.PostQuantumKeyEntries();   // made now if there is none, so the file carries it
         var entries = node.AccountEntries;
         var code = await Task.Run(() => DeviceLink.Create(identity, name, entries, passphrase));
         var path = await Dialogs.PickSaveAsync(this, "Save the link file", "yaparr-link.ylnk", Dialogs.LinkFile);

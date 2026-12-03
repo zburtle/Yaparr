@@ -65,7 +65,7 @@ public static class DiagnosticsReport
 
         var peers = node.ConnectedPeers.OrderBy(p => p.Id.Value).ToList();
         Line($"People connected: {peers.Count}");
-        foreach (var peer in peers) Line($"  {peer.Id.Short}  {node.GetLink(peer.Id)}");
+        foreach (var peer in peers) Line($"  {peer.Id.Short}  {node.GetLink(peer.Id)}  post-quantum identity: {peer.PostQuantumIdentity}");
         Line($"Rooms: {node.Rooms.Count}");
         Line();
 

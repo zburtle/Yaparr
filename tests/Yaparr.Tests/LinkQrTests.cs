@@ -14,6 +14,19 @@ public class LinkQrTests
     }
 
     [Fact]
+    public void A_code_with_the_post_quantum_key_still_fits_a_qr_code()
+    {
+        using var identity = PeerIdentity.Generate();
+        var passphrase = DeviceLink.GeneratePassphrase();
+        // Even two keys (made by two devices before they heard of each other), with the longest name.
+        var keys = new[] { 'a', 'b' }.Select(c => new AccountEntry("pqs:" + new string(c, 24), Convert.ToBase64String(new byte[32]), 1_900_000_000_000)).ToArray();
+        var payload = LinkQr.Payload(DeviceLink.Create(identity, new string('n', 64), keys, passphrase), passphrase);
+        using var qr = new QRCoder.QRCodeGenerator();
+        using var data = qr.CreateQrCode(payload, QRCoder.QRCodeGenerator.ECCLevel.L);
+        Assert.NotNull(data);
+    }
+
+    [Fact]
     public void A_payload_gives_back_the_code_and_the_passphrase()
     {
         var code = MakeCode(out var passphrase);
