@@ -83,6 +83,9 @@ Someone who can break P-256 *during* a live handshake is not covered. That needs
 An older version remains classical, so a conversation is protected only between two updated devices, and only on the connections between them. A room
 message relayed through an old member crosses at least one classical connection.
 
+The apps warn over a room or direct chat when someone connected in it has not updated (`ChatNode.GetNotUpdated`). It goes only by the connections of this
+device at that moment, so no warning does not mean that everything in a chat is protected.
+
 ### Changes to `PeerConnection`
 
 - A state between "candidate confirmed" and `Established`. It must not trip the "did not prove it holds its key" timeout, and it must still count against

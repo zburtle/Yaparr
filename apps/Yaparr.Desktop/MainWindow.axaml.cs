@@ -815,9 +815,32 @@ public partial class MainWindow : Window
         }
     }
 
+    // Over the open chat: who in it has not updated, so what is sent to them is not safe against a future quantum computer.
+    private void ShowNotUpdated()
+    {
+        NotUpdated? who = null;
+        if (_node != null && _selected != null)
+        {
+            if (_selected.IsRoom)
+            {
+                var room = _roomConversations.FirstOrDefault(kv => kv.Value == _selected).Key;
+                if (room != null) who = _node.GetNotUpdated(room);
+            }
+            else
+            {
+                var direct = _directConversations.FirstOrDefault(kv => kv.Value == _selected);
+                if (direct.Value != null) who = _node.GetNotUpdated(_node.GetDirectChat(direct.Key));
+            }
+        }
+        var text = who == null ? null : NotUpdatedNotice.Text(who);
+        NotUpdatedText.Text = text ?? "";
+        NotUpdatedBanner.IsVisible = text != null;
+    }
+
     private void RefreshPeers(PeerId? gone = null)
     {
         if (_node == null) return;
+        ShowNotUpdated();
 
         // One entry per person, however many devices they are on; your own other devices are not listed.
         var live = new Dictionary<string, PeerInfo>();
@@ -1387,6 +1410,7 @@ public partial class MainWindow : Window
         if (!has) RoomToggle.IsChecked = false;
         RefreshMembers();
         RefreshPeers();
+        ShowNotUpdated();
         UpdateHeaderSubtitle();
         if (_selected != null)
         {

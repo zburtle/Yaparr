@@ -667,6 +667,11 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
+                        <!-- Someone here is on a version without post-quantum key exchange. -->
+                        <Border x:Name="NotUpdatedBanner" IsVisible="False" Margin="14,8,14,0" CornerRadius="6" Padding="10,8" BorderThickness="1"
+                                BorderBrush="{DynamicResource Warn}">
+                            <TextBlock x:Name="NotUpdatedText" Classes="small" TextWrapping="Wrap" />
+                        </Border>
                         <Border Height="1" Margin="0,10,0,0" Background="{DynamicResource Line}" />
                     </StackPanel>
 

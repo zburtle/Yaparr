@@ -315,6 +315,23 @@ public sealed class Chat : Observable
     }
 
     /// <summary>Where the room is in getting going; call now and then. Direct chats have nothing to report.</summary>
+    private string? _securityNote;
+
+    /// <summary>The warning that someone here has not updated (null: nothing to warn of).</summary>
+    public string? SecurityNote => _securityNote;
+
+    public bool HasSecurityNote => _securityNote != null;
+
+    public void UpdateSecurityNote(ChatNode node)
+    {
+        var who = Room != null ? node.GetNotUpdated(Room) : Direct != null ? node.GetNotUpdated(Direct) : null;
+        var text = who == null ? null : NotUpdatedNotice.Text(who);
+        if (text == _securityNote) return;
+        _securityNote = text;
+        Raise(nameof(SecurityNote));
+        Raise(nameof(HasSecurityNote));
+    }
+
     public RoomSyncState UpdateSync()
     {
         if (Room is not { } room) return RoomSyncState.Ready;
