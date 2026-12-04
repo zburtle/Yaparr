@@ -1,7 +1,7 @@
 # Design: post-quantum signatures
 
-**Status: stages 1 and 2 built, and messages from stage 3** (keys, proof on connections, remembering them, room control, room and direct messages). The other
-records are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
+**Status: stages 1 and 2 built, and most of stage 3** (keys, proof on connections, remembering them, room control, room and direct messages, sounds, GIFs,
+playlists and avatars). Presence and voice state are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
 
 ## Goal and scope
 
@@ -73,7 +73,8 @@ Carrying a second signature protects nothing unless its absence matters. Propose
 
 - **Room control** (roles, bans and other orders, channels, room key replacement): once an author is pinned, an order without a good `Pq` is **refused**.
   This is where a forgery does the most damage. The cost: an owner or admin's orders passed on by an older version are ignored by updated devices.
-- **Content** (messages and the rest): a record without `Pq` from a pinned author is **kept and marked** as not verified. Refusing it would lose real history,
+- **Content** (messages): a record without `Pq` from a pinned author is **kept and marked** as not verified. Content with nowhere to show a mark (sounds,
+  GIFs, playlists, avatars) is refused instead. Refusing it would lose real history,
   and anything passed on by an older version. A forger could choose an old timestamp, so a date cut-off would not help.
 - A `Pq` that is present and wrong is always refused.
 
@@ -143,12 +144,31 @@ The same rules as room messages, including notes to self. What differs:
 
 A room message left in a mailbox still comes without its key, so a device that remembers the key but has never received it marks it until it does.
 
+## Sounds, GIFs, playlists and avatars as built (stage 3, third part)
+
+Soundboard entries and plays of them, GIF shelf and custom emoji entries, the watch playlist and requests about it, and profile pictures
+(`ChatNode.PostQuantumContent.cs`). There is nowhere to show that one is unverified, so the room control rule applies and not the message one:
+
+- From someone whose key is remembered, one without a good signature by it is refused. A signature that does not check out is refused from anyone.
+- What a device already holds is kept, signed or not.
+- A device signs its own account's earlier entries when it next sends them, and those holding the unsigned copy take the signature.
+- Trusting a changed key asks for these again, with room control.
+
+What follows from the rule:
+
+- Changes made on an older version, or passed on by one, are ignored by people who know the author's key: a new sound, a removal, a new picture. That
+  includes your own other devices.
+- Entries by someone who has not updated or come online since are refused by those who know their key and have not got them.
+- Someone who has never met the author takes unsigned ones as before.
+- A play of a sound, a few hundred bytes before, is about 4.5 KB to each member.
+- A signature adds about 4.5 KB to each entry, in the lists on disk and to someone joining: about 2 MB for 500 GIFs.
+
 ## Stages
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
 2. `Pq` on room control, required from pinned authors. Done.
-3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Room and direct messages done; to do: sounds, GIFs, playlists,
-   avatars, presence and voice state (every one of the voice states, which is about 35 kbit/s for each person in voice on each connection).
+3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Messages, sounds, GIFs, playlists and avatars done; to do:
+   presence and voice state (every one of the voice states, which is about 35 kbit/s for each person in voice on each connection).
 4. What the apps show: a changed key (done, above), and who is verified.
 
 Each stage is its own pull request.

@@ -163,6 +163,7 @@ public sealed partial class ChatNode
 
     internal void PublishGif(ChatRoom room, StoredGif entry)
     {
+        entry = entry with { Pq = entry.Pq ?? OwnPqFor(AuthorOfDevice(entry.From), SignedGif.PqPayload(room.Key, entry)) };
         lock (room.GifGate) { room.GifEntries[entry.Id] = entry; ForgetOldGifRemovals(room, entry.From); }
         SaveGifs(room);
         foreach (var member in room.MemberStates.Values)
@@ -172,26 +173,40 @@ public sealed partial class ChatNode
 
     private void SendGifsTo(ChatRoom room, PeerState peer)
     {
+        BackfillOwnGifPq(room);
         StoredGif[] all;
         lock (room.GifGate) all = room.GifEntries.Values.ToArray();
         for (int i = 0; i < all.Length; i += GifBatch)
             Send(peer.Connection, new Wire { Type = Wire.Gif, Room = RefTo(room, peer), Gf = all.Skip(i).Take(GifBatch).ToArray() });
     }
 
-    private void OnGifs(PeerState peer, ChatRoom room, StoredGif[] gifs)
+    private void OnGifs(PeerState peer, ChatRoom room, StoredGif[] gifs, IReadOnlyDictionary<string, byte[]> keys)
     {
+        bool newKeys = false, gained = false;
         var accepted = new List<StoredGif>();
-        foreach (var g in gifs.Take(GifBatch * 2))
+        foreach (var sent in gifs.Take(GifBatch * 2))
         {
-            if (g == null || !IsValidPeerId(g.From) || IsBannedIn(room, new PeerId(g.From)) || !SignedGif.Verify(g, room.Key)) continue;
+            if (sent == null) continue;
+            var g = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
+            if (!IsValidPeerId(g.From) || IsBannedIn(room, new PeerId(g.From)) || !SignedGif.Verify(g, room.Key)) continue;
+            var author = AuthorOfDevice(g.From);
+            if (!TakesPq(author, SignedGif.PqPayload(room.Key, g), g.Pq, keys, "a picture for the shelf", out bool proven)) continue;
             lock (room.GifGate)
             {
-                if (room.GifEntries.TryGetValue(g.Id, out var old) && (old.From != g.From || old.Ts >= g.Ts)) continue;
+                if (room.GifEntries.TryGetValue(g.Id, out var old) && (old.From != g.From || old.Ts >= g.Ts))
+                {
+                    // The same entry, now signed this way.
+                    if (proven && old.Pq == null && old.Sig == g.Sig) { room.GifEntries[g.Id] = g; newKeys |= KeepPqKeys(author, g.Pq, keys); gained = true; }
+                    continue;
+                }
                 room.GifEntries[g.Id] = g;
                 ForgetOldGifRemovals(room, g.From);
             }
+            newKeys |= KeepPqKeys(author, g.Pq, keys);
             accepted.Add(g);
         }
+        if (newKeys) SavePqKeys();
+        if (gained && accepted.Count == 0) SaveGifs(room);
         if (accepted.Count == 0) return;
         SaveGifs(room);
         foreach (var g in accepted)

@@ -10,7 +10,8 @@ namespace Yaparr.Chat;
 /// One device saying which picture its person uses: the picture's hash, signed by the device (and, for a linked device, with the account's certificate
 /// for it). The picture itself is fetched separately from whoever told us, and kept only if it matches the hash. A claim with no hash takes the picture away.
 /// </summary>
-public sealed record StoredAvatar(string From, string Pub, string Hash, long Ts, string Sig, string? Acct = null, string? Cert = null);
+public sealed record StoredAvatar(string From, string Pub, string Hash, long Ts, string Sig, string? Acct = null, string? Cert = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null);
 
 /// <summary>A picture sent in answer to a request: its hash, and the bytes in base 64.</summary>
 public sealed record AvatarBlob(string Hash, string Data);
@@ -71,6 +72,7 @@ public sealed partial class ChatNode
         var claim = new StoredAvatar(Id.Value, Convert.ToBase64String(_identity.PublicKey), hash, ts, Convert.ToBase64String(_identity.Sign(AvatarPayload(hash, ts))));
         if (_identity.DeviceCertificate != null)
             claim = claim with { Acct = Convert.ToBase64String(_identity.AccountPublicKey), Cert = Convert.ToBase64String(_identity.DeviceCertificate) };
+        claim = claim with { Pq = OwnPqFor(AccountId, AvatarPayload(hash, ts)) };
         lock (_avatarGate) _avatarClaims[AccountId] = claim;
         SaveAvatars();
         foreach (var peer in _peers.Values) Send(peer.Connection, new Wire { Type = Wire.Avatar, Avs = new[] { claim } });
@@ -100,14 +102,17 @@ public sealed partial class ChatNode
         catch (FormatException) { return false; }
     }
 
-    private void OnAvatarClaims(PeerState from, StoredAvatar[] claims)
+    private void OnAvatarClaims(PeerState from, StoredAvatar[] claims, IReadOnlyDictionary<string, byte[]> keys)
     {
+        bool newKeys = false, gained = false;
         var news = new List<StoredAvatar>();
         var changed = new List<PeerId>();
         var ask = new List<string>();
-        foreach (var claim in claims.Take(ClaimsPerMessage))
+        foreach (var sent in claims.Take(ClaimsPerMessage))
         {
+            var claim = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
             if (!TryVerifyAvatar(claim, out var account) || IsBlocked(account)) continue;
+            if (!TakesPq(account, AvatarPayload(claim.Hash, claim.Ts), claim.Pq, keys, "a profile picture", out bool proven)) continue;
             bool isNews;
             lock (_avatarGate)
             {
@@ -117,8 +122,16 @@ public sealed partial class ChatNode
                 {
                     if (!known && _avatarClaims.Count >= MaxAvatarClaims) continue;
                     _avatarClaims[account] = claim;
+                    newKeys |= KeepPqKeys(account, claim.Pq, keys);
                 }
                 else if (old!.Ts != claim.Ts || old.Hash != claim.Hash) continue;
+                else if (old.Pq == null && proven)
+                {
+                    // The same claim, now signed this way.
+                    _avatarClaims[account] = claim;
+                    newKeys |= KeepPqKeys(account, claim.Pq, keys);
+                    gained = true;
+                }
             }
             if (isNews) { news.Add(claim); changed.Add(account); }
             // The picture, when we do not have it (or asked and got nothing): ask the one who told us, not again for a while.
@@ -129,6 +142,8 @@ public sealed partial class ChatNode
                 ask.Add(claim.Hash);
             }
         }
+        if (newKeys) SavePqKeys();
+        if (gained && news.Count == 0) SaveAvatars();
         if (ask.Count > 0) Send(from.Connection, new Wire { Type = Wire.AvatarGet, AvIds = ask.ToArray() });
         if (news.Count > 0)
         {
@@ -173,6 +188,7 @@ public sealed partial class ChatNode
     // To someone who has just connected: everything we know of who has which picture.
     private void SendAvatars(PeerState peer)
     {
+        BackfillOwnAvatarPq();
         List<StoredAvatar> all;
         lock (_avatarGate) all = _avatarClaims.Values.ToList();
         for (int i = 0; i < all.Count; i += ClaimsPerMessage)

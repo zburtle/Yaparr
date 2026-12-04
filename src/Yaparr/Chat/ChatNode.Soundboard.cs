@@ -210,6 +210,7 @@ public sealed partial class ChatNode
 
     internal void PublishSound(ChatRoom room, StoredSound entry)
     {
+        entry = entry with { Pq = entry.Pq ?? OwnPqFor(AuthorOfDevice(entry.From), SignedSound.PqPayload(room.Key, entry)) };
         List<string> forgotten;
         lock (room.SoundGate) { room.SoundEntries[entry.Id] = entry; forgotten = ForgetOldRemovals(room, entry.From); }
         SaveSounds(room);
@@ -221,34 +222,47 @@ public sealed partial class ChatNode
 
     private void SendSoundsTo(ChatRoom room, PeerState peer)
     {
+        BackfillOwnSoundPq(room);
         StoredSound[] all;
         lock (room.SoundGate) all = room.SoundEntries.Values.ToArray();
         for (int i = 0; i < all.Length; i += SoundBatch)
             Send(peer.Connection, new Wire { Type = Wire.Sound, Room = RefTo(room, peer), Snd = all.Skip(i).Take(SoundBatch).ToArray() });
     }
 
-    private void OnSounds(PeerState peer, ChatRoom room, StoredSound[] sounds)
+    private void OnSounds(PeerState peer, ChatRoom room, StoredSound[] sounds, IReadOnlyDictionary<string, byte[]> keys)
     {
+        bool newKeys = false, gained = false;
         var accepted = new List<StoredSound>();
         var unused = new List<string>();
-        foreach (var s in sounds.Take(SoundBatch * 2))
+        foreach (var sent in sounds.Take(SoundBatch * 2))
         {
+            var s = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
             if (!IsValidPeerId(s.From) || IsBannedIn(room, new PeerId(s.From)) || !SignedSound.Verify(s, room.Key)) continue;
+            var author = AuthorOfDevice(s.From);
+            if (!TakesPq(author, SignedSound.PqPayload(room.Key, s), s.Pq, keys, "a sound", out bool proven)) continue;
             bool known;
             lock (room.SoundGate) known = room.SoundEntries.ContainsKey(s.Id);
             // A new sound over the limits is not taken (and so not passed on); changes to sounds we already have always are.
             if (!known && !s.Deleted && CountLive(room) >= SoundLimits.PerRoom) continue;
             lock (room.SoundGate)
             {
-                if (room.SoundEntries.TryGetValue(s.Id, out var old) && (old.From != s.From || old.Ts >= s.Ts)) continue;
+                if (room.SoundEntries.TryGetValue(s.Id, out var old) && (old.From != s.From || old.Ts >= s.Ts))
+                {
+                    // The same entry, now signed this way.
+                    if (proven && old.Pq == null && old.Sig == s.Sig) { room.SoundEntries[s.Id] = s; newKeys |= KeepPqKeys(author, s.Pq, keys); gained = true; }
+                    continue;
+                }
                 // The file of a sound that was removed or replaced is let go once the list is saved.
                 if (old != null && old.Hash != s.Hash) unused.Add(old.Hash);
                 if (s.Deleted) unused.Add(s.Hash);
                 room.SoundEntries[s.Id] = s;
                 unused.AddRange(ForgetOldRemovals(room, s.From));
             }
+            newKeys |= KeepPqKeys(author, s.Pq, keys);
             accepted.Add(s);
         }
+        if (newKeys) SavePqKeys();
+        if (gained && accepted.Count == 0) SaveSounds(room);
         if (accepted.Count == 0) return;
         SaveSounds(room);
         ReleaseSoundFiles(unused);
@@ -301,6 +315,7 @@ public sealed partial class ChatNode
         StoredSound s;
         lock (room.SoundGate) s = room.SoundEntries[id];
         var play = SignedSound.CreatePlay(_identity, room.Key, id, s.Hash, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        play = play with { Pq = OwnPqFor(AccountId, SignedSound.PqPayload(room.Key, play)) };
         _seenPlays[play.Id] = Environment.TickCount64;
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Play, Room = RefTo(room, member), Pl = play });
@@ -309,9 +324,14 @@ public sealed partial class ChatNode
         return true;
     }
 
-    private void OnPlay(PeerState peer, ChatRoom room, StoredPlay play)
+    private void OnPlay(PeerState peer, ChatRoom room, StoredPlay sent, IReadOnlyDictionary<string, byte[]> keys)
     {
+        var play = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
         if (!IsValidPeerId(play.From) || !SignedSound.VerifyPlay(play, room.Key, PlayMaxAge)) return;
+        // Before it counts as seen, so that a copy that lost its signature on the way does not stop the whole one.
+        var author = AuthorOfDevice(play.From);
+        if (!TakesPq(author, SignedSound.PqPayload(room.Key, play), play.Pq, keys, "a played sound", out _)) return;
+        if (KeepPqKeys(author, play.Pq, keys)) SavePqKeys();
         if (!_seenPlays.TryAdd(play.Id, Environment.TickCount64)) return;
         Relay(peer, room, play.From, reference => new Wire { Type = Wire.Play, Room = reference, Pl = play });
 

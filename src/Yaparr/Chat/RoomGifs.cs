@@ -30,7 +30,8 @@ public sealed record GifInfo(string Id, PeerId Owner, string OwnerName, string H
 /// picture is a custom emoji of the room, the name in <c>:name:</c>, and not a picture for the shelf. The name is covered by the signature only when
 /// there is one, so statements about pictures are exactly what older versions sign and check, and an older version ignores the statements about emoji.
 /// </summary>
-public sealed record StoredGif(string From, string Pub, string Id, string OwnerName, string Hash, int Size, string Mime, int W, int H, long Ts, bool Deleted, string Sig, string? Emoji = null);
+public sealed record StoredGif(string From, string Pub, string Id, string OwnerName, string Hash, int Size, string Mime, int W, int H, long Ts, bool Deleted, string Sig, string? Emoji = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null);
 
 internal static class SignedGif
 {
@@ -63,6 +64,9 @@ internal static class SignedGif
         }
         catch (FormatException) { return false; }
     }
+
+    /// <summary>What the signatures are over.</summary>
+    public static byte[] PqPayload(string roomKey, StoredGif g) => Payload(roomKey, g);
 
     private static byte[] Payload(string roomKey, StoredGif g)
     {

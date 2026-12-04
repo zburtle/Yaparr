@@ -83,6 +83,7 @@ public sealed partial class ChatNode
         long version;
         lock (room.PlaylistGate) version = Math.Max(NextTimestamp(), (room.PlaylistState?.Version ?? 0) + 1);
         var state = SignedPlaylist.Create(_identity, room.Key, DisplayName, serverId, version, othersMayAdd, items.ToArray());
+        state = state with { Pq = OwnPqFor(AccountId, SignedPlaylist.PqPayload(room.Key, state)) };
         lock (room.PlaylistGate) room.PlaylistState = state;
         SavePlaylist(room);
         foreach (var member in room.MemberStates.Values)
@@ -143,25 +144,38 @@ public sealed partial class ChatNode
 
     private void SendPlaylistTo(ChatRoom room, PeerState peer)
     {
+        BackfillOwnPlaylistPq(room);
         StoredPlaylist? state;
         lock (room.PlaylistGate) state = room.PlaylistState;
         if (state != null) Send(peer.Connection, new Wire { Type = Wire.Playlist, Room = RefTo(room, peer), Pls = new[] { state } });
     }
 
-    private void OnPlaylist(PeerState peer, ChatRoom room, StoredPlaylist[] states)
+    private void OnPlaylist(PeerState peer, ChatRoom room, StoredPlaylist[] states, IReadOnlyDictionary<string, byte[]> keys)
     {
-        foreach (var s in states.Take(2))
+        foreach (var sent in states.Take(2))
         {
-            if (s is null || !SignedPlaylist.Verify(s, room.Key) || !IsValidPeerId(s.From)) continue;
+            if (sent is null) continue;
+            var s = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
+            if (!SignedPlaylist.Verify(s, room.Key) || !IsValidPeerId(s.From)) continue;
             var author = new PeerId(s.From);
             if (IsBannedIn(room, AccountOf(author)) || IsBlocked(author)) continue;
             // The one who is streaming here keeps the list; it is not replaced by someone else's.
             if (room.HostedServerId != null && s.From != Id.Value) continue;
+            var account = AuthorOfDevice(s.From);
+            if (!TakesPq(account, SignedPlaylist.PqPayload(room.Key, s), s.Pq, keys, "a playlist", out bool proven)) continue;
+            bool gained = false;
             lock (room.PlaylistGate)
             {
-                if (room.PlaylistState is { } have && have.Version >= s.Version) continue;
+                if (room.PlaylistState is { } have && have.Version >= s.Version)
+                {
+                    // The same list, now signed this way.
+                    if (!proven || have.Pq != null || have.Sig != s.Sig) continue;
+                    gained = true;
+                }
                 room.PlaylistState = s;
             }
+            if (KeepPqKeys(account, s.Pq, keys)) SavePqKeys();
+            if (gained) { SavePlaylist(room); continue; }
             SavePlaylist(room);
             Relay(peer, room, s.From, reference => new Wire { Type = Wire.Playlist, Room = reference, Pls = new[] { s } });
             room.RaisePlaylistChanged();
@@ -194,14 +208,15 @@ public sealed partial class ChatNode
     private StoredAsk MakeAsk(ChatRoom room, PeerId host, string op, string body)
     {
         if (body.Length > PlaylistLimits.MaxBody) throw new ArgumentException("That request is too long.");
-        return SignedAsk.Create(_identity, room.Key, host.Value, PlaylistRules.NewId() + PlaylistRules.NewId(), op, DisplayName, body, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        var ask = SignedAsk.Create(_identity, room.Key, host.Value, PlaylistRules.NewId() + PlaylistRules.NewId(), op, DisplayName, body, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        return ask with { Pq = OwnPqFor(AccountId, SignedAsk.PqPayload(room.Key, ask)) };
     }
 
     private void SendAsk(ChatRoom room, StoredAsk ask)
     {
         if (!room.MemberStates.Any()) throw new InvalidOperationException("Nobody else in the room is connected to you now.");
         FirstTimeAsk(ask.Id);
-        RouteToward(room, ask.To, null, reference => new Wire { Type = Wire.PlaylistAsk, Room = reference, Ask = ask, To = ask.To, Ttl = AskHops });
+        RouteToward(room, ask.To, null, reference => new Wire { Type = Wire.PlaylistAsk, Room = reference, Ask = ask, To = ask.To, Ttl = AskHops, PqK = PqKeysFor(new[] { ask.Pq }) });
     }
 
     /// <summary>Asks the streamer to add something. Whether it was added shows in the playlist; a streamer who does not allow it ignores it.</summary>
@@ -236,11 +251,16 @@ public sealed partial class ChatNode
         if (ask.To != Id.Value)
         {
             // Not for us: passed on towards who it is for, once.
-            if (wire.Ttl > 1 && FirstTimeAsk(ask.Id)) RouteToward(room, ask.To, peer, reference => new Wire { Type = Wire.PlaylistAsk, Room = reference, Ask = ask, To = ask.To, Ttl = wire.Ttl - 1 });
+            if (wire.Ttl > 1 && FirstTimeAsk(ask.Id)) RouteToward(room, ask.To, peer, reference => new Wire { Type = Wire.PlaylistAsk, Room = reference, Ask = ask, To = ask.To, Ttl = wire.Ttl - 1, PqK = wire.PqK });
             return;
         }
-        if (room.HostedServerId is not { } server || !FirstTimeAsk(ask.Id)) return;
+        if (room.HostedServerId is not { } server) return;
         if (!SignedAsk.Verify(ask, room.Key, out var account, out var device) || IsBannedIn(room, account) || IsBlocked(device)) return;
+        // Before it counts as seen, so that a copy that lost its signature on the way does not stop the whole one.
+        var signatures = SignedMessage.Trimmed(ask.Pq);
+        var keys = ReadPqKeys(wire.PqK);
+        if (!TakesPq(account, SignedAsk.PqPayload(room.Key, ask), signatures, keys, "a request about the playlist", out _) || !FirstTimeAsk(ask.Id)) return;
+        if (KeepPqKeys(account, signatures, keys)) SavePqKeys();
         var now = GetPlaylist(room);
         switch (ask.Op)
         {

@@ -34,13 +34,15 @@ public sealed record PlaylistSnapshot(long Version, string ServerId, string Host
 /// The playlist as the streamer signs it: the whole list each time, and the newest version wins. Only the person who is streaming makes one; everyone else sends them a request
 /// (<see cref="StoredAsk"/>). It is kept on every member's computer, so that it is there for the next stream in the room.
 /// </summary>
-public sealed record StoredPlaylist(string From, string Pub, string HostName, string ServerId, long Version, bool OthersMayAdd, PlaylistItem[] Items, string Sig);
+public sealed record StoredPlaylist(string From, string Pub, string HostName, string ServerId, long Version, bool OthersMayAdd, PlaylistItem[] Items, string Sig,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null);
 
 /// <summary>
 /// A request to the person who is streaming: to add something, to remove something one added, or (to browse the library to find something) a question about it. It is signed by
 /// the person asking, since it may pass through other members on its way.
 /// </summary>
-public sealed record StoredAsk(string Pub, string Acct, string Cert, string To, string Id, string Op, string Name, string Body, long Ts, string Sig);
+public sealed record StoredAsk(string Pub, string Acct, string Cert, string To, string Id, string Op, string Name, string Body, long Ts, string Sig,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null);
 
 /// <summary>A question about the streamer's library from someone who may add to the playlist. <see cref="Respond"/> sends back the answer.</summary>
 public sealed class PlaylistBrowseRequest
@@ -110,6 +112,9 @@ internal static class SignedPlaylist
         catch (FormatException) { return false; }
     }
 
+    /// <summary>What the signatures are over.</summary>
+    public static byte[] PqPayload(string roomKey, StoredPlaylist s) => Payload(roomKey, s);
+
     private static byte[] Payload(string roomKey, StoredPlaylist s)
     {
         using var ms = new MemoryStream();
@@ -160,6 +165,8 @@ internal static class SignedAsk
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException) { return false; }
     }
+
+    public static byte[] PqPayload(string roomKey, StoredAsk a) => Payload(roomKey, a);
 
     private static byte[] Payload(string roomKey, StoredAsk a)
     {
