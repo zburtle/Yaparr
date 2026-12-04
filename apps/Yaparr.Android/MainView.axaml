@@ -469,6 +469,11 @@
                     </ItemsControl>
                 </StackPanel>
             </Border>
+
+            <!-- Someone here is on a version without post-quantum key exchange. -->
+            <Border IsVisible="{Binding HasSecurityNote}" Background="{DynamicResource Surface}" BorderBrush="Orange" BorderThickness="0,0,0,2" Padding="16,8">
+                <TextBlock Text="{Binding SecurityNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+            </Border>
             </StackPanel>
 
             <!-- The row of channels, with a button in front that lists all of them (search, pin, mute, hide). -->
