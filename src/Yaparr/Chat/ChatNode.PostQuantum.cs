@@ -16,6 +16,9 @@ public enum PostQuantumIdentity
     Changed,
 }
 
+/// <summary>Someone whose ML-DSA key is not the one remembered for them, waiting for the person to say whether to trust it.</summary>
+public sealed record ChangedKey(PeerId Account, string Name);
+
 /// <summary>An ML-DSA public key and its holder's signature over this connection, both base64.</summary>
 internal sealed record WirePqProof(string K, string S);
 
@@ -29,9 +32,9 @@ public sealed partial class ChatNode
     private const string PqProofContext = "yaparr-pq-proof-v1";
 
     private readonly object _pqGate = new();
-    private readonly ConcurrentDictionary<PeerId, string[]> _pqOffered = new();   // keys of a person whose key changed, until it is trusted
+    private readonly ConcurrentDictionary<PeerId, (string[] Keys, string Name)> _pqOffered = new();   // of a person whose key changed, until it is trusted
 
-    /// <summary>Someone showed an ML-DSA key that is not the one remembered for them: they started again without a backup, or someone is pretending to be them.</summary>
+    /// <summary>Someone showed an ML-DSA key that is not the one remembered for them: they restored a backup from before they had one, or someone is pretending to be them.</summary>
     public event Action<PeerInfo>? PostQuantumKeyChanged;
 
     // The account's seeds, usually one. Two devices that each made one before they heard of each other leave two, and both are kept and proved.
@@ -120,7 +123,7 @@ public sealed partial class ChatNode
             var remembered = RememberedPqKeys(account);
             if (remembered.Count > 0 && !shown.Any(remembered.Contains))
             {
-                _pqOffered[account] = shown.ToArray();
+                _pqOffered[account] = (shown.ToArray(), peer.Info.DisplayName);
                 peer.PostQuantumIdentity = PostQuantumIdentity.Changed;
             }
             else
@@ -166,10 +169,54 @@ public sealed partial class ChatNode
         {
             if (!_pqOffered.TryRemove(account, out var shown)) return false;
             foreach (var old in RememberedPqKeys(account)) Stamp(PqTrustKeys(account) + old[..24], null, deleted: true);
-            foreach (var hash in shown) RememberPqKey(account, hash);
+            foreach (var hash in shown.Keys) RememberPqKey(account, hash);
         }
         foreach (var peer in _peers.Values.Where(p => p.AccountId == account && p.PostQuantumIdentity == PostQuantumIdentity.Changed))
             peer.PostQuantumIdentity = PostQuantumIdentity.Verified;
+        // What was refused for want of their old key's signature was not kept, so everyone is asked for it again.
+        foreach (var peer in _peers.Values) Send(peer.Connection, new Wire { Type = Wire.ControlGet });
         return true;
+    }
+
+    /// <summary>The people of a room (connected to this device, and those who run it) whose key changed and has not been trusted.</summary>
+    public IReadOnlyList<ChangedKey> GetChangedKeys(ChatRoom room)
+    {
+        if (_pqOffered.IsEmpty) return Array.Empty<ChangedKey>();
+        var people = room.MemberStates.Values.Select(m => m.AccountId).Concat(GetAdmins(room));
+        // The owner counts even when not a member to us now: one whose new room key we refused is no longer in the same room as we are.
+        return ChangedKeysAmong(room.Owner is { } owner ? people.Append(owner) : people);
+    }
+
+    /// <summary>The other person of a direct chat, if their key changed and has not been trusted.</summary>
+    public IReadOnlyList<ChangedKey> GetChangedKeys(DirectChat chat) =>
+        _pqOffered.IsEmpty || chat.IsNotes ? Array.Empty<ChangedKey>() : ChangedKeysAmong(new[] { AccountOf(chat.PeerId) });
+
+    private IReadOnlyList<ChangedKey> ChangedKeysAmong(IEnumerable<PeerId> accounts)
+    {
+        var changed = new List<ChangedKey>();
+        foreach (var account in accounts.Distinct())
+        {
+            if (!_pqOffered.TryGetValue(account, out var shown) || IsBlocked(account)) continue;
+            // Trusted since on another of our devices.
+            if (shown.Keys.Any(RememberedPqKeys(account).Contains)) continue;
+            changed.Add(new ChangedKey(account, shown.Name));
+        }
+        return changed.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    // Someone has just trusted a changed key and wants what runs our rooms again.
+    private void OnControlGet(PeerState peer)
+    {
+        if (!peer.TryStartServing("control")) return;
+        foreach (var room in _rooms.Values)
+        {
+            _rekeyOffers.TryRemove(room.Key + peer.Id.Value, out _);
+            if (!room.MemberStates.ContainsKey(peer.Id)) continue;
+            BackfillOwnPq(room);
+            SendRolesTo(room, peer);
+            SendModsTo(room, peer);
+            SendChannelsTo(room, peer);
+        }
+        OfferRekeyTo(peer);
     }
 }

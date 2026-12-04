@@ -112,6 +112,7 @@ public sealed partial class Session : IDisposable
         {
             if (chat.IsRoom) states.Add(chat.UpdateSync());
             chat.UpdateSecurityNote(node);
+            chat.UpdateKeyNote(node);
         }
         var banner = SyncStatus.Banner(_deviceSearch.Update(node), states, out var progress);
         // A lot of history or shelves being taken in from, or kept on, Yaparr Cloud (a new device, a first sync): said, with how far it has come.

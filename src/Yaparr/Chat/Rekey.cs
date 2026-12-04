@@ -13,7 +13,7 @@ namespace Yaparr.Chat;
 /// <param name="Secret">The new secret, base64.</param>
 /// <param name="Epoch">How many times the secret has been replaced, this time included. A package with a lower number than the room's is ignored.</param>
 /// <param name="To">Account ids of the people who are given the new secret, apart from the owner.</param>
-public sealed record StoredRekey(string Pub, string Acct, string Cert, string Secret, int Epoch, string[] To, long Ts, string Sig);
+public sealed record StoredRekey(string Pub, string Acct, string Cert, string Secret, int Epoch, string[] To, long Ts, string Sig, PqSignature[]? Pq = null);
 
 internal static class SignedRekey
 {
@@ -52,6 +52,9 @@ internal static class SignedRekey
 
     /// <summary>A fixed order between two packages for the same epoch, so owners' devices that rotated at once end up on the same one.</summary>
     public static string Hash(StoredRekey r) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(r.Sig ?? ""))).ToLowerInvariant();
+
+    /// <summary>What the signatures are over. For a record whose <c>Pub</c> is known to be good.</summary>
+    public static byte[] PqPayload(string roomId, StoredRekey r) => Payload(roomId, PeerId.FromPublicKey(Convert.FromBase64String(r.Pub)), r);
 
     private static byte[] Payload(string roomId, PeerId device, StoredRekey r)
     {

@@ -802,6 +802,7 @@ public sealed partial class ChatNode : IDisposable
         LoadSounds(room);
         LoadGifs(room);
         LoadPlaylist(room);
+        LoadPqKeys(room);
         LoadRoles(room);
         LoadMods(room);
         LoadChannels(room);
@@ -1584,6 +1585,7 @@ public sealed partial class ChatNode : IDisposable
         SendSoundsTo(room, peer);
         SendGifsTo(room, peer);
         SendPlaylistTo(room, peer);
+        BackfillOwnPq(room);
         SendRolesTo(room, peer);
         SendModsTo(room, peer);
         SendChannelsTo(room, peer);
@@ -1836,6 +1838,10 @@ public sealed partial class ChatNode : IDisposable
                 NoteCloudDevice(peer.Id, wire.Cld == true);
                 break;
 
+            case Wire.ControlGet:
+                OnControlGet(peer);
+                break;
+
             case Wire.PqIdentity when wire.Pq != null:
                 OnPqProof(peer, wire.Pq);
                 break;
@@ -1948,26 +1954,26 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Roles when wire.Room != null && wire.Rol != null
                                  && ResolveRoom(peer, wire.Room) is { } roleRoom && roleRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitRoleList()) { Dropped(peer, rate, "sent too many admin lists"); break; }
-                OnRoles(peer, roleRoom, wire.Rol);
+                OnRoles(peer, roleRoom, wire.Rol, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Moderate when wire.Room != null && wire.Mod != null
                                     && ResolveRoom(peer, wire.Room) is { } modRoom && modRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitModList()) { Dropped(peer, rate, "sent too many bans or deletions"); break; }
-                OnMods(peer, modRoom, wire.Mod);
+                OnMods(peer, modRoom, wire.Mod, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Channels when wire.Room != null && wire.Chn != null
                                     && ResolveRoom(peer, wire.Room) is { } chanRoom && chanRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitModList()) { Dropped(peer, rate, "sent too many channel changes"); break; }
-                OnChannels(peer, chanRoom, wire.Chn);
+                OnChannels(peer, chanRoom, wire.Chn, ReadPqKeys(wire.PqK));
                 break;
 
             // From anyone who proves they hold the secret we hold now, a member or not: a person back from being away is handed the
             // new secret by someone who is not yet a member in our eyes. The owner's signature and the list are what are trusted.
             case Wire.Rekey when wire.Room != null && wire.Rk != null && ResolveRoom(peer, wire.Room) is { } rekeyRoom:
                 if (!rate.AdmitModList()) { Dropped(peer, rate, "sent too many key changes"); break; }
-                OnRekey(peer, rekeyRoom, wire.Rk);
+                OnRekey(peer, rekeyRoom, wire.Rk, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Speed when wire.Spd != null:

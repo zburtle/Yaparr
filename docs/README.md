@@ -32,7 +32,7 @@ Yaparr is a serverless chat, voice and screen sharing library for .NET with a de
 - [Connecting across networks](connecting-across-networks.md): port mapping, STUN, TURN (including sharing a relay) and the built-in VPN.
 - [Relaying](relaying.md): how members carry connections for each other.
 - [Post-quantum key exchange](post-quantum.md): adding ML-KEM to each connection's keys.
-- [Post-quantum signatures](post-quantum-signatures.md): an ML-DSA key beside each account's ECDSA one (stage 1 built).
+- [Post-quantum signatures](post-quantum-signatures.md): an ML-DSA key beside each account's ECDSA one (stages 1 and 2 built).
 - [Streams and large rooms](streams-and-large-rooms.md): trees for video and big voice channels.
 - [Security](security.md): identities, encryption, invite-only rooms and secrets on disk.
 - [Known limitations](known-limitations.md)

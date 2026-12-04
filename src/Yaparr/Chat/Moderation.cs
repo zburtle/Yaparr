@@ -15,7 +15,7 @@ public sealed record BannedPerson(PeerId Account, string Name);
 /// <param name="Kind">"ban", "unban", "delmsg", "delsound", "rensound", "remove" or "kickvoice".</param>
 /// <param name="Target">An account id (ban, unban, remove, kickvoice), a message key (delmsg) or a sound id (delsound, rensound).</param>
 /// <param name="Label">The banned person's name as the admin saw it, so a list of bans can say who they are; for rensound, the sound's new name.</param>
-public sealed record StoredMod(string Pub, string Acct, string Cert, string Kind, string Target, string Label, long Ts, string Sig);
+public sealed record StoredMod(string Pub, string Acct, string Cert, string Kind, string Target, string Label, long Ts, string Sig, PqSignature[]? Pq = null);
 
 internal static class SignedMod
 {
@@ -66,6 +66,9 @@ internal static class SignedMod
 
     /// <summary>One slot per signer and subject: a signer's newer word on the same thing replaces their older one.</summary>
     public static string SlotOf(StoredMod m, PeerId signer) => (m.Kind is Ban or Unban ? Ban : m.Kind) + ":" + m.Target + ":" + signer.Value;
+
+    /// <summary>What the signatures are over. For a record whose <c>Pub</c> is known to be good.</summary>
+    public static byte[] PqPayload(string roomKey, StoredMod m) => Payload(roomKey, PeerId.FromPublicKey(Convert.FromBase64String(m.Pub)), m);
 
     private static byte[] Payload(string roomKey, PeerId device, StoredMod m)
     {

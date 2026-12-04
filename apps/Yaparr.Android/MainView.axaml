@@ -474,6 +474,13 @@
             <Border IsVisible="{Binding HasSecurityNote}" Background="{DynamicResource Surface}" BorderBrush="Orange" BorderThickness="0,0,0,2" Padding="16,8">
                 <TextBlock Text="{Binding SecurityNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
             </Border>
+            <!-- Someone's post-quantum key is not the one remembered for them. -->
+            <Border IsVisible="{Binding HasKeyNote}" Background="{DynamicResource Surface}" BorderBrush="Orange" BorderThickness="0,0,0,2" Padding="16,8">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="{Binding KeyNote}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+                    <Button Content="Trust new key" HorizontalAlignment="Left" Padding="14,6" Click="TrustKeyClicked" />
+                </StackPanel>
+            </Border>
             </StackPanel>
 
             <!-- The row of channels, with a button in front that lists all of them (search, pin, mute, hide). -->

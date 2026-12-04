@@ -279,11 +279,12 @@ public sealed partial class ChatNode
             ts = Math.Max(NextTimestamp(), seen + 1);
         }
         var entry = SignedMod.Create(_identity, room.Key, kind, target, label, ts);
+        entry = entry with { Pq = SignPq(room, SignedMod.PqPayload(room.Key, entry)) };
         lock (room.ModGate) room.ModEntries[SignedMod.SlotOf(entry, AccountId)] = entry;
         Interlocked.Increment(ref room.ModVersion);
         SaveMods(room);
         foreach (var member in room.MemberStates.Values)
-            Send(member.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, member), Mod = new[] { entry } });
+            Send(member.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, member), Mod = new[] { entry }, PqK = PqKeysFor(room, new[] { entry.Pq }) });
         ApplyModeration(room);
     }
 
@@ -292,13 +293,17 @@ public sealed partial class ChatNode
         StoredMod[] all;
         lock (room.ModGate) all = room.ModEntries.Values.ToArray();
         for (int i = 0; i < all.Length; i += ModBatch)
-            Send(peer.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, peer), Mod = all.Skip(i).Take(ModBatch).ToArray() });
+        {
+            var batch = all.Skip(i).Take(ModBatch).ToArray();
+            Send(peer.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, peer), Mod = batch, PqK = PqKeysFor(room, batch.Select(m => m.Pq)) });
+        }
     }
 
-    private void OnMods(PeerState peer, ChatRoom room, StoredMod[] mods)
+    private void OnMods(PeerState peer, ChatRoom room, StoredMod[] mods, IReadOnlyDictionary<string, byte[]> keys)
     {
         if (room.Owner == null) return;
         var accepted = new List<StoredMod>();
+        bool upgraded = false, newKeys = false;
         foreach (var m in mods.Take(ModBatch))
         {
             if (m.Pub is null || m.Acct is null) continue;
@@ -310,29 +315,42 @@ public sealed partial class ChatNode
             // member can only fill so much of the list (a part is kept for the bans and deletions of admins), and an order about a message we hold
             // that someone else sent is dropped at once.
             bool admin = RoleIn(room, guess) >= RoomRole.Admin;
+            StoredMod? have;
             if (!admin && (m.Kind != SignedMod.DeleteMessage || m.Target is null || !NotSomeoneElsesMessage(room, m.Target, guess))) continue;
             lock (room.ModGate)
             {
                 if (m.Kind is null || m.Target is null) continue;
                 if (!admin && (room.ModEntries.Count >= MaxModEntries - ModReservedForAdmins
                                || room.ModEntries.Keys.Count(k => k.EndsWith(":" + guess.Value, StringComparison.Ordinal)) >= MaxOwnDeletesPerMember)) continue;
-                if (room.ModEntries.TryGetValue(SignedMod.SlotOf(m, guess), out var have) && have.Ts >= m.Ts) continue;
+                // The one we hold may come again with a post-quantum signature it lacked.
+                if (room.ModEntries.TryGetValue(SignedMod.SlotOf(m, guess), out have) && have.Ts >= m.Ts && !(have.Sig == m.Sig && m.Pq != null && !SamePq(have.Pq, m.Pq))) continue;
                 if (have == null && room.ModEntries.Count >= MaxModEntries) continue;
             }
             if (!SignedMod.Verify(m, room.Key, out var signer) || signer != guess) continue;
+            var level = CheckPq(room, signer, SignedMod.PqPayload(room.Key, m), m.Pq, keys);
+            bool same = have != null && have.Sig == m.Sig;
+            if (same)
+            {
+                if (level <= PqLevel.None || level <= CheckPq(room, signer, SignedMod.PqPayload(room.Key, have!), have!.Pq)) continue;
+            }
+            else if (level == PqLevel.Refused) { IgnoredUnsigned(room, signer, "an order"); continue; }
             lock (room.ModGate)
             {
                 var slot = SignedMod.SlotOf(m, signer);
-                if (room.ModEntries.TryGetValue(slot, out var now) && now.Ts >= m.Ts) continue;
+                if (room.ModEntries.TryGetValue(slot, out var now) && (same ? now.Sig != m.Sig : now.Ts >= m.Ts)) continue;
                 room.ModEntries[slot] = m;
             }
-            accepted.Add(m);
+            newKeys |= KeepPqKeys(room, signer, m.Pq, keys);
+            if (same) upgraded = true;
+            else accepted.Add(m);
         }
+        if (newKeys) SavePqKeys(room);
+        if (upgraded && accepted.Count == 0) SaveMods(room);
         if (accepted.Count == 0) return;
         Interlocked.Increment(ref room.ModVersion);
         SaveMods(room);
         foreach (var m in accepted)
-            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(m.Pub)).Value, reference => new Wire { Type = Wire.Moderate, Room = reference, Mod = new[] { m } });
+            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(m.Pub)).Value, reference => new Wire { Type = Wire.Moderate, Room = reference, Mod = new[] { m }, PqK = PqKeysFor(room, new[] { m.Pq }) });
         ApplyModeration(room);
     }
 

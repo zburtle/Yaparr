@@ -59,7 +59,7 @@ public static class RoomChannels
 /// renamed but not removed. A statement that puts the channel in a category carries its name (and signs it); one without is as it always was,
 /// so versions that do not know categories read it, and drop the ones that have one.
 /// </summary>
-public sealed record StoredChannel(string Pub, string Acct, string Cert, string Id, string Name, string Kind, int Order, bool Deleted, long Ts, string Sig, string? Category = null);
+public sealed record StoredChannel(string Pub, string Acct, string Cert, string Id, string Name, string Kind, int Order, bool Deleted, long Ts, string Sig, string? Category = null, PqSignature[]? Pq = null);
 
 internal static class SignedChannel
 {
@@ -109,6 +109,9 @@ internal static class SignedChannel
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException) { return false; }
     }
+
+    /// <summary>What the signatures are over. For a record whose <c>Pub</c> is known to be good.</summary>
+    public static byte[] PqPayload(string roomKey, StoredChannel c) => Payload(roomKey, PeerId.FromPublicKey(Convert.FromBase64String(c.Pub)), c);
 
     private static byte[] Payload(string roomKey, PeerId device, StoredChannel c)
     {

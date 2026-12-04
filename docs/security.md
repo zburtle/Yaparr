@@ -9,7 +9,8 @@ ECDH key signed by the identity key; session keys come from HKDF and traffic is 
 When both ends can, ML-KEM-768 (FIPS 203) is added right after the handshake and the keys are made from both secrets, so that traffic recorded today stays
 closed to a future computer that breaks the elliptic curve. A connection to an older version uses ECDH alone (see [the design](post-quantum.md)); signatures
 are still ECDSA, and secrets sent earlier over ECDH-only connections are not protected by this. Each account also has an ML-DSA key that it proves on such
-connections and others remember; nothing is refused or signed with it yet (see [the design](post-quantum-signatures.md)).
+connections and others remember. Room control (admins, bans and deletions, channels, a new room key) is signed with it too, and refused without it from
+someone whose key is remembered; everything else is not yet (see [the design](post-quantum-signatures.md)).
 **Rooms** (`JoinRoomAsync(RoomKey)`) are invite-only: a room is a random 256-bit key. The DHT topic is derived from it,
 so outsiders can't find the room or its members, and each connection proves key knowledge with an HMAC bound to that
 connection's session and the prover's id (not replayable or reflectable, and it reveals nothing to non-members).

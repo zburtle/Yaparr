@@ -1946,6 +1946,14 @@ public partial class MainView : UserControl
 
     private Action? _declined;
 
+    private async void TrustKeyClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current is not { ChangedKey: { } who } chat || _session?.Node is not { } node) return;
+        if (!await ConfirmAsync(ChangedKeyNotice.Question(who), ChangedKeyNotice.Button)) return;
+        node.TrustNewPostQuantumKey(who.Account);
+        chat.UpdateKeyNote(node);
+    }
+
     private void Ask(string text, string yes, Func<Task> action, Action? declined = null)
     {
         ConfirmText.Text = text;

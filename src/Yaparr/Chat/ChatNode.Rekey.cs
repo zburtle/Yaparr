@@ -191,6 +191,7 @@ public sealed partial class ChatNode
     {
         foreach (var room in _rooms.Values)
         {
+            BackfillOwnPq(room);
             StoredRekey? package;
             List<PreviousKey> previous;
             lock (room.RekeyGate) { package = room.LastRekey; previous = room.PreviousKeys.ToList(); }
@@ -206,7 +207,7 @@ public sealed partial class ChatNode
                     if (_rekeyOffers.TryGetValue(gate, out var last) && now - last < 30_000) return;
                     _rekeyOffers[gate] = now;
                     _options.Log?.Invoke($"giving {peer.Id.Short} the new key for '{room.Name}': they were away when it was replaced");
-                    Send(peer.Connection, new Wire { Type = Wire.Rekey, Room = ChatRoom.RefForKey(old.Key, session, Id), Rk = package });
+                    Send(peer.Connection, new Wire { Type = Wire.Rekey, Room = ChatRoom.RefForKey(old.Key, session, Id), Rk = package, PqK = PqKeysFor(room, new[] { package.Pq }) });
                     return;
                 }
         }
@@ -225,6 +226,7 @@ public sealed partial class ChatNode
             int epoch = room.Epoch + 1;
             if (epoch > 65535) throw new InvalidOperationException("This room's secret has been replaced as many times as it can be.");
             var package = SignedRekey.Create(_identity, room.Key, RandomNumberGenerator.GetBytes(32), epoch, to, NextTimestamp());
+            package = package with { Pq = SignPq(room, SignedRekey.PqPayload(room.Key, package)) };
             ApplyRekey(room, package, from: null, owner);
         }
         return room.Invite;
@@ -236,15 +238,33 @@ public sealed partial class ChatNode
         return room.RekeyHash != null && string.CompareOrdinal(SignedRekey.Hash(package), room.RekeyHash) < 0;
     }
 
-    private void OnRekey(PeerState peer, ChatRoom room, StoredRekey package)
+    private void OnRekey(PeerState peer, ChatRoom room, StoredRekey package, IReadOnlyDictionary<string, byte[]> keys)
     {
         if (room.Owner is not { } owner || package.To is null || package.Sig is null || package.To.Length > SignedRekey.MaxRecipients) return;
+        // The order we already followed may come again with a post-quantum signature it lacked, which we then pass on with it.
+        StoredRekey? held;
+        lock (room.RekeyGate) held = room.LastRekey;
+        bool same = held != null && held.Sig == package.Sig;
         // Skipped before the signature is checked, which is what costs: old ones, and ones that are not for us.
-        if (!Better(room, package)) return;
+        if (same ? package.Pq == null || SamePq(held!.Pq, package.Pq) : !Better(room, package)) return;
         if (AccountId != owner && !package.To.Contains(AccountId.Value)) return;
         if (!SignedRekey.Verify(package, room.Key, owner)) return;
+        var level = CheckPq(room, owner, SignedRekey.PqPayload(room.Key, package), package.Pq, keys);
+        if (same)
+        {
+            if (level <= PqLevel.None || level <= CheckPq(room, owner, SignedRekey.PqPayload(room.Key, held!), held!.Pq)) return;
+        }
+        else if (level == PqLevel.Refused) { IgnoredUnsigned(room, owner, "a new room key"); return; }
+        if (KeepPqKeys(room, owner, package.Pq, keys)) SavePqKeys(room);
         lock (room.RekeyGate)
         {
+            if (same)
+            {
+                if (room.LastRekey?.Sig != package.Sig) return;
+                room.LastRekey = package;
+                SaveRekeyState(room);
+                return;
+            }
             if (!Better(room, package)) return;
             ApplyRekey(room, package, peer, owner);
         }
@@ -259,7 +279,7 @@ public sealed partial class ChatNode
         var listed = package.To.ToHashSet();
         foreach (var member in room.MemberStates.Values.ToList())
             if ((from == null || member.Id != from.Id) && (listed.Contains(member.AccountId.Value) || member.AccountId == owner))
-                Send(member.Connection, new Wire { Type = Wire.Rekey, Room = RefTo(room, member), Rk = package });
+                Send(member.Connection, new Wire { Type = Wire.Rekey, Room = RefTo(room, member), Rk = package, PqK = PqKeysFor(room, new[] { package.Pq }) });
 
         room.RekeyHash = SignedRekey.Hash(package);
         lock (room.RekeyGate) room.LastRekey = package;
