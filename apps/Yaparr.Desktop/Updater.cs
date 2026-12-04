@@ -73,15 +73,15 @@ public static class Updater
         var tag = root.GetProperty("tag_name").GetString();
         if (!TryParse(tag, out var version) || version <= CurrentVersion) return null;
 
-        foreach (var asset in root.GetProperty("assets").EnumerateArray())
+        var assets = root.GetProperty("assets");
+        var signed = await ManifestAsync(assets, repo, ct);
+        foreach (var asset in assets.EnumerateArray())
         {
             var name = asset.GetProperty("name").GetString() ?? "";
             if (!IsInstaller(name)) continue;
 
-            string? sha = null;
-            if (asset.TryGetProperty("digest", out var digest) && digest.GetString() is { } d && d.StartsWith("sha256:", StringComparison.OrdinalIgnoreCase)
-                && UpdateVerifier.IsSha256(d["sha256:".Length..]))
-                sha = d["sha256:".Length..];
+            // The checksum comes only from the manifest this project signed, never from what GitHub says about the file.
+            var sha = signed == null ? null : UpdateSignature.Sha256For(signed, UpdateSignature.ReleaseKey, version.ToString(3), name);
 
             var url = asset.GetProperty("browser_download_url").GetString()!;
             if (!UpdateVerifier.IsTrustedDownload(url, repo))
@@ -90,9 +90,27 @@ public static class Updater
                 continue;
             }
             var notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
-            Log?.Invoke($"update: {tag} is available ({name}, {(sha == null ? "no checksum published" : "checksum " + sha[..12] + "...")})");
+            Log?.Invoke($"update: {tag} is available ({name}, {(sha == null ? "not signed" : "signed, checksum " + sha[..12] + "...")})");
             long size = asset.TryGetProperty("size", out var sizeElement) && sizeElement.TryGetInt64(out var bytes) ? bytes : 0;
             return new UpdateInfo(version, tag!, notes, name, url, sha, size);
+        }
+        return null;
+    }
+
+    // The release's signed manifest as published, or null when it has none (or something far too large in its place).
+    private static async Task<byte[]?> ManifestAsync(JsonElement assets, string repo, CancellationToken ct)
+    {
+        foreach (var asset in assets.EnumerateArray())
+        {
+            if (asset.GetProperty("name").GetString() != UpdateSignature.AssetName) continue;
+            var url = asset.GetProperty("browser_download_url").GetString();
+            if (!UpdateVerifier.IsTrustedDownload(url, repo)) return null;
+            using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
+            response.EnsureSuccessStatusCode();
+            await using var source = await response.Content.ReadAsStreamAsync(ct);
+            var buffer = new byte[UpdateSignature.MaxLength + 1];
+            var length = await source.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, ct);
+            return length > UpdateSignature.MaxLength ? null : buffer[..length];
         }
         return null;
     }
@@ -100,9 +118,9 @@ public static class Updater
     /// <param name="progress">Told how far the download is, from 0 to 1.</param>
     public static async Task<string> DownloadAsync(UpdateInfo update, CancellationToken ct = default, IProgress<double>? progress = null)
     {
-        // Nothing is installed that cannot be checked against what was published, and only from this project's own releases.
+        // Nothing is installed that this project did not sign, and only from its own releases.
         if (update.Sha256 is not { } expected)
-            throw new InvalidDataException("This release has no checksum, so the download cannot be checked. Get it from the releases page instead.");
+            throw new InvalidDataException("This update does not carry a valid Yaparr signature, so it was not installed.");
         if (Repository is not { } repo || !UpdateVerifier.IsTrustedDownload(update.DownloadUrl, repo))
             throw new InvalidDataException("The download address is not one of this project's releases.");
 

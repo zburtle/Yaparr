@@ -188,6 +188,8 @@ jobs:
     needs: [version, windows, deb, flatpak]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
+    # Where the secret UPDATE_SIGNING_KEY is kept: limited to master in the repository's settings (docs/installer-and-updates.md).
+    environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -197,11 +199,26 @@ jobs:
         with:
           node-version: 22
 
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: installer-*
           path: installers
           merge-multiple: true
+
+      # The desktop app installs only what this manifest lists. The tool is built first, so the key is not there while anything is built, and a
+      # release that cannot be signed stops here, before it is tagged.
+      - name: Build the signing tool
+        run: dotnet build tools/Yaparr.ReleaseSign -c Release -o "$RUNNER_TEMP/releasesign"
+
+      - name: Sign the update manifest
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*.msi installers/*.deb
 
       # Tags the built commit, writes the release notes and uploads installers/* (see .github/release/desktop.json). If
       # master has moved on since the build, semantic-release refuses and the next run releases everything.
