@@ -1835,7 +1835,7 @@ public sealed partial class ChatNode : IDisposable
                 break;
 
             case Wire.Avatar when wire.Avs != null:
-                OnAvatarClaims(peer, wire.Avs);
+                OnAvatarClaims(peer, wire.Avs, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.AvatarGet when wire.AvIds != null:
@@ -1952,19 +1952,19 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Sound when wire.Room != null && wire.Snd != null
                                  && ResolveRoom(peer, wire.Room) is { } soundRoom && soundRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitSoundList()) { Dropped(peer, rate, "sent too many sound lists"); break; }
-                OnSounds(peer, soundRoom, wire.Snd);
+                OnSounds(peer, soundRoom, wire.Snd, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Gif when wire.Room != null && wire.Gf != null
                                && ResolveRoom(peer, wire.Room) is { } gifRoom && gifRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitGifList()) { Dropped(peer, rate, "sent too many GIF lists"); break; }
-                OnGifs(peer, gifRoom, wire.Gf);
+                OnGifs(peer, gifRoom, wire.Gf, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Playlist when wire.Room != null && wire.Pls != null
                                     && ResolveRoom(peer, wire.Room) is { } listRoom && listRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitPlaylist()) { Dropped(peer, rate, "sent too many playlists"); break; }
-                OnPlaylist(peer, listRoom, wire.Pls);
+                OnPlaylist(peer, listRoom, wire.Pls, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.PlaylistAsk when wire.Room != null && wire.Ask != null
@@ -2016,7 +2016,7 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Play when wire.Room != null && wire.Pl != null
                                 && ResolveRoom(peer, wire.Room) is { } playRoom && playRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitPlay()) { Dropped(peer, rate, "played too many sounds"); break; }
-                OnPlay(peer, playRoom, wire.Pl);
+                OnPlay(peer, playRoom, wire.Pl, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Message when wire.Room == null && wire.Text != null && wire.Id != null && wire.Text.Length <= DirectTextMax && wire.Id.Length <= 64:
@@ -2209,18 +2209,24 @@ public sealed partial class ChatNode : IDisposable
     private void Send(PeerConnection conn, Wire wire)
     {
         // Messages carry their post-quantum signatures, and the keys for them, only to those who use them: they are large, and earlier versions drop them.
-        if (wire.Dsg != null || wire.Msgs?.Any(m => m.Pq != null) == true || wire.Dm?.Any(r => r.Pq != null) == true)
+        if (SignaturesIn(wire).Any(s => s != null))
         {
             // A copy: the same message may be on its way to several peers, who do not all take them.
             wire = wire.Copy();
             if (conn.RemoteId is { } to && _peers.TryGetValue(to, out var peer) && peer.TakesContentPq)
-                wire.PqK = PqKeysFor((wire.Msgs?.Select(m => m.Pq) ?? Enumerable.Empty<PqSignature[]?>())
-                    .Concat(wire.Dm?.Select(r => r.Pq) ?? Enumerable.Empty<PqSignature[]?>()).Append(wire.Dsg));
+                wire.PqK = PqKeysFor(SignaturesIn(wire)) ?? wire.PqK;   // one passed on keeps the keys it came with
             else
             {
                 wire.Msgs = wire.Msgs?.Select(m => m with { Pq = null }).ToArray();
                 wire.Dm = wire.Dm?.Select(r => r with { Pq = null }).ToArray();
                 wire.Dsg = null;
+                wire.Snd = wire.Snd?.Select(s => s with { Pq = null }).ToArray();
+                wire.Gf = wire.Gf?.Select(g => g with { Pq = null }).ToArray();
+                wire.Pls = wire.Pls?.Select(p => p with { Pq = null }).ToArray();
+                wire.Avs = wire.Avs?.Select(a => a with { Pq = null }).ToArray();
+                if (wire.Pl != null) wire.Pl = wire.Pl with { Pq = null };
+                if (wire.Ask != null) wire.Ask = wire.Ask with { Pq = null };
+                wire.PqK = null;
             }
         }
         try { conn.SendReliable(ChannelIds.Chat, JsonSerializer.SerializeToUtf8Bytes(wire, Json)); }
@@ -2228,6 +2234,20 @@ public sealed partial class ChatNode : IDisposable
         {
             _options.Log?.Invoke($"could not send to {conn.RemoteId?.Short}: {ex.Message}");
         }
+    }
+
+    // The post-quantum signatures of the content a message carries (those of room control go with their keys already).
+    private static IEnumerable<PqSignature[]?> SignaturesIn(Wire wire)
+    {
+        foreach (var m in wire.Msgs ?? Array.Empty<StoredMessage>()) yield return m.Pq;
+        foreach (var r in wire.Dm ?? Array.Empty<DirectRecord>()) yield return r.Pq;
+        foreach (var s in wire.Snd ?? Array.Empty<StoredSound>()) yield return s.Pq;
+        foreach (var g in wire.Gf ?? Array.Empty<StoredGif>()) yield return g.Pq;
+        foreach (var p in wire.Pls ?? Array.Empty<StoredPlaylist>()) yield return p.Pq;
+        foreach (var a in wire.Avs ?? Array.Empty<StoredAvatar>()) yield return a.Pq;
+        yield return wire.Pl?.Pq;
+        yield return wire.Ask?.Pq;
+        yield return wire.Dsg;
     }
 
     private bool WantsMore(ChatRoom room)

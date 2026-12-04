@@ -227,5 +227,14 @@ public sealed partial class ChatNode
             SendChannelsTo(room, peer);
         }
         OfferRekeyTo(peer);
+        // And what else was refused: sounds, pictures, the playlist.
+        foreach (var room in _rooms.Values)
+        {
+            if (!room.MemberStates.ContainsKey(peer.Id)) continue;
+            SendSoundsTo(room, peer);
+            SendGifsTo(room, peer);
+            SendPlaylistTo(room, peer);
+        }
+        SendAvatars(peer);
     }
 }
