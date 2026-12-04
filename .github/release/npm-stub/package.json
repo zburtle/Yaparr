@@ -1,0 +1,7 @@
+{
+  "name": "@semantic-release/npm",
+  "version": "13.2.0",
+  "description": "Empty stand-in, so that npm and what it bundles are not installed. None of the release configs publish to npm.",
+  "private": true,
+  "type": "module"
+}
