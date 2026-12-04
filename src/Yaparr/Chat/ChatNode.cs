@@ -1838,6 +1838,10 @@ public sealed partial class ChatNode : IDisposable
                 NoteCloudDevice(peer.Id, wire.Cld == true);
                 break;
 
+            case Wire.ControlGet:
+                OnControlGet(peer);
+                break;
+
             case Wire.PqIdentity when wire.Pq != null:
                 OnPqProof(peer, wire.Pq);
                 break;

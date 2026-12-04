@@ -68,7 +68,7 @@ public class PostQuantumIdentityTests
         }
         await TestUtil.WaitFor(() => a.ConnectedPeers.Count == 0, 20_000);
 
-        // The same ECDSA identity with none of its account state: a new install without a backup, or someone who has only that key.
+        // The same ECDSA identity with none of its account state: an old backup restored, or someone who has only that key.
         using var again = TestUtil.NewNode(hub, "b2", identity: PeerIdentity.Import(export));
         await Meet(a, again);
         await TestUtil.WaitFor(() => Of(a, again) == PostQuantumIdentity.Changed, 15_000);

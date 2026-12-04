@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Discovery;
 using Yaparr.Identity;
@@ -61,6 +62,53 @@ public sealed class PostQuantumControlTests : IDisposable
         await TestUtil.WaitFor(() => member.ConnectedPeers.Any(p => p.PostQuantumIdentity == PostQuantumIdentity.Verified), 15_000);
         ro.CreateChannel("first", ChannelKind.Text);
         await TestUtil.WaitFor(() => Has(room, "first"), 15_000);
+    }
+
+    [Fact]
+    public async Task A_changed_key_is_shown_and_trusting_it_brings_what_was_refused()
+    {
+        using var bob = Member("bob");
+        var rb = await Join(bob);
+        await Pin(bob, rb, Dir("owner"));
+        await TestUtil.WaitFor(() => bob.ConnectedPeers.Count == 0, 20_000);
+        Assert.Empty(bob.GetChangedKeys(rb));
+
+        // The owner back with the same identity and a new ML-DSA key, as after restoring a backup from before they had one.
+        using var again = Owner(Dir("again"));
+        var ro = await Join(again);
+        await Together(ro, rb);
+        ro.CreateChannel("films", ChannelKind.Text);
+        await TestUtil.WaitFor(() => bob.GetChangedKeys(rb).Count == 1, 15_000);
+        await Task.Delay(500);
+        Assert.False(Has(rb, "films"));
+        Assert.Equal(again.AccountId, bob.GetChangedKeys(rb)[0].Account);
+        Assert.Contains("owner", ChangedKeyNotice.Text(bob.GetChangedKeys(rb)));
+
+        Assert.True(bob.TrustNewPostQuantumKey(again.AccountId));
+        Assert.Empty(bob.GetChangedKeys(rb));
+        await TestUtil.WaitFor(() => Has(rb, "films"), 15_000);
+    }
+
+    [Fact]
+    public async Task Trusting_a_changed_key_also_brings_a_new_room_key_that_was_refused()
+    {
+        using var bob = Member("bob");
+        var rb = await Join(bob);
+        await Pin(bob, rb, Dir("owner"));
+        await TestUtil.WaitFor(() => bob.ConnectedPeers.Count == 0, 20_000);
+
+        using var again = Owner(Dir("again"));
+        var ro = await Join(again);
+        await Together(ro, rb);
+        await TestUtil.WaitFor(() => bob.GetChangedKeys(rb).Count == 1, 15_000);
+        ro.RotateSecret(new[] { bob.AccountId });
+        await Task.Delay(1000);
+        Assert.Equal(0, rb.Epoch);
+        // The owner has moved on to the new key, so is no longer a member here, and is still named.
+        Assert.Single(bob.GetChangedKeys(rb));
+
+        Assert.True(bob.TrustNewPostQuantumKey(again.AccountId));
+        await TestUtil.WaitFor(() => rb.Epoch == 1, 20_000);
     }
 
     [Fact]

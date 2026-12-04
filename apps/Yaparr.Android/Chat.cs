@@ -322,6 +322,26 @@ public sealed class Chat : Observable
 
     public bool HasSecurityNote => _securityNote != null;
 
+    private string? _keyNote;
+
+    /// <summary>The warning that someone's key has changed (null: nothing to warn of), and the one it names.</summary>
+    public string? KeyNote => _keyNote;
+
+    public bool HasKeyNote => _keyNote != null;
+
+    public ChangedKey? ChangedKey { get; private set; }
+
+    public void UpdateKeyNote(ChatNode node)
+    {
+        var changed = Room != null ? node.GetChangedKeys(Room) : Direct != null ? node.GetChangedKeys(Direct) : Array.Empty<ChangedKey>();
+        ChangedKey = changed.Count > 0 ? changed[0] : null;
+        var text = ChangedKeyNotice.Text(changed);
+        if (text == _keyNote) return;
+        _keyNote = text;
+        Raise(nameof(KeyNote));
+        Raise(nameof(HasKeyNote));
+    }
+
     public void UpdateSecurityNote(ChatNode node)
     {
         var who = Room != null ? node.GetNotUpdated(Room) : Direct != null ? node.GetNotUpdated(Direct) : null;

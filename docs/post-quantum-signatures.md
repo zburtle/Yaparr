@@ -44,7 +44,7 @@ Because ids do not change, an id does not vouch for an ML-DSA key. Instead:
 - The other end remembers account → hash of the key (`pqt:` entries, shared between its devices). A key first seen by any of the person's devices is
   trusted. A new key proved together with a remembered one is remembered too.
 - A different key later is **not** remembered. The connection stays, the person is marked `Changed`, and `ChatNode.TrustNewPostQuantumKey` accepts the new
-  key (for someone who reinstalled without a backup). Nothing in the apps offers this yet.
+  key (for someone who kept their id and lost this one). Both apps offer it (see below).
 - A person who shows no key is `Unproven`, **even if a key is remembered for them**. Stage 1 refuses nothing: a forger who connects as an older version
   gets no warning. That is what stages 2 and 3 are for.
 
@@ -94,18 +94,26 @@ What follows from the rule:
 
 - Orders given from an older version, or passed on by one, are ignored by people who know the author's key. That includes your own other devices, and a
   member deleting their own message.
-- Someone who reinstalls without a backup has a new key: their orders are ignored by those who remember the old one, and nothing in the apps offers to
-  trust the new one yet (stage 4). A room's owner cannot be changed, so this matters most for owners.
+- Someone who keeps their id but loses their key (a backup from before they had one, or an older version in between, which drops it) shows a new one:
+  their orders are ignored by those who remember the old one until each of them trusts the new one. A room's owner cannot be changed, so this matters
+  most for owners. (Starting again with no backup at all makes a new id, so a new person.)
 - Someone who has never met the author takes unsigned orders as before.
 - A signature and key add about 4.4 KB to a record and 2.6 KB to a message of records. A room at its limits (1024 orders) is several megabytes to someone
   joining, which is near what one peer may send at once (`PeerLimits.BytesBurst`). That has not been measured.
+
+## A changed key
+
+Both apps warn over a room or direct chat when someone in it, or its owner or an admin, has proved a key that is not the one remembered
+(`ChatNode.GetChangedKeys`), with a button to trust it. Each person decides for themselves, after checking some other way; their own devices share the answer.
+Trusting asks everyone connected to send what runs the shared rooms again (`Wire.ControlGet`), since what was refused was not kept. Older versions ignore
+that. The warning needs a connection with the person since the app started, and a second device of yours gets what it refused when it next connects.
 
 ## Stages
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
 2. `Pq` on room control, required from pinned authors. Done.
 3. `Pq` on everything else, storage changes, limits, the "not verified" mark.
-4. What the apps show: a changed key, and who is verified.
+4. What the apps show: a changed key (done, above), and who is verified.
 
 Each stage is its own pull request.
 

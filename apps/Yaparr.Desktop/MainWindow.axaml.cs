@@ -815,26 +815,46 @@ public partial class MainWindow : Window
         }
     }
 
-    // Over the open chat: who in it has not updated, so what is sent to them is not safe against a future quantum computer.
+    // Over the open chat: who in it has not updated, so what is sent to them is not safe against a future quantum computer, and whose key has changed.
     private void ShowNotUpdated()
     {
         NotUpdated? who = null;
+        IReadOnlyList<ChangedKey> changed = Array.Empty<ChangedKey>();
         if (_node != null && _selected != null)
         {
             if (_selected.IsRoom)
             {
                 var room = _roomConversations.FirstOrDefault(kv => kv.Value == _selected).Key;
-                if (room != null) who = _node.GetNotUpdated(room);
+                if (room != null) (who, changed) = (_node.GetNotUpdated(room), _node.GetChangedKeys(room));
             }
             else
             {
                 var direct = _directConversations.FirstOrDefault(kv => kv.Value == _selected);
-                if (direct.Value != null) who = _node.GetNotUpdated(_node.GetDirectChat(direct.Key));
+                if (direct.Value != null)
+                {
+                    var chat = _node.GetDirectChat(direct.Key);
+                    (who, changed) = (_node.GetNotUpdated(chat), _node.GetChangedKeys(chat));
+                }
             }
         }
         var text = who == null ? null : NotUpdatedNotice.Text(who);
         NotUpdatedText.Text = text ?? "";
         NotUpdatedBanner.IsVisible = text != null;
+
+        _changedKey = changed.FirstOrDefault();
+        ChangedKeyText.Text = ChangedKeyNotice.Text(changed) ?? "";
+        TrustKeyButton.Content = ChangedKeyNotice.Button;
+        ChangedKeyBanner.IsVisible = _changedKey != null;
+    }
+
+    private ChangedKey? _changedKey;   // the one the banner names
+
+    private async void TrustKey_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_node is not { } node || _changedKey is not { } who) return;
+        if (!await Dialogs.ConfirmAsync(this, ChangedKeyNotice.Button, ChangedKeyNotice.Question(who), yes: ChangedKeyNotice.Button, no: "Cancel")) return;
+        if (node.TrustNewPostQuantumKey(who.Account)) _log.Write($"trusted the new post-quantum key of {who.Account.Short}");
+        ShowNotUpdated();
     }
 
     private void RefreshPeers(PeerId? gone = null)
