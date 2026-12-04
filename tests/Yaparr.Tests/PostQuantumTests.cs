@@ -102,6 +102,23 @@ public class PostQuantumTests
     }
 
     [Fact]
+    public async Task An_answering_ping_that_beats_its_hello_does_not_wait_for_the_hello_to_be_repeated()
+    {
+        // The answering side sends a sealed ping and then its hello. A ping that gets there first cannot be read, which here is a ping that is lost.
+        var options = new PeerNetworkOptions { HelloInterval = TimeSpan.FromSeconds(5) };
+        // Which end offers its ML-KEM key depends on the temporary keys, so several connections are made to see both.
+        for (int i = 0; i < 8; i++)
+        {
+            int pings = 0;
+            using var a = new Peer(options);
+            using var b = new Peer(options, (data, _) => data.Length != 28 || Interlocked.Increment(ref pings) > 1);
+            var atA = a.Network.Connect(b.EndPoint, b.Identity.Id);
+            await atA.WhenEstablished.WaitAsync(TimeSpan.FromSeconds(3));
+            Assert.True(atA.IsPostQuantum);
+        }
+    }
+
+    [Fact]
     public async Task A_peer_that_restarts_gets_a_new_post_quantum_connection()
     {
         using var b = new Peer();
