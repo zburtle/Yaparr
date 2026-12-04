@@ -1,6 +1,6 @@
 # Design: hybrid post-quantum key exchange
 
-**Status: proposed, not built.**
+**Status: built** (`PeerConnection`, `MlKem`), except replacing direct-message mailbox secrets.
 
 ## Why
 
@@ -64,7 +64,7 @@ A relayed connection carries these inside another connection's unreliable payloa
 content fits, the same as `ReliableChannel.MaxSegment`. This is also why ML-KEM cannot simply go into the hello: a hello with a 1184-byte key would not fit through a relay.
 
 A repeats the offer every `HelloInterval` until it has the reply. B answers a repeated offer with the **same** ciphertext, kept from the first time.
-Parts may arrive in any order. A different offer on the same session closes the connection.
+Parts may arrive in any order. A different offer on the same session throws that session away.
 
 ### Compatibility and downgrade
 
@@ -89,7 +89,7 @@ message relayed through an old member crosses at least one classical connection.
   the limits for provisional connections until it finishes.
 - A peer that restarts makes a new candidate while the old session is established. The old session stays until the new one has finished its upgrade.
 - ML-KEM work happens only after a peer has proved it holds its keys, so it adds no cost an unproven sender can trigger.
-- `PeerInfo` gains `IsPostQuantum`, shown in Copy diagnostics and the connection paths, to see how many connections are protected.
+- `PeerInfo` and `ConnectionPaths` say which connections are protected; Copy diagnostics shows how many.
 
 ## Library
 
@@ -116,7 +116,7 @@ Follow-ups, separate from this design: a way to replace a direct-message mailbox
 
 ## Tests
 
-- Known-answer tests for ML-KEM-768 against the published FIPS 203 vectors.
+- ML-KEM-768 agrees both ways with .NET's own implementation, where the system has one. The published FIPS 203 vectors are not tested here.
 - New to new: hybrid, same keys both ways, `SessionId` equal.
 - New to old, and old to new: classical, connects without delay.
 - Offer and reply parts lost, repeated and reordered.
@@ -124,13 +124,13 @@ Follow-ups, separate from this design: a way to replace a direct-message mailbox
 - Through a relay: every packet fits.
 - A peer restarting while connected.
 - Room proofs and standby paths with the new `SessionId`.
-- Android: connect to desktop, and time the exchange on a phone.
+- Android: connect to desktop, and time the exchange on a phone. Not done yet.
 
 ## Order of work
 
-1. The upgrade in `PeerConnection`, with its tests.
-2. Diagnostics (`IsPostQuantum`) and the update to [Security](security.md).
-3. Replacing direct-message mailbox secrets.
+1. The upgrade in `PeerConnection`, with its tests. Done.
+2. Diagnostics (`IsPostQuantum`) and the update to [Security](security.md). Done.
+3. Replacing direct-message mailbox secrets. To do.
 
 ## Open questions
 

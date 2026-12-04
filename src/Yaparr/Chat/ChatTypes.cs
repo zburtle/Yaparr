@@ -23,6 +23,9 @@ public static class ChannelIds
 /// </summary>
 public sealed record PeerInfo(PeerId Id, string DisplayName, IPEndPoint? EndPoint, bool IsRelayed = false, PeerId? AccountId = null)
 {
+    /// <summary>The connection's keys were made with ML-KEM as well as ECDH (see <c>docs/post-quantum.md</c>). False for someone reached only through others.</summary>
+    public bool IsPostQuantum { get; init; }
+
     public PeerId Account => AccountId ?? Id;
 }
 

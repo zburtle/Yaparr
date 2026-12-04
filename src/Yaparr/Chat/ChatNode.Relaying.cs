@@ -39,16 +39,18 @@ public sealed partial class ChatNode
     /// </summary>
     public ConnectionPaths GetConnectionPaths()
     {
-        int direct = 0, member = 0, server = 0;
+        int direct = 0, member = 0, server = 0, postQuantum = 0;
         foreach (var state in _peers.Values)
         {
+            if (state.Connection.IsPostQuantum) postQuantum++;
             if (state.Connection.IsRelayed) member++;
             else if (IsOnSharedServer(state.Connection)) server++;
             else direct++;
         }
         return new ConnectionPaths(direct, member, server,
             Interlocked.Read(ref _madeDirect), Interlocked.Read(ref _madeViaMember), Interlocked.Read(ref _madeViaServer),
-            Interlocked.Read(ref _movedOffServer), Interlocked.Read(ref _standbyTookOver));
+            Interlocked.Read(ref _movedOffServer), Interlocked.Read(ref _standbyTookOver))
+            { PostQuantum = postQuantum };
     }
 
     // Counts a connection that has just been made, and notes when it replaces one that ran through the shared server.
