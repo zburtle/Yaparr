@@ -279,12 +279,12 @@ public sealed partial class ChatNode
             ts = Math.Max(NextTimestamp(), seen + 1);
         }
         var entry = SignedMod.Create(_identity, room.Key, kind, target, label, ts);
-        entry = entry with { Pq = SignPq(room, SignedMod.PqPayload(room.Key, entry)) };
+        entry = entry with { Pq = SignPq(SignedMod.PqPayload(room.Key, entry)) };
         lock (room.ModGate) room.ModEntries[SignedMod.SlotOf(entry, AccountId)] = entry;
         Interlocked.Increment(ref room.ModVersion);
         SaveMods(room);
         foreach (var member in room.MemberStates.Values)
-            Send(member.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, member), Mod = new[] { entry }, PqK = PqKeysFor(room, new[] { entry.Pq }) });
+            Send(member.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, member), Mod = new[] { entry }, PqK = PqKeysFor(new[] { entry.Pq }) });
         ApplyModeration(room);
     }
 
@@ -295,7 +295,7 @@ public sealed partial class ChatNode
         for (int i = 0; i < all.Length; i += ModBatch)
         {
             var batch = all.Skip(i).Take(ModBatch).ToArray();
-            Send(peer.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, peer), Mod = batch, PqK = PqKeysFor(room, batch.Select(m => m.Pq)) });
+            Send(peer.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, peer), Mod = batch, PqK = PqKeysFor(batch.Select(m => m.Pq)) });
         }
     }
 
@@ -327,11 +327,11 @@ public sealed partial class ChatNode
                 if (have == null && room.ModEntries.Count >= MaxModEntries) continue;
             }
             if (!SignedMod.Verify(m, room.Key, out var signer) || signer != guess) continue;
-            var level = CheckPq(room, signer, SignedMod.PqPayload(room.Key, m), m.Pq, keys);
+            var level = CheckPq(signer, SignedMod.PqPayload(room.Key, m), m.Pq, keys);
             bool same = have != null && have.Sig == m.Sig;
             if (same)
             {
-                if (level <= PqLevel.None || level <= CheckPq(room, signer, SignedMod.PqPayload(room.Key, have!), have!.Pq)) continue;
+                if (level <= PqLevel.None || level <= CheckPq(signer, SignedMod.PqPayload(room.Key, have!), have!.Pq)) continue;
             }
             else if (level == PqLevel.Refused) { IgnoredUnsigned(room, signer, "an order"); continue; }
             lock (room.ModGate)
@@ -340,17 +340,17 @@ public sealed partial class ChatNode
                 if (room.ModEntries.TryGetValue(slot, out var now) && (same ? now.Sig != m.Sig : now.Ts >= m.Ts)) continue;
                 room.ModEntries[slot] = m;
             }
-            newKeys |= KeepPqKeys(room, signer, m.Pq, keys);
+            newKeys |= KeepPqKeys(signer, m.Pq, keys);
             if (same) upgraded = true;
             else accepted.Add(m);
         }
-        if (newKeys) SavePqKeys(room);
+        if (newKeys) SavePqKeys();
         if (upgraded && accepted.Count == 0) SaveMods(room);
         if (accepted.Count == 0) return;
         Interlocked.Increment(ref room.ModVersion);
         SaveMods(room);
         foreach (var m in accepted)
-            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(m.Pub)).Value, reference => new Wire { Type = Wire.Moderate, Room = reference, Mod = new[] { m }, PqK = PqKeysFor(room, new[] { m.Pq }) });
+            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(m.Pub)).Value, reference => new Wire { Type = Wire.Moderate, Room = reference, Mod = new[] { m }, PqK = PqKeysFor(new[] { m.Pq }) });
         ApplyModeration(room);
     }
 

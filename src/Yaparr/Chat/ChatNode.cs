@@ -285,6 +285,7 @@ public sealed partial class ChatNode : IDisposable
         /// <summary>The session of the connection that has had its post-quantum proof (one to a connection).</summary>
         public volatile byte[]? PqSession;
         public volatile PostQuantumIdentity PostQuantumIdentity;
+        public volatile bool TakesContentPq;
 
         private PeerRate? _rate;
         public PeerRate Rate(PeerLimits limits) =>
@@ -941,12 +942,16 @@ public sealed partial class ChatNode : IDisposable
         })).ConfigureAwait(false);
     }
 
+    /// <summary>Off only in tests, to stand in for a version that does not sign its messages.</summary>
+    internal bool SignMessages { get; set; } = true;
+
     internal string SendRoomMessage(ChatRoom room, string text, string? channel)
     {
         channel = RoomChannels.Normalize(channel);
         if (channel != RoomChannels.DefaultText && channel != RoomChannels.StartMarker && FindChannel(room, channel) is not { Kind: ChannelKind.Text })
             throw new InvalidOperationException("There is no such text channel in this room.");
         var message = SignedMessage.Create(_identity, room.Key, DisplayName, text, NextTimestamp(), channel);
+        if (SignMessages) message = message with { Pq = SignPq(SignedMessage.PqPayload(room.Key, message)) };
         room.History.TryAdd(message);
         QueueForMailbox(room, message);
         _options.Log?.Invoke($"sending a message in '{room.Name}' to {room.MemberStates.Count} member(s)");
@@ -1355,7 +1360,9 @@ public sealed partial class ChatNode : IDisposable
             ? p.Info with { DisplayName = m.Name }
             : new PeerInfo(id, m.Name, null, AccountId: AccountOf(id));
         long ts = m.From == Id.Value ? m.Ts : _clocks.Correct(m.From, m.Ts);
-        return InChannel(BuildMessage(info, room.Name, m.Id, m.Text, DateTimeOffset.FromUnixTimeMilliseconds(ts), catchUp), m.Chan);
+        // Looked at again now, since their key may have been trusted since it arrived.
+        bool unverified = m.Unverified && CheckPq(info.Account, SignedMessage.PqPayload(room.Key, m), m.Pq) != PqLevel.Proven;
+        return InChannel(BuildMessage(info, room.Name, m.Id, m.Text, DateTimeOffset.FromUnixTimeMilliseconds(ts), catchUp), m.Chan) with { Unverified = unverified };
     }
 
     // A message whose text carries an attachment description is shown as the caption plus the attachment.
@@ -1368,11 +1375,11 @@ public sealed partial class ChatNode : IDisposable
 
     private static readonly TimeSpan LiveWindow = TimeSpan.FromMinutes(2);
 
-    private void OnGroupMessage(PeerState peer, ChatRoom room, StoredMessage[] messages, bool live)
+    private void OnGroupMessage(PeerState peer, ChatRoom room, StoredMessage[] messages, bool live, IReadOnlyDictionary<string, byte[]> keys)
     {
         var received = new List<string>();
         int earlier = 0;
-        try { earlier = ProcessGroupMessages(peer, room, messages, live, received); }
+        try { earlier = ProcessGroupMessages(peer, room, messages, live, received, keys: keys); }
         finally
         {
             if (received.Count > 0)
@@ -1382,11 +1389,14 @@ public sealed partial class ChatNode : IDisposable
     }
 
     // Returns how many of the messages were earlier history that was asked for (kept, not shown as news).
-    private int ProcessGroupMessages(PeerState? peer, ChatRoom room, StoredMessage[] messages, bool live, List<string> received, bool fromMailbox = false)
+    private int ProcessGroupMessages(PeerState? peer, ChatRoom room, StoredMessage[] messages, bool live, List<string> received, bool fromMailbox = false,
+        IReadOnlyDictionary<string, byte[]>? keys = null)
     {
         int earlier = 0;
-        foreach (var m in messages.Take(live ? 1 : 100))
+        bool newKeys = false;
+        foreach (var sent in messages.Take(live ? 1 : 100))
         {
+            var m = sent with { Pq = SignedMessage.Trimmed(sent.Pq), Unverified = false };
             if (!IsValidPeerId(m.From)) continue;
             if (m.From == Id.Value) continue;
             if (!SignedMessage.Verify(m, room.Key))
@@ -1394,6 +1404,15 @@ public sealed partial class ChatNode : IDisposable
                 _options.Log?.Invoke($"dropped a message from {new PeerId(m.From).Short} in '{room.Name}': bad signature, or its clock is more than 5 minutes ahead of ours");
                 continue;
             }
+            var author = AccountOf(new PeerId(m.From));
+            var level = CheckPq(author, SignedMessage.PqPayload(room.Key, m), m.Pq, keys, out bool wrong);
+            if (wrong)
+            {
+                _options.Log?.Invoke($"dropped a message from {author.Short} in '{room.Name}': its post-quantum signature is wrong");
+                continue;
+            }
+            // Without the signature expected of them it is kept, since it may only have passed through an earlier version, and marked.
+            if (level == PqLevel.Refused) m = m with { Unverified = true };
             received.Add(m.Id);
             // Acknowledged so the sender stops trying, but a banned author's message, or one an admin deleted, goes no further.
             if (IsBannedIn(room, new PeerId(m.From)) || IsMessageDeleted(room, m)) continue;
@@ -1402,7 +1421,12 @@ public sealed partial class ChatNode : IDisposable
             // From a mailbox: a message from the last few minutes is news (it is how a device that was asleep hears), an older one is shown as missed.
             if (fromMailbox) fresh = m.Ts >= DateTimeOffset.UtcNow.Subtract(MailboxFreshWindow).ToUnixTimeMilliseconds();
             NoteMember(room, new PeerId(m.From), m.Name);
-            if (!room.History.TryAdd(m)) continue;
+            if (!room.History.TryAdd(m))
+            {
+                if (level == PqLevel.Proven) room.History.SetVerified(m);
+                continue;
+            }
+            if (keys != null) newKeys |= KeepPqKeys(author, m.Pq, keys);
             // Earlier history that was asked for is kept and read when it is scrolled to: it is not news, so it is not announced or shown as it arrives.
             if (!live && !fromMailbox && Environment.TickCount64 < room.BackfillUntil && m.Ts <= room.BackfillBefore)
             {
@@ -1426,6 +1450,7 @@ public sealed partial class ChatNode : IDisposable
             }
             if (fresh && live && peer != null) ForwardToMembers(peer, room, m);
         }
+        if (newKeys) SavePqKeys();
         return earlier;
     }
 
@@ -1707,7 +1732,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = _peers.Count + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = _peers.Count + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -1792,6 +1817,7 @@ public sealed partial class ChatNode : IDisposable
                 peer.SetRooms((wire.Rooms ?? Array.Empty<string>()).Where(r => r.Length <= 128).Take(256));
                 peer.Degree = wire.Deg;
                 peer.CanRelay = wire.Rly;
+                peer.TakesContentPq = wire.Sg == true;
                 peer.WakeUrl = CleanWake(wire.Wake);
                 NoteCloudDevice(peer.Id, wire.Cld == true);
                 LogPeerEvent(peer.Id, $"hello from {peer.Id.Short} ({peer.Name}): declares {wire.Rooms?.Length ?? 0} room(s); we are in {_rooms.Count}");
@@ -2021,7 +2047,7 @@ public sealed partial class ChatNode : IDisposable
                                    && ResolveRoom(peer, wire.Room) is { } liveRoom && liveRoom.MemberStates.ContainsKey(peer.Id):
                 // Dropped messages are not lost for good: a member that missed them asks for them when it next syncs.
                 if (!rate.AdmitMessages(wire.Msgs.Length)) { Dropped(peer, rate, "sent too many messages"); break; }
-                OnGroupMessage(peer, liveRoom, wire.Msgs, live: true);
+                OnGroupMessage(peer, liveRoom, wire.Msgs, live: true, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Message when wire.Room != null:
@@ -2048,7 +2074,7 @@ public sealed partial class ChatNode : IDisposable
             case Wire.History when wire.Room != null && wire.Msgs != null && Environment.TickCount64 < peer.HistoryExpectedUntil
                                    && ResolveRoom(peer, wire.Room) is { } histRoom && histRoom.MemberStates.ContainsKey(peer.Id):
                 histRoom.HistoryReceivedAt = Environment.TickCount64;
-                OnGroupMessage(peer, histRoom, wire.Msgs, live: false);
+                OnGroupMessage(peer, histRoom, wire.Msgs, live: false, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Introduce when wire.Room != null && wire.Peers != null
@@ -2167,6 +2193,12 @@ public sealed partial class ChatNode : IDisposable
 
     private void Send(PeerConnection conn, Wire wire)
     {
+        // Messages carry their post-quantum signatures, and the keys for them, only to those who use them: they are large, and earlier versions drop them.
+        if (wire.Msgs is { } messages && messages.Any(m => m.Pq != null))
+        {
+            if (conn.RemoteId is { } to && _peers.TryGetValue(to, out var peer) && peer.TakesContentPq) wire.PqK = PqKeysFor(messages.Select(m => m.Pq));
+            else wire.Msgs = messages.Select(m => m with { Pq = null }).ToArray();
+        }
         try { conn.SendReliable(ChannelIds.Chat, JsonSerializer.SerializeToUtf8Bytes(wire, Json)); }
         catch (InvalidOperationException ex)
         {

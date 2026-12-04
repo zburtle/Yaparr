@@ -6,7 +6,13 @@ using Yaparr.Identity;
 namespace Yaparr.Chat;
 
 /// <param name="Chan">The text channel, or null for the first one. Absent from messages by earlier versions, which belong to the first channel.</param>
-public sealed record StoredMessage(string From, string Pub, string Name, string Id, long Ts, string Text, string Sig, string? Chan = null);
+/// <param name="Pq">The post-quantum signature over the same bytes as <paramref name="Sig"/>, or null (an earlier version).</param>
+/// <param name="Unverified">
+/// A note of this device, never taken from anyone else: the author's key was known when this arrived and it was not signed with it.
+/// </param>
+public sealed record StoredMessage(string From, string Pub, string Name, string Id, long Ts, string Text, string Sig, string? Chan = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] bool Unverified = false);
 
 /// <summary>
 /// Where a room's messages are kept. Everything is kept for good; what a device shows at first, and what it hands to others, is a window
@@ -17,6 +23,9 @@ public interface IChatHistoryStore
 {
     /// <summary>Keeps a message. False when the room already has it. <paramref name="reactionTarget"/> is null for a message and the key of the message a reaction is on (empty when it is not a good one).</summary>
     bool Add(string roomKey, string key, StoredMessage message, string? reactionTarget);
+
+    /// <summary>A copy with a good post-quantum signature arrived of a message held as unverified: keeps the signature and drops the note.</summary>
+    void SetVerified(string roomKey, string key, PqSignature[] signatures) { }
 
     /// <summary>Whether any message kept here, in any room or conversation, has <paramref name="text"/> in it (a picture's hash, to know whether a file is still wanted).</summary>
     bool Mentions(string text);
@@ -192,6 +201,15 @@ public sealed class MemoryHistoryStore : IChatHistoryStore, IDirectHistoryStore
     public bool Add(string roomKey, string key, StoredMessage message, string? reactionTarget)
     {
         lock (_gate) return !IsRemoved(roomKey, key) && Room(roomKey).TryAdd(key, (message, reactionTarget));
+    }
+
+    public void SetVerified(string roomKey, string key, PqSignature[] signatures)
+    {
+        lock (_gate)
+        {
+            var room = Room(roomKey);
+            if (room.TryGetValue(key, out var held) && held.Message.Unverified) room[key] = (held.Message with { Pq = signatures, Unverified = false }, held.Target);
+        }
     }
 
     private bool IsRemoved(string roomKey, string key) => _removed.TryGetValue(roomKey, out var set) && set.Contains(key);
@@ -455,6 +473,16 @@ internal static class SignedMessage
 
     public static string Key(StoredMessage m) => KeyOf(m.From, m.Id);
 
+    /// <summary>What the signatures are over.</summary>
+    public static byte[] PqPayload(string roomKey, StoredMessage m) => Payload(roomKey, m);
+
+    /// <summary>The signatures as they are kept: only what could be one, and no more than an account has.</summary>
+    public static PqSignature[]? Trimmed(PqSignature[]? signatures)
+    {
+        var kept = signatures?.Where(s => s is { K.Length: 64, S.Length: <= 4500 }).Take(3).ToArray();
+        return kept is { Length: > 0 } ? kept : null;
+    }
+
     public static string KeyOf(string from, string id) =>
         Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(from + ":" + id)))[..32].ToLowerInvariant();
 
@@ -500,6 +528,8 @@ internal sealed class RoomHistory
         string? target = MessageEnvelope.TryReadReaction(m.Text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(m.Text) ? "" : null;
         return _store.Add(_roomKey, SignedMessage.Key(m), m, target);
     }
+
+    public void SetVerified(StoredMessage m) { if (m.Pq != null) _store.SetVerified(_roomKey, SignedMessage.Key(m), m.Pq); }
 
     /// <summary>Removes messages (by key) for good: forgotten here, and remembered as removed so they are never kept again, by this device or by any other of the account (see <see cref="IChatHistoryStore.ApplyRemoved"/>).</summary>
     public void RemoveForGood(IEnumerable<string> keys)
