@@ -5,6 +5,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // Polls: a question in a message, answered by reacting with the number of an answer.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PollTests
 {
     [Fact]

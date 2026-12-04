@@ -8,6 +8,7 @@ using Yaparr.Voice;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class MediaTreeTests
 {
     internal sealed class Cluster : IDisposable
@@ -280,6 +281,8 @@ public class MediaTreeTests
 }
 
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VoiceTreeTests
 {
     private static float[] Tone(double hz, int samples, int offset) =>

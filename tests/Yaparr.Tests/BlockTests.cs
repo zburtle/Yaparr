@@ -4,6 +4,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class BlockTests
 {
     private static async Task<(ChatNode A, ChatNode B, ChatNode C, ChatRoom Ra, ChatRoom Rb, ChatRoom Rc)> Three(InMemoryDiscoveryHub hub)

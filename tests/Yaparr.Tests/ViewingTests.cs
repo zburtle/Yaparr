@@ -6,6 +6,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ViewingTests
 {
     private const string Url = "https://cloud.yaparr.com/v1/push/wake/AbCdEfGhIjKlMnOpQrStUvWxYz0123456789-_AbCde";

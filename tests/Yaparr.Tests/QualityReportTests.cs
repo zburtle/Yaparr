@@ -3,6 +3,7 @@ using Yaparr.Chat;
 namespace Yaparr.Tests;
 
 /// <summary>The quality report of docs/adaptive-quality.md: a viewer judging its own picture, and the viewers' judgements folded on their way up the tree to the sharer.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class QualityReportTests
 {
     private static ViewerCounters Totals(long shown, long lost = 0, long skipped = 0, long late = 0, long dropped = 0, long gaveUp = 0) => new(shown, lost, skipped, late, dropped, gaveUp);

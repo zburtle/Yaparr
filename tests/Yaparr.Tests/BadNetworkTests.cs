@@ -7,6 +7,7 @@ using Yaparr.Transport;
 namespace Yaparr.Tests;
 
 /// <summary>Chat behaviour over a network that loses, reorders, duplicates, rewrites addresses and goes dark.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class BadNetworkTests
 {
     private static ChatNode Node(string name) => new(new ChatNodeOptions

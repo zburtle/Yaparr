@@ -4,6 +4,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class WatchPlaylistTests
 {
     private sealed record Trio(ChatNode A, ChatNode B, ChatNode C, ChatRoom Ra, ChatRoom Rb, ChatRoom Rc, InMemoryDiscoveryHub Hub, string Invite);

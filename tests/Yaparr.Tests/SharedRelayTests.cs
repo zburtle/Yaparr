@@ -107,6 +107,7 @@ internal sealed class FakeTurnHub : IDisposable
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class SharedRelayTests
 {
     private sealed class Side : IDisposable

@@ -6,6 +6,7 @@ namespace Yaparr.Tests;
 
 // What happens around an update on Linux (the app closes, the installer runs, the app starts again) and how a copy that is older than the one that was
 // just started hears about it.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class UpdateRunnerTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-runner-" + Guid.NewGuid().ToString("N"));

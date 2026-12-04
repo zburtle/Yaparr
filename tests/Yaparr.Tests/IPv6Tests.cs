@@ -71,6 +71,7 @@ public class IPv6PeerRecordTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class IPv6MuxTests
 {
     [Fact]

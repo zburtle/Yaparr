@@ -5,6 +5,7 @@ namespace Yaparr.Tests;
 
 // Sharing a screen on Linux under X11: the monitor list, the command line for x11grab and where sharing is refused. None of it
 // needs Linux or FFmpeg to be checked.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class LinuxScreenTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private const string TwoMonitors = "Monitors: 2\n 0: +*DP-1 1920/527x1080/296+1920+0  DP-1\n 1: +HDMI-1 1280/340x1024/270+0+0  HDMI-1\n";

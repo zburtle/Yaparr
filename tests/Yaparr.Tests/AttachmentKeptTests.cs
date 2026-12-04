@@ -4,6 +4,7 @@ using Yaparr.Discovery;
 namespace Yaparr.Tests;
 
 // Pictures are kept for as long as the messages that show them are.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class AttachmentKeptTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-kept-" + Guid.NewGuid().ToString("N"));

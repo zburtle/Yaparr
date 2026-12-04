@@ -45,6 +45,7 @@ internal sealed class FakeCloudHandler(FakeSyncServer records, FakeKeepServer ke
     private static HttpResponseMessage Json(object value) => new(HttpStatusCode.OK) { Content = JsonContent.Create(value, options: BackupServerClient.Json) };
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class SyncKeyReplacementTests : IDisposable
 {
     private const string OldCode = "K7QD-M3XF-9PLR-2WTE-HV8N-C4YB";

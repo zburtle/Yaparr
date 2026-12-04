@@ -44,6 +44,7 @@ public sealed class RemovedMessageStoreTests : IDisposable
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class RemovedPieceTests : IDisposable
 {
     private const string Code = "K7QD-M3XF-9PLR-2WTE-HV8N-C4YB";

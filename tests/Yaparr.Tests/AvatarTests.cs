@@ -6,6 +6,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class AvatarTests
 {
     // The smallest thing that begins like a PNG file; the node does not decode pictures.

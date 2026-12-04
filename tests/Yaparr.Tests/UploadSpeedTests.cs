@@ -6,6 +6,8 @@ namespace Yaparr.Tests;
 
 // How much a member can send decides how many others it passes a stream on to.
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class UploadSpeedTests
 {
     [Fact]

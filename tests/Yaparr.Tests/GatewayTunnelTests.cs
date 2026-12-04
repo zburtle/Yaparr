@@ -74,6 +74,7 @@ public sealed class GatewayFramesTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class GatewayTunnelTests
 {
     private static readonly IPEndPoint Public = new(IPAddress.Parse("203.0.113.9"), 6881);
@@ -194,6 +195,7 @@ public sealed class ScreenGateTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class GatewayFallbackTests : IDisposable
 {
     private readonly List<IDisposable> _disposables = new();

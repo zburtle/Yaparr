@@ -5,6 +5,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RoomGifTests
 {
     // A file that is a PNG as far as its header goes (all the library looks at), made different by its width.

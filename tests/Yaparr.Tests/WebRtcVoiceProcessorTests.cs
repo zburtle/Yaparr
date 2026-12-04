@@ -7,6 +7,7 @@ namespace Yaparr.Tests;
 // them, 10 ms at a time) and then one microphone frame. The signals are made up: a voice-like buzz in bursts, a room
 // that returns the far end half a loudness and 80 ms later, and steady hiss. The limits are well inside what was measured.
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
 public class WebRtcVoiceProcessorTests
 {
     private const int Rate = 48000, Frame = VoiceSession.FrameSamples, Block = 480;

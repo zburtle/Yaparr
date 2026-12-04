@@ -7,6 +7,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 /// <summary>A room's list of sounds is sealed on disk with the history key, like the history and the sound files (issue #33).</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class SoundboardSealingTests
 {
     private static float[] Tone() => Enumerable.Range(0, 48000).Select(i => (float)(0.4 * Math.Sin(2 * Math.PI * 440 * i / 48000))).ToArray();

@@ -11,6 +11,8 @@ namespace Yaparr.Tests;
 /// than a second behind what is queued is thrown away and a key frame asked for.
 /// </summary>
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class SendQueueTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private const long Ms = TimeSpan.TicksPerMillisecond;

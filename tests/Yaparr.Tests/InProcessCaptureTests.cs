@@ -8,6 +8,7 @@ namespace Yaparr.Tests;
 /// (the libraries from the pinned FFmpeg commit, or a recent master build; an older release lacks the capture's <c>dup_frames</c> option) and, for the
 /// share, an NVIDIA card, so they do nothing on the build server.
 /// </summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class InProcessCaptureTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static ScreenOptions Options(Display display, int fps = 30, bool onCard = false) => new()

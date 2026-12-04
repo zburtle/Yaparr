@@ -5,6 +5,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // A device that lacks the older history of a room asks the members for it when someone scrolls back, and the pictures in it come with it.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class HistoryBackfillTests
 {
     private static byte[] Picture(int w, int h)

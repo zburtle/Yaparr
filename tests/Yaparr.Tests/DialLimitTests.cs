@@ -8,6 +8,8 @@ namespace Yaparr.Tests;
 
 /// <summary>Discovery results come from anyone, so a flood of addresses must not turn into a flood of packets.</summary>
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DialLimitTests
 {
     private sealed class FixedDiscovery : IPeerDiscovery

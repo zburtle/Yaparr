@@ -6,6 +6,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // A direct message written while the other person is away waits and is sent when they are back, also after a restart.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DirectQueueTests : IDisposable
 {
     private readonly InMemoryDiscoveryHub _hub = new();

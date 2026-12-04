@@ -8,6 +8,7 @@ using Yaparr.Transport;
 namespace Yaparr.Tests;
 
 /// <summary>Post-quantum signatures on room control, required from people whose key is remembered (docs/post-quantum-signatures.md, stage 2).</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class PostQuantumControlTests : IDisposable
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);

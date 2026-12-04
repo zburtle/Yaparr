@@ -166,6 +166,7 @@ public class PinnedFirstTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PinSyncTests
 {
     private static readonly string A = new('a', 64), B = new('b', 64), C = new('c', 64), D = new('d', 64);

@@ -7,6 +7,8 @@ namespace Yaparr.Tests;
 
 /// <summary>The owner removes someone from the room, or kicks them from voice, without banning them.</summary>
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RemovalAndKickTests
 {
     private sealed record Room(ChatNode Owner, ChatNode B, ChatNode C, ChatRoom Ro, ChatRoom Rb, ChatRoom Rc, InMemoryDiscoveryHub Hub, RoomKey Key);

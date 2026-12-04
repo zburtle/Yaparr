@@ -6,6 +6,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 /// <summary>A peer that was disconnected for flooding is refused for a while when it connects again (issue #30).</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class FloodBanTests
 {
     private static readonly PeerId Mallory = new(new string('a', 64)), Eve = new(new string('b', 64));

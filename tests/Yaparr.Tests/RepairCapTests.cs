@@ -8,6 +8,8 @@ namespace Yaparr.Tests;
 /// frames at half the rate.
 /// </summary>
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RepairCapTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Theory]

@@ -8,6 +8,7 @@ namespace Yaparr.Tests;
 
 // The owner of a room writes a signed start record when it is made. Anyone who holds it knows the room began then, and that reading back has reached the beginning once
 // nothing earlier is held; it is never shown, and nobody but the owner can make one.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RoomStartTests
 {
     private static ChatNode Node(InMemoryDiscoveryHub hub, string name, PeerIdentity identity, IReadOnlyList<AccountEntry>? entries = null) => new(new ChatNodeOptions

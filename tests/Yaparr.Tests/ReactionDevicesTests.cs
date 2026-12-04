@@ -4,6 +4,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ReactionDevicesTests
 {
     private const string Thumbs = "\U0001F44D";

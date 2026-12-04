@@ -9,6 +9,8 @@ namespace Yaparr.Tests;
 /// first real logs of a Wi-Fi viewer: the sharer sent about 6,000 packets again a minute and the viewer took about 250).
 /// </summary>
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RepairWindowTests
 {
     [Fact]

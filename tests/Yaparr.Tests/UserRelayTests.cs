@@ -3,6 +3,7 @@ using Yaparr.Transport;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class UserRelayTests
 {
     private static readonly TurnOptions Own = new() { Server = "mine.example.com:3478", Username = "a", Credential = "b", Enabled = true };

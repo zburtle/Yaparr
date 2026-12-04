@@ -7,6 +7,7 @@ using Yaparr.Transport;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class FileSharingNodeTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-filenodes-" + Guid.NewGuid().ToString("N"));

@@ -6,6 +6,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class MailboxTests
 {
     // A server of mailboxes that keeps what it is given the way the real one does: in order, an id stored once, pages of a size it chooses.
@@ -222,6 +223,7 @@ public sealed class MailboxTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class MailboxPictureTests
 {
     private const string Server = "https://cloud.example.org";
@@ -361,6 +363,7 @@ public sealed class MailboxPictureTests
 }
 
 // Direct messages: the two people share a secret of their own, made when they first talk, so a message written while the other is away can wait in a mailbox.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class MailboxDirectTests : IDisposable
 {
     private readonly InMemoryDiscoveryHub _hub = new();
@@ -477,6 +480,7 @@ public sealed class MailboxDirectTests : IDisposable
 }
 
 // The server only holds what someone known to be away has not received: nothing is left when everyone is connected, or when the person turned it off.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class MailboxWhenAwayTests
 {
     private sealed class Relay(string server) : IBlobRelay

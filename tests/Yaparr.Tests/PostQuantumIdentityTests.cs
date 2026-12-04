@@ -7,6 +7,7 @@ using Yaparr.Transport;
 namespace Yaparr.Tests;
 
 /// <summary>The ML-DSA key each account has beside its ECDSA one, proved on connections and remembered (docs/post-quantum-signatures.md, stage 1).</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PostQuantumIdentityTests
 {
     private static PostQuantumIdentity? Of(ChatNode at, ChatNode them) => at.ConnectedPeers.FirstOrDefault(p => p.Id == them.Id)?.PostQuantumIdentity;

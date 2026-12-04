@@ -3,6 +3,7 @@ using Yaparr.Chat;
 namespace Yaparr.Tests;
 
 /// <summary>The message for a viewer who is the only one in trouble (docs/adaptive-quality.md): the room's state comes down the tree, and the viewer is told only when it is certain.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class LoneStrugglerTests
 {
     private static ViewerQualitySample Bad => new(true, true, 14, false);

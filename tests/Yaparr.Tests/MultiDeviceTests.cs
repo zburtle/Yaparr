@@ -72,6 +72,7 @@ public class DeviceIdentityTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class MultiDeviceTests
 {
     private sealed class Devices : IDisposable
@@ -420,6 +421,7 @@ public class MultiDeviceTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DeviceLinkTests
 {
     private static readonly AccountEntry[] Entries =

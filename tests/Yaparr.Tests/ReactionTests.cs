@@ -203,6 +203,7 @@ public class ReactionTallyTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ReactionNodeTests
 {
     private static readonly string Thumbs = "\U0001F44D", Heart = "❤️";

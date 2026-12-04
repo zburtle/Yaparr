@@ -5,6 +5,8 @@ using Yaparr.Voice;
 namespace Yaparr.Tests;
 
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VoiceChannelTests
 {
     private static float[] Tone(double hz, int samples, int offset) =>

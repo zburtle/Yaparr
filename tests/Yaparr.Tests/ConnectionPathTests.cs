@@ -3,6 +3,7 @@ using Yaparr.Discovery;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ConnectionPathTests
 {
     private static void Isolate(ChatNode x, ChatNode y)

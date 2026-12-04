@@ -9,6 +9,7 @@ namespace Yaparr.Tests;
 /// A hello is a signed statement that a temporary key is the author's, and anyone who ever connected to the author has one. These check
 /// that repeating it proves nothing: it neither makes a connection nor breaks one.
 /// </summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class HandshakeReplayTests
 {
     private sealed class Peer : IDisposable

@@ -6,6 +6,7 @@ namespace Yaparr.Tests;
 
 // A screen can be shared from a linked device that is not in the call, while another device of the same account is. With none of your
 // devices in the call there is nothing to share into.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ShareFromLinkedDeviceTests
 {
     private sealed class Setup : IDisposable

@@ -4,6 +4,7 @@ using Yaparr.Screen;
 namespace Yaparr.Tests;
 
 /// <summary>The sharer's side of adaptive quality in shadow mode: what viewers report goes through the policy and what it would do is written down, and nothing else happens.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ShadowQualityTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     private static ViewerQualitySample Bad => new(true, true, 12, true);

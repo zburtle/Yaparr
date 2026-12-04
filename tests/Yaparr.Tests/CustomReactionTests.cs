@@ -6,6 +6,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // A custom emoji (a room's or a person's own) used as a reaction: it travels with the reaction like it does with a message, and counts like any emoji.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class CustomReactionTests
 {
     private const string Key = "0123456789abcdef0123456789abcdef";
