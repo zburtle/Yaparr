@@ -1,0 +1,91 @@
+# Design: post-quantum signatures
+
+**Status: stage 1 built** (keys, proof on connections, remembering them). Records are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
+
+## Goal and scope
+
+Signatures today are ECDSA P-256, which a large enough quantum computer could forge. The aim is that everything stored and passed on (messages, polls,
+reactions, direct messages, room control, sounds, GIFs, playlists, avatars, presence and voice state) also carries an ML-DSA signature (FIPS 204), and that
+a forger who has only broken ECDSA cannot pass something off as theirs.
+
+Everyone keeps their id: it stays the hash of the ECDSA key, and the ECDSA signature stays on everything so older versions go on working.
+
+Not covered: media packets (a signature is larger than a datagram), DHT records (BEP 44 fixes Ed25519), the built-in VPN, TLS to servers, and update checks.
+
+## Measured
+
+BouncyCastle 2.7.0 on one Windows desktop. No phone was measured.
+
+| | Public key | Signature | Sign | Verify |
+|---|---|---|---|---|
+| ECDSA P-256 (today) | 91 bytes | 64 bytes | | |
+| ML-DSA-44 | 1312 | 2420 | 0.6 ms | 0.12 ms |
+| ML-DSA-65 | 1952 | 3309 | 0.5 ms | 0.13 ms |
+
+ML-DSA-65 is proposed. In base64 its signature is about 4.4 KB, so 1000 messages grow by about 4.4 MB. ML-DSA-44 would be about a quarter smaller.
+
+## Keys
+
+- Each **account** gets one ML-DSA-65 key from its own random 32-byte seed. It is not derived from the ECDSA private key: whoever worked that one out from the
+  public key would have this one too.
+- The seed is an entry of the account (`pqs:`), kept with its other secrets, so it reaches the person's devices, a linked device, backups and the cloud copy
+  with no new file. It is only sent to another device over a connection with post-quantum keys. A link code takes it along, the QR code too (which grows a
+  little denser).
+- There are no separate device keys: every device already holds the account's keys.
+- Two devices that each make a seed before hearing of each other leave two. Both are kept and both are proved, so people learn both.
+
+## Trust: remembered from first contact
+
+Because ids do not change, an id does not vouch for an ML-DSA key. Instead:
+
+- After a connection has its [hybrid keys](post-quantum.md), each end sends its ML-DSA public key with that key's signature over the session id, both
+  device ids and the account id.
+- The other end remembers account → hash of the key (`pqt:` entries, shared between its devices). A key first seen by any of the person's devices is
+  trusted. A new key proved together with a remembered one is remembered too.
+- A different key later is **not** remembered. The connection stays, the person is marked `Changed`, and `ChatNode.TrustNewPostQuantumKey` accepts the new
+  key (for someone who reinstalled without a backup). Nothing in the apps offers this yet.
+- A person who shows no key is `Unproven`, **even if a key is remembered for them**. Stage 1 refuses nothing: a forger who connects as an older version
+  gets no warning. That is what stages 2 and 3 are for.
+
+This protects only people first met before a quantum computer can forge ECDSA. It does not help someone you meet for the first time after that. Downgrading
+to an older version of Yaparr drops these entries.
+
+## Records
+
+- Each signed record gets an optional field, `Pq`: the ML-DSA signature over the same bytes as `Sig`. The public key is not repeated; it comes from the pin,
+  or travels once with the room (signed by the account key) for an author never met directly.
+- Older versions ignore the field. They also **drop it** when they pass a record on, so an updated device can receive a record without `Pq` from someone
+  who did sign it.
+- Storage: new columns in the SQLite history (schema migration), the file store, direct history, sync pieces.
+
+## Limits that must change
+
+| Where | Today | Problem |
+|---|---|---|
+| A reliable message | 4 MB | A history reply must be split by bytes, not only by count |
+| A mailbox item on Yaparr Cloud | 32 KB | A long message plus its signature comes closer; test the largest, and raise the server's limit first if needed |
+| Peer rate limits | 1 MB/s, 8 MB burst | Check that catching up does not get an honest peer disconnected |
+
+## What is required of a record
+
+Carrying a second signature protects nothing unless its absence matters. Proposed:
+
+- **Room control** (roles, bans and other orders, channels, room key replacement): once an author is pinned, an order without a good `Pq` is **refused**.
+  This is where a forgery does the most damage. The cost: an owner or admin's orders passed on by an older version are ignored by updated devices.
+- **Content** (messages and the rest): a record without `Pq` from a pinned author is **kept and marked** as not verified. Refusing it would lose real history,
+  and anything passed on by an older version. A forger could choose an old timestamp, so a date cut-off would not help.
+- A `Pq` that is present and wrong is always refused.
+
+## Stages
+
+1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
+2. `Pq` on room control, required from pinned authors.
+3. `Pq` on everything else, storage changes, limits, the "not verified" mark.
+4. What the apps show: a changed key, and who is verified.
+
+Each stage is its own pull request.
+
+## Open questions
+
+1. The rule above (refuse control, mark content), or something stricter or looser?
+2. ML-DSA-65 or the smaller 44?

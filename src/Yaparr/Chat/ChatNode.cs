@@ -282,6 +282,9 @@ public sealed partial class ChatNode : IDisposable
             return all;
         }
         public long HistoryExpectedUntil;
+        /// <summary>The session of the connection that has had its post-quantum proof (one to a connection).</summary>
+        public volatile byte[]? PqSession;
+        public volatile PostQuantumIdentity PostQuantumIdentity;
 
         private PeerRate? _rate;
         public PeerRate Rate(PeerLimits limits) =>
@@ -326,7 +329,7 @@ public sealed partial class ChatNode : IDisposable
         }
         public PeerId Id => Connection.RemoteId!.Value;
         public PeerId AccountId => Connection.RemoteAccount ?? Id;
-        public PeerInfo Info => new(Id, Name ?? Id.Short, Connection.RemoteEndPoint, Connection.IsRelayed, AccountId) { IsPostQuantum = Connection.IsPostQuantum };
+        public PeerInfo Info => new(Id, Name ?? Id.Short, Connection.RemoteEndPoint, Connection.IsRelayed, AccountId) { IsPostQuantum = Connection.IsPostQuantum, PostQuantumIdentity = PostQuantumIdentity };
 
         private readonly Dictionary<string, Dictionary<string, string>> _links = new();
         public void SetLinks(string roomKey, Dictionary<string, string> links) { lock (_gate) _links[roomKey] = links; }
@@ -1794,6 +1797,7 @@ public sealed partial class ChatNode : IDisposable
                 if (first) PeerConnected?.Invoke(peer.Info);
                 if (first && IsSibling(peer)) { SendAccountState(peer); SendDirectSync(peer); SendViewing(peer); }
                 if (first) SendDmKeyIfKnown(peer);
+                if (first) SendPqProof(peer);
                 if (first) SendAvatars(peer);
                 foreach (var room in _rooms.Values)
                     if (peer.Declares(RefFrom(room, peer))) OnPeerEntersRoom(peer, room);
@@ -1830,6 +1834,10 @@ public sealed partial class ChatNode : IDisposable
 
             case Wire.Cloud when peer.Name != null:
                 NoteCloudDevice(peer.Id, wire.Cld == true);
+                break;
+
+            case Wire.PqIdentity when wire.Pq != null:
+                OnPqProof(peer, wire.Pq);
                 break;
 
             case Wire.DmKey when wire.Text is { Length: <= 64 }:
