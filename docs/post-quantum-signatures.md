@@ -1,6 +1,7 @@
 # Design: post-quantum signatures
 
-**Status: stage 1 built** (keys, proof on connections, remembering them). Records are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
+**Status: stages 1 and 2 built** (keys, proof on connections, remembering them, and room control). Other records are still signed with ECDSA only. Follows
+[the key exchange](post-quantum.md).
 
 ## Goal and scope
 
@@ -76,10 +77,33 @@ Carrying a second signature protects nothing unless its absence matters. Propose
   and anything passed on by an older version. A forger could choose an old timestamp, so a date cut-off would not help.
 - A `Pq` that is present and wrong is always refused.
 
+## Room control as built (stage 2)
+
+Admin appointments, bans, deletions and the other orders, channels and room key replacement (`ChatNode.PostQuantumControl.cs`).
+
+- `Pq` is a list of (SHA-256 of the key, signature), over the same bytes as `Sig`: one for each seed the author's account has, usually one.
+- The public keys travel beside the records (`PqK` in the same message) and are kept with the room (`<room>.pqkeys.json`), so they can be passed on. They are
+  not signed: only a key whose hash is remembered counts. Keys are never remembered from records, only from a connection.
+- From someone whose key is remembered, an order without a good signature by it is refused. A signature that does not check out is refused from anyone.
+- Your own account counts as known: its seeds are the ones required.
+- What a device already holds is kept, signed or not.
+- A device signs its own account's earlier orders when it next sends them, and those holding the unsigned copy take the signature. A copy that gained its
+  signature is not passed on at once; others get it when they connect to someone who has it.
+
+What follows from the rule:
+
+- Orders given from an older version, or passed on by one, are ignored by people who know the author's key. That includes your own other devices, and a
+  member deleting their own message.
+- Someone who reinstalls without a backup has a new key: their orders are ignored by those who remember the old one, and nothing in the apps offers to
+  trust the new one yet (stage 4). A room's owner cannot be changed, so this matters most for owners.
+- Someone who has never met the author takes unsigned orders as before.
+- A signature and key add about 4.4 KB to a record and 2.6 KB to a message of records. A room at its limits (1024 orders) is several megabytes to someone
+  joining, which is near what one peer may send at once (`PeerLimits.BytesBurst`). That has not been measured.
+
 ## Stages
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
-2. `Pq` on room control, required from pinned authors.
+2. `Pq` on room control, required from pinned authors. Done.
 3. `Pq` on everything else, storage changes, limits, the "not verified" mark.
 4. What the apps show: a changed key, and who is verified.
 

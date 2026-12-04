@@ -97,6 +97,7 @@ internal sealed class Wire
     [JsonPropertyName("t")] public string Type { get; set; } = "";
     public string? Name { get; set; }
     public WirePqProof[]? Pq { get; set; }
+    public string[]? PqK { get; set; }   // the ML-DSA keys the records in this message are signed with
     public const string PqIdentity = "pqid";
     public string[]? Rooms { get; set; }
     public string? Room { get; set; }

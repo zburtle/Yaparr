@@ -174,6 +174,7 @@ public sealed class ChatRoom
     internal readonly Dictionary<string, StoredGif> GifEntries = new();
     internal readonly object GifGate = new();
     internal readonly Dictionary<string, StoredRole> RoleEntries = new();
+    internal readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> PqKeys = new();   // ML-DSA keys of room control records, by hash
     internal readonly object RoleGate = new();
     internal readonly Dictionary<string, StoredMod> ModEntries = new();
     internal readonly object ModGate = new();

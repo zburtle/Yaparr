@@ -78,10 +78,11 @@ public sealed partial class ChatNode
         long ts;
         lock (room.RoleGate) ts = Math.Max(NextTimestamp(), (room.RoleEntries.Count == 0 ? 0 : room.RoleEntries.Values.Max(r => r.Ts)) + 1);
         var entry = SignedRole.Create(_identity, room.Key, account, admin, ts);
+        entry = entry with { Pq = SignPq(room, SignedRole.PqPayload(room.Key, entry)) };
         lock (room.RoleGate) room.RoleEntries[entry.Subject] = entry;
         SaveRoles(room);
         foreach (var member in room.MemberStates.Values)
-            Send(member.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, member), Rol = new[] { entry } });
+            Send(member.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, member), Rol = new[] { entry }, PqK = PqKeysFor(room, new[] { entry.Pq }) });
         Interlocked.Increment(ref room.ModVersion);
         Interlocked.Increment(ref room.ChannelVersion);
         room.RaiseRolesChanged();
@@ -95,34 +96,53 @@ public sealed partial class ChatNode
         StoredRole[] all;
         lock (room.RoleGate) all = room.RoleEntries.Values.ToArray();
         for (int i = 0; i < all.Length; i += 32)
-            Send(peer.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, peer), Rol = all.Skip(i).Take(32).ToArray() });
+        {
+            var batch = all.Skip(i).Take(32).ToArray();
+            Send(peer.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, peer), Rol = batch, PqK = PqKeysFor(room, batch.Select(r => r.Pq)) });
+        }
     }
 
-    private void OnRoles(PeerState peer, ChatRoom room, StoredRole[] roles)
+    private void OnRoles(PeerState peer, ChatRoom room, StoredRole[] roles, IReadOnlyDictionary<string, byte[]> keys)
     {
         if (room.Owner is not { } owner) return;
         var accepted = new List<StoredRole>();
+        bool upgraded = false, newKeys = false;
         foreach (var r in roles.Take(32))
         {
             if (r.Subject is null) continue; // from the network, so the field can be missing
-            // A statement we already have, or an older one, is skipped before the signature is checked, which is what costs.
+            // A statement we already have, or an older one, is skipped before the signature is checked, which is what costs. The one we hold may come
+            // again with a post-quantum signature it lacked.
+            StoredRole? have;
             lock (room.RoleGate)
             {
-                if (room.RoleEntries.TryGetValue(r.Subject, out var have) && have.Ts >= r.Ts) continue;
+                room.RoleEntries.TryGetValue(r.Subject, out have);
+                if (have != null && have.Ts >= r.Ts && !(have.Sig == r.Sig && r.Pq != null && !SamePq(have.Pq, r.Pq))) continue;
                 if (have == null && room.RoleEntries.Count >= MaxRoleEntries) continue;
             }
             if (!SignedRole.Verify(r, room.Key, owner)) continue;
+            var level = CheckPq(room, owner, SignedRole.PqPayload(room.Key, r), r.Pq, keys);
+            bool same = have != null && have.Sig == r.Sig;
+            if (same)
+            {
+                if (level <= PqLevel.None || level <= CheckPq(room, owner, SignedRole.PqPayload(room.Key, have!), have!.Pq)) continue;
+            }
+            else if (level == PqLevel.Refused) { IgnoredUnsigned(room, owner, "a change of admins"); continue; }
             lock (room.RoleGate)
             {
-                if (room.RoleEntries.TryGetValue(r.Subject, out var now) && now.Ts >= r.Ts) continue;
+                if (room.RoleEntries.TryGetValue(r.Subject, out var now) && (same ? now.Sig != r.Sig : now.Ts >= r.Ts)) continue;
                 room.RoleEntries[r.Subject] = r;
             }
-            accepted.Add(r);
+            newKeys |= KeepPqKeys(room, owner, r.Pq, keys);
+            // Only a new statement is passed on at once: whoever else lacks the signature gets it when they next connect to someone who has it.
+            if (same) upgraded = true;
+            else accepted.Add(r);
         }
+        if (newKeys) SavePqKeys(room);
+        if (upgraded && accepted.Count == 0) SaveRoles(room);
         if (accepted.Count == 0) return;
         SaveRoles(room);
         foreach (var r in accepted)
-            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(r.Pub)).Value, reference => new Wire { Type = Wire.Roles, Room = reference, Rol = new[] { r } });
+            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(r.Pub)).Value, reference => new Wire { Type = Wire.Roles, Room = reference, Rol = new[] { r }, PqK = PqKeysFor(room, new[] { r.Pq }) });
         Interlocked.Increment(ref room.ModVersion);
         Interlocked.Increment(ref room.ChannelVersion);
         room.RaiseRolesChanged();

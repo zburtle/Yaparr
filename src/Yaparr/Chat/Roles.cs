@@ -13,7 +13,7 @@ public enum RoomRole { Member, Admin, Owner }
 /// invite, which names the owner. The newest statement about an account wins. Every device of the owner holds the account
 /// key, so a lost or stolen one can sign these for good; there is no revoking it and the owner cannot be changed.
 /// </summary>
-public sealed record StoredRole(string Pub, string Acct, string Cert, string Subject, bool Admin, long Ts, string Sig);
+public sealed record StoredRole(string Pub, string Acct, string Cert, string Subject, bool Admin, long Ts, string Sig, PqSignature[]? Pq = null);
 
 internal static class SignedRole
 {
@@ -46,6 +46,9 @@ internal static class SignedRole
         }
         catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException) { return false; }
     }
+
+    /// <summary>What the signatures are over. For a record whose <c>Pub</c> is known to be good.</summary>
+    public static byte[] PqPayload(string roomKey, StoredRole r) => Payload(roomKey, PeerId.FromPublicKey(Convert.FromBase64String(r.Pub)), r);
 
     private static byte[] Payload(string roomKey, PeerId device, StoredRole r)
     {
