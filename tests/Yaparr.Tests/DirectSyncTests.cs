@@ -5,6 +5,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // Two devices of one person show the same direct conversations: sent and received, live and after being off.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DirectSyncTests : IDisposable
 {
     private readonly InMemoryDiscoveryHub _hub = new();

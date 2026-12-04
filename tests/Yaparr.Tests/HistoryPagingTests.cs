@@ -6,6 +6,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // History is kept for good and read a page at a time.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class HistoryPagingTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-paging-" + Guid.NewGuid().ToString("N"));

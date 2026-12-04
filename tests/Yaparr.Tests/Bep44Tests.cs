@@ -9,6 +9,7 @@ using Yaparr.Transport;
 namespace Yaparr.Tests;
 
 /// <summary>BEP 44 mutable items and the signed address records built on them.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class Bep44Tests
 {
     private sealed class Net : IDisposable

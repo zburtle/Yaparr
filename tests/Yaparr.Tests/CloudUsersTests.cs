@@ -3,6 +3,7 @@ using Yaparr.Discovery;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class CloudUsersTests
 {
     private static async Task<(ChatNode Alice, ChatNode Bob)> ConnectedPair(bool bobSignedInFirst = false)

@@ -4,6 +4,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RoleTests
 {
     [Fact]

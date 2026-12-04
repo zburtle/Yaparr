@@ -96,6 +96,7 @@ public class WakeBookTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class WakeTests
 {
     private static ChatNode Node(InMemoryDiscoveryHub hub, string name, Func<string, Task<WakeResult>>? wake = null, string? book = null, TimeSpan? cooldown = null, string? wakeAddress = null) => new(new ChatNodeOptions

@@ -7,6 +7,7 @@ using Yaparr.Transport;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class AttachmentTests
 {
     private static byte[] Png(int w, int h)

@@ -7,6 +7,7 @@ using Yaparr.Transport;
 namespace Yaparr.Tests;
 
 /// <summary>Who the warning over a chat names: people connected with a version without post-quantum key exchange.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class NotUpdatedTests
 {
     private static PeerNetworkOptions Old => new() { HelloInterval = TimeSpan.FromMilliseconds(100), PostQuantum = false };

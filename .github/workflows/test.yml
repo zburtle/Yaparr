@@ -30,6 +30,8 @@ permissions:
   contents: read
 
 jobs:
+  # The Windows tests are split between two runners. The classes in a collection that runs by itself carry the trait Run=Alone
+  # and run one at a time on one; all the others run on the other. The two filters are opposites, so every test is in exactly one.
   test:
     runs-on: windows-latest
     steps:
@@ -40,10 +42,22 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone"
 
       - name: Build the desktop app
         run: dotnet build apps/Yaparr.Desktop -c Release
+
+  test-alone:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run=Alone"
 
   # Screen sharing on Linux: the command lines for x11grab and VA-API, the window and monitor lists, and a real capture of a
   # virtual X server (Xvfb) with FFmpeg. The rest of the tests are not run here yet.

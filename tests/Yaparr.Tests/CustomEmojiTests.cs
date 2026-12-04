@@ -6,6 +6,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // Custom emoji: pictures written as :name: in the words, carried by the message that uses them and kept for a room by any member.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class CustomEmojiTests
 {
     // A file that is a PNG as far as its header goes (all the library looks at), made different by its width.

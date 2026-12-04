@@ -5,6 +5,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // Pictures and sounds are encrypted on disk, in pieces so that a range of a large file can still be served.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class SealedBlobTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-blobs-" + Guid.NewGuid().ToString("N"));

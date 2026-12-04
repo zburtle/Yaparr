@@ -77,6 +77,7 @@ public class SettingsSyncMappingTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class SettingsSyncDevicesTests
 {
     private static readonly string Room = new('c', 64);

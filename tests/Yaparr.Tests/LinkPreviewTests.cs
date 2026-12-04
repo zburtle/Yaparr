@@ -7,6 +7,7 @@ using Yaparr.Discovery;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class LinkPreviewTests
 {
     private const string Page = """

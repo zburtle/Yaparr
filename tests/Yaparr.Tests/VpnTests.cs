@@ -315,6 +315,7 @@ public class WireGuardConfigTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class WireGuardTunnelTests
 {
     private static WireGuardConfig ConfigFor(TestWireGuardServer server, byte[]? psk = null) => new()
@@ -509,6 +510,7 @@ internal sealed class FixedDiscovery : Yaparr.Discovery.IPeerDiscovery
     public void Dispose() { }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VpnChatTests
 {
     [Fact]

@@ -6,6 +6,8 @@ namespace Yaparr.Tests;
 
 // Automatic volume (the microphone) and the speaker leveller (each person heard), through real sessions in real time.
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VoiceLevelingTests
 {
     // Talking in bursts: a tone with a rising and falling loudness and pauses between, at a given peak amplitude.

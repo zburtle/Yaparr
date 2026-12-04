@@ -7,6 +7,7 @@ using Yaparr.Transport;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ChatTests
 {
     [Fact]
@@ -102,6 +103,7 @@ public class ChatTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PrivateRoomTests
 {
     [Fact]
@@ -177,6 +179,7 @@ public class PrivateRoomTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RelayTests
 {
     private static void Isolate(ChatNode x, ChatNode y)
@@ -323,6 +326,7 @@ public class RelayTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class HistoryTests
 {
     private static ChatNode NodeWith(InMemoryDiscoveryHub hub, string name, ChatNodeOptions? basis = null, PeerIdentity? identity = null,
@@ -463,6 +467,7 @@ public class HistoryTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DiscoveryTests
 {
     private sealed class FailingDiscovery : IPeerDiscovery
@@ -567,6 +572,7 @@ public class DiscoveryTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class LimitedMeshTests
 {
     private static ChatNode Node(InMemoryDiscoveryHub hub, string name, int target, int max) => new(new ChatNodeOptions

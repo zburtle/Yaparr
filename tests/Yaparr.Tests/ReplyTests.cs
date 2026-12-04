@@ -4,6 +4,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ReplyTests
 {
     private static readonly string Key = new string('a', 32);

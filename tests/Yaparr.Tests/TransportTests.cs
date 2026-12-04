@@ -5,6 +5,7 @@ using Yaparr.Transport;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class TransportTests
 {
     private sealed class Peer : IDisposable
@@ -124,6 +125,7 @@ public class TransportTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class RestartTests
 {
     [Fact]

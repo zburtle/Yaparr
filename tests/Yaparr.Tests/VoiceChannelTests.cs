@@ -5,6 +5,8 @@ using Yaparr.Voice;
 namespace Yaparr.Tests;
 
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VoiceChannelTests
 {
     private static float[] Tone(double hz, int samples, int offset) =>
@@ -62,7 +64,7 @@ public class VoiceChannelTests
         Assert.Equal(t.Lounge, vc.ChannelId);
 
         // Everyone in the room sees who is in which channel.
-        await TestUtil.WaitFor(() => t.Rb.VoiceParticipants.Count == 3 && t.Rc.VoiceParticipants.Count == 3, 20_000);
+        await TestUtil.WaitFor(() => t.Ra.VoiceParticipants.Count == 3 && t.Rb.VoiceParticipants.Count == 3 && t.Rc.VoiceParticipants.Count == 3, 20_000);
         Assert.Equal(t.Lounge, t.Ra.VoiceParticipants.Single(p => p.Peer.Id == t.C.Id).Channel);
         Assert.Equal(RoomChannels.DefaultVoice, t.Rc.VoiceParticipants.Single(p => p.Peer.Id == t.B.Id).Channel);
 
@@ -72,7 +74,8 @@ public class VoiceChannelTests
 
         // Carol moves to the first channel and now hears her.
         using var vc2 = t.Rc.JoinVoice();
-        await TestUtil.WaitFor(() => t.Ra.VoiceParticipants.Single(p => p.Peer.Id == t.C.Id).Channel == RoomChannels.DefaultVoice, 20_000);
+        // She can be missing from the list for a moment while she moves.
+        await TestUtil.WaitFor(() => t.Ra.VoiceParticipants.Any(p => p.Peer.Id == t.C.Id && p.Channel == RoomChannels.DefaultVoice), 20_000);
         var again = await Talk(va, 3, vc2);
         Assert.True(Loudest(again[0]) > 0.1f, "carol moved into alice's channel and should hear her");
     }

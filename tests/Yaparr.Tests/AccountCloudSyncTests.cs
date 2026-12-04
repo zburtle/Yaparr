@@ -5,6 +5,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class AccountCloudSyncTests
 {
     private static readonly SyncSealer Sealer = SyncSealer.FromRecoveryCode("K7QD-M3XF-9PLR-2WTE-HV8N-C4YB");

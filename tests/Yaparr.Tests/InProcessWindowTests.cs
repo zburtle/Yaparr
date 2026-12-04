@@ -9,6 +9,7 @@ namespace Yaparr.Tests;
 /// window does that a monitor does not. It needs Windows, FFmpeg's libraries with the Graphics Capture fixes of October 2026, an NVIDIA card and a
 /// desktop to open a console window on, so it does nothing on the build server.
 /// </summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [DllImport("user32.dll")] private static extern bool MoveWindow(IntPtr hwnd, int x, int y, int width, int height, bool repaint);

@@ -3,6 +3,7 @@ using Yaparr.Screen;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class InProcessSettingsTests
 {
     [Theory]

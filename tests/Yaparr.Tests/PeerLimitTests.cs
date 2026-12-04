@@ -6,6 +6,7 @@ using Yaparr.Discovery;
 namespace Yaparr.Tests;
 
 // Any peer can send us as much as it likes; what is over its allowance is dropped, and a peer that keeps on is disconnected.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PeerLimitTests
 {
     [Fact]

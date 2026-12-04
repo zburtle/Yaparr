@@ -7,6 +7,8 @@ namespace Yaparr.Tests;
 
 // Timings as the app has them, not sped up: how long a big call is without audio when the root of its tree disappears.
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VoiceRootFailoverTests
 {
     [Fact]

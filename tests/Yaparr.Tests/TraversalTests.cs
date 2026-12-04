@@ -149,6 +149,7 @@ internal sealed class FakeTurnServer : IDisposable
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class StunTests
 {
     [Fact]
@@ -225,6 +226,7 @@ public class StunTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class TurnTests
 {
     private static TurnClient Client(UdpMux mux, FakeTurnServer server, string password = "pw") =>
@@ -333,6 +335,7 @@ public class TurnTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PortMapperTests
 {
     [Fact]

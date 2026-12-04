@@ -6,6 +6,8 @@ namespace Yaparr.Tests;
 
 // The app's own sounds are played through the call's speakers, so the echo canceller is told of them.
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class CueTests
 {
     private sealed class Recorder : IVoiceProcessor

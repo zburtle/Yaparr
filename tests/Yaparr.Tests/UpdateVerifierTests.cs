@@ -3,6 +3,7 @@ using Yaparr.Updates;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class UpdateVerifierTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-updtest-" + Guid.NewGuid().ToString("N"));

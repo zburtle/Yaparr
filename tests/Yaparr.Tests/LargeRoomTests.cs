@@ -13,6 +13,8 @@ public sealed class RealTimeCollection { }
 // Twenty nodes in one process need most of the machine. Run alongside other tests it misses its deadlines, so it runs
 // by itself, after the parallel tests have finished.
 [Collection("large room")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class LargeRoomTests
 {
     [Fact]

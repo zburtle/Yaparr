@@ -2,6 +2,7 @@ using Yaparr.Voice;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class StreamAudioTests
 {
     [Fact]

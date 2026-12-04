@@ -8,6 +8,8 @@ using Yaparr.Voice;
 namespace Yaparr.Tests;
 
 [Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VoiceTests
 {
     private static float[] Tone(double hz, int samples, int offset = 0, double amplitude = 0.4) =>

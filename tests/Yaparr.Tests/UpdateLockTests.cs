@@ -7,6 +7,7 @@ using Yaparr.Updates;
 namespace Yaparr.Tests;
 
 /// <summary>The installer is checked through a handle that keeps other programs from changing it until it has been started.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class UpdateLockTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-lock-" + Guid.NewGuid().ToString("N"));

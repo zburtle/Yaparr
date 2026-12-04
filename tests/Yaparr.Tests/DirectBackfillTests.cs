@@ -5,6 +5,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // A device that lacks the older part of a direct conversation asks the other person's devices (and its own) for it, and checks what comes back.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DirectBackfillTests
 {
     private static byte[] Picture(int w, int h)

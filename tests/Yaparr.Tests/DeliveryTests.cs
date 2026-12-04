@@ -4,6 +4,7 @@ using Yaparr.Discovery;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DeliveryTests
 {
     [Fact]
@@ -97,6 +98,7 @@ public class DeliveryTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PeerCacheTests
 {
     private static ChatNode Node(InMemoryDiscoveryHub hub, string name, string? cache) => new(new ChatNodeOptions
@@ -134,6 +136,7 @@ public class PeerCacheTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ConnectionStateTests
 {
     [Fact]

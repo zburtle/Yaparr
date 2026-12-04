@@ -5,6 +5,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // "Notes to self": the direct chat with your own account, always there, shared between your own devices.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class NotesToSelfTests : IDisposable
 {
     private readonly InMemoryDiscoveryHub _hub = new();

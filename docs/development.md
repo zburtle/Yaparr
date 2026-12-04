@@ -21,6 +21,19 @@
 
 `dotnet test` runs everything.
 
+For a quick run while editing, leave out the tests that start a node, open a socket or start a process:
+
+```
+dotnet test tests/Yaparr.Tests --filter "Category!=Integration"
+```
+
+CI runs the suite on two runners: `--filter "Run!=Alone"` and `--filter "Run=Alone"` (the classes that run by themselves, for the sake of their timing).
+
+A new test class needs these labels where they apply; `TestTraitsTests` fails and names the class when one is missing:
+
+- `[Trait(TestTraits.Run, TestTraits.Alone)]` beside `[Collection("real-time audio")]` or `[Collection("large room")]`.
+- `[Trait(TestTraits.Category, TestTraits.Integration)]` if it starts a node, a socket or a process. The check does not see what product code does further down, so label a class by hand if it reaches the network or FFmpeg that way.
+
 ## Debugging the command line
 
 `apps/Yaparr.Cli/Properties/launchSettings.json` has profiles for Visual Studio / Rider

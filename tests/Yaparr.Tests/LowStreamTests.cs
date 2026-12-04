@@ -5,6 +5,7 @@ using Yaparr.Screen;
 namespace Yaparr.Tests;
 
 /// <summary>The share's second, lower stream (issue #254): its level, and a real share whose lower stream is encoded only while someone watches it.</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class LowStreamTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Theory]

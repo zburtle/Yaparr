@@ -8,6 +8,7 @@ using Yaparr.Voice;
 namespace Yaparr.Tests;
 
 // The level and speech flag in the low byte of a voice packet's timestamp (see VoicePacket), and what receivers do with it.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class VoiceLevelPacketTests
 {
     [Theory]
@@ -150,6 +151,8 @@ public class VoiceLevelPacketTests
     }
 
     [Collection("real-time audio")]
+    [Trait(TestTraits.Run, TestTraits.Alone)]
+    [Trait(TestTraits.Category, TestTraits.Integration)]
     public class InSessions
     {
         [Fact]

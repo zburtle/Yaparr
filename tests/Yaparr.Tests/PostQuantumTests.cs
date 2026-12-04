@@ -8,6 +8,7 @@ using Yaparr.Transport;
 namespace Yaparr.Tests;
 
 /// <summary>ML-KEM added to a connection's keys after the ECDH handshake (docs/post-quantum.md).</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class PostQuantumTests
 {
     // What a datagram of the handshake looks like from outside: its length. A part of an offer is 2 + 8 + (2 + 1000 or 184) + 16, of a reply 2 + 8 + (2 + 1000 or 88) + 16.

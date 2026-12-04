@@ -6,6 +6,7 @@ namespace Yaparr.Tests;
 /// Every codec and card is encoded inside the program (no FFmpeg program is run): the options each encoder is given, VP8 in software, the probe that tells what a card
 /// can do, and a real share in VP8. Those that need FFmpeg's libraries, a card or a screen do nothing where there is none.
 /// </summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class EncoderAllCodecsTests(Xunit.Abstractions.ITestOutputHelper output)
 {
     [Fact]

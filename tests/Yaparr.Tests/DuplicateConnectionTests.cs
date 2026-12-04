@@ -4,6 +4,7 @@ using Yaparr.Transport;
 
 namespace Yaparr.Tests;
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class DuplicateConnectionTests
 {
     [Fact]
@@ -38,6 +39,7 @@ public class DuplicateConnectionTests
     }
 }
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class FlappingTests
 {
     // The same identity running twice (two app instances, or an old process still alive) used to make the peer
