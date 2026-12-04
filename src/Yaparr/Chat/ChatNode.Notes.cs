@@ -23,9 +23,10 @@ public sealed partial class ChatNode
     {
         var wire = NewMessage(text, room: null);
         var proof = DirectProof.Create(_identity, AccountId, wire.Id!, wire.Ts, text);
+        if (SignMessages) wire.Dsg = SignPq(DirectProof.Payload(AccountId, _identity.Id, wire.Id!, wire.Ts, text));
         // A device of yours that is away reads it from the account's mailbox (the secret of the account's own conversation is one more setting, so it syncs).
         QueueDirectForMailbox(Array.Empty<PeerState>(), AccountId, wire, proof);
-        RecordDirect(new DirectRecord(wire.Id!, AccountId.Value, DisplayName, true, wire.Ts, text, proof.Pub, proof.Acct, proof.Cert, proof.Sig, wire.Ts), mirror: true);
+        RecordDirect(new DirectRecord(wire.Id!, AccountId.Value, DisplayName, true, wire.Ts, text, proof.Pub, proof.Acct, proof.Cert, proof.Sig, wire.Ts, wire.Dsg), mirror: true);
         return wire.Id!;
     }
 

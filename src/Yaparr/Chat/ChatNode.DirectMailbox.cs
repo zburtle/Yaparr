@@ -18,7 +18,9 @@ public sealed partial class ChatNode
     private readonly object _dmGate = new();
 
     /// <summary>A direct message as it is left in a mailbox: the signed record, so whoever reads it can check who wrote it and for whom.</summary>
-    private sealed record StoredDirect(string I, long T, string X, string P, string A, string C, string S, string N);
+    private sealed record StoredDirect(string I, long T, string X, string P, string A, string C, string S, string N,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Q = null,
+        [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string[]? K = null);
 
     private byte[]? DmSecret(PeerId account)
     {
@@ -108,8 +110,12 @@ public sealed partial class ChatNode
         // Left on the server only if the other person has no device connected when the wait is over (see ShouldLeave).
         if (!MailboxLeaving || _mailboxQueue.Count >= MaxMailboxQueue) return;
         var (id, key) = DmMailbox(secret, recipient);
-        var plain = JsonSerializer.SerializeToUtf8Bytes(new StoredDirect(wire.Id!, wire.Ts, wire.Text!, proof.Pub, proof.Acct, proof.Cert, proof.Sig, DisplayName));
-        EnqueueForMailbox(new MailboxPost(id, wire.Id!, MailboxSeal.SealBytes(key, id, plain)), null, recipient);
+        var item = new StoredDirect(wire.Id!, wire.Ts, wire.Text!, proof.Pub, proof.Acct, proof.Cert, proof.Sig, DisplayName, wire.Dsg, PqKeysFor(new[] { wire.Dsg }));   // the key too: the reader may be a device that has not got it
+        var body = MailboxSeal.SealBytes(key, id, JsonSerializer.SerializeToUtf8Bytes(item));
+        // A server takes items up to a size: a long message goes without the key, or without its post-quantum signature too (and arrives marked), instead of not at all.
+        if (body.Length > MaxMailboxBody) body = MailboxSeal.SealBytes(key, id, JsonSerializer.SerializeToUtf8Bytes(item with { K = null }));
+        if (body.Length > MaxMailboxBody) body = MailboxSeal.SealBytes(key, id, JsonSerializer.SerializeToUtf8Bytes(item with { Q = null, K = null }));
+        EnqueueForMailbox(new MailboxPost(id, wire.Id!, body), null, recipient);
     }
 
     private int ReceiveDirectFromMailbox(string mailboxId, IReadOnlyList<string> bodies)
@@ -151,12 +157,19 @@ public sealed partial class ChatNode
         bool mine = author == AccountId;
         if (!mine && author != peerAccount) return false;
         var name = CleanName(item.N ?? "") is { Length: > 0 } clean ? clean : peerAccount.Short;
-        var record = new DirectRecord(item.I, peerAccount.Value, mine ? DirectNameOf(peerAccount) ?? peerAccount.Short : name, mine, item.T, item.X, item.P, item.A ?? "", item.C ?? "", item.S, item.T);
+        var record = new DirectRecord(item.I, peerAccount.Value, mine ? DirectNameOf(peerAccount) ?? peerAccount.Short : name, mine, item.T, item.X, item.P, item.A ?? "", item.C ?? "", item.S, item.T, item.Q);
         if (!DirectProof.Verify(record, AccountId)) return false;
+        var keys = ReadPqKeys(item.K, MaxPqKeys);
+        if (!CheckDirectPq(ref record, keys, out bool proven)) return false;
         if (!mine && IsBlocked(peerAccount)) return true;
 
         bool conversationExisted = HasDirectConversation(peerAccount);
-        if (!RecordDirect(record, mirror: !mine)) return true;
+        if (!RecordDirect(record, mirror: !mine))
+        {
+            if (proven) _directHistory.SetVerified(record);
+            return true;
+        }
+        if (KeepDirectPqKeys(record, keys)) SavePqKeys();
         // What this account wrote on another device is in the history now; the chat shows it when it is next opened. A note to yourself is shown now.
         if (mine)
         {
@@ -166,7 +179,7 @@ public sealed partial class ChatNode
 
         bool fresh = item.T >= DateTimeOffset.UtcNow.Subtract(MailboxFreshWindow).ToUnixTimeMilliseconds();
         var info = GetPeerInfo(peerAccount) ?? new PeerInfo(device, name, null, false, peerAccount);
-        var message = BuildMessage(info, null, item.I, item.X, DateTimeOffset.FromUnixTimeMilliseconds(item.T), catchUp: !fresh);
+        var message = BuildMessage(info, null, item.I, item.X, DateTimeOffset.FromUnixTimeMilliseconds(item.T), catchUp: !fresh) with { Unverified = record.Unverified };
         bool existed = _directChats.ContainsKey(peerAccount);
         var chat = GetDirectChat(peerAccount);
         if (!existed) IncomingDirectChat?.Invoke(chat);

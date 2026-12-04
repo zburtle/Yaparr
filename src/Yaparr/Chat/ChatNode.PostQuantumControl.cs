@@ -110,7 +110,7 @@ public sealed partial class ChatNode
         {
             if (signature?.K is not { } hash || signature.S is null) continue;
             if (carried == null || !carried.TryGetValue(hash, out var key))
-                if (!_pqKeys.TryGetValue(hash, out key)) continue;
+                if (!_pqKeys.TryGetValue(hash, out key) && !(author == AccountId && TryOwnPqKey(hash, out key))) continue;
             bool verified;
             try { verified = MlDsa.Verify(key, payload, Convert.FromBase64String(signature.S)); }
             catch (FormatException) { verified = false; }
@@ -121,6 +121,13 @@ public sealed partial class ChatNode
         wrong = bad && !good;
         if (pinned.Count > 0 || bad) return PqLevel.Refused;
         return good ? PqLevel.Unchecked : PqLevel.None;
+    }
+
+    // Another of our devices signs with the account's seed, which gives the key even if this device has not seen it yet.
+    private bool TryOwnPqKey(string hash, out byte[] key)
+    {
+        key = PqSeeds().Select(MlDsa.PublicKey).FirstOrDefault(k => PqHash(k) == hash)!;
+        return key != null;
     }
 
     // Keeps the keys an accepted record is signed with, so it can be passed on. True if one was new.

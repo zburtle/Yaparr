@@ -125,6 +125,15 @@ public sealed class MemoryHistoryStore : IChatHistoryStore, IDirectHistoryStore
         lock (_gate) return !IsRemoved(DirectHistory.RemovedRoom(record.Peer), key) && Chat(record.Peer).TryAdd(key, (record, reactionTarget));
     }
 
+    public void SetDirectVerified(string peer, string key, PqSignature[] signatures)
+    {
+        lock (_gate)
+        {
+            var chat = Chat(peer);
+            if (chat.TryGetValue(key, out var held) && held.Record.Unverified) chat[key] = (held.Record with { Pq = signatures, Unverified = false }, held.Target);
+        }
+    }
+
     public IReadOnlyList<DirectRecord> DirectNewest(string peer, int count)
     {
         lock (_gate)

@@ -27,7 +27,7 @@ public static class HistoryPieces
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
     private sealed record RoomRow(string K, StoredMessage M, string? T, bool? U = null);   // U: unverified
-    private sealed record DirectRow(string K, DirectRecord R, string? T);
+    private sealed record DirectRow(string K, DirectRecord R, string? T, bool? U = null);
     private sealed record Piece(int V, List<RoomRow>? Rooms, List<DirectRow>? Direct);
     private sealed record RemovedPiece(int V, List<string> Keys);
 
@@ -135,7 +135,7 @@ public static class HistoryPieces
             if (store is not IDirectHistoryStore d) return null;
             var rows = d.DirectInMonth(who, month);
             if (rows.Count == 0) return null;
-            piece = new Piece(1, null, rows.Select(r => new DirectRow(r.Key, r.Record, r.Target)).ToList());
+            piece = new Piece(1, null, rows.Select(r => new DirectRow(r.Key, r.Record with { Pq = null }, r.Target, r.Record.Unverified ? true : null)).ToList());
         }
         else
         {
@@ -166,7 +166,7 @@ public static class HistoryPieces
             var good = new List<(string, DirectRecord, string?)>();
             foreach (var row in piece.Direct)
                 if (row.R is { } r && r.Peer == who && r.Ts >= from && r.Ts < to && DirectHistory.IsValid(r))
-                    good.Add((DirectHistory.Key(r), r, DirectHistory.ReactionTargetOf(r.Text)));
+                    good.Add((DirectHistory.Key(r), r with { Pq = null, Unverified = row.U == true }, DirectHistory.ReactionTargetOf(r.Text)));
             return d.AddDirectMany(good);
         }
         if (piece.Rooms == null) return -1;

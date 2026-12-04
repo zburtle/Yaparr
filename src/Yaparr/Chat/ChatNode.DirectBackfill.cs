@@ -39,7 +39,7 @@ public sealed partial class ChatNode
 
     private void OnDirectBack(PeerState peer, Wire wire)
     {
-        if (wire.Dm != null) OnDirectBackData(peer, wire.Dm);
+        if (wire.Dm != null) OnDirectBackData(peer, wire.Dm, ReadPqKeys(wire.PqK));
         else if (wire.Text != null && wire.Have != null) OnDirectWantRequest(peer, wire.Text, wire.Have);
         else if (wire.Text != null) OnDirectBackRequest(peer, wire.Text, wire.Ts, wire.N);
     }
@@ -75,11 +75,12 @@ public sealed partial class ChatNode
             Send(peer.Connection, new Wire { Type = Wire.DirectBack, Dm = records.Skip(i).Take(DirectBatch).ToArray() });
     }
 
-    private void OnDirectBackData(PeerState peer, DirectRecord[] records)
+    private void OnDirectBackData(PeerState peer, DirectRecord[] records, IReadOnlyDictionary<string, byte[]> keys)
     {
         if (!_directBackAsked.TryGetValue(peer.Id, out var asked) || Environment.TickCount64 > asked.Until) return;
         var person = new PeerId(asked.Partner);
         int added = 0;
+        bool newKeys = false;
         foreach (var received in records.Take(DirectPerFrame))
         {
             // It is a message of the conversation we asked about, whatever the record says it is with.
@@ -87,11 +88,18 @@ public sealed partial class ChatNode
             if (!DirectHistory.IsValid(r) || !DirectProof.Verify(r, AccountId)) continue;
             if (!r.Mine && IsBlocked(person)) continue;
             r = r with { Ts = Math.Min(r.Ts, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()) };
-            if (!_directHistory.TryAdd(r)) continue;
+            if (!CheckDirectPq(ref r, keys, out bool proven)) continue;
+            if (!_directHistory.TryAdd(r))
+            {
+                if (proven) _directHistory.SetVerified(r);
+                continue;
+            }
+            newKeys |= KeepDirectPqKeys(r, keys);
             added++;
             if (asked.Wanted && !MessageEnvelope.IsReactionText(r.Text) && IsShownDirect(r, person)) ShowDirect(r, catchUp: true);   // shows it, and fetches its picture
             else if (!MessageEnvelope.IsReactionText(r.Text)) AutoFetch(ToDirectMessage(r, person), trustedOnly: !r.Mine && !IsAcquaintanceAccount(person));
         }
+        if (newKeys) SavePqKeys();
         if (added > 0) GetDirectChat(person).RaiseEarlierHistory();
     }
 }

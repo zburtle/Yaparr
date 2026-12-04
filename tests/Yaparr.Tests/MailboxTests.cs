@@ -443,6 +443,7 @@ public sealed class MailboxDirectTests : IDisposable
         // Read again, it is not shown twice.
         await new MailboxSync(bob2, server, new MailboxCursors()).SyncAsync();
         Assert.Single(bob2.GetDirectChat(alice.AccountId).History, m => m.Text == "while you were away");
+        Assert.False(bob2.GetDirectChat(alice.AccountId).History.Single(m => m.Text == "while you were away").Unverified);
     }
 
     [Fact]

@@ -105,13 +105,16 @@ public sealed partial class ChatNode
         peer.PqSession = session;
         var payload = PqProofPayload(session, peer.Id, peer.AccountId, Id);
         var shown = new List<string>();
+        var shownKeys = new Dictionary<string, byte[]>();
         foreach (var proof in proofs.Take(MaxPqKeys))
         {
             if (proof?.K is null || proof.S is null) continue;
             try
             {
                 var key = Convert.FromBase64String(proof.K);
-                if (MlDsa.Verify(key, payload, Convert.FromBase64String(proof.S))) shown.Add(PqHash(key));
+                if (!MlDsa.Verify(key, payload, Convert.FromBase64String(proof.S))) continue;
+                shown.Add(PqHash(key));
+                shownKeys[PqHash(key)] = key;
             }
             catch (FormatException) { }
         }
@@ -136,6 +139,12 @@ public sealed partial class ChatNode
                 peer.PostQuantumIdentity = PostQuantumIdentity.Verified;
             }
         }
+        // The key itself is kept too: a message left in a mailbox is signed with it but does not bring it.
+        bool newKeys = false;
+        foreach (var hash in RememberedPqKeys(peer.AccountId))
+            if (shownKeys.TryGetValue(hash, out var remembered)) newKeys |= _pqKeys.TryAdd(hash, remembered);
+        if (newKeys) SavePqKeys();
+
         if (peer.PostQuantumIdentity == PostQuantumIdentity.Changed)
         {
             _options.Log?.Invoke($"{peer.Id.Short} showed a post-quantum key that is not the one remembered for them");

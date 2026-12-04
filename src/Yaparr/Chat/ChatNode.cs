@@ -1704,6 +1704,7 @@ public sealed partial class ChatNode : IDisposable
         wire.Acct = proof.Acct.Length > 0 ? proof.Acct : null;
         wire.Cert = proof.Cert.Length > 0 ? proof.Cert : null;
         wire.Sig = proof.Sig;
+        if (SignMessages) wire.Dsg = SignPq(DirectProof.Payload(recipient, _identity.Id, wire.Id!, wire.Ts, text));
         var outgoing = new Outgoing(wire.Id!) { DirectPeer = devices.Count == 0 ? recipient : peer, DirectWire = wire, SentAt = Environment.TickCount64 };
         foreach (var device in devices) outgoing.Targets.Add(device.Id);
         _outbox[wire.Id!] = outgoing;
@@ -1713,7 +1714,7 @@ public sealed partial class ChatNode : IDisposable
         PublishDelivery(outgoing);
         if (devices.Count == 0) WakeAbsentDirect(recipient);
         RecordDirect(new DirectRecord(wire.Id!, recipient.Value, GetPeerInfo(peer)?.DisplayName ?? DirectNameOf(peer) ?? peer.Short, true, wire.Ts, text,
-            proof.Pub, proof.Acct, proof.Cert, proof.Sig, wire.Ts), mirror: true);
+            proof.Pub, proof.Acct, proof.Cert, proof.Sig, wire.Ts, wire.Dsg), mirror: true);
         return wire.Id!;
     }
 
@@ -1737,7 +1738,6 @@ public sealed partial class ChatNode : IDisposable
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
             if (room.MemberStates.ContainsKey(state.Id)) room.MemberStates[state.Id] = state;
-        ResendTo(state, o => o.DirectPeer == state.AccountId || o.DirectPeer == state.Id, o => o.DirectWire!);
         // On the shared TURN server? Look for a member who can carry this connection instead (checked after the delay, once we know).
         if (_turn != null && !conn.IsRelayed && _introducedVia.ContainsKey(state.Id)) ScheduleRelayFallback(state.Id);
         LogPeerEvent(state.Id, isNew
@@ -1826,6 +1826,8 @@ public sealed partial class ChatNode : IDisposable
                 if (first && IsSibling(peer)) { SendAccountState(peer); SendDirectSync(peer); SendViewing(peer); }
                 if (first) SendDmKeyIfKnown(peer);
                 if (first) SendPqProof(peer);
+                // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
+                if (first) ResendTo(peer, o => o.DirectPeer == peer.AccountId || o.DirectPeer == peer.Id, o => o.DirectWire!);
                 if (first) SendAvatars(peer);
                 foreach (var room in _rooms.Values)
                     if (peer.Declares(RefFrom(room, peer))) OnPeerEntersRoom(peer, room);
@@ -1853,7 +1855,7 @@ public sealed partial class ChatNode : IDisposable
                 break;
 
             case Wire.Direct when wire.Dm != null:
-                OnDirectRecords(peer, wire.Dm, wire.Cu == true);
+                OnDirectRecords(peer, wire.Dm, wire.Cu == true, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.DirectBack:
@@ -2027,13 +2029,26 @@ public sealed partial class ChatNode : IDisposable
                     _options.Log?.Invoke($"ignored a direct message from {peer.Id.Short}: its signature is not valid");
                     break;
                 }
+                var directKeys = ReadPqKeys(wire.PqK);
+                var incoming = IncomingRecord(peer, wire, wire.Ts);
+                // Not acknowledged, like one whose other signature is wrong.
+                if (!CheckDirectPq(ref incoming, directKeys, out bool directProven)) break;
                 Send(conn, new Wire { Type = Wire.Ack, Have = new[] { wire.Id } });
-                if (_seenDirect.Count >= MaxSeenDirect || !_seenDirect.TryAdd(peer.Id.Value + wire.Id, Environment.TickCount64) || IsBlocked(peer.Id)) break;
+                if (_seenDirect.Count >= MaxSeenDirect || !_seenDirect.TryAdd(peer.Id.Value + wire.Id, Environment.TickCount64) || IsBlocked(peer.Id))
+                {
+                    if (directProven) _directHistory.SetVerified(incoming);
+                    break;
+                }
                 _clocks.Observe(peer.Id.Value, wire.Ts, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
                 long correctedTs = _clocks.Correct(peer.Id.Value, wire.Ts);
                 // Kept, and passed to our other devices. One that is already known (it reached another of our devices first) is not shown twice.
-                if (!RecordDirect(IncomingRecord(peer, wire, correctedTs), mirror: !IsSibling(peer))) break;
-                var msg = BuildMessage(peer.Info, null, wire.Id, wire.Text, DateTimeOffset.FromUnixTimeMilliseconds(correctedTs));
+                if (!RecordDirect(incoming with { Ts = correctedTs }, mirror: !IsSibling(peer)))
+                {
+                    if (directProven) _directHistory.SetVerified(incoming);
+                    break;
+                }
+                if (KeepDirectPqKeys(incoming, directKeys)) SavePqKeys();
+                var msg = BuildMessage(peer.Info, null, wire.Id, wire.Text, DateTimeOffset.FromUnixTimeMilliseconds(correctedTs)) with { Unverified = incoming.Unverified };
                 bool existed = _directChats.ContainsKey(peer.AccountId);
                 var chat = GetDirectChat(peer.AccountId);
                 if (!existed) IncomingDirectChat?.Invoke(chat);
@@ -2194,10 +2209,19 @@ public sealed partial class ChatNode : IDisposable
     private void Send(PeerConnection conn, Wire wire)
     {
         // Messages carry their post-quantum signatures, and the keys for them, only to those who use them: they are large, and earlier versions drop them.
-        if (wire.Msgs is { } messages && messages.Any(m => m.Pq != null))
+        if (wire.Dsg != null || wire.Msgs?.Any(m => m.Pq != null) == true || wire.Dm?.Any(r => r.Pq != null) == true)
         {
-            if (conn.RemoteId is { } to && _peers.TryGetValue(to, out var peer) && peer.TakesContentPq) wire.PqK = PqKeysFor(messages.Select(m => m.Pq));
-            else wire.Msgs = messages.Select(m => m with { Pq = null }).ToArray();
+            // A copy: the same message may be on its way to several peers, who do not all take them.
+            wire = wire.Copy();
+            if (conn.RemoteId is { } to && _peers.TryGetValue(to, out var peer) && peer.TakesContentPq)
+                wire.PqK = PqKeysFor((wire.Msgs?.Select(m => m.Pq) ?? Enumerable.Empty<PqSignature[]?>())
+                    .Concat(wire.Dm?.Select(r => r.Pq) ?? Enumerable.Empty<PqSignature[]?>()).Append(wire.Dsg));
+            else
+            {
+                wire.Msgs = wire.Msgs?.Select(m => m with { Pq = null }).ToArray();
+                wire.Dm = wire.Dm?.Select(r => r with { Pq = null }).ToArray();
+                wire.Dsg = null;
+            }
         }
         try { conn.SendReliable(ChannelIds.Chat, JsonSerializer.SerializeToUtf8Bytes(wire, Json)); }
         catch (InvalidOperationException ex)
