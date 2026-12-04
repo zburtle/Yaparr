@@ -11,7 +11,7 @@ a forger who has only broken ECDSA cannot pass something off as theirs.
 
 Everyone keeps their id: it stays the hash of the ECDSA key, and the ECDSA signature stays on everything so older versions go on working.
 
-Not covered: media packets (a signature is larger than a datagram), DHT records (BEP 44 fixes Ed25519), the built-in VPN, TLS to servers, and update checks.
+Not covered: media packets (a signature is larger than a datagram), DHT records (BEP 44 fixes Ed25519), the built-in VPN, TLS to servers, and update checks (desktop updates have signatures of their own: see [Signed updates](installer-and-updates.md#signed-updates)).
 
 ## Measured
 

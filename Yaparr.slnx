@@ -16,6 +16,7 @@
     <Project Path="tools/Yaparr.ScreenDemo/Yaparr.ScreenDemo.csproj" />
     <Project Path="tools/Yaparr.VoiceProbe/Yaparr.VoiceProbe.csproj" />
     <Project Path="tools/Yaparr.NetTest/Yaparr.NetTest.csproj" />
+    <Project Path="tools/Yaparr.ReleaseSign/Yaparr.ReleaseSign.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Yaparr.Tests/Yaparr.Tests.csproj" />

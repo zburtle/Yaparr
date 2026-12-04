@@ -24,7 +24,26 @@ The Windows installer carries the FFmpeg that screen sharing runs (`installer/bu
 
 ## Updates
 
-The desktop app updates itself from this repository's releases, and the download shows a progress bar and can be cancelled. An update is only taken from this repository's release downloads over https, must have a published SHA-256 (an asset without one is refused), is downloaded under a `.part` name and only gets its real name after the checksum matches, and a mismatch deletes it. Tested against v1.7.1: good download, wrong checksum, no checksum, foreign address and a missing file.
+The desktop app updates itself from this repository's releases, and the download shows a progress bar and can be cancelled. An update is only taken from this repository's release downloads over https, must be listed in the release's signed manifest (below), is downloaded under a `.part` name and only gets its real name after its checksum matches the manifest's, and a mismatch deletes it.
+
+### Signed updates
+
+Each desktop release carries `update-manifest.json`: the version, and the name, size and SHA-256 of every MSI and `.deb`, signed with ECDSA P-256 and with ML-DSA-65 (`UpdateSignature`). The public key is built into the app. The app installs an update only if both signatures are good, the manifest is for the version being offered and it lists the installer. The checksum GitHub publishes for a file is not used. The MSI and `.deb` themselves are still unsigned, so this protects updates made by the app, not a download made by hand.
+
+**What it protects against.** The private key is a secret of the `release` environment of this repository, and the release workflow signs with it. Someone who can only change a release's files (a leaked token that can edit releases, say) cannot make the app install them. Someone who controls the repository still can: they can merge code, or change a workflow, so that their build is signed or the key is read.
+
+**Setting it up (once).**
+
+1. Make the key: `dotnet run --project tools/Yaparr.ReleaseSign -- keygen ~/yaparr-update.key` (outside the repository, so it cannot be committed; in PowerShell write `$HOME\yaparr-update.key`). The public half, in `yaparr-update.key.pub`, goes into `UpdateSignature.ReleaseKey`.
+2. In the repository's settings, make an environment named `release` and allow only `master` to deploy to it.
+3. Put the private key there: `gh secret set UPDATE_SIGNING_KEY --env release < ~/yaparr-update.key` (in PowerShell: `Get-Content -Raw $HOME\yaparr-update.key | gh secret set UPDATE_SIGNING_KEY --env release`).
+4. Keep a copy somewhere safe, such as a password manager, and delete the file. GitHub cannot show a secret again.
+
+A release without the secret, or with a key that does not belong to the one in the app, fails before anything is tagged.
+
+**One key.** If the private key is lost, installed apps cannot be updated by the app: people have to download the next version, which has a new key built in, by hand. To change a key that is not lost, build the new public key into a release that is still signed with the old one; apps that have not passed through that release need a download by hand. If the key may have been stolen, replace it and say so. A fork that builds with its own `UpdateRepository` has to put its own key in too.
+
+Apps from before signed updates ignore the manifest, so they update to the first signed release as they always have.
 
 **The update dialog** shows what is in the release as short lines under plain headings (New, Fixed, and so on), in a list that scrolls. `ReleaseNotes` makes them from the text of the GitHub release by dropping the version heading and the issue and commit links that semantic-release adds.
 
