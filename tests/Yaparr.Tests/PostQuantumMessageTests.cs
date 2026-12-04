@@ -7,6 +7,7 @@ using Yaparr.Transport;
 namespace Yaparr.Tests;
 
 /// <summary>Post-quantum signatures on room messages (docs/post-quantum-signatures.md, stage 3).</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class PostQuantumMessageTests : IDisposable
 {
     private readonly InMemoryDiscoveryHub _hub = new();
