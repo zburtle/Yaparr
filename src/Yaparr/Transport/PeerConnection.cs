@@ -407,6 +407,9 @@ public sealed class PeerConnection : IDisposable
             return;
         }
 
+        // The offering side starts once it is heard from under these keys. The ping sent with our hello may have got there before the hello did, and been
+        // dropped: answer the first frame, or nothing happens until a hello is repeated.
+        if (first && frame[0] == FramePing) SendFrameWith(candidate.Crypto, PingFrame());
         if (frame[0] != FrameKemOffer) return;
         if (TakePart(upgrade, frame, MlKem.PublicKeyLength) is not { } offered) return;
         if (upgrade.Hybrid == null)
