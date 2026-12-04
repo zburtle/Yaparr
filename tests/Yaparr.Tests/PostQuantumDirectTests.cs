@@ -6,6 +6,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 /// <summary>Post-quantum signatures on direct messages (docs/post-quantum-signatures.md, stage 3).</summary>
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class PostQuantumDirectTests : IDisposable
 {
     private readonly InMemoryDiscoveryHub _hub = new();
