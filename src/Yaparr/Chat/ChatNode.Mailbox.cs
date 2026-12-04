@@ -70,7 +70,7 @@ internal static class MailboxSeal
 
 public sealed partial class ChatNode
 {
-    private const int MaxMailboxQueue = 500;
+    private const int MaxMailboxQueue = 500, MaxMailboxBody = 32 * 1024;
 
     // A sealed message waiting to be left in a mailbox. It is only left if, when its time comes, someone is still known to be away (room) or the other person has no device
     // connected (direct chat): see ShouldLeave. A message given back after a failed send was decided already.
@@ -118,7 +118,10 @@ public sealed partial class ChatNode
     {
         if (!MailboxEnabled || !MailboxLeaving || _mailboxQueue.Count >= MaxMailboxQueue) return;
         var key = room.CurrentKey;
-        EnqueueForMailbox(new MailboxPost(key.MailboxId, SignedMessage.Key(message), MailboxSeal.Seal(key, message)), room, null);
+        var body = MailboxSeal.Seal(key, message);
+        // A server takes items up to a size: a long message goes without its post-quantum signature (and arrives marked) instead of not at all.
+        if (body.Length > MaxMailboxBody) body = MailboxSeal.Seal(key, message with { Pq = null });
+        EnqueueForMailbox(new MailboxPost(key.MailboxId, SignedMessage.Key(message), body), room, null);
     }
 
     private void EnqueueForMailbox(MailboxPost post, ChatRoom? room, PeerId? direct)

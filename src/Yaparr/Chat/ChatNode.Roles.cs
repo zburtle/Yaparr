@@ -78,11 +78,11 @@ public sealed partial class ChatNode
         long ts;
         lock (room.RoleGate) ts = Math.Max(NextTimestamp(), (room.RoleEntries.Count == 0 ? 0 : room.RoleEntries.Values.Max(r => r.Ts)) + 1);
         var entry = SignedRole.Create(_identity, room.Key, account, admin, ts);
-        entry = entry with { Pq = SignPq(room, SignedRole.PqPayload(room.Key, entry)) };
+        entry = entry with { Pq = SignPq(SignedRole.PqPayload(room.Key, entry)) };
         lock (room.RoleGate) room.RoleEntries[entry.Subject] = entry;
         SaveRoles(room);
         foreach (var member in room.MemberStates.Values)
-            Send(member.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, member), Rol = new[] { entry }, PqK = PqKeysFor(room, new[] { entry.Pq }) });
+            Send(member.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, member), Rol = new[] { entry }, PqK = PqKeysFor(new[] { entry.Pq }) });
         Interlocked.Increment(ref room.ModVersion);
         Interlocked.Increment(ref room.ChannelVersion);
         room.RaiseRolesChanged();
@@ -98,7 +98,7 @@ public sealed partial class ChatNode
         for (int i = 0; i < all.Length; i += 32)
         {
             var batch = all.Skip(i).Take(32).ToArray();
-            Send(peer.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, peer), Rol = batch, PqK = PqKeysFor(room, batch.Select(r => r.Pq)) });
+            Send(peer.Connection, new Wire { Type = Wire.Roles, Room = RefTo(room, peer), Rol = batch, PqK = PqKeysFor(batch.Select(r => r.Pq)) });
         }
     }
 
@@ -120,11 +120,11 @@ public sealed partial class ChatNode
                 if (have == null && room.RoleEntries.Count >= MaxRoleEntries) continue;
             }
             if (!SignedRole.Verify(r, room.Key, owner)) continue;
-            var level = CheckPq(room, owner, SignedRole.PqPayload(room.Key, r), r.Pq, keys);
+            var level = CheckPq(owner, SignedRole.PqPayload(room.Key, r), r.Pq, keys);
             bool same = have != null && have.Sig == r.Sig;
             if (same)
             {
-                if (level <= PqLevel.None || level <= CheckPq(room, owner, SignedRole.PqPayload(room.Key, have!), have!.Pq)) continue;
+                if (level <= PqLevel.None || level <= CheckPq(owner, SignedRole.PqPayload(room.Key, have!), have!.Pq)) continue;
             }
             else if (level == PqLevel.Refused) { IgnoredUnsigned(room, owner, "a change of admins"); continue; }
             lock (room.RoleGate)
@@ -132,17 +132,17 @@ public sealed partial class ChatNode
                 if (room.RoleEntries.TryGetValue(r.Subject, out var now) && (same ? now.Sig != r.Sig : now.Ts >= r.Ts)) continue;
                 room.RoleEntries[r.Subject] = r;
             }
-            newKeys |= KeepPqKeys(room, owner, r.Pq, keys);
+            newKeys |= KeepPqKeys(owner, r.Pq, keys);
             // Only a new statement is passed on at once: whoever else lacks the signature gets it when they next connect to someone who has it.
             if (same) upgraded = true;
             else accepted.Add(r);
         }
-        if (newKeys) SavePqKeys(room);
+        if (newKeys) SavePqKeys();
         if (upgraded && accepted.Count == 0) SaveRoles(room);
         if (accepted.Count == 0) return;
         SaveRoles(room);
         foreach (var r in accepted)
-            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(r.Pub)).Value, reference => new Wire { Type = Wire.Roles, Room = reference, Rol = new[] { r }, PqK = PqKeysFor(room, new[] { r.Pq }) });
+            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(r.Pub)).Value, reference => new Wire { Type = Wire.Roles, Room = reference, Rol = new[] { r }, PqK = PqKeysFor(new[] { r.Pq }) });
         Interlocked.Increment(ref room.ModVersion);
         Interlocked.Increment(ref room.ChannelVersion);
         room.RaiseRolesChanged();

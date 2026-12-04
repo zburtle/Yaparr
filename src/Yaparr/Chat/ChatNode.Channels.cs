@@ -246,12 +246,12 @@ public sealed partial class ChatNode
             ts = Math.Max(NextTimestamp(), seen + 1);
         }
         var entry = SignedChannel.Create(_identity, room.Key, id, name, kind, order, deleted, ts, category);
-        entry = entry with { Pq = SignPq(room, SignedChannel.PqPayload(room.Key, entry)) };
+        entry = entry with { Pq = SignPq(SignedChannel.PqPayload(room.Key, entry)) };
         lock (room.ChannelGate) room.ChannelEntries[id + ":" + AccountId.Value] = entry;
         Interlocked.Increment(ref room.ChannelVersion);
         SaveChannels(room);
         foreach (var member in room.MemberStates.Values)
-            Send(member.Connection, new Wire { Type = Wire.Channels, Room = RefTo(room, member), Chn = new[] { entry }, PqK = PqKeysFor(room, new[] { entry.Pq }) });
+            Send(member.Connection, new Wire { Type = Wire.Channels, Room = RefTo(room, member), Chn = new[] { entry }, PqK = PqKeysFor(new[] { entry.Pq }) });
         room.RaiseChannelsChanged();
     }
 
@@ -262,7 +262,7 @@ public sealed partial class ChatNode
         for (int i = 0; i < all.Length; i += ChannelBatch)
         {
             var batch = all.Skip(i).Take(ChannelBatch).ToArray();
-            Send(peer.Connection, new Wire { Type = Wire.Channels, Room = RefTo(room, peer), Chn = batch, PqK = PqKeysFor(room, batch.Select(c => c.Pq)) });
+            Send(peer.Connection, new Wire { Type = Wire.Channels, Room = RefTo(room, peer), Chn = batch, PqK = PqKeysFor(batch.Select(c => c.Pq)) });
         }
     }
 
@@ -288,11 +288,11 @@ public sealed partial class ChatNode
                 if (have == null && room.ChannelEntries.Count >= MaxChannelEntries) continue;
             }
             if (!SignedChannel.Verify(c, room.Key, out var signer) || signer != guess) continue;
-            var level = CheckPq(room, signer, SignedChannel.PqPayload(room.Key, c), c.Pq, keys);
+            var level = CheckPq(signer, SignedChannel.PqPayload(room.Key, c), c.Pq, keys);
             bool same = have != null && have.Sig == c.Sig;
             if (same)
             {
-                if (level <= PqLevel.None || level <= CheckPq(room, signer, SignedChannel.PqPayload(room.Key, have!), have!.Pq)) continue;
+                if (level <= PqLevel.None || level <= CheckPq(signer, SignedChannel.PqPayload(room.Key, have!), have!.Pq)) continue;
             }
             else if (level == PqLevel.Refused) { IgnoredUnsigned(room, signer, "a channel change"); continue; }
             lock (room.ChannelGate)
@@ -300,17 +300,17 @@ public sealed partial class ChatNode
                 if (room.ChannelEntries.TryGetValue(slot, out var now) && (same ? now.Sig != c.Sig : now.Ts >= c.Ts)) continue;
                 room.ChannelEntries[slot] = c;
             }
-            newKeys |= KeepPqKeys(room, signer, c.Pq, keys);
+            newKeys |= KeepPqKeys(signer, c.Pq, keys);
             if (same) upgraded = true;
             else accepted.Add(c);
         }
-        if (newKeys) SavePqKeys(room);
+        if (newKeys) SavePqKeys();
         if (upgraded && accepted.Count == 0) SaveChannels(room);
         if (accepted.Count == 0) return;
         Interlocked.Increment(ref room.ChannelVersion);
         SaveChannels(room);
         foreach (var c in accepted)
-            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(c.Pub)).Value, reference => new Wire { Type = Wire.Channels, Room = reference, Chn = new[] { c }, PqK = PqKeysFor(room, new[] { c.Pq }) });
+            Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(c.Pub)).Value, reference => new Wire { Type = Wire.Channels, Room = reference, Chn = new[] { c }, PqK = PqKeysFor(new[] { c.Pq }) });
         room.RaiseChannelsChanged();
     }
 }

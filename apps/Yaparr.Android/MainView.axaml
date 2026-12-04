@@ -623,6 +623,7 @@
                                         </StackPanel>
                                     </Grid>
                                 </Border>
+                                <TextBlock Text="Not verified" IsVisible="{Binding Unverified}" FontSize="10" Opacity="0.8" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                                 <TextBlock Text="{Binding Time}" FontSize="10" Opacity="0.6" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                             </StackPanel>
                         </Border>

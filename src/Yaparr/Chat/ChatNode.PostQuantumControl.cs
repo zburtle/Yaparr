@@ -12,7 +12,7 @@ public sealed record PqSignature(string K, string S);
 // travel beside the records and are kept with the room, so they can be passed on. A key carried that way proves nothing by itself.
 public sealed partial class ChatNode
 {
-    private const int MaxPqRoomKeys = 512, MaxPqKeysInMessage = 64;
+    private const int MaxPqKeysKept = 2048, MaxPqKeysInMessage = 64;
 
     // What a record's post-quantum signature amounts to to us. In rising order of what it shows.
     private enum PqLevel
@@ -23,40 +23,46 @@ public sealed partial class ChatNode
         Proven = 2,     // a good signature by a key remembered for them
     }
 
-    private static string PqKeysFile(string directory, ChatRoom room) => Path.Combine(directory, room.Key + ".pqkeys.json");
+    // The public keys signed records and messages name, so they can be checked and passed on. One list for the node.
+    private readonly ConcurrentDictionary<string, byte[]> _pqKeys = new();
+    private readonly object _pqKeysFile = new();
 
+    private string? PqKeysPath => _options.RolesDirectory is { } directory ? Path.Combine(directory, "signing-keys.json") : null;
+
+    // Also reads what was kept with a room before there was one list.
     private void LoadPqKeys(ChatRoom room)
     {
-        if (_options.RolesDirectory is not { } directory || room.Owner == null) return;
-        try
+        if (_options.RolesDirectory is not { } directory) return;
+        foreach (var path in new[] { PqKeysPath!, Path.Combine(directory, room.Key + ".pqkeys.json") })
         {
-            var path = PqKeysFile(directory, room);
-            if (!File.Exists(path)) return;
-            foreach (var (hash, key) in ReadPqKeys(JsonSerializer.Deserialize<string[]>(File.ReadAllBytes(path), Json), MaxPqRoomKeys))
-                room.PqKeys[hash] = key;
-        }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-        {
-            _options.Log?.Invoke("could not read the room's signing keys: " + ex.Message);
+            try
+            {
+                if (!File.Exists(path)) continue;
+                foreach (var (hash, key) in ReadPqKeys(JsonSerializer.Deserialize<string[]>(File.ReadAllBytes(path), Json), MaxPqKeysKept))
+                    _pqKeys[hash] = key;
+            }
+            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
+            {
+                _options.Log?.Invoke("could not read the signing keys: " + ex.Message);
+            }
         }
     }
 
-    private void SavePqKeys(ChatRoom room)
+    private void SavePqKeys()
     {
-        if (_options.RolesDirectory is not { } directory) return;
+        if (PqKeysPath is not { } path) return;
         try
         {
-            lock (room.PqKeys)
+            lock (_pqKeysFile)
             {
-                Directory.CreateDirectory(directory);
-                var path = PqKeysFile(directory, room);
-                File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(room.PqKeys.Values.Select(Convert.ToBase64String).ToArray(), Json));
+                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(_pqKeys.Values.Select(Convert.ToBase64String).ToArray(), Json));
                 File.Move(path + ".tmp", path, overwrite: true);
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _options.Log?.Invoke("could not save the room's signing keys: " + ex.Message);
+            _options.Log?.Invoke("could not save the signing keys: " + ex.Message);
         }
     }
 
@@ -77,10 +83,10 @@ public sealed partial class ChatNode
     }
 
     // The keys to send beside some records.
-    private static string[]? PqKeysFor(ChatRoom room, IEnumerable<PqSignature[]?> signatures)
+    private string[]? PqKeysFor(IEnumerable<PqSignature[]?> signatures)
     {
         var keys = signatures.SelectMany(s => s ?? Array.Empty<PqSignature>()).Select(s => s?.K).OfType<string>().Distinct()
-            .Select(hash => room.PqKeys.TryGetValue(hash, out var key) ? Convert.ToBase64String(key) : null).OfType<string>()
+            .Select(hash => _pqKeys.TryGetValue(hash, out var key) ? Convert.ToBase64String(key) : null).OfType<string>()
             .Take(MaxPqKeysInMessage).ToArray();
         return keys.Length > 0 ? keys : null;
     }
@@ -91,15 +97,20 @@ public sealed partial class ChatNode
     private HashSet<string> PinnedPqKeys(PeerId author) => author == AccountId ? OwnPqHashes(PqSeeds()) : RememberedPqKeys(author);
 
     // Only call for a record whose ECDSA signature has been checked: payload and author come from it.
-    private PqLevel CheckPq(ChatRoom room, PeerId author, byte[] payload, PqSignature[]? signatures, IReadOnlyDictionary<string, byte[]>? carried = null)
+    private PqLevel CheckPq(PeerId author, byte[] payload, PqSignature[]? signatures, IReadOnlyDictionary<string, byte[]>? carried = null) =>
+        CheckPq(author, payload, signatures, carried, out _);
+
+    // <paramref name="wrong"/>: refused because a signature does not check out, not only because one that was expected is missing or cannot be checked.
+    private PqLevel CheckPq(PeerId author, byte[] payload, PqSignature[]? signatures, IReadOnlyDictionary<string, byte[]>? carried, out bool wrong)
     {
+        wrong = false;
         var pinned = PinnedPqKeys(author);
         bool good = false, bad = false;
         foreach (var signature in (signatures ?? Array.Empty<PqSignature>()).Take(MaxPqKeys))
         {
             if (signature?.K is not { } hash || signature.S is null) continue;
             if (carried == null || !carried.TryGetValue(hash, out var key))
-                if (!room.PqKeys.TryGetValue(hash, out key)) continue;
+                if (!_pqKeys.TryGetValue(hash, out key)) continue;
             bool verified;
             try { verified = MlDsa.Verify(key, payload, Convert.FromBase64String(signature.S)); }
             catch (FormatException) { verified = false; }
@@ -107,26 +118,27 @@ public sealed partial class ChatNode
             if (pinned.Contains(hash)) return PqLevel.Proven;
             good = true;
         }
+        wrong = bad && !good;
         if (pinned.Count > 0 || bad) return PqLevel.Refused;
         return good ? PqLevel.Unchecked : PqLevel.None;
     }
 
     // Keeps the keys an accepted record is signed with, so it can be passed on. True if one was new.
-    private bool KeepPqKeys(ChatRoom room, PeerId author, PqSignature[]? signatures, IReadOnlyDictionary<string, byte[]> carried)
+    private bool KeepPqKeys(PeerId author, PqSignature[]? signatures, IReadOnlyDictionary<string, byte[]> carried)
     {
         bool added = false;
         foreach (var signature in (signatures ?? Array.Empty<PqSignature>()).Take(MaxPqKeys))
         {
             if (signature?.K is not { } hash || !carried.TryGetValue(hash, out var key)) continue;
             // A full list still takes the keys of people we know.
-            if (room.PqKeys.Count >= MaxPqRoomKeys && !PinnedPqKeys(author).Contains(hash)) continue;
-            added |= room.PqKeys.TryAdd(hash, key);
+            if (_pqKeys.Count >= MaxPqKeysKept && !PinnedPqKeys(author).Contains(hash)) continue;
+            added |= _pqKeys.TryAdd(hash, key);
         }
         return added;
     }
 
     // Our signatures over one of our account's records, with every seed it has (usually one).
-    private PqSignature[] SignPq(ChatRoom room, byte[] payload)
+    private PqSignature[] SignPq(byte[] payload)
     {
         var signatures = new List<PqSignature>();
         bool added = false;
@@ -134,10 +146,10 @@ public sealed partial class ChatNode
         {
             var key = MlDsa.PublicKey(seed);
             var hash = PqHash(key);
-            added |= room.PqKeys.TryAdd(hash, key);
+            added |= _pqKeys.TryAdd(hash, key);
             signatures.Add(new PqSignature(hash, Convert.ToBase64String(MlDsa.Sign(seed, payload))));
         }
-        if (added) SavePqKeys(room);
+        if (added) SavePqKeys();
         return signatures.ToArray();
     }
 
@@ -166,7 +178,7 @@ public sealed partial class ChatNode
         lock (room.RoleGate) roles = room.RoleEntries.Where(kv => NeedsOwnPq(kv.Value.Pq, own) && Mine(kv.Value.Pub, kv.Value.Acct)).ToList();
         foreach (var (slot, r) in roles)
         {
-            var signed = r with { Pq = SignPq(room, SignedRole.PqPayload(room.Key, r)) };
+            var signed = r with { Pq = SignPq(SignedRole.PqPayload(room.Key, r)) };
             lock (room.RoleGate) if (room.RoleEntries.TryGetValue(slot, out var now) && now.Sig == r.Sig) room.RoleEntries[slot] = signed;
         }
         if (roles.Count > 0) SaveRoles(room);
@@ -175,7 +187,7 @@ public sealed partial class ChatNode
         lock (room.ModGate) mods = room.ModEntries.Where(kv => NeedsOwnPq(kv.Value.Pq, own) && Mine(kv.Value.Pub, kv.Value.Acct)).ToList();
         foreach (var (slot, m) in mods)
         {
-            var signed = m with { Pq = SignPq(room, SignedMod.PqPayload(room.Key, m)) };
+            var signed = m with { Pq = SignPq(SignedMod.PqPayload(room.Key, m)) };
             lock (room.ModGate) if (room.ModEntries.TryGetValue(slot, out var now) && now.Sig == m.Sig) room.ModEntries[slot] = signed;
         }
         if (mods.Count > 0) SaveMods(room);
@@ -184,7 +196,7 @@ public sealed partial class ChatNode
         lock (room.ChannelGate) channels = room.ChannelEntries.Where(kv => NeedsOwnPq(kv.Value.Pq, own) && Mine(kv.Value.Pub, kv.Value.Acct)).ToList();
         foreach (var (slot, c) in channels)
         {
-            var signed = c with { Pq = SignPq(room, SignedChannel.PqPayload(room.Key, c)) };
+            var signed = c with { Pq = SignPq(SignedChannel.PqPayload(room.Key, c)) };
             lock (room.ChannelGate) if (room.ChannelEntries.TryGetValue(slot, out var now) && now.Sig == c.Sig) room.ChannelEntries[slot] = signed;
         }
         if (channels.Count > 0) SaveChannels(room);
@@ -193,7 +205,7 @@ public sealed partial class ChatNode
         lock (room.RekeyGate) package = room.LastRekey;
         if (package != null && NeedsOwnPq(package.Pq, own) && Mine(package.Pub, package.Acct))
         {
-            var signed = package with { Pq = SignPq(room, SignedRekey.PqPayload(room.Key, package)) };
+            var signed = package with { Pq = SignPq(SignedRekey.PqPayload(room.Key, package)) };
             lock (room.RekeyGate) if (room.LastRekey?.Sig == package.Sig) room.LastRekey = signed;
             SaveRekeyState(room);
         }

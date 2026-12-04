@@ -412,6 +412,9 @@ public sealed class MessageVm : Observable
 
     public string TimeText => Time.LocalDateTime.ToString("HH:mm");
 
+    /// <summary>The author's post-quantum key was known and the message was not signed with it.</summary>
+    public bool Unverified => Source?.Unverified == true;
+
     public string FullTime => Time.LocalDateTime.ToString("dddd, MMMM d, yyyy  HH:mm:ss");
 
     private bool _showDay;

@@ -130,7 +130,7 @@ public sealed class PostQuantumControlTests : IDisposable
         Assert.NotEmpty(Stored<StoredRole>(at, "roles").Single().Pq!);
         Assert.NotEmpty(Stored<StoredChannel>(at, "channels").Single().Pq!);
         Assert.NotEmpty(Stored<StoredMod>(at, "mod").Single().Pq!);
-        Assert.Single(Stored<string>(at, "pqkeys"));
+        Assert.Single(JsonSerializer.Deserialize<string[]>(File.ReadAllBytes(Path.Combine(at, "signing-keys.json")), Json)!);
     }
 
     [Fact]
