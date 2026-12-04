@@ -1,7 +1,7 @@
 # Design: post-quantum signatures
 
-**Status: stages 1 and 2 built** (keys, proof on connections, remembering them, and room control). Other records are still signed with ECDSA only. Follows
-[the key exchange](post-quantum.md).
+**Status: stages 1 and 2 built, and room messages from stage 3** (keys, proof on connections, remembering them, room control, room messages). Direct messages
+and the other records are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
 
 ## Goal and scope
 
@@ -82,7 +82,7 @@ Carrying a second signature protects nothing unless its absence matters. Propose
 Admin appointments, bans, deletions and the other orders, channels and room key replacement (`ChatNode.PostQuantumControl.cs`).
 
 - `Pq` is a list of (SHA-256 of the key, signature), over the same bytes as `Sig`: one for each seed the author's account has, usually one.
-- The public keys travel beside the records (`PqK` in the same message) and are kept with the room (`<room>.pqkeys.json`), so they can be passed on. They are
+- The public keys travel beside the records (`PqK` in the same message) and are kept in one list (`signing-keys.json`), so they can be passed on. They are
   not signed: only a key whose hash is remembered counts. Keys are never remembered from records, only from a connection.
 - From someone whose key is remembered, an order without a good signature by it is refused. A signature that does not check out is refused from anyone.
 - Your own account counts as known: its seeds are the ones required.
@@ -108,11 +108,32 @@ Both apps warn over a room or direct chat when someone in it, or its owner or an
 Trusting asks everyone connected to send what runs the shared rooms again (`Wire.ControlGet`), since what was refused was not kept. Older versions ignore
 that. The warning needs a connection with the person since the app started, and a second device of yours gets what it refused when it next connects.
 
+## Room messages as built (stage 3, first part)
+
+Messages, which includes polls, reactions and poll votes.
+
+- Every message sent is signed (`StoredMessage.Pq`), and the signature is kept with it (SQLite schema 4).
+- Signatures and keys are only sent to those whose hello says they take them (`Sg`): they are large, and earlier versions drop them.
+- A message from someone whose key is known that arrives without a good signature by it is kept and shown as **Not verified**. This is decided when it
+  arrives: what a device already held is not marked, nor is anything from before the key was known.
+- A signature that does not check out drops the message. A good signature by a key other than the remembered one marks it; trusting that key takes the mark
+  away when the chat is next read.
+- A signed copy of a marked message that arrives later takes the mark away.
+- Reactions are checked and stored but show no mark.
+- A message from a person's linked device is only checked while this device knows whose it is, which it learns by connecting to it.
+- History kept in sync carries the mark but not the signatures. A device that got its history from sync passes those messages on unsigned, so someone
+  new to them sees them marked.
+- A message too long for a Cloud mailbox item with its signature is left without it, and arrives marked.
+- A signature adds about 4.5 KB to a message, in the history database too: about 4.5 MB for each 1000 messages.
+- The default limit on what one peer may send went up to 24 MB at once and 2 MB a second.
+- History replies were not split by size: they go 20 messages at a time, far below the 4 MB limit.
+
 ## Stages
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
 2. `Pq` on room control, required from pinned authors. Done.
-3. `Pq` on everything else, storage changes, limits, the "not verified" mark.
+3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Room messages done; to do: direct messages, then sounds, GIFs, playlists,
+   avatars, presence and voice state (every one of the voice states, which is about 35 kbit/s for each person in voice on each connection).
 4. What the apps show: a changed key (done, above), and who is verified.
 
 Each stage is its own pull request.

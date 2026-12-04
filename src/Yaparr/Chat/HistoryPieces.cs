@@ -26,7 +26,7 @@ public static class HistoryPieces
     internal const int MaxRowsPerPiece = 100_000;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
-    private sealed record RoomRow(string K, StoredMessage M, string? T);
+    private sealed record RoomRow(string K, StoredMessage M, string? T, bool? U = null);   // U: unverified
     private sealed record DirectRow(string K, DirectRecord R, string? T);
     private sealed record Piece(int V, List<RoomRow>? Rooms, List<DirectRow>? Direct);
     private sealed record RemovedPiece(int V, List<string> Keys);
@@ -141,7 +141,8 @@ public static class HistoryPieces
         {
             var rows = store.InMonth(who, month);
             if (rows.Count == 0) return null;
-            piece = new Piece(1, rows.Select(r => new RoomRow(r.Key, r.Message, r.Target)).ToList(), null);
+            // Without post-quantum signatures, which would make pieces many times larger: what is kept in sync is the account's own, locked with its key.
+            piece = new Piece(1, rows.Select(r => new RoomRow(r.Key, r.Message with { Pq = null }, r.Target, r.Message.Unverified ? true : null)).ToList(), null);
         }
         return Pack(piece);
     }
@@ -172,7 +173,7 @@ public static class HistoryPieces
         var rows = new List<(string, StoredMessage, string?)>();
         foreach (var row in piece.Rooms)
             if (row.M is { } m && m.Ts >= from && m.Ts < to && SignedMessage.Verify(m, who))
-                rows.Add((SignedMessage.Key(m), m, MessageEnvelope.TryReadReaction(m.Text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(m.Text) ? "" : null));
+                rows.Add((SignedMessage.Key(m), m with { Pq = null, Unverified = row.U == true }, MessageEnvelope.TryReadReaction(m.Text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(m.Text) ? "" : null));
         return store.AddMany(who, rows);
     }
 }

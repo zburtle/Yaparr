@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Yaparr.Chat;
 
@@ -10,7 +11,7 @@ namespace Yaparr.History.Sqlite;
 /// </summary>
 public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore, IDisposable
 {
-    private const int Version = 3, Chunk = 400;
+    private const int Version = 4, Chunk = 400;
 
     static SqliteHistoryStore() => SQLitePCL.Batteries_V2.Init();
 
@@ -80,6 +81,9 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
             CREATE INDEX IF NOT EXISTS messages_by_ts ON messages(room, ts);
             CREATE TABLE IF NOT EXISTS removed(room TEXT NOT NULL, key TEXT NOT NULL, PRIMARY KEY(room, key)) WITHOUT ROWID;
             """);
+        // Version 4: a message's post-quantum signatures and the note that it is unverified. Earlier versions leave both at their defaults.
+        if (Convert.ToInt64(Scalar("SELECT count(*) FROM pragma_table_info('messages') WHERE name = 'pq'")) == 0)
+            Exec("ALTER TABLE messages ADD COLUMN pq TEXT NOT NULL DEFAULT ''; ALTER TABLE messages ADD COLUMN unverified INTEGER NOT NULL DEFAULT 0;");
         Exec($"PRAGMA user_version = {Version}");
     }
 
@@ -97,16 +101,33 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         return cmd.ExecuteScalar();
     }
 
-    private const string Columns = "author, pub, name, id, ts, body, sig, chan";
+    private const string Columns = "author, pub, name, id, ts, body, sig, chan, pq, unverified";
 
     private static StoredMessage Read(SqliteDataReader r, int at = 0) =>
         new(r.GetString(at), r.GetString(at + 1), r.GetString(at + 2), r.GetString(at + 3), r.GetInt64(at + 4), r.GetString(at + 5), r.GetString(at + 6),
-            r.GetString(at + 7) is { Length: > 0 } chan ? chan : null);
+            r.GetString(at + 7) is { Length: > 0 } chan ? chan : null,
+            r.GetString(at + 8) is { Length: > 0 } pq ? JsonSerializer.Deserialize<PqSignature[]>(pq) : null,
+            r.GetInt64(at + 9) != 0);
+
+    private static string PqText(PqSignature[]? signatures) => signatures == null ? "" : JsonSerializer.Serialize(signatures);
+
+    public void SetVerified(string roomKey, string key, PqSignature[] signatures)
+    {
+        lock (_gate)
+        {
+            using var cmd = _db.CreateCommand();
+            cmd.CommandText = "UPDATE messages SET pq = $q, unverified = 0 WHERE room = $r AND key = $k AND unverified = 1";
+            cmd.Parameters.AddWithValue("$r", roomKey);
+            cmd.Parameters.AddWithValue("$k", key);
+            cmd.Parameters.AddWithValue("$q", PqText(signatures));
+            cmd.ExecuteNonQuery();
+        }
+    }
 
     // A message that was removed is not kept again: the insert is skipped for a key the room has a record of removing.
     private const string InsertMessage =
-        "INSERT OR IGNORE INTO messages(room, key, author, pub, name, id, ts, body, sig, chan, target) " +
-        "SELECT $r, $k, $a, $p, $n, $i, $t, $b, $s, $c, $g WHERE NOT EXISTS (SELECT 1 FROM removed WHERE room = $r AND key = $k)";
+        "INSERT OR IGNORE INTO messages(room, key, author, pub, name, id, ts, body, sig, chan, target, pq, unverified) " +
+        "SELECT $r, $k, $a, $p, $n, $i, $t, $b, $s, $c, $g, $q, $v WHERE NOT EXISTS (SELECT 1 FROM removed WHERE room = $r AND key = $k)";
 
     public bool Add(string roomKey, string key, StoredMessage m, string? reactionTarget)
     {
@@ -125,6 +146,8 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
             cmd.Parameters.AddWithValue("$s", m.Sig);
             cmd.Parameters.AddWithValue("$c", m.Chan ?? "");
             cmd.Parameters.AddWithValue("$g", (object?)reactionTarget ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("$q", PqText(m.Pq));
+            cmd.Parameters.AddWithValue("$v", m.Unverified ? 1 : 0);
             return cmd.ExecuteNonQuery() > 0;
         }
     }
@@ -139,7 +162,7 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
             using var cmd = _db.CreateCommand();
             cmd.Transaction = tx;
             cmd.CommandText = InsertMessage;
-            var names = new[] { "$r", "$k", "$a", "$p", "$n", "$i", "$t", "$b", "$s", "$c", "$g" };
+            var names = new[] { "$r", "$k", "$a", "$p", "$n", "$i", "$t", "$b", "$s", "$c", "$g", "$q", "$v" };
             foreach (var n in names) cmd.Parameters.Add(new SqliteParameter(n, null));
             foreach (var (key, m, target) in messages)
             {
@@ -154,6 +177,8 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
                 cmd.Parameters["$s"].Value = m.Sig;
                 cmd.Parameters["$c"].Value = m.Chan ?? "";
                 cmd.Parameters["$g"].Value = (object?)target ?? DBNull.Value;
+                cmd.Parameters["$q"].Value = PqText(m.Pq);
+                cmd.Parameters["$v"].Value = m.Unverified ? 1 : 0;
                 added += cmd.ExecuteNonQuery();
             }
             tx.Commit();

@@ -11,9 +11,12 @@ public sealed class PeerLimits
     public int FramesBurst { get; init; } = 300;
     public double FramesPerSecond { get; init; } = 150;
 
-    /// <summary>Bytes of chat data. The burst has to hold the largest message (a long history), so it is generous.</summary>
-    public long BytesBurst { get; init; } = 8 * 1024 * 1024;
-    public double BytesPerSecond { get; init; } = 1024 * 1024;
+    /// <summary>
+    /// Bytes of chat data. The burst has to hold what catching up sends at once (500 messages of a room, each some 5 KB with its post-quantum signature,
+    /// for several rooms), so it is generous.
+    /// </summary>
+    public long BytesBurst { get; init; } = 24 * 1024 * 1024;
+    public double BytesPerSecond { get; init; } = 2 * 1024 * 1024;
 
     /// <summary>Chat messages, direct and in rooms (messages that others send through this peer count too).</summary>
     public int MessagesBurst { get; init; } = 40;

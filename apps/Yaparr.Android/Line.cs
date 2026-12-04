@@ -113,6 +113,9 @@ public sealed partial class Line : Observable
     /// <summary>The message as the library has it; null for one just sent from this phone.</summary>
     public ChatMessage? Source { get; set; }
 
+    /// <summary>The author's post-quantum key was known and the message was not signed with it.</summary>
+    public bool Unverified => Source?.Unverified == true;
+
     /// <summary>The picture this message carries, if it carries one.</summary>
     public Attachment? Attachment { get; set; }
 

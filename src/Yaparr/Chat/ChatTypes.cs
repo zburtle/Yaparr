@@ -61,6 +61,9 @@ public sealed record HistoryPage(IReadOnlyList<ChatMessage> Messages, bool HasMo
 /// <param name="Channel">The text channel of a room message (<see cref="RoomChannels.DefaultText"/> for the first one and for messages from earlier versions); null for direct messages.</param>
 public sealed record ChatMessage(PeerInfo From, string? Room, string Id, string Text, DateTimeOffset Timestamp, bool IsCatchUp = false, Attachment? Attachment = null, string? Channel = null)
 {
+    /// <summary>The author's post-quantum key was known when this arrived and it was not signed with it (room messages only).</summary>
+    public bool Unverified { get; init; }
+
     /// <summary>
     /// What names this message: the same for every copy of it on every device. A reply points at it with this (see
     /// <see cref="MessageParts.ReplyTo"/>). It comes from who wrote it and the message id, so nobody else can make a message that has it.
@@ -98,6 +101,7 @@ internal sealed class Wire
     public string? Name { get; set; }
     public WirePqProof[]? Pq { get; set; }
     public string[]? PqK { get; set; }   // the ML-DSA keys the records in this message are signed with
+    public bool? Sg { get; set; }   // in a hello: takes post-quantum signatures on messages
     public const string PqIdentity = "pqid";
     public const string ControlGet = "ctlget";   // send what runs our rooms again
     public string[]? Rooms { get; set; }

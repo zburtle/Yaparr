@@ -793,6 +793,8 @@
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
+                                            <TextBlock Classes="time" Text="Not verified" IsVisible="{Binding Unverified}"
+                                                       ToolTip.Tip="It has no post-quantum signature from the author, whose key you know. It may only have passed through an older version." />
                                             <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" />
                                         </StackPanel>
                                     </Border>
