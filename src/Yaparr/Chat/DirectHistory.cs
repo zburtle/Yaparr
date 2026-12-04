@@ -10,10 +10,14 @@ namespace Yaparr.Chat;
 /// person's account; <see cref="Mine"/> says whether it was sent by you (from any of your devices) or to you.
 /// <see cref="Pub"/>, <see cref="Acct"/>, <see cref="Cert"/> and <see cref="Sig"/> prove who wrote it (they are empty on
 /// a message from an older version, which stays on this device), and <see cref="St"/> is the time the author signed,
-/// which <see cref="Ts"/> can differ from once clocks are corrected.
+/// which <see cref="Ts"/> can differ from once clocks are corrected. <see cref="Pq"/> is the post-quantum signature over the same bytes as
+/// <see cref="Sig"/> (null from an earlier version); <see cref="Unverified"/> is a note of this device, never taken from anyone else: the author's key was
+/// known when this arrived and it was not signed with it.
 /// </summary>
 public sealed record DirectRecord(string Id, string Peer, string Name, bool Mine, long Ts, string Text,
-    string Pub = "", string Acct = "", string Cert = "", string Sig = "", long St = 0);
+    string Pub = "", string Acct = "", string Cert = "", string Sig = "", long St = 0,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null,
+    [property: System.Text.Json.Serialization.JsonIgnore] bool Unverified = false);
 
 /// <summary>
 /// Where direct messages are kept: for good, a conversation for each person. As with <see cref="IChatHistoryStore"/> nothing is read whole; keys are
@@ -23,6 +27,9 @@ public interface IDirectHistoryStore
 {
     /// <summary>Keeps a message. False when the conversation already has it.</summary>
     bool AddDirect(string key, DirectRecord record, string? reactionTarget);
+
+    /// <summary>A copy with a good post-quantum signature arrived of a message held as unverified: keeps the signature and drops the note.</summary>
+    void SetDirectVerified(string peer, string key, PqSignature[] signatures) { }
 
     /// <summary>Keeps many at once (bringing history over); those already held are left alone. Returns how many were new.</summary>
     int AddDirectMany(IEnumerable<(string Key, DirectRecord Record, string? Target)> records)
@@ -128,6 +135,8 @@ internal sealed class DirectHistory
 
     /// <summary>False if it was already here.</summary>
     public bool TryAdd(DirectRecord r) => _store.AddDirect(Key(r), r, ReactionTargetOf(r.Text));
+
+    public void SetVerified(DirectRecord r) { if (r.Pq != null) _store.SetDirectVerified(r.Peer, Key(r), r.Pq); }
 
     /// <summary>The newest messages of a conversation (reactions are not messages), oldest first.</summary>
     public List<DirectRecord> Newest(string peer, int count) =>

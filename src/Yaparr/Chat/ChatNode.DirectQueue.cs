@@ -62,7 +62,7 @@ public sealed partial class ChatNode
             {
                 var record = _directHistory.Own(p.Peer, p.Id);
                 if (record == null || record.Sig.Length == 0 || now - record.Ts > MaxQueuedAgeMs || !IsValidPeerId(p.Peer)) continue;
-                var wire = new Wire { Type = Wire.Message, Id = record.Id, Text = record.Text, Ts = record.St > 0 ? record.St : record.Ts, Pub = record.Pub, Acct = record.Acct.Length > 0 ? record.Acct : null, Cert = record.Cert.Length > 0 ? record.Cert : null, Sig = record.Sig };
+                var wire = new Wire { Type = Wire.Message, Id = record.Id, Text = record.Text, Ts = record.St > 0 ? record.St : record.Ts, Pub = record.Pub, Acct = record.Acct.Length > 0 ? record.Acct : null, Cert = record.Cert.Length > 0 ? record.Cert : null, Sig = record.Sig, Dsg = record.Pq };
                 var outgoing = new Outgoing(record.Id)
                 {
                     DirectPeer = new PeerId(p.Peer),

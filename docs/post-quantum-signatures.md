@@ -1,7 +1,7 @@
 # Design: post-quantum signatures
 
-**Status: stages 1 and 2 built, and room messages from stage 3** (keys, proof on connections, remembering them, room control, room messages). Direct messages
-and the other records are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
+**Status: stages 1 and 2 built, and messages from stage 3** (keys, proof on connections, remembering them, room control, room and direct messages). The other
+records are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
 
 ## Goal and scope
 
@@ -128,11 +128,26 @@ Messages, which includes polls, reactions and poll votes.
 - The default limit on what one peer may send went up to 24 MB at once and 2 MB a second.
 - History replies were not split by size: they go 20 messages at a time, far below the 4 MB limit.
 
+## Direct messages as built (stage 3, second part)
+
+The same rules as room messages, including notes to self. What differs:
+
+- The signature is over the same bytes as the other one (recipient, device, id, time, text), kept in `DirectRecord.Pq` (SQLite schema 5) and sent as
+  `Dsg` beside a message, or inside the record between your own devices and when older messages are asked for.
+- A mailbox item brings the public key as well as the signature, since its reader may be a new or restored device that remembers the key but has not got
+  it. A long message leaves out the key first, then the signature too.
+- A message waiting for its reader is now sent after their hello, not before it: only the hello says that they take signatures.
+- A key proved on a connection is now kept itself, not only its hash.
+- Messages that another device of yours, or the other person, hands over later are checked like new ones: those from before this version have no
+  signature and are marked on a device that receives them now.
+
+A room message left in a mailbox still comes without its key, so a device that remembers the key but has never received it marks it until it does.
+
 ## Stages
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
 2. `Pq` on room control, required from pinned authors. Done.
-3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Room messages done; to do: direct messages, then sounds, GIFs, playlists,
+3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Room and direct messages done; to do: sounds, GIFs, playlists,
    avatars, presence and voice state (every one of the voice states, which is about 35 kbit/s for each person in voice on each connection).
 4. What the apps show: a changed key (done, above), and who is verified.
 

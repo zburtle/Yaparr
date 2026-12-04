@@ -11,7 +11,7 @@ namespace Yaparr.History.Sqlite;
 /// </summary>
 public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore, IDisposable
 {
-    private const int Version = 4, Chunk = 400;
+    private const int Version = 5, Chunk = 400;
 
     static SqliteHistoryStore() => SQLitePCL.Batteries_V2.Init();
 
@@ -84,6 +84,9 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         // Version 4: a message's post-quantum signatures and the note that it is unverified. Earlier versions leave both at their defaults.
         if (Convert.ToInt64(Scalar("SELECT count(*) FROM pragma_table_info('messages') WHERE name = 'pq'")) == 0)
             Exec("ALTER TABLE messages ADD COLUMN pq TEXT NOT NULL DEFAULT ''; ALTER TABLE messages ADD COLUMN unverified INTEGER NOT NULL DEFAULT 0;");
+        // Version 5: the same two for direct messages.
+        if (Convert.ToInt64(Scalar("SELECT count(*) FROM pragma_table_info('direct') WHERE name = 'pq'")) == 0)
+            Exec("ALTER TABLE direct ADD COLUMN pq TEXT NOT NULL DEFAULT ''; ALTER TABLE direct ADD COLUMN unverified INTEGER NOT NULL DEFAULT 0;");
         Exec($"PRAGMA user_version = {Version}");
     }
 
@@ -393,11 +396,25 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
 
     // ---- direct messages ----
 
-    private const string DirectColumns = "id, peer, name, mine, ts, body, pub, acct, cert, sig, st";
+    private const string DirectColumns = "id, peer, name, mine, ts, body, pub, acct, cert, sig, st, pq, unverified";
 
     private static DirectRecord ReadDirect(SqliteDataReader r, int at = 0) =>
         new(r.GetString(at), r.GetString(at + 1), r.GetString(at + 2), r.GetInt64(at + 3) != 0, r.GetInt64(at + 4), r.GetString(at + 5),
-            r.GetString(at + 6), r.GetString(at + 7), r.GetString(at + 8), r.GetString(at + 9), r.GetInt64(at + 10));
+            r.GetString(at + 6), r.GetString(at + 7), r.GetString(at + 8), r.GetString(at + 9), r.GetInt64(at + 10),
+            r.GetString(at + 11) is { Length: > 0 } pq ? JsonSerializer.Deserialize<PqSignature[]>(pq) : null, r.GetInt64(at + 12) != 0);
+
+    public void SetDirectVerified(string peer, string key, PqSignature[] signatures)
+    {
+        lock (_gate)
+        {
+            using var cmd = _db.CreateCommand();
+            cmd.CommandText = "UPDATE direct SET pq = $q, unverified = 0 WHERE peer = $p AND key = $k AND unverified = 1";
+            cmd.Parameters.AddWithValue("$p", peer);
+            cmd.Parameters.AddWithValue("$k", key);
+            cmd.Parameters.AddWithValue("$q", PqText(signatures));
+            cmd.ExecuteNonQuery();
+        }
+    }
 
     private List<DirectRecord> DirectQuery(string sql, Action<SqliteCommand> bind)
     {
@@ -428,6 +445,8 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         cmd.Parameters["$s"].Value = m.Sig;
         cmd.Parameters["$x"].Value = m.St;
         cmd.Parameters["$g"].Value = (object?)target ?? DBNull.Value;
+        cmd.Parameters["$q"].Value = PqText(m.Pq);
+        cmd.Parameters["$v"].Value = m.Unverified ? 1 : 0;
     }
 
     private SqliteCommand InsertDirect(SqliteTransaction? tx)
@@ -435,9 +454,9 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         var cmd = _db.CreateCommand();
         cmd.Transaction = tx;
         // A message that was removed for good (kept under "d:<person>") is not kept again.
-        cmd.CommandText = "INSERT OR IGNORE INTO direct(peer, key, id, name, mine, ts, body, pub, acct, cert, sig, st, target) " +
-                          "SELECT $p, $k, $i, $n, $m, $t, $b, $u, $a, $c, $s, $x, $g WHERE NOT EXISTS (SELECT 1 FROM removed WHERE room = 'd:' || $p AND key = $k)";
-        foreach (var n in new[] { "$p", "$k", "$i", "$n", "$m", "$t", "$b", "$u", "$a", "$c", "$s", "$x", "$g" }) cmd.Parameters.Add(new SqliteParameter(n, null));
+        cmd.CommandText = "INSERT OR IGNORE INTO direct(peer, key, id, name, mine, ts, body, pub, acct, cert, sig, st, target, pq, unverified) " +
+                          "SELECT $p, $k, $i, $n, $m, $t, $b, $u, $a, $c, $s, $x, $g, $q, $v WHERE NOT EXISTS (SELECT 1 FROM removed WHERE room = 'd:' || $p AND key = $k)";
+        foreach (var n in new[] { "$p", "$k", "$i", "$n", "$m", "$t", "$b", "$u", "$a", "$c", "$s", "$x", "$g", "$q", "$v" }) cmd.Parameters.Add(new SqliteParameter(n, null));
         return cmd;
     }
 

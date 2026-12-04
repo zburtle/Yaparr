@@ -23,6 +23,10 @@ internal static class DirectProof
             Convert.ToBase64String(sig));
     }
 
+    /// <summary>What the post-quantum signatures of a record are over: the same bytes as its other one. Only for a record <see cref="Verify"/> has passed.</summary>
+    public static byte[] PqPayload(DirectRecord r, PeerId ownAccount) =>
+        Payload(r.Mine ? new PeerId(r.Peer) : ownAccount, PeerId.FromPublicKey(Convert.FromBase64String(r.Pub)), r.Id, r.St, r.Text);
+
     /// <summary>
     /// Whether the record carries a valid signature from a device of the right account: for a message you received
     /// that is the other person's account (<see cref="DirectRecord.Peer"/>), for one you sent it is your own.
@@ -46,7 +50,7 @@ internal static class DirectProof
         catch (Exception ex) when (ex is FormatException or CryptographicException or ArgumentException) { return false; }
     }
 
-    private static byte[] Payload(PeerId recipient, PeerId device, string id, long ts, string text)
+    public static byte[] Payload(PeerId recipient, PeerId device, string id, long ts, string text)
     {
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))

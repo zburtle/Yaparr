@@ -23,7 +23,34 @@ public sealed partial class ChatNode
     }
 
     private static DirectRecord IncomingRecord(PeerState peer, Wire wire, long ts) =>
-        new(wire.Id!, peer.AccountId.Value, peer.Name ?? "", false, ts, wire.Text!, wire.Pub ?? "", wire.Acct ?? "", wire.Cert ?? "", wire.Sig ?? "", wire.Ts);
+        new(wire.Id!, peer.AccountId.Value, peer.Name ?? "", false, ts, wire.Text!, wire.Pub ?? "", wire.Acct ?? "", wire.Cert ?? "", wire.Sig ?? "", wire.Ts, wire.Dsg);
+
+    // Looks at the post-quantum signature of a direct message whose other proof has been checked (or that has none, from an earlier version).
+    // False: a signature is wrong and the message is refused. One without the signature expected of its author is kept, marked.
+    private bool CheckDirectPq(ref DirectRecord r, IReadOnlyDictionary<string, byte[]>? carried, out bool proven)
+    {
+        proven = false;
+        var signatures = r.Sig.Length > 0 ? SignedMessage.Trimmed(r.Pq) : null;
+        r = r with { Pq = signatures, Unverified = false };
+        var author = r.Mine ? AccountId : new PeerId(r.Peer);
+        var payload = signatures == null ? Array.Empty<byte>() : DirectProof.PqPayload(r, AccountId);
+        var level = CheckPq(author, payload, signatures, carried, out bool wrong);
+        if (wrong)
+        {
+            _options.Log?.Invoke($"dropped a direct message from {author.Short}: its post-quantum signature is wrong");
+            return false;
+        }
+        proven = level == PqLevel.Proven;
+        if (level == PqLevel.Refused) r = r with { Unverified = true };
+        return true;
+    }
+
+    // A marked message is looked at again when it is read, since their key may have been trusted since it arrived.
+    private bool StillUnverified(DirectRecord r) =>
+        r.Unverified && (r.Pq == null || CheckPq(r.Mine ? AccountId : new PeerId(r.Peer), DirectProof.PqPayload(r, AccountId), r.Pq) != PqLevel.Proven);
+
+    private bool KeepDirectPqKeys(DirectRecord r, IReadOnlyDictionary<string, byte[]> carried) =>
+        KeepPqKeys(r.Mine ? AccountId : new PeerId(r.Peer), r.Pq, carried);
 
     // The signature has to be from the device on the other end of this connection, and for the account it belongs to.
     private bool VerifyIncomingDirect(PeerState peer, Wire wire)
@@ -57,9 +84,10 @@ public sealed partial class ChatNode
         if (missing.Count > 0) SendDirectRecords(new[] { peer }, missing, catchUp: true);
     }
 
-    private void OnDirectRecords(PeerState peer, DirectRecord[] records, bool catchUp)
+    private void OnDirectRecords(PeerState peer, DirectRecord[] records, bool catchUp, IReadOnlyDictionary<string, byte[]> keys)
     {
         if (!IsSibling(peer)) return;
+        bool newKeys = false;
         foreach (var r in records.Take(DirectPerFrame))
         {
             if (!DirectHistory.IsValid(r) || !DirectProof.Verify(r, AccountId)) continue;
@@ -67,8 +95,16 @@ public sealed partial class ChatNode
             if (!r.Mine && IsBlocked(new PeerId(r.Peer))) continue;
             long ts = Math.Min(r.Ts, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             var record = r with { Name = CleanName(r.Name), Ts = ts };
-            if (_directHistory.TryAdd(record)) ShowDirect(record, catchUp && !record.Mine);
+            if (!CheckDirectPq(ref record, keys, out bool proven)) continue;
+            if (!_directHistory.TryAdd(record))
+            {
+                if (proven) _directHistory.SetVerified(record);
+                continue;
+            }
+            newKeys |= KeepDirectPqKeys(record, keys);
+            ShowDirect(record, catchUp && !record.Mine);
         }
+        if (newKeys) SavePqKeys();
     }
 
     // A message that came from one of your other devices appears in its conversation like any other.
@@ -78,7 +114,7 @@ public sealed partial class ChatNode
         var from = r.Mine
             ? new PeerInfo(Id, DisplayName, null, false, AccountId)
             : new PeerInfo(person, r.Name.Length > 0 ? r.Name : person.Short, null, false, person);
-        var msg = BuildMessage(from, null, r.Id, r.Text, DateTimeOffset.FromUnixTimeMilliseconds(r.Ts), catchUp);
+        var msg = BuildMessage(from, null, r.Id, r.Text, DateTimeOffset.FromUnixTimeMilliseconds(r.Ts), catchUp) with { Unverified = StillUnverified(r) };
         bool existed = _directChats.ContainsKey(person);
         var chat = GetDirectChat(person);
         if (!existed) IncomingDirectChat?.Invoke(chat);
@@ -107,7 +143,7 @@ public sealed partial class ChatNode
 
     private ChatMessage ToDirectMessage(DirectRecord r, PeerId person) => BuildMessage(
         r.Mine ? new PeerInfo(Id, DisplayName, null, false, AccountId) : new PeerInfo(person, r.Name.Length > 0 ? r.Name : person.Short, null, false, person),
-        null, r.Id, r.Text, DateTimeOffset.FromUnixTimeMilliseconds(r.Ts));
+        null, r.Id, r.Text, DateTimeOffset.FromUnixTimeMilliseconds(r.Ts)) with { Unverified = StillUnverified(r) };
 
     private bool IsShownDirect(DirectRecord r, PeerId person) => r.Mine || !IsBlocked(person);
 

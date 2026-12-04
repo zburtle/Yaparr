@@ -61,7 +61,7 @@ public sealed record HistoryPage(IReadOnlyList<ChatMessage> Messages, bool HasMo
 /// <param name="Channel">The text channel of a room message (<see cref="RoomChannels.DefaultText"/> for the first one and for messages from earlier versions); null for direct messages.</param>
 public sealed record ChatMessage(PeerInfo From, string? Room, string Id, string Text, DateTimeOffset Timestamp, bool IsCatchUp = false, Attachment? Attachment = null, string? Channel = null)
 {
-    /// <summary>The author's post-quantum key was known when this arrived and it was not signed with it (room messages only).</summary>
+    /// <summary>The author's post-quantum key was known when this arrived and it was not signed with it (room and direct messages).</summary>
     public bool Unverified { get; init; }
 
     /// <summary>
@@ -102,6 +102,7 @@ internal sealed class Wire
     public WirePqProof[]? Pq { get; set; }
     public string[]? PqK { get; set; }   // the ML-DSA keys the records in this message are signed with
     public bool? Sg { get; set; }   // in a hello: takes post-quantum signatures on messages
+    public PqSignature[]? Dsg { get; set; }   // those of a direct message
     public const string PqIdentity = "pqid";
     public const string ControlGet = "ctlget";   // send what runs our rooms again
     public string[]? Rooms { get; set; }
@@ -190,6 +191,9 @@ internal sealed class Wire
 
     /// <summary>A request for the direct messages before a time (<c>Text</c> is the other person's account, <c>Ts</c> the time, <c>N</c> how many), and the answer (<c>Dm</c>, in the order of the asker's side of the conversation).</summary>
     public const string DirectBack = "dmback";
+
+    /// <summary>A shallow copy, to change what one peer is sent without changing what the others are.</summary>
+    public Wire Copy() => (Wire)MemberwiseClone();
 
     /// <summary>The watch playlist; a request to the streamer about it; and the answer to a question about their library.</summary>
     public const string Playlist = "plist", PlaylistAsk = "plask", PlaylistAnswer = "plans";
