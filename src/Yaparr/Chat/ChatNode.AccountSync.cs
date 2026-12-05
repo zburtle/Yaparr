@@ -88,7 +88,7 @@ public sealed partial class ChatNode
         e.Key is { Length: > 0 and <= MaxEntryKey } && (e.Value == null || e.Value.Length <= MaxEntryValue)
         && (e.Key == NameKey || e.Key.StartsWith(BlockPrefix, StringComparison.Ordinal) || e.Key.StartsWith(RoomPrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(ReadPrefix, StringComparison.Ordinal) || e.Key.StartsWith(DmPrefix, StringComparison.Ordinal)
-            || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
+            || e.Key.StartsWith(Dm2Prefix, StringComparison.Ordinal) || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqTrustPrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal));
@@ -98,7 +98,7 @@ public sealed partial class ChatNode
 
     /// <summary>Whether an entry is one that belongs on the account's cloud copy: the name, rooms, blocks, pins, post-quantum keys and the secrets of direct conversations (what is read of a chat stays between the devices).</summary>
     public static bool IsCloudEntry(AccountEntry e) => e.Key == NameKey || e.Key.StartsWith(BlockPrefix, StringComparison.Ordinal) || e.Key.StartsWith(RoomPrefix, StringComparison.Ordinal)
-        || e.Key.StartsWith(DmPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
+        || e.Key.StartsWith(DmPrefix, StringComparison.Ordinal) || e.Key.StartsWith(Dm2Prefix, StringComparison.Ordinal) || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
         || e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqTrustPrefix, StringComparison.Ordinal)
         || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal);
 
@@ -168,8 +168,8 @@ public sealed partial class ChatNode
 
     private void SendEntries(PeerState sibling, IReadOnlyList<AccountEntry> entries)
     {
-        // The post-quantum signing seed only goes over a connection that is itself post-quantum: recorded otherwise, it could be read later.
-        if (!sibling.Connection.IsPostQuantum) entries = entries.Where(e => !e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal)).ToList();
+        // The post-quantum signing seed and mailbox secrets only go over a connection that is itself post-quantum: recorded otherwise, they could be read later.
+        if (!sibling.Connection.IsPostQuantum) entries = entries.Where(e => !e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal) && !e.Key.StartsWith(Dm2Prefix, StringComparison.Ordinal)).ToList();
         for (int i = 0; i < entries.Count; i += EntriesPerMessage)
             Send(sibling.Connection, new Wire { Type = Wire.Account, Entries = entries.Skip(i).Take(EntriesPerMessage).ToArray() });
     }
