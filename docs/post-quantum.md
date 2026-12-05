@@ -14,7 +14,7 @@ cryptography leaves a connection no weaker than it is now.
 
 Not in scope:
 
-- **Signatures** (identity, rooms, records). Forging one needs a quantum computer at the time of the connection, not later. Changing them changes identities.
+- **Signatures** (identity, rooms, records). A separate design, [Post-quantum signatures](post-quantum-signatures.md), adds ML-DSA beside ECDSA without changing identities.
 - **Symmetric encryption** (AES-256-GCM, HKDF, HMAC room proofs, backups, sync, mailboxes). No change needed.
 - **TLS** to Yaparr Cloud and GitHub, which comes from the platform.
 - **The built-in WireGuard client**, which has its own protocol.
@@ -78,7 +78,8 @@ A new version sends no application data before the upgrade. So if the first fram
 (the ping was lost), the other side is new.
 
 An on-path attacker cannot force a classical connection between two new versions without holding the session keys: dropping KEM packets only stops the connection.
-Someone who can break P-256 *during* a live handshake is not covered. That needs post-quantum signatures, which are out of scope.
+Someone who can break P-256 *during* a live handshake is not covered: the handshake is still signed with ECDSA only. [Post-quantum signatures](post-quantum-signatures.md)
+cover what is stored and passed on, and an account's ML-DSA key proved after the connection is made, but a connection without that proof is not refused.
 
 An older version remains classical, so a conversation is protected only between two updated devices, and only on the connections between them. A room
 message relayed through an old member crosses at least one classical connection.
