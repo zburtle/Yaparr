@@ -29,7 +29,7 @@ public sealed partial class ChatNode
             if (!File.Exists(path)) return;
             var rows = JsonSerializer.Deserialize<RosterRow[]>(File.ReadAllBytes(path), Json) ?? Array.Empty<RosterRow>();
             lock (room.RosterGate)
-                foreach (var row in rows.Take(MaxRoster).Where(r => IsValidPeerId(r.A ?? "") && r.N is { Length: <= 64 }))
+                foreach (var row in rows.Take(MaxRoster).Where(r => r != null && IsValidPeerId(r.A ?? "") && r.N is { Length: <= 64 }))
                     room.Roster[row.A] = new RosterEntry(row.N, row.T);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -133,11 +133,11 @@ public sealed partial class ChatNode
             if (state == null) return;
             lock (room.RekeyGate)
             {
-                for (int i = 0; i < state.Previous.Length && i < state.At.Length; i++)
+                for (int i = 0; i < state.Previous?.Length && i < state.At?.Length; i++)
                 {
                     try
                     {
-                        var key = RoomKey.Parse(state.Previous[i]);
+                        var key = RoomKey.Parse(state.Previous[i] ?? "");
                         if (key.RoomId == room.Key && key.Epoch < room.Epoch) room.PreviousKeys.Add(new PreviousKey(key, state.At[i]));
                     }
                     catch (FormatException) { }

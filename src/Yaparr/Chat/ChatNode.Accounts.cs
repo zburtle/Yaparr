@@ -94,7 +94,7 @@ public sealed partial class ChatNode
         try
         {
             foreach (var id in System.Text.Json.JsonSerializer.Deserialize<List<string>>(File.ReadAllText(path)) ?? new())
-                if (IsValidPeerId(id) && new PeerId(id) != AccountId) _accounts[new PeerId(id)] = AccountId;
+                if (id != null && IsValidPeerId(id) && new PeerId(id) != AccountId) _accounts[new PeerId(id)] = AccountId;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException) { _options.Log?.Invoke("own devices: could not read " + path + ": " + ex.Message); }
     }

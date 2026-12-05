@@ -204,9 +204,12 @@ public sealed class AppData
         foreach (var name in SecretFiles)
         {
             var path = Path.Combine(Directory, name);
-            try { SecretStore.Upgrade(path); }
-            catch (IOException) { }
-            MakePrivate(path);
+            try
+            {
+                SecretStore.Upgrade(path);
+                MakePrivate(path);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 
@@ -271,6 +274,8 @@ public sealed class AppData
     /// </summary>
     public Yaparr.History.Sqlite.SqliteHistoryStore OpenHistoryStore(Yaparr.Identity.HistoryCipher cipher, Action<string>? log = null)
     {
+        // The key was just read or made: a copy of it is kept from the first start on, since the history cannot be read without it.
+        ProfileCheck.KeepCopy(Path.Combine(Directory, "history.key"));
         var key = cipher.DatabaseKey();
         var store = Yaparr.History.Sqlite.SqliteHistoryStore.Open(HistoryDatabasePath, key, log);
         // A backup is made from a consistent copy of the database, not from the file it is writing to.
@@ -303,6 +308,7 @@ public sealed class AppData
     public void SaveSettings(AppSettings settings)
     {
         SecretStore.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, Json));
+        ProfileCheck.KeepCopy(SettingsPath);
         SettingsSaved?.Invoke(settings);
     }
 
@@ -468,6 +474,8 @@ public sealed class AppData
             var inHistory = relative.StartsWith("history/", StringComparison.OrdinalIgnoreCase);
             var name = Path.GetFileName(relative);
             if (inHistory && name.StartsWith(databaseName + "-", StringComparison.OrdinalIgnoreCase)) continue;
+            // A damaged file set aside by the check at startup is not part of the profile.
+            if (name.EndsWith(".damaged", StringComparison.OrdinalIgnoreCase)) continue;
             if (relative.StartsWith("attachments/", StringComparison.OrdinalIgnoreCase) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > BackupAttachmentAge) continue;
             var sourcePath = file;
             if (inHistory && string.Equals(name, databaseName, StringComparison.OrdinalIgnoreCase) && _historySnapshot != null)
@@ -604,6 +612,8 @@ public sealed class AppData
 
     public void ApplyStagedProfile(string staging)
     {
+        // The copies are of the profile being replaced, and must not be brought back into the new one.
+        foreach (var name in ProfileCheck.CopiedFiles) File.Delete(Path.Combine(Directory, name + ProfileCheck.GoodSuffix));
         if (File.Exists(IdentityPath)) File.Delete(IdentityPath);
         if (File.Exists(SettingsPath)) File.Delete(SettingsPath);
         if (File.Exists(AccountStatePath)) File.Delete(AccountStatePath);
@@ -679,7 +689,11 @@ public sealed class AppData
     /// <summary>Profile pictures: yours and those of the people you have met.</summary>
     public string AvatarDirectory => Path.Combine(Directory, "avatars");
 
-    public void SaveIdentity(PeerIdentity identity) => SecretStore.WriteAllBytes(IdentityPath, identity.Export());
+    public void SaveIdentity(PeerIdentity identity)
+    {
+        SecretStore.WriteAllBytes(IdentityPath, identity.Export());
+        ProfileCheck.KeepCopy(IdentityPath);
+    }
 
     public PeerIdentity LoadOrCreateIdentity()
     {

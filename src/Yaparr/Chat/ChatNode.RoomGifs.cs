@@ -23,7 +23,7 @@ public sealed partial class ChatNode
             if (!File.Exists(path)) return;
             var stored = JsonSerializer.Deserialize<StoredGif[]>(File.ReadAllBytes(path), Json) ?? Array.Empty<StoredGif>();
             lock (room.GifGate)
-                foreach (var g in stored.Where(g => SignedGif.Verify(g, room.Key))) room.GifEntries[g.Id] = g;
+                foreach (var g in stored.Where(g => g != null && SignedGif.Verify(g, room.Key))) room.GifEntries[g.Id] = g;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -154,7 +154,7 @@ public sealed partial class ChatNode
                 try
                 {
                     foreach (var g in JsonSerializer.Deserialize<StoredGif[]>(File.ReadAllBytes(file), Json) ?? Array.Empty<StoredGif>())
-                        if (!g.Deleted) hashes.Add(g.Hash);
+                        if (g is { Deleted: false }) hashes.Add(g.Hash);
                 }
                 catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
             }

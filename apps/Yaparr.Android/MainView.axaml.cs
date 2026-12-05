@@ -50,6 +50,7 @@ public partial class MainView : UserControl
         ChatList.AddHandler(PointerPressedEvent, (_, _) => _chatHeld = false, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         // A phone that has been used before opens straight onto its rooms.
         if (_data.HasIdentity && !string.IsNullOrWhiteSpace(_settings.DisplayName)) _ = BeginAsync(_settings.DisplayName);
+        if (AppHost.TakeRepairNotice() is { } repaired) Ask(repaired, "OK", () => Task.CompletedTask);
     }
 
     private void OnLinkArrived() => _ = HandleLinksAsync();
@@ -174,9 +175,11 @@ public partial class MainView : UserControl
         ShowGateway();
         ChatList.ItemsSource = session.Chats;
         ListStatus.Text = session.Started && session.ConnectionText.Length > 0 ? session.ConnectionText : "Connecting...";
+        bool started = false;
         try
         {
             await AppHost.StartAsync(name);
+            started = true;
             EmptyHint.IsVisible = session.Chats.Count == 0;
             _linksReady = true;
             OpenFromNotification();
@@ -187,7 +190,10 @@ public partial class MainView : UserControl
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+            Android.Util.Log.Error("Yaparr", "could not start: " + ex);
             ListStatus.Text = "Could not start: " + ex.Message;
+            // A start that never got going is explained in full; a later failure only needs its line.
+            if (!started) Ask(StartupFailure.Describe(ex, _data.Directory), "OK", () => Task.CompletedTask);
         }
     }
 

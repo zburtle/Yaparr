@@ -15,7 +15,22 @@ internal static class AppHost
     private static Session? s_session;
     private static Task? s_starting;
 
-    public static AppData Data { get; } = new(AppData.DefaultDirectory);
+    public static AppData Data { get; } = OpenData();
+
+    private static string? s_repairs;
+
+    // The profile's files are looked over before anything reads them, whoever asks first (the screen, or the service).
+    private static AppData OpenData()
+    {
+        var data = new AppData(AppData.DefaultDirectory);
+        var report = ProfileCheck.Run(data);
+        foreach (var line in report.Log) Android.Util.Log.Warn("Yaparr", "startup check: " + line);
+        s_repairs = report.Message;
+        return data;
+    }
+
+    /// <summary>What the check at startup has to tell the person, once; null when there is nothing (or it was already told).</summary>
+    public static string? TakeRepairNotice() => Interlocked.Exchange(ref s_repairs, null);
 
     /// <summary>Automatic backups to the backup server (see <see cref="AutoBackup"/>). One for the process: the session checks it on a timer, and a backup the person asks for waits on its gate.</summary>
     public static AutoBackup Auto { get; } = new(Data, log: line => Android.Util.Log.Info("Yaparr", line));

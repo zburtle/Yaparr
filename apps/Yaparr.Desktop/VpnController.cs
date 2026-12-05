@@ -56,6 +56,11 @@ public sealed class VpnController
     public async Task RemoveAsync()
     {
         await DisconnectAsync();
-        try { File.Delete(_data.VpnConfigPath); } catch (IOException) { }
+        try
+        {
+            File.Delete(_data.VpnConfigPath);
+            File.Delete(_data.VpnConfigPath + ".good");     // the copy kept for repairs holds the same keys
+        }
+        catch (IOException) { }
     }
 }

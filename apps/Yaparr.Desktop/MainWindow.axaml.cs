@@ -92,7 +92,8 @@ public partial class MainWindow : Window
         {
             if (_started) return;
             _started = true;
-            await StartAsync();
+            try { await StartAsync(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException) { await StartupFailedAsync(ex); }
         };
         Closing += (_, e) =>
         {
@@ -414,6 +415,20 @@ public partial class MainWindow : Window
         }
     }
 
+    // Says what stopped the start, and ends. The app is only half there, so it does not close the usual way, which would save what was never loaded.
+    private async Task StartupFailedAsync(Exception error)
+    {
+        var args = Environment.GetCommandLineArgs();
+        var at = Array.IndexOf(args, "--data");
+        var directory = at >= 0 && at + 1 < args.Length ? args[at + 1] : AppData.DefaultDirectory;
+        try
+        {
+            _log?.Write("could not start: " + error, important: true);
+            await Dialogs.MessageAsync(this, "Yaparr could not start", StartupFailure.Describe(error, directory));
+        }
+        finally { Environment.Exit(1); }
+    }
+
     private async Task StartAsync()
     {
         var args = Environment.GetCommandLineArgs();
@@ -423,12 +438,14 @@ public partial class MainWindow : Window
         if (dataArg == null) AppData.MigrateLegacyDefault();
         _data = new AppData(dataArg ?? AppData.DefaultDirectory);
         _data.CompleteLogOut();     // a log out asked for before the restart: remove the profile, and this start is a first start
+        var checkedFiles = ProfileCheck.Run(_data);     // before anything reads them
         _settings = _data.LoadSettings();
         _vpn = new VpnController(_data, _settings, () => _node);
         _log = new FileLog(Path.Combine(_data.Directory, "logs"), legacyFile: Path.Combine(_data.Directory, "yaparr.log"));
         _callQuality = new CallQualityLog(() => _voice, () => _sharer, () => _node, () => _screenViews.Values.Select(w => w.Control), _log, () => _sharer != null ? (SharePreview.DecoderCpu, SharePreview.DecoderKind) : null);
         CrashLog.Attach(_log, _log.Folder);
         _log.Write($"Yaparr {Updater.CurrentVersion} starting");
+        foreach (var line in checkedFiles.Log) _log.Write("startup check: " + line, important: true);
         Updater.Log = _log.Write;
         SetUpAppearance();
         SetUpNotifications();
@@ -441,6 +458,7 @@ public partial class MainWindow : Window
         SetUpReplies();
         SetUpEmojiTyping();
         SetUpUpdateCheck();
+        if (checkedFiles.Message is { } repaired) await Dialogs.MessageAsync(this, "Yaparr checked its files", repaired);
 
         if (Arg("--name") == null && _settings.DisplayName == null && !_data.HasIdentity) await OfferLinkAsync();
         if (_restarting) return;

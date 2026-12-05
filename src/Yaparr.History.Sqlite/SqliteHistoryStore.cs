@@ -51,7 +51,7 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
     public static SqliteHistoryStore Open(string path, byte[]? key, Action<string>? log = null)
     {
         try { return new SqliteHistoryStore(path, key); }
-        catch (SqliteException ex) when (File.Exists(path))
+        catch (SqliteException ex) when (File.Exists(path) && !HistoryHealth.IsPassing(ex))
         {
             log?.Invoke($"the history database could not be opened ({ex.Message}); keeping it aside and starting a new one");
             File.Move(path, path + ".unreadable", overwrite: true);

@@ -77,7 +77,7 @@ internal sealed class WakeBook
         try
         {
             var list = JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new();
-            foreach (var e in list.Where(e => e.Device.Length > 0 && WakeAddress.TryParse(e.Url, out _))) _entries[e.Device] = e;
+            foreach (var e in list.Where(e => e is { Device.Length: > 0, Rooms: not null } && WakeAddress.TryParse(e.Url, out _))) _entries[e.Device] = e;
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { }
     }
