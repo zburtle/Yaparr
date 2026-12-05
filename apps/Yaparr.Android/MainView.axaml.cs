@@ -40,6 +40,7 @@ public partial class MainView : UserControl
         if (_data.HasIdentity) { NameBackButton.IsVisible = false; ShowOnly(NamePanel); }
         AttachedToVisualTree += (_, _) => OnAttached();
         AppUpdater.InstallFailed += OnUpdateInstallFailed;
+        ShowSecurityNotice();
         _ = CheckForUpdateAtStartAsync();
         LinkInbox.Arrived += OnLinkArrived;
         ChatInbox.Arrived += OpenFromNotification;
@@ -473,6 +474,7 @@ public partial class MainView : UserControl
         VolumeSlider.Value = _settings.VoiceOutputVolume;
         AutoVolumeCheck.IsChecked = _settings.VoiceAutomaticVolume;
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
+        RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;
         NotifyCheck.IsChecked = _settings.NotifyMessages;
         BackgroundCheck.IsChecked = _settings.BackgroundConnection;
         bool canService = OperatingSystem.IsAndroidVersionAtLeast(26);
@@ -588,6 +590,14 @@ public partial class MainView : UserControl
     }
 
     private void BatteryClicked(object? sender, RoutedEventArgs e) => MainActivity.Instance?.OpenBatterySettings();
+
+    private void RequirePostQuantumChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _settings.RequirePostQuantum = RequirePostQuantumCheck.IsChecked == true;
+        _data.SaveSettings(_settings);
+        _session?.SetRequirePostQuantum(_settings.RequirePostQuantum);
+    }
 
     private void LinkPreviewChanged(object? sender, RoutedEventArgs e)
     {

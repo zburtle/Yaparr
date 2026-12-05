@@ -243,6 +243,8 @@ public sealed partial class Session : IDisposable
         node.PeerConnected += _ => UI(SayConnection);
         node.PeerDisconnected += _ => UI(SayConnection);
         ReconcileFromAccount();
+        node.RequirePostQuantum = _settings.RequirePostQuantum;   // before anyone can connect
+        node.RefusedPeersChanged += () => UI(UpdateSync);
         node.Start();
         _saveTimer.Start();
         _syncTimer.Tick += (_, _) => UpdateSync();
@@ -1368,6 +1370,14 @@ public sealed partial class Session : IDisposable
         if (_node == null) return;
         if (!on) _ = _node.DisconnectGatewayAsync();
         else _node.NotifyNetworkChanged();
+    }
+
+    public void SetRequirePostQuantum(bool on)
+    {
+        _settings.RequirePostQuantum = on;
+        if (_node == null) return;
+        _node.RequirePostQuantum = on;
+        UpdateSync();   // the notices over the chats
     }
 
     public void SetLeaveForAbsent(bool on)

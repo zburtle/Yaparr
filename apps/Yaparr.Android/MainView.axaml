@@ -138,6 +138,13 @@
                         <ProgressBar x:Name="SyncBar" Height="3" MinHeight="3" IsIndeterminate="True" Maximum="1" />
                     </StackPanel>
                 </Border>
+                <!-- This version is missing a security fix that a newer release has. It stays until the app is updated. -->
+                <Border x:Name="SecurityBanner" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Warn}" BorderThickness="0,0,0,2" Padding="16,8">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                        <TextBlock x:Name="SecurityText" TextWrapping="Wrap" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
+                        <Button Grid.Column="1" Content="Update" Classes="primary" VerticalAlignment="Center" Click="SecurityUpdateClicked" />
+                    </Grid>
+                </Border>
                 <TextBlock x:Name="ListStatus" Margin="16,8" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12" />
             </StackPanel>
             <Grid Grid.Row="2">
@@ -337,6 +344,10 @@
                     <Button HorizontalAlignment="Stretch" Content="Send a test notification" Click="TestNotificationClicked" />
                     <Button x:Name="BatteryButton" HorizontalAlignment="Stretch" Content="Let Yaparr run in the background" Click="BatteryClicked" />
                     <TextBlock x:Name="NotificationNote" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+
+                    <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="RequirePostQuantumCheck" Content="Only connect with post-quantum encryption" Click="RequirePostQuantumChanged" />
+                    <TextBlock Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
 
                     <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="LinkPreviewCheck" Content="Show a preview under the links I send" Click="LinkPreviewChanged" />

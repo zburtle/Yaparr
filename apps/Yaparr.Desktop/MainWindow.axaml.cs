@@ -352,7 +352,8 @@ public partial class MainWindow : Window
     private void SetUpUpdateCheck()
     {
         bool available = Updater.Repository is not null;
-        UpdateCheckItem.IsVisible = available;
+        UpdateCheckItem.IsVisible = available || Updater.IsFlatpak;
+        if (Updater.IsFlatpak) UpdateCheckItem.Content = "Look for security updates when Yaparr starts";
         UpdateCheckItem.IsChecked = _settings.CheckForUpdates;
         UpdateCheckItem.PropertyChanged += (_, e) =>
         {
@@ -382,6 +383,8 @@ public partial class MainWindow : Window
                 if (manual) StatusText.Text = $"Yaparr {Updater.CurrentVersion} is up to date.";
                 return;
             }
+
+            if (update.SecurityLevel is { } level) NoteSecurityLevel(level);
 
             var answer = await UpdateDialog.AskAsync(this, update.Version, Updater.CurrentVersion, update.Notes);
             if (!answer) return;
@@ -450,6 +453,7 @@ public partial class MainWindow : Window
         SetUpAppearance();
         SetUpNotifications();
         SetUpLinkPreviews();
+        SetUpSecurity();
         SetUpTray();
         VoiceView.Attach(_settings, OnVoiceSettingChanged, () => _voice?.InputLevel);
         NetworkView.Attach(() => _node);

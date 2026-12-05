@@ -1,5 +1,6 @@
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Yaparr.AppCore;
 using Yaparr.Updates;
 
 namespace Yaparr.AndroidApp;
@@ -21,6 +22,7 @@ public partial class MainView
             await Task.Delay(TimeSpan.FromSeconds(8));
             if (await AppUpdater.CheckAsync() is not { } update) return;
             _update = update;
+            await CheckSecurityLevelAsync();
             var version = update.Version.ToString();
             if (_settings.OfferedUpdate == version || ConfirmPanel.IsVisible) return;
             _settings.OfferedUpdate = version;
@@ -33,6 +35,36 @@ public partial class MainView
             });
         }
         catch (Exception ex) when (ex is not OutOfMemoryException) { /* No network, or GitHub is not answering: nothing to offer. */ }
+    }
+
+    // Only asked when there is something newer to install. Failing to ask leaves the notice as it was.
+    private async Task CheckSecurityLevelAsync()
+    {
+        try
+        {
+            if (await AppUpdater.LatestSecurityLevelAsync() is not { } level) return;
+            if (_settings.SecurityLevelSeen != level)
+            {
+                _settings.SecurityLevelSeen = level;
+                _data.SaveSettings(_settings);
+            }
+            ShowSecurityNotice();
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { AppUpdater.Log?.Invoke("update: could not look for security fixes: " + ex.Message); }
+    }
+
+    private void ShowSecurityNotice()
+    {
+        // Google Play updates its own build, which never looks.
+        SecurityBanner.IsVisible = !AppUpdater.IsStoreBuild && SecurityUpdates.Behind(_settings.SecurityLevelSeen);
+        SecurityText.Text = SecurityUpdateNotice.Text;
+    }
+
+    private void SecurityUpdateClicked(object? sender, RoutedEventArgs e)
+    {
+        // The progress is shown in the settings.
+        SettingsClicked(null, new RoutedEventArgs());
+        UpdateClicked(null, new RoutedEventArgs());
     }
 
     private void OnUpdateInstallFailed(string text) => Dispatcher.UIThread.Post(() => UpdateText.Text = "The update did not install: " + text);
@@ -69,6 +101,7 @@ public partial class MainView
         try
         {
             _update = await AppUpdater.CheckAsync();
+            if (_update != null) await CheckSecurityLevelAsync();
             _updating = false;
             ShowUpdateState();
             if (_update == null) UpdateText.Text = "Yaparr is up to date.";

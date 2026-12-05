@@ -65,6 +65,10 @@ public static class AppUpdater
         return update;
     }
 
+    /// <summary>The security level of the latest release, from the computer release's signed manifest (the number is the same for both apps); null when it cannot be told.</summary>
+    public static Task<int?> LatestSecurityLevelAsync(CancellationToken ct = default) =>
+        IsStoreBuild ? Task.FromResult<int?>(null) : SecurityUpdates.LatestAsync(Http, Repository, ct);
+
     /// <summary>Downloads the package into the app's own private cache, and checks it. Nothing is installed that does not match what was published.</summary>
     /// <param name="progress">Told how far the download is, from 0 to 1.</param>
     public static async Task<string> DownloadAsync(AndroidUpdate update, IProgress<double>? progress = null, CancellationToken ct = default)

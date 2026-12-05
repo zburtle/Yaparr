@@ -1,5 +1,6 @@
 ﻿using System.Buffers.Binary;
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using Org.BouncyCastle.Crypto.Parameters;
@@ -34,7 +35,17 @@ public sealed class PeerNetworkOptions
         RelayBytesPerSender = RelayBytesPerSender,
         MaxRelayedPairs = MaxRelayedPairs,
         PostQuantum = PostQuantum,
+        _requirePostQuantum = _requirePostQuantum,   // the same switch, so turning it on holds for both
     };
+
+    private StrongBox<bool> _requirePostQuantum = new();
+
+    /// <summary>Whether a session without ML-KEM is turned away. May be changed while connections run.</summary>
+    internal bool RequirePostQuantum
+    {
+        get => Volatile.Read(ref _requirePostQuantum.Value);
+        set => Volatile.Write(ref _requirePostQuantum.Value, value);
+    }
 
     /// <summary>
     /// Whether ML-KEM is added to each connection's keys when the other end can too (see <c>docs/post-quantum.md</c>). Off only in tests, to be an older version.
@@ -206,6 +217,8 @@ public sealed class PeerConnection : IDisposable
 
     public event Action<PeerConnection>? Connected;
     public event Action<PeerConnection>? Closed;
+    /// <summary>A session without ML-KEM was turned away: the device and the account at the other end, which have proved who they are.</summary>
+    internal event Action<PeerId, PeerId>? Refused;
     public event DataReceivedHandler? DataReceived;
 
     public void SendReliable(byte channel, ReadOnlySpan<byte> message)
@@ -482,8 +495,23 @@ public sealed class PeerConnection : IDisposable
 
     // A frame opened with a candidate's keys proves the other end holds the temporary key it signed: that session replaces the one in
     // use (a restarted peer), or is the first.
-    private void PromoteLocked(Candidate candidate, List<Action> post, long now)
+    private bool PromoteLocked(Candidate candidate, List<Action> post, long now)
     {
+        if (candidate.Upgrade?.Hybrid == null && _options.RequirePostQuantum)
+        {
+            // Said under the keys the other end can read, so that it does not go on believing it is connected.
+            SendFrameWith(candidate.Crypto, new[] { FrameClose });
+            PeerId device = candidate.Id, account = candidate.Account;
+            Drop(candidate);
+            bool unconnected = State == ConnectionState.Connecting;
+            post.Add(() =>
+            {
+                Refused?.Invoke(device, account);
+                // A session already in use, made with ML-KEM, is left alone.
+                if (unconnected) CloseCore(notifyPeer: false, "is not post-quantum, which this device requires");
+            });
+            return false;
+        }
         _crypto?.Dispose();
         var hybrid = candidate.Upgrade?.Hybrid;
         _crypto = hybrid ?? candidate.Crypto;
@@ -504,6 +532,7 @@ public sealed class PeerConnection : IDisposable
         // The other end may not have heard from us yet: tell it, so it can confirm on its side without waiting for something to say.
         SendFrameLocked(PingFrame());
         post.Add(() => { _established.TrySetResult(this); Connected?.Invoke(this); });
+        return true;
     }
 
     private void OnDataLocked(ReadOnlySpan<byte> packet, List<Action> post)
@@ -528,7 +557,7 @@ public sealed class PeerConnection : IDisposable
             bool canMlKem = _options.PostQuantum && (via.Upgrade != null || frame[0] is FrameKemOffer or FrameKemReply
                 || (frame[0] == FramePing && frame.Length >= 2 && (frame[1] & PingCanMlKem) != 0));
             if (!hybrid && canMlKem) { OnUpgradeFrameLocked(via, frame, now); return; }
-            PromoteLocked(via, post, now);
+            if (!PromoteLocked(via, post, now)) return;
         }
         _lastReceived = now;
 

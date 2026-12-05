@@ -142,3 +142,7 @@ Follow-up, separate from this design: advice to room owners to rotate the room k
 
 1. ML-KEM-768 or 1024? 768 is proposed. 1024 gives a larger margin for about 800 more bytes per connection, and each key or ciphertext still fits in two parts.
 2. Should there ever be a setting, or a version floor, that refuses classical connections? Proposed: no, until old versions are rare.
+
+## Requiring it
+
+A person can turn on "Only connect with post-quantum encryption" (off unless turned on). A session without ML-KEM is then turned away, the person's own other devices included, and the chat says who has to update. It covers connections only: what an older version wrote can still arrive through members who have updated, or through a mailbox.
