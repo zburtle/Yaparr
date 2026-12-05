@@ -7,6 +7,7 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 // What could still stop the app at startup: empty entries in saved files, a history database damaged inside, and what the person is told when a start fails.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class StartupSafetyTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-startup-" + Guid.NewGuid().ToString("N"));
