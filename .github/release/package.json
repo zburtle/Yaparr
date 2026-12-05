@@ -4,9 +4,10 @@
   "description": "The tools the release workflow runs. package-lock.json records the hash of every package, and the workflow installs from it with npm ci.",
   "dependencies": {
     "@semantic-release/exec": "7.1.0",
+    "@semantic-release/npm": "file:./npm-stub",
     "semantic-release": "25.0.9"
   },
   "overrides": {
-    "npm": "11.21.2"
+    "@semantic-release/npm": "$@semantic-release/npm"
   }
 }
