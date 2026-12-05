@@ -315,7 +315,8 @@ public class VoiceTreeTests
             await TestUtil.WaitFor(() => rooms.All(r => r.VoiceParticipants.Count == n), 30_000);
 
             // Somebody starts the tree and everybody attaches to it.
-            await TestUtil.WaitFor(() => rooms.All(r => r.Media.Values.Any(g => g.Kind == "voice" && g.Attached && g.Joined)), 40_000);
+            // Two members may each start one before hearing of the other; they settle on one.
+            await TestUtil.WaitFor(() => OneVoiceTree(rooms), 40_000);
             var groups = rooms.Select(r => r.Media.Values.Single(g => g.Kind == "voice")).ToList();
             Assert.Single(groups.Select(g => g.Id).Distinct());
             Assert.Single(groups, g => g.IsRoot);
@@ -401,6 +402,13 @@ public class VoiceTreeTests
         Assert.True(SignedVoice.Verify(state with { Up = null }, "room-key"));
     }
 
+    // Everyone attached to the same voice tree, and to no other.
+    private static bool OneVoiceTree(IReadOnlyList<ChatRoom> rooms, string? not = null)
+    {
+        var each = rooms.Select(r => r.Media.Values.Where(g => g.Kind == "voice" && g.Id != not).ToList()).ToList();
+        return each.All(g => g.Count == 1 && g[0].Attached && g[0].Joined) && each.Select(g => g[0].Id).Distinct().Count() == 1;
+    }
+
     [Fact]
     public async Task When_the_root_of_a_voice_tree_disappears_another_member_starts_a_new_tree_and_audio_flows_again()
     {
@@ -421,7 +429,7 @@ public class VoiceTreeTests
             await TestUtil.WaitFor(() => rooms.All(r => r.Members.Count >= 1), 20_000);
             foreach (var room in rooms) { var s = room.JoinVoice(); s.Activation = VoiceActivation.Open; sessions.Add(s); }
             await TestUtil.WaitFor(() => rooms.All(r => r.VoiceParticipants.Count == n), 30_000);
-            await TestUtil.WaitFor(() => rooms.All(r => r.Media.Values.Any(g => g.Kind == "voice" && g.Attached && g.Joined)), 40_000);
+            await TestUtil.WaitFor(() => OneVoiceTree(rooms), 40_000);
 
             int rootIndex = rooms.FindIndex(r => r.Media.Values.Any(g => g.Kind == "voice" && g.IsRoot));
             string firstGroup = rooms[rootIndex].Media.Values.Single(g => g.Kind == "voice").Id;
@@ -429,8 +437,7 @@ public class VoiceTreeTests
             nodes[rootIndex].Dispose();
 
             var alive = Enumerable.Range(0, n).Where(i => i != rootIndex).ToList();
-            await TestUtil.WaitFor(() => alive.All(i => rooms[i].Media.Values.Any(g => g.Kind == "voice" && g.Id != firstGroup && g.Attached && g.Joined)), 60_000);
-            Assert.Single(alive.Select(i => rooms[i].Media.Values.Single(g => g.Kind == "voice" && g.Id != firstGroup && g.Joined).Id).Distinct());
+            await TestUtil.WaitFor(() => OneVoiceTree(alive.Select(i => rooms[i]).ToList(), not: firstGroup), 60_000);
 
             int speaker = alive[0];
             var listeners = alive.Skip(1).ToList();

@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json.Serialization;
 using Yaparr.Identity;
 
 namespace Yaparr.Chat;
@@ -9,7 +10,8 @@ namespace Yaparr.Chat;
 /// upload in megabits a second, at most 255; 1 when not measured yet), or null from a version that does not say. It is not signed (so that
 /// versions that do not know it still accept the statement), and a member passing the statement on could change it; the worst that does is
 /// a wait for the next in line.</param>
-public sealed record StoredVoice(string From, string Pub, string Name, long Ts, bool Active, bool Muted, bool Deafened, string Sig, string? Chan = null, int? Up = null);
+public sealed record StoredVoice(string From, string Pub, string Name, long Ts, bool Active, bool Muted, bool Deafened, string Sig, string? Chan = null, int? Up = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null);
 
 internal sealed record VoiceEntry(StoredVoice State, long SeenAt);
 
@@ -52,6 +54,9 @@ internal static class SignedVoice
         }
         catch (FormatException) { return false; }
     }
+
+    /// <summary>What an ML-DSA signature is over: the same bytes as the other one.</summary>
+    public static byte[] PqPayload(string roomKey, StoredVoice v) => Payload(roomKey, v);
 
     private static byte[] Payload(string roomKey, StoredVoice v)
     {

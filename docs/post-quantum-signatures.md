@@ -1,12 +1,12 @@
 # Design: post-quantum signatures
 
-**Status: stages 1, 2 and 4 built, and most of stage 3** (keys, proof on connections, remembering them, room control, room and direct messages, sounds, GIFs,
-playlists and avatars). Presence and voice state are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
+**Status: stages 1 to 4 built** (keys, proof on connections, remembering them, signatures on what is stored and passed on, and showing who is verified),
+except presence beacons, which are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
 
 ## Goal and scope
 
 Signatures today are ECDSA P-256, which a large enough quantum computer could forge. The aim is that everything stored and passed on (messages, polls,
-reactions, direct messages, room control, sounds, GIFs, playlists, avatars, presence and voice state) also carries an ML-DSA signature (FIPS 204), and that
+reactions, direct messages, room control, sounds, GIFs, playlists, avatars and voice state) also carries an ML-DSA signature (FIPS 204), and that
 a forger who has only broken ECDSA cannot pass something off as theirs.
 
 Everyone keeps their id: it stays the hash of the ECDSA key, and the ECDSA signature stays on everything so older versions go on working.
@@ -163,6 +163,32 @@ What follows from the rule:
 - A play of a sound, a few hundred bytes before, is about 4.5 KB to each member.
 - A signature adds about 4.5 KB to each entry, in the lists on disk and to someone joining: about 2 MB for 500 GIFs.
 
+## Voice state as built (stage 3, fourth part)
+
+Voice states (`ChatNode.PostQuantumState.cs`). The released versions before this one already prove a key and do not sign these, so requiring them from
+everyone whose key is remembered would have dropped those people from calls. The rule is looser than the others:
+
+- Unsigned ones are taken from a person until one signed with their remembered key has been seen. From then on they are required. That this person signs
+  them is kept as an account entry (`pqv:`), so your other devices and a backup require it too.
+- A signature that does not check out is refused from anyone.
+- Every voice state is signed, once the account has a key; none is made for this alone.
+
+What follows from the rule:
+
+- It does not protect against a forger posing as someone whose signed states you have not seen: someone who has not updated, or has not been in a call in
+  a room of yours since.
+- Once someone has signed them, their devices on an earlier version are missing from calls for those who saw it. So are your own earlier devices, once one
+  is updated.
+- An earlier version that passes one on drops the signature, so those who require it do not take it from that path.
+- A signed state is about 5 KB where it was 400 bytes, plus 2.6 KB for the key beside it. In a call that is about 6 kbit/s for each person on each
+  connection (a state every 10 seconds).
+- The bytes come in a burst when many people join a call at once, since states are passed on before it is known who is connected to whom. In a test with
+  10 members in one process, two of them started a voice tree each before they heard of one another more often than before, and they took up to about
+  5 seconds to settle on one. This has not been measured between real machines.
+
+**Presence beacons are not signed.** It was tried: at about 8 KB with the key, and passed on to everyone as people join, they made streams that start soon
+after fail in tests (3 or 4 runs of 8, against none without). So a forger who has broken ECDSA can still make up that a person is present, under any name.
+
 ## Who is verified (stage 4)
 
 A person's details say what is known of their key: a tooltip in the desktop People list, and the sheet you get by tapping someone on Android (for a
@@ -184,8 +210,7 @@ devices, and then the other person to them, settles it. Older versions show no c
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
 2. `Pq` on room control, required from pinned authors. Done.
-3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Messages, sounds, GIFs, playlists and avatars done; to do:
-   presence and voice state (every one of the voice states, which is about 35 kbit/s for each person in voice on each connection).
+3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Done, except presence beacons (see above).
 4. What the apps show: a changed key and who is verified. Done.
 
 Each stage is its own pull request.
