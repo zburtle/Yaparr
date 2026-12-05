@@ -70,7 +70,7 @@ public sealed partial class ChatNode
     {
         room.SelfMuted = muted;
         room.SelfDeafened = deafened;
-        var state = SignedVoice.Create(_identity, room.Key, DisplayName, NextTimestamp(), active, muted, deafened, channel ?? room.ActiveVoice?.ChannelId) with { Up = RelayHint() };
+        var state = OwnSigned(room.Key, SignedVoice.Create(_identity, room.Key, DisplayName, NextTimestamp(), active, muted, deafened, channel ?? room.ActiveVoice?.ChannelId) with { Up = RelayHint() });
         room.LastVoiceAt = Environment.TickCount64;
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Voice, Room = RefTo(room, member), Vox = new[] { state } });
@@ -81,7 +81,7 @@ public sealed partial class ChatNode
     {
         var states = new List<StoredVoice>();
         if (room.ActiveVoice != null)
-            states.Add(SignedVoice.Create(_identity, room.Key, DisplayName, NextTimestamp(), true, room.SelfMuted, room.SelfDeafened, room.ActiveVoice.ChannelId) with { Up = RelayHint() });
+            states.Add(OwnSigned(room.Key, SignedVoice.Create(_identity, room.Key, DisplayName, NextTimestamp(), true, room.SelfMuted, room.SelfDeafened, room.ActiveVoice.ChannelId) with { Up = RelayHint() }));
         long cutoff = Environment.TickCount64 - (long)VoiceLifetime.TotalMilliseconds;
         lock (room.IndirectGate)
             states.AddRange(room.Voice.Values.Where(e => e.State.Active && e.SeenAt >= cutoff && e.State.From != peer.Id.Value).Take(15).Select(e => e.State));
@@ -89,25 +89,33 @@ public sealed partial class ChatNode
             Send(peer.Connection, new Wire { Type = Wire.Voice, Room = RefTo(room, peer), Vox = states.ToArray() });
     }
 
-    private void OnVoiceState(PeerState peer, ChatRoom room, StoredVoice[] states)
+    private void OnVoiceState(PeerState peer, ChatRoom room, StoredVoice[] states, IReadOnlyDictionary<string, byte[]> keys)
     {
-        bool changed = false;
-        foreach (var s in states.Take(16))
+        bool changed = false, newKeys = false;
+        foreach (var sent in states.Take(16))
         {
+            var s = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
             if (!IsValidPeerId(s.From) || s.From == Id.Value || IsBannedIn(room, new PeerId(s.From)) || !SignedVoice.Verify(s, room.Key)) continue;
             if (s.Up is < 0 or > 255) continue;
             var id = new PeerId(s.From);
             // A state from before the owner kicked this person from voice (still travelling through the room) does not put them back; a newer one does.
             if (IsVoiceStateKicked(room, id, s.Ts)) continue;
+            // Before the post-quantum signature is checked: most of what is passed on has been heard already.
+            lock (room.IndirectGate)
+                if (room.Voice.TryGetValue(id, out var held) && Stale(held.State.Ts, held.State.Pq, s.Ts, s.Pq)) continue;
+            var author = AuthorOfDevice(s.From);
+            if (!TakesStatePq(author, SignedVoice.PqPayload(room.Key, s), s.Pq, keys)) continue;
             lock (room.IndirectGate)
             {
-                if (room.Voice.TryGetValue(id, out var old) && old.State.Ts >= s.Ts) continue;
+                if (room.Voice.TryGetValue(id, out var old) && Stale(old.State.Ts, old.State.Pq, s.Ts, s.Pq)) continue;
                 if (room.Voice.Count >= 200 && !room.Voice.ContainsKey(id)) continue;
                 room.Voice[id] = new VoiceEntry(s, Environment.TickCount64);
             }
             changed = true;
+            newKeys |= KeepPqKeys(author, s.Pq, keys);
             Relay(peer, room, s.From, reference => new Wire { Type = Wire.Voice, Room = reference, Vox = new[] { s } });
         }
+        if (newKeys) SavePqKeys();
         if (changed) VoiceRosterChanged(room);
     }
 
