@@ -1946,7 +1946,7 @@ public sealed partial class ChatNode : IDisposable
 
             case Wire.Voice when wire.Room != null && wire.Vox != null
                                  && ResolveRoom(peer, wire.Room) is { } voiceRoom && voiceRoom.MemberStates.ContainsKey(peer.Id):
-                OnVoiceState(peer, voiceRoom, wire.Vox);
+                OnVoiceState(peer, voiceRoom, wire.Vox, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Sound when wire.Room != null && wire.Snd != null
@@ -2226,6 +2226,7 @@ public sealed partial class ChatNode : IDisposable
                 wire.Avs = wire.Avs?.Select(a => a with { Pq = null }).ToArray();
                 if (wire.Pl != null) wire.Pl = wire.Pl with { Pq = null };
                 if (wire.Ask != null) wire.Ask = wire.Ask with { Pq = null };
+                wire.Vox = wire.Vox?.Select(v => v with { Pq = null }).ToArray();
                 wire.PqK = null;
             }
         }
@@ -2245,6 +2246,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var g in wire.Gf ?? Array.Empty<StoredGif>()) yield return g.Pq;
         foreach (var p in wire.Pls ?? Array.Empty<StoredPlaylist>()) yield return p.Pq;
         foreach (var a in wire.Avs ?? Array.Empty<StoredAvatar>()) yield return a.Pq;
+        foreach (var v in wire.Vox ?? Array.Empty<StoredVoice>()) yield return v.Pq;
         yield return wire.Pl?.Pq;
         yield return wire.Ask?.Pq;
         yield return wire.Dsg;
