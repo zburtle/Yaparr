@@ -935,6 +935,7 @@ public partial class MainWindow : Window
         var banned = open.Banned.Where(b => !listed.Contains(b.Account.Value) && !blocked.Contains(b.Account.Value))
             .Select(b => new PeerVm(b.Account.Value, b.Name, false, now, BannedHere: true));
         var people = online.Concat(offline).Concat(banned).Concat(shut)
+            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)) })
             .OrderByDescending(p => p.Online)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

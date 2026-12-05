@@ -106,6 +106,9 @@ public partial class MainWindow
                 case "direct":
                     item.IsVisible = !conv.IsRoom && !conv.IsNotes && conv.PeerId != null;
                     break;
+                case "compare":
+                    item.IsVisible = !conv.IsRoom && !conv.IsNotes && conv.PeerId is { } other && _node.GetSecurityCode(new Yaparr.Identity.PeerId(other)) != null;
+                    break;
                 case "mute":
                     item.IsVisible = conv.IsRoom;
                     if (item is MenuItem mute) mute.Header = RoomFor(conv) is { } room && IsMuted(room) ? "Un_mute notifications" : "_Mute notifications";

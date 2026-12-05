@@ -1,6 +1,6 @@
 # Design: post-quantum signatures
 
-**Status: stages 1 and 2 built, and most of stage 3** (keys, proof on connections, remembering them, room control, room and direct messages, sounds, GIFs,
+**Status: stages 1, 2 and 4 built, and most of stage 3** (keys, proof on connections, remembering them, room control, room and direct messages, sounds, GIFs,
 playlists and avatars). Presence and voice state are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
 
 ## Goal and scope
@@ -163,13 +163,30 @@ What follows from the rule:
 - A play of a sound, a few hundred bytes before, is about 4.5 KB to each member.
 - A signature adds about 4.5 KB to each entry, in the lists on disk and to someone joining: about 2 MB for 500 GIFs.
 
+## Who is verified (stage 4)
+
+A person's details say what is known of their key: a tooltip in the desktop People list, and the sheet you get by tapping someone on Android (for a
+direct chat, its menu). Nothing is said of someone whose key is not known.
+
+- **Quantum-safe identity**: their key is remembered from the first time they showed it. Nobody has checked that it is theirs.
+- **Quantum-safe identity · verified by you**: you compared security codes with them and said they matched.
+- **Security key changed**: they have shown a different key that has not been trusted.
+
+The security code is thirty digits made from both people's account ids and post-quantum keys (`ChatNode.GetSecurityCode`), so both see the same one. It
+only means something if it is compared out of the app's reach: in person, or on a call where you know the voice. The mark is yours alone: the other
+person is not told, and marks you separately. It is an account entry (`pqc:`), so your devices and backups have it, and it lapses when the keys
+remembered for them change. A changed key of your own changes the code but leaves your marks of others in place.
+
+The two sides can briefly see different codes, when one of you has two devices that each made a key and have not yet shared them. Connecting those
+devices, and then the other person to them, settles it. Older versions show no code.
+
 ## Stages
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
 2. `Pq` on room control, required from pinned authors. Done.
 3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Messages, sounds, GIFs, playlists and avatars done; to do:
    presence and voice state (every one of the voice states, which is about 35 kbit/s for each person in voice on each connection).
-4. What the apps show: a changed key (done, above), and who is verified.
+4. What the apps show: a changed key and who is verified. Done.
 
 Each stage is its own pull request.
 
