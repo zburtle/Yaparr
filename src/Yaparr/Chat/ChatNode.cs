@@ -1877,6 +1877,9 @@ public sealed partial class ChatNode : IDisposable
             case Wire.DmKey when wire.Text is { Length: <= 64 }:
                 OnDmKey(peer, wire.Text);
                 break;
+            case Wire.DmKey2 or Wire.DmKey2Taken when wire.Text is { Length: <= 64 }:
+                OnDmKey2(peer, wire.Text, answer: wire.Type == Wire.DmKey2Taken);
+                break;
 
             case Wire.DirectSync when wire.Have != null:
                 OnDirectSync(peer, wire.Have);

@@ -1,6 +1,6 @@
 # Design: hybrid post-quantum key exchange
 
-**Status: built** (`PeerConnection`, `MlKem`), except replacing direct-message mailbox secrets.
+**Status: built** (`PeerConnection`, `MlKem`, and a [second mailbox secret](mailbox.md#direct-messages) for direct conversations).
 
 ## Why
 
@@ -116,7 +116,9 @@ Hybrid keys protect traffic from then on. Secrets sent earlier over classical co
 - room secrets sent by a room key rotation (`Wire.Rekey`), and anything a person's devices sync between themselves;
 - the secret of each direct-message mailbox (`Wire.DmKey`), which locks the copies left on a Cloud server.
 
-Follow-ups, separate from this design: a way to replace a direct-message mailbox secret, and advice to room owners to rotate the room key once members have updated.
+Updated devices replace the mailbox secret with one sent only over post-quantum connections (see [Mailbox](mailbox.md#direct-messages)). What was locked with the old one before that stays exposed.
+
+Follow-up, separate from this design: advice to room owners to rotate the room key once members have updated.
 
 ## Tests
 
@@ -134,7 +136,7 @@ Follow-ups, separate from this design: a way to replace a direct-message mailbox
 
 1. The upgrade in `PeerConnection`, with its tests. Done.
 2. Diagnostics (`IsPostQuantum`) and the update to [Security](security.md). Done.
-3. Replacing direct-message mailbox secrets. To do.
+3. Replacing direct-message mailbox secrets. Done, except for notes to yourself.
 
 ## Open questions
 

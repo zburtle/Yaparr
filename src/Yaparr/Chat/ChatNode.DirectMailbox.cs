@@ -10,9 +10,15 @@ namespace Yaparr.Chat;
 // the first of them to need one makes it and hands it to the other over the connection between them (Wire.DmKey: the connection is already authenticated and
 // encrypted, so the secret is theirs alone), and it is kept as one more setting of each account (dm:<the other account>), which is how each person's other devices get it,
 // by the devices' own sync and through the account's cloud copy. If both make one at once, the secret of the account with the lower id is kept by both.
+//
+// That secret may have travelled over a connection without post-quantum keys, where it could be recorded and worked out later. So updated devices agree a second one
+// (dm2:<the other account>), which is only ever sent over post-quantum connections. It is written to once the other account has shown that it holds it, and from
+// then on nothing new is locked with the first one. Both are still read.
 public sealed partial class ChatNode
 {
-    private const string DmPrefix = "dm:";
+    private const string DmPrefix = "dm:", Dm2Prefix = "dm2:";
+    // On a dm2: value, the other account has not yet shown that it holds the secret. Its mailbox is already read, and nothing is written to it.
+    private const char Offered = '?';
     private const int MaxDmSecrets = 2000;
 
     private readonly object _dmGate = new();
@@ -32,19 +38,87 @@ public sealed partial class ChatNode
         }
     }
 
+    private (byte[] Secret, bool Agreed)? Dm2Secret(PeerId account)
+    {
+        lock (_acctGate)
+        {
+            if (!_acct.TryGetValue(Dm2Prefix + account.Value, out var e) || e.Deleted || e.Value is not { Length: > 0 } value) return null;
+            bool agreed = value[0] != Offered;
+            try { return Convert.FromBase64String(agreed ? value : value[1..]) is { Length: 32 } secret ? (secret, agreed) : null; }
+            catch (FormatException) { return null; }
+        }
+    }
+
+    // Every secret whose mailbox is read: of both kinds, agreed or not.
     private List<(PeerId Account, byte[] Secret)> DmSecrets()
     {
         List<AccountEntry> entries;
-        lock (_acctGate) entries = _acct.Values.Where(e => !e.Deleted && e.Value != null && e.Key.StartsWith(DmPrefix, StringComparison.Ordinal)).ToList();
+        lock (_acctGate) entries = _acct.Values.Where(e => !e.Deleted && e.Value != null
+            && (e.Key.StartsWith(DmPrefix, StringComparison.Ordinal) || e.Key.StartsWith(Dm2Prefix, StringComparison.Ordinal))).ToList();
         var list = new List<(PeerId, byte[])>();
         foreach (var e in entries)
         {
-            var who = e.Key[DmPrefix.Length..];
+            var who = e.Key[(e.Key.IndexOf(':') + 1)..];
             if (!IsValidPeerId(who)) continue;
-            try { if (Convert.FromBase64String(e.Value!) is { Length: 32 } secret) list.Add((new PeerId(who), secret)); }
+            try { if (Convert.FromBase64String(e.Value!.TrimStart(Offered)) is { Length: 32 } secret) list.Add((new PeerId(who), secret)); }
             catch (FormatException) { }
         }
         return list;
+    }
+
+    private int CountSecrets(string prefix)
+    {
+        lock (_acctGate) return _acct.Values.Count(e => !e.Deleted && e.Key.StartsWith(prefix, StringComparison.Ordinal));
+    }
+
+    private void StampDm2(PeerId account, byte[] secret, bool agreed) =>
+        Stamp(Dm2Prefix + account.Value, (agreed ? "" : Offered.ToString()) + Convert.ToBase64String(secret), deleted: false);
+
+    // Sends the post-quantum secret of a conversation to a device of the other person, making one if there is none. Only over a post-quantum connection; a device
+    // on a version that does not know the message ignores it, and the secret then stays unagreed.
+    private void OfferDm2(PeerState peer)
+    {
+        if (!peer.Connection.IsPostQuantum || IsSibling(peer)) return;
+        byte[] secret;
+        lock (_dmGate)
+        {
+            if (Dm2Secret(peer.AccountId) is { } held) secret = held.Secret;
+            else
+            {
+                if (!MailboxEnabled || CountSecrets(Dm2Prefix) >= MaxDmSecrets) return;
+                StampDm2(peer.AccountId, secret = RandomNumberGenerator.GetBytes(32), agreed: false);
+            }
+        }
+        SendDm2(peer, Wire.DmKey2, secret);
+    }
+
+    private void SendDm2(PeerState peer, string type, byte[] secret) =>
+        Send(peer.Connection, new Wire { Type = type, Text = Convert.ToBase64String(secret) });
+
+    // An offer (the other person holds this secret, take it and say so) or the answer to ours (they have taken it).
+    private void OnDmKey2(PeerState peer, string text, bool answer)
+    {
+        if (!peer.Connection.IsPostQuantum || IsSibling(peer) || peer.Name == null || IsBlocked(peer.Id)) return;
+        byte[] secret;
+        try { secret = Convert.FromBase64String(text); }
+        catch (FormatException) { return; }
+        if (secret.Length != 32) return;
+        var account = peer.AccountId;
+        lock (_dmGate)
+        {
+            var held = Dm2Secret(account);
+            bool same = held is { } h && h.Secret.AsSpan().SequenceEqual(secret);
+            if (answer)
+            {
+                if (same && !held!.Value.Agreed) StampDm2(account, secret, agreed: true);
+                return;
+            }
+            // Two secrets for one conversation: the lower account id's is kept, as with the first kind.
+            if (held is { } mine && !same && string.CompareOrdinal(AccountId.Value, account.Value) < 0) { SendDm2(peer, Wire.DmKey2, mine.Secret); return; }
+            if (held == null && CountSecrets(Dm2Prefix) >= MaxDmSecrets) return;
+            if (!same || !held!.Value.Agreed) StampDm2(account, secret, agreed: true);
+        }
+        SendDm2(peer, Wire.DmKey2Taken, secret);
     }
 
     private byte[] EnsureDmSecret(PeerId account)
@@ -74,10 +148,13 @@ public sealed partial class ChatNode
         Send(peer.Connection, new Wire { Type = Wire.DmKey, Text = Convert.ToBase64String(secret) });
 
     // When a device of someone we already share a secret with connects, it is told the secret again (it may have been made before it was linked or restored).
+    // A conversation that only has the first kind of secret gets a post-quantum one here, once both ends can.
     private void SendDmKeyIfKnown(PeerState peer)
     {
-        if (!MailboxEnabled || IsSibling(peer)) return;
-        if (DmSecret(peer.AccountId) is { } secret) SendDmKey(peer, secret);
+        if (IsSibling(peer)) return;
+        var first = DmSecret(peer.AccountId);
+        if (MailboxEnabled && first != null) SendDmKey(peer, first);
+        if (Dm2Secret(peer.AccountId) != null || (MailboxEnabled && first != null)) OfferDm2(peer);
     }
 
     private void OnDmKey(PeerState peer, string text)
@@ -96,7 +173,7 @@ public sealed partial class ChatNode
                 // Two secrets for one conversation: the lower account id's is kept. Ours wins: the other side is told it, and takes it.
                 if (string.CompareOrdinal(AccountId.Value, account.Value) < 0) { SendDmKey(peer, mine); return; }
             }
-            else if (DmSecrets().Count >= MaxDmSecrets) return;
+            else if (CountSecrets(DmPrefix) >= MaxDmSecrets) return;
             Stamp(DmPrefix + account.Value, Convert.ToBase64String(secret), deleted: false);
         }
     }
@@ -106,10 +183,15 @@ public sealed partial class ChatNode
     {
         if (!MailboxEnabled) return;
         var secret = EnsureDmSecret(recipient);
-        foreach (var device in devices) SendDmKey(device, secret);
+        foreach (var device in devices)
+        {
+            SendDmKey(device, secret);
+            // A note to yourself has no other account to agree with.
+            if (recipient != AccountId) OfferDm2(device);
+        }
         // Left on the server only if the other person has no device connected when the wait is over (see ShouldLeave).
         if (!MailboxLeaving || _mailboxQueue.Count >= MaxMailboxQueue) return;
-        var (id, key) = DmMailbox(secret, recipient);
+        var (id, key) = DmMailbox(Dm2Secret(recipient) is { Agreed: true } agreed ? agreed.Secret : secret, recipient);
         var item = new StoredDirect(wire.Id!, wire.Ts, wire.Text!, proof.Pub, proof.Acct, proof.Cert, proof.Sig, DisplayName, wire.Dsg, PqKeysFor(new[] { wire.Dsg }));   // the key too: the reader may be a device that has not got it
         var body = MailboxSeal.SealBytes(key, id, JsonSerializer.SerializeToUtf8Bytes(item));
         // A server takes items up to a size: a long message goes without the key, or without its post-quantum signature too (and arrives marked), instead of not at all.
