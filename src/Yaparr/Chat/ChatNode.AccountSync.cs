@@ -90,7 +90,8 @@ public sealed partial class ChatNode
             || e.Key.StartsWith(ReadPrefix, StringComparison.Ordinal) || e.Key.StartsWith(DmPrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqTrustPrefix, StringComparison.Ordinal)
-            || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal));
+            || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal)
+            || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal));
 
     /// <summary>True if <paramref name="candidate"/> is the one to keep over <paramref name="current"/> (null: nothing held): the same order every device uses.</summary>
     public static bool IsNewerEntry(AccountEntry candidate, AccountEntry? current) => Newer(candidate, current);
@@ -99,7 +100,7 @@ public sealed partial class ChatNode
     public static bool IsCloudEntry(AccountEntry e) => e.Key == NameKey || e.Key.StartsWith(BlockPrefix, StringComparison.Ordinal) || e.Key.StartsWith(RoomPrefix, StringComparison.Ordinal)
         || e.Key.StartsWith(DmPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
         || e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqTrustPrefix, StringComparison.Ordinal)
-        || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal);
+        || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal);
 
     // A total order, so devices that see the same entries in a different order still end up with the same one.
     private static bool Newer(AccountEntry candidate, AccountEntry? current)

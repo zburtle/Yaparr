@@ -963,6 +963,11 @@ public partial class MainView : UserControl
             if (!chat.IsNotes && chat.Direct != null) AddAction("Invite to a room", () => ChooseRoomToInvite(except: null, async room => await InviteAsync(chat, chat.Title, room)));
             Add("Copy chat link", CopyChatLinkClicked);
             Add("Copy their ID", CopyIdClicked);
+            if (!chat.IsNotes && chat.Direct is { } direct && _session?.Node is { } node)
+            {
+                AddSecurity(node.GetPersonSecurity(direct.PeerId));
+                AddCompare(direct.PeerId, chat.Title);
+            }
             Add("Block this person", BlockDirectClicked, danger: true);
             Add("Blocked and banned", BlockedClicked);
         }
@@ -1767,7 +1772,10 @@ public partial class MainView : UserControl
         PeoplePanel.IsVisible = false;
         ActionTitle.Text = person.Role.Length > 0 ? person.Name + " (" + person.Role.ToLowerInvariant() + ")" : person.Name;
         ActionList.Children.Clear();
+        var id = new PeerId(person.Id);
+        if (_session.Node is { } node) AddSecurity(node.GetPersonSecurity(id));
         AddAction("Message", () => _ = OpenPersonAsync(person));
+        AddCompare(id, person.Name);
         if (person.Id != _session.Node?.AccountId.Value && _session.Node?.IsBlocked(new PeerId(person.Id)) == false)
             AddAction("Invite to another room", () => ChooseRoomToInvite(except: chat, async room =>
             {

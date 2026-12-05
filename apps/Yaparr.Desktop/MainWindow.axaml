@@ -562,6 +562,7 @@
                                     <MenuItem Tag="down" Header="Move _down" Click="MovePinDown_Click" />
                                     <Separator Tag="direct" />
                                     <MenuItem Tag="direct" Header="_Invite to a room…" Click="InviteDirect_Click" />
+                                    <MenuItem Tag="compare" Header="Compare _security code…" Click="CompareDirect_Click" />
                                     <Separator Tag="room" />
                                     <MenuItem Tag="room" Header="Room _settings…" Click="RoomSettings_Click" />
                                     <MenuItem Tag="room" Header="_Leave room" Click="LeaveRoom_Click" />
@@ -1026,6 +1027,7 @@
                         <ListBox.ContextMenu>
                             <ContextMenu Opening="PeopleMenu_Opening">
                                 <MenuItem x:Name="DirectChatPersonItem" Header="_Direct chat" Click="DirectChatPerson_Click" />
+                                <MenuItem x:Name="ComparePersonItem" Header="Compare _security code…" Click="ComparePerson_Click" />
                                 <MenuItem x:Name="InvitePersonItem" Header="_Invite to another room…" Click="InvitePerson_Click" />
                                 <MenuItem x:Name="MakeAdminItem" Header="Make _admin of this room" Click="MakeAdmin_Click" />
                                 <MenuItem x:Name="RemoveAdminItem" Header="Remove _admin from this room" Click="RemoveAdmin_Click" />
@@ -1044,6 +1046,8 @@
                                             <TextBlock Text="{Binding TipTitle}" FontWeight="SemiBold" />
                                             <TextBlock Text="{Binding TipDetail}" TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding TipSeen}" IsVisible="{Binding HasTipSeen}" Opacity="0.7" />
+                                            <TextBlock Text="{Binding SecurityTitle}" IsVisible="{Binding HasSecurity}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0" />
+                                            <TextBlock Text="{Binding SecurityDetail}" IsVisible="{Binding HasSecurity}" TextWrapping="Wrap" Opacity="0.7" />
                                             <TextBlock Text="{Binding IdLines}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Opacity="0.6" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </ToolTip.Tip>

@@ -1,7 +1,7 @@
 # Design: post-quantum signatures
 
-**Status: stages 1, 2 and 3 built** (keys, proof on connections, remembering them, and signatures on what is stored and passed on, but not presence
-beacons). What is left is showing who is verified (stage 4). Follows [the key exchange](post-quantum.md).
+**Status: stages 1 to 4 built** (keys, proof on connections, remembering them, signatures on what is stored and passed on, and showing who is verified),
+except presence beacons, which are still signed with ECDSA only. Follows [the key exchange](post-quantum.md).
 
 ## Goal and scope
 
@@ -189,12 +189,29 @@ What follows from the rule:
 **Presence beacons are not signed.** It was tried: at about 8 KB with the key, and passed on to everyone as people join, they made streams that start soon
 after fail in tests (3 or 4 runs of 8, against none without). So a forger who has broken ECDSA can still make up that a person is present, under any name.
 
+## Who is verified (stage 4)
+
+A person's details say what is known of their key: a tooltip in the desktop People list, and the sheet you get by tapping someone on Android (for a
+direct chat, its menu). Nothing is said of someone whose key is not known.
+
+- **Quantum-safe identity**: their key is remembered from the first time they showed it. Nobody has checked that it is theirs.
+- **Quantum-safe identity · verified by you**: you compared security codes with them and said they matched.
+- **Security key changed**: they have shown a different key that has not been trusted.
+
+The security code is thirty digits made from both people's account ids and post-quantum keys (`ChatNode.GetSecurityCode`), so both see the same one. It
+only means something if it is compared out of the app's reach: in person, or on a call where you know the voice. The mark is yours alone: the other
+person is not told, and marks you separately. It is an account entry (`pqc:`), so your devices and backups have it, and it lapses when the keys
+remembered for them change. A changed key of your own changes the code but leaves your marks of others in place.
+
+The two sides can briefly see different codes, when one of you has two devices that each made a key and have not yet shared them. Connecting those
+devices, and then the other person to them, settles it. Older versions show no code.
+
 ## Stages
 
 1. Keys, their storage, backups and linking; proof on connections; remembering them. Done.
 2. `Pq` on room control, required from pinned authors. Done.
 3. `Pq` on everything else, storage changes, limits, the "not verified" mark. Done, except presence beacons (see above).
-4. What the apps show: a changed key (done, above), and who is verified.
+4. What the apps show: a changed key and who is verified. Done.
 
 Each stage is its own pull request.
 

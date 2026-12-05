@@ -457,8 +457,12 @@ public sealed class MessageVm : Observable
     public static MessageVm System(string text) => new(DateTimeOffset.Now, "", text, isSystem: true);
 }
 
-public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false)
+public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false, PersonSecurity Security = PersonSecurity.Unknown)
 {
+    public bool HasSecurity => Security != PersonSecurity.Unknown;
+    public string? SecurityTitle => PersonSecurityText.Title(Security);
+    public string? SecurityDetail => PersonSecurityText.Detail(Security);
+
     /// <summary>Whether this person has said they use Yaparr Cloud (a small cloud shows next to their name): now, or the last time they were connected.</summary>
     public bool UsesCloud => KnownCloud || MessageVm.CloudCheck?.Invoke(Id) == true;
 
