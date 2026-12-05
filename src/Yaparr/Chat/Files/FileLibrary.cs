@@ -107,7 +107,7 @@ internal sealed class FileLibrary
         {
             var path = Path.Combine(_directory, "files.json");
             if (!File.Exists(path) || JsonSerializer.Deserialize<Dto>(File.ReadAllText(path)) is not { } dto) return;
-            foreach (var e in dto.Shared ?? new())
+            foreach (var e in (dto.Shared ?? new()).Where(e => e != null))
             {
                 var offer = new FileOffer(e.Root ?? "", FileOffer.CleanName(e.Name), e.Size, e.PieceSize);
                 if (!FileOffer.IsRoot(offer.Root) || !FileOffer.IsValid(offer.Size, offer.PieceSize) || e.Path == null) continue;
@@ -122,7 +122,7 @@ internal sealed class FileLibrary
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
-            foreach (var e in dto.Downloads ?? new())
+            foreach (var e in (dto.Downloads ?? new()).Where(e => e != null))
             {
                 var offer = new FileOffer(e.Root ?? "", FileOffer.CleanName(e.Name), e.Size, e.PieceSize);
                 if (!FileOffer.IsRoot(offer.Root) || !FileOffer.IsValid(offer.Size, offer.PieceSize) || string.IsNullOrEmpty(e.Destination)) continue;

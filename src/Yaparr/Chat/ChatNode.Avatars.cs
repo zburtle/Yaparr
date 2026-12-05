@@ -205,7 +205,7 @@ public sealed partial class ChatNode
             if (File.Exists(file))
                 foreach (var claim in JsonSerializer.Deserialize<StoredAvatar[]>(File.ReadAllBytes(file), Json) ?? Array.Empty<StoredAvatar>())
                 {
-                    if (!TryVerifyAvatar(claim, out var account)) continue;
+                    if (claim == null || !TryVerifyAvatar(claim, out var account)) continue;
                     lock (_avatarGate) _avatarClaims[account] = claim;
                     if (claim.Hash.Length > 0 && File.Exists(Path.Combine(dir, claim.Hash + ".img")))
                     {

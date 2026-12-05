@@ -58,7 +58,7 @@ public sealed partial class ChatNode
         {
             var stored = JsonSerializer.Deserialize<PendingDirect[]>(File.ReadAllBytes(path), Json) ?? Array.Empty<PendingDirect>();
             long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-            foreach (var p in stored)
+            foreach (var p in stored.Where(p => p?.Id != null && p.Peer != null))
             {
                 var record = _directHistory.Own(p.Peer, p.Id);
                 if (record == null || record.Sig.Length == 0 || now - record.Ts > MaxQueuedAgeMs || !IsValidPeerId(p.Peer)) continue;

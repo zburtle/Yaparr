@@ -46,7 +46,12 @@ public static class SecretStore
         var temp = path + ".tmp";
         var options = new FileStreamOptions { Mode = FileMode.Create, Access = FileAccess.Write };
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        using (var stream = new FileStream(temp, options)) stream.Write(Seal(plain));
+        using (var stream = new FileStream(temp, options))
+        {
+            stream.Write(Seal(plain));
+            // On the disk before it takes the old file's place, so a power cut cannot leave an empty or half-written file behind.
+            stream.Flush(flushToDisk: true);
+        }
         File.Move(temp, path, overwrite: true);
     }
 

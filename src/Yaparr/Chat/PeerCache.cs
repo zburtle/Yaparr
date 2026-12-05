@@ -32,6 +32,10 @@ internal sealed class PeerCache
         try
         {
             _rooms = JsonSerializer.Deserialize<Dictionary<string, List<Entry>>>(File.ReadAllText(path), new JsonSerializerOptions(JsonSerializerDefaults.Web)) ?? new();
+            // Nulls where a list or an address belongs are dropped, so nothing later trips over one.
+            foreach (var room in _rooms.Keys.ToList())
+                if (_rooms[room] is { } list) list.RemoveAll(e => e?.EndPoint == null || e.Id == null);
+                else _rooms.Remove(room);
         }
         catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException) { }
     }

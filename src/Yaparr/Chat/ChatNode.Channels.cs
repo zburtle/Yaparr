@@ -21,7 +21,7 @@ public sealed partial class ChatNode
             if (!File.Exists(path)) return;
             var stored = JsonSerializer.Deserialize<StoredChannel[]>(File.ReadAllBytes(path), Json) ?? Array.Empty<StoredChannel>();
             lock (room.ChannelGate)
-                foreach (var c in stored)
+                foreach (var c in stored.Where(c => c != null))     // a null among the entries is skipped
                     if (SignedChannel.Verify(c, room.Key, out var signer) && (!room.ChannelEntries.TryGetValue(c.Id + ":" + signer.Value, out var old) || old.Ts < c.Ts))
                         room.ChannelEntries[c.Id + ":" + signer.Value] = c;
         }

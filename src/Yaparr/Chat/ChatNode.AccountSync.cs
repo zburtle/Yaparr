@@ -55,7 +55,7 @@ public sealed partial class ChatNode
             try
             {
                 var saved = JsonSerializer.Deserialize<AccountEntry[]>(SecretStore.ReadAllBytes(path), Json);
-                foreach (var e in saved ?? Array.Empty<AccountEntry>()) if (IsValidEntry(e)) _acct[e.Key] = e;
+                foreach (var e in saved ?? Array.Empty<AccountEntry>()) if (e != null && IsValidEntry(e)) _acct[e.Key] = e;
             }
             catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
             {

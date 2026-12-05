@@ -22,7 +22,7 @@ public sealed partial class ChatNode
             if (!File.Exists(path)) return;
             var stored = JsonSerializer.Deserialize<StoredRole[]>(File.ReadAllBytes(path), Json) ?? Array.Empty<StoredRole>();
             lock (room.RoleGate)
-                foreach (var r in stored.Where(r => SignedRole.Verify(r, room.Key, owner)))
+                foreach (var r in stored.Where(r => r != null && SignedRole.Verify(r, room.Key, owner)))
                     if (!room.RoleEntries.TryGetValue(r.Subject, out var old) || old.Ts < r.Ts) room.RoleEntries[r.Subject] = r;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)

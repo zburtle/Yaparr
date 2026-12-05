@@ -55,7 +55,7 @@ public sealed partial class ChatNode
             }
             var stored = JsonSerializer.Deserialize<StoredSound[]>(bytes, Json) ?? Array.Empty<StoredSound>();
             lock (room.SoundGate)
-                foreach (var s in stored.Where(s => SignedSound.Verify(s, room.Key))) room.SoundEntries[s.Id] = s;
+                foreach (var s in stored.Where(s => s != null && SignedSound.Verify(s, room.Key))) room.SoundEntries[s.Id] = s;
             if (wasPlain && _options.HistoryCipher != null) SaveSounds(room);   // written back sealed
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -190,7 +190,7 @@ public sealed partial class ChatNode
                 {
                     if (ReadSoundsFile(file, out _) is not { } bytes) continue;   // one that cannot be opened keeps nothing alive
                     foreach (var s in JsonSerializer.Deserialize<StoredSound[]>(bytes, Json) ?? Array.Empty<StoredSound>())
-                        if (!s.Deleted) hashes.Add(s.Hash);
+                        if (s is { Deleted: false }) hashes.Add(s.Hash);
                 }
                 catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
             }

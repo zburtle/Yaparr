@@ -29,7 +29,7 @@ public sealed partial class ChatNode
             if (!File.Exists(path)) return;
             var stored = JsonSerializer.Deserialize<StoredMod[]>(File.ReadAllBytes(path), Json) ?? Array.Empty<StoredMod>();
             lock (room.ModGate)
-                foreach (var m in stored)
+                foreach (var m in stored.Where(m => m != null))
                     if (SignedMod.Verify(m, room.Key, out var signer) && (!room.ModEntries.TryGetValue(SignedMod.SlotOf(m, signer), out var old) || old.Ts < m.Ts))
                         room.ModEntries[SignedMod.SlotOf(m, signer)] = m;
         }
