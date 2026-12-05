@@ -86,6 +86,27 @@ public sealed class PeerNetwork : IDisposable
     /// <summary>A connection we started was closed before the other side proved who it was (nobody answered, or it timed out).</summary>
     public event Action<IPEndPoint, string?>? ConnectFailed;
 
+    /// <summary>A device was turned away for not doing post-quantum key exchange: (the device, its account).</summary>
+    public event Action<PeerId, PeerId>? RefusedClassical;
+
+    /// <summary>Turn away connections without post-quantum key exchange. Turning it on also closes the ones there are.</summary>
+    public bool RequirePostQuantum
+    {
+        get => _options.RequirePostQuantum;
+        set
+        {
+            _options.RequirePostQuantum = value;
+            if (!value) return;
+            // The spare and relayed paths first, so that none of them takes over from a direct one as it closes.
+            foreach (var conn in _relayed.Values.Concat(_byEndPoint.Values).ToList())
+            {
+                if (conn.State != ConnectionState.Established || conn.IsPostQuantum || conn.RemoteId is not { } device) continue;
+                RefusedClassical?.Invoke(device, conn.RemoteAccount ?? device);
+                conn.Close(notifyPeer: true);
+            }
+        }
+    }
+
     public Func<PeerConnection, PeerConnection, bool>? RelayForwardPolicy { get; set; }
 
     public Func<PeerConnection, PeerId, bool>? RelayedAcceptPolicy { get; set; }
@@ -165,6 +186,7 @@ public sealed class PeerNetwork : IDisposable
         conn.Connected += OnConnected;
         conn.Closed += OnClosed;
         conn.DataReceived += OnData;
+        conn.Refused += (device, account) => RefusedClassical?.Invoke(device, account);
     }
 
     private static void SendViaRelay(PeerConnection relay, PeerId target, byte[] packet)

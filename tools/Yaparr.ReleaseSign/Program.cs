@@ -31,7 +31,7 @@ if (args is ["sign", "--version", var version, "--out", var output, .. var insta
         using var stream = File.OpenRead(installer);
         files.Add(new UpdateFile(Path.GetFileName(installer), stream.Length, Convert.ToHexString(SHA256.HashData(stream)).ToLowerInvariant()));
     }
-    var signed = UpdateSignature.Sign(secret, new UpdateManifest(version, files));
+    var signed = UpdateSignature.Sign(secret, new UpdateManifest(version, files, SecurityUpdates.Level));
     // A key that does not belong to the one in the app would publish a release no app accepts.
     if (UpdateSignature.Read(signed, key) is null) return Fail("UPDATE_SIGNING_KEY is not the private half of the key built into the app.");
     File.WriteAllBytes(output, signed);

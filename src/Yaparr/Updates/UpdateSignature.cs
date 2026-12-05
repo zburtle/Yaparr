@@ -9,7 +9,7 @@ namespace Yaparr.Updates;
 public sealed record UpdateFile(string Name, long Size, string Sha256);
 
 /// <summary>What a release holds. The version is part of what is signed, so an older release cannot be passed off as a newer one.</summary>
-public sealed record UpdateManifest(string Version, IReadOnlyList<UpdateFile> Files);
+public sealed record UpdateManifest(string Version, IReadOnlyList<UpdateFile> Files, int SecurityLevel = 0);
 
 /// <summary>The public half of the key releases are signed with, both parts in base64.</summary>
 public sealed record UpdatePublicKey(string Ecdsa, string MlDsa);

@@ -359,6 +359,14 @@
             <TextBlock x:Name="ReconnectText" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" />
         </Border>
 
+        <!-- This version is missing a security fix that a newer release has. It stays until the app is updated. -->
+        <Border x:Name="SecurityBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Warn}" IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock x:Name="SecurityText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button x:Name="SecurityUpdateButton" Grid.Column="1" Content="Update" Classes="primary" VerticalAlignment="Center" Click="SecurityUpdate_Click" />
+            </Grid>
+        </Border>
+
         <!-- Latest alert only (copied, exported, update problems…); hidden when there is none. -->
         <Border x:Name="AlertBar" DockPanel.Dock="Bottom" Margin="16,2,16,6" IsVisible="False">
             <TextBlock x:Name="StatusText" Classes="muted small" TextTrimming="CharacterEllipsis" />
@@ -1332,6 +1340,10 @@
                                 </StackPanel>
                             </Border>
                             <local:NetworkCheckView x:Name="NetworkView" />
+                            <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="RequirePostQuantumItem" Content="Only connect with post-quantum encryption" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." />
                             <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,10,0,0" />
                             <CheckBox x:Name="LinkPreviewItem" Content="Show a preview under the links I send" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"

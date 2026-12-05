@@ -10,7 +10,7 @@ using Yaparr.Updates;
 
 namespace Yaparr.Desktop;
 
-public sealed record UpdateInfo(Version Version, string Tag, string Notes, string Name, string DownloadUrl, string? Sha256, long Size = 0);
+public sealed record UpdateInfo(Version Version, string Tag, string Notes, string Name, string DownloadUrl, string? Sha256, long Size = 0, int? SecurityLevel = null);
 
 public static class Updater
 {
@@ -20,16 +20,22 @@ public static class Updater
     public static Action<string>? Log { get; set; }
 
     /// <summary>Windows ships an MSI and Debian/Ubuntu a .deb; on other systems there is no installer to update from.</summary>
-    public static string? Repository
+    public static string? Repository => InstallerExtension is null || IsFlatpak ? null : ProjectRepository;
+
+    // The repository this build's releases are in, whether or not it can install them itself.
+    private static string? ProjectRepository
     {
         get
         {
-            if (InstallerExtension is null || IsFlatpak) return null;
             var repo = Assembly.GetExecutingAssembly().GetCustomAttributes<AssemblyMetadataAttribute>()
                 .FirstOrDefault(a => a.Key == "UpdateRepository")?.Value;
             return string.IsNullOrWhiteSpace(repo) ? null : repo;
         }
     }
+
+    /// <summary>The security level of the latest release, from its signed manifest; null when it cannot be told.</summary>
+    public static async Task<int?> LatestSecurityLevelAsync(CancellationToken ct = default) =>
+        ProjectRepository is { } repo ? await SecurityUpdates.LatestAsync(Http, repo, ct) : null;
 
     /// <summary>The link that opens an issue form of the project's repository with some of its fields filled in (the form's field ids as the names).</summary>
     public static string IssueFormUrl(string template, string version, string system) =>
@@ -75,6 +81,7 @@ public static class Updater
 
         var assets = root.GetProperty("assets");
         var signed = await ManifestAsync(assets, repo, ct);
+        var level = signed == null ? null : SecurityUpdates.LevelIn(signed, UpdateSignature.ReleaseKey);
         foreach (var asset in assets.EnumerateArray())
         {
             var name = asset.GetProperty("name").GetString() ?? "";
@@ -92,7 +99,7 @@ public static class Updater
             var notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
             Log?.Invoke($"update: {tag} is available ({name}, {(sha == null ? "not signed" : "signed, checksum " + sha[..12] + "...")})");
             long size = asset.TryGetProperty("size", out var sizeElement) && sizeElement.TryGetInt64(out var bytes) ? bytes : 0;
-            return new UpdateInfo(version, tag!, notes, name, url, sha, size);
+            return new UpdateInfo(version, tag!, notes, name, url, sha, size, level);
         }
         return null;
     }

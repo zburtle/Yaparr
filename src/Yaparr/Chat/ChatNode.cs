@@ -445,6 +445,7 @@ public sealed partial class ChatNode : IDisposable
         Network.ConnectionEstablished += OnConnectionEstablished;
         Network.ConnectionClosed += OnConnectionClosed;
         Network.ConnectFailed += OnConnectFailed;
+        Network.RefusedClassical += OnRefusedClassical;
         Network.ConnectionPromoted += OnConnectionPromoted;
         Network.StandbyReady += OnStandbyReady;
         Network.RegisterChannel(ChannelIds.Chat, OnChatData);
@@ -1721,6 +1722,7 @@ public sealed partial class ChatNode : IDisposable
     private void OnConnectionEstablished(PeerConnection conn)
     {
         LearnAccount(conn);
+        if (conn.IsPostQuantum) ForgetRefused(conn.RemoteId!.Value);   // it has updated
         if (IsBlocked(conn.RemoteId!.Value)) { conn.Close(notifyPeer: true); return; }
         if (_floodBans.IsBanned(conn.RemoteId!.Value, Environment.TickCount64, out var banLeft))
         {

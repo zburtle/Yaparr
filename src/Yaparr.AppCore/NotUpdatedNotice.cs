@@ -18,6 +18,9 @@ public static class NotUpdatedNotice
             2 => $"{names[0]} and {names[1]}",
             _ => $"{names[0]}, {names[1]} and {names.Count - 2} other{(names.Count == 3 ? "" : "s")}",
         };
+        if (who.Refused)
+            return $"{list} {(names.Count == 1 ? "hasn't" : "haven't")} updated Yaparr, so you aren't connected to {(names.Count == 1 && !who.OwnDevice ? "them" : "those devices")}. "
+                + "Ask for an update, or turn off \"Only connect with post-quantum encryption\" in the settings.";
         return $"{list} {(names.Count == 1 ? "hasn't" : "haven't")} updated Yaparr, so this chat may not be secure. "
             + "Messages are encrypted but use an inferior method.";
     }
