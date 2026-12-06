@@ -43,8 +43,8 @@ public partial class MainWindow
         {
             var words = pin.Text.Replace('\n', ' ');
             if (words.Length > 80) words = words[..80] + "…";
-            var item = new MenuItem { Header = $"{pin.AuthorName}: {(words.Length == 0 ? "(no words)" : words)}" };
-            ToolTip.SetTip(item, $"{pin.AuthorName}, {pin.MessageTime.LocalDateTime:g}\nPinned by {pin.PinnedByName}\n\n{pin.Text}");
+            var item = new MenuItem { Header = $"{pin.AuthorName}: {(words.Length == 0 ? "(no words)" : words)}{(pin.Edited ? " (edited)" : "")}" };
+            ToolTip.SetTip(item, $"{pin.AuthorName}, {pin.MessageTime.LocalDateTime:g}\nPinned by {pin.PinnedByName}\n\n{pin.Text}{(pin.Edited ? "\n\n(edited: earlier words may still be held by others)" : "")}");
             var go = new MenuItem { Header = "Go to message" };
             go.Click += async (_, _) => await GoToMessageAsync(conv, pin.MessageKey);
             item.Items.Add(go);
