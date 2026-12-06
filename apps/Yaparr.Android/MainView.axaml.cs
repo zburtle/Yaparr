@@ -388,10 +388,11 @@ public partial class MainView : UserControl
         SoundList.Children.Clear();
         var sounds = _session.SoundsOf(chat);
         if (sounds.Count == 0)
-            SoundList.Children.Add(new TextBlock { Text = "No sounds yet. Add one from an audio file (WAV, MP3 or OGG): the first 20 seconds are kept.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+            SoundList.Children.Add(new TextBlock { Text = "No sounds yet. Add one from an audio file (WAV, MP3 or OGG): a sound is up to 20 seconds, and for a longer file you choose where it starts.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+        SoundList.Children.Add(new TextBlock { Text = "To silence the sounds one person plays, tap their name in the voice bar. Their voice is not affected.", FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
         foreach (var sound in sounds.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 6, RowSpacing = 2 };
             var text = new StackPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = sound.Name, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
             text.Children.Add(new TextBlock { Text = (sound.Available ? "" : "downloading\u2026 ") + $"{(_session.IsMine(sound) ? "You" : sound.OwnerName)} \u00B7 {sound.Duration.TotalSeconds:0.#} s", FontSize = 12, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
@@ -404,20 +405,48 @@ public partial class MainView : UserControl
             };
             Grid.SetColumn(play, 1);
             row.Children.Add(play);
-            if (_session.CanRemoveSound(chat, sound))
+
+            var tools = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+            Avalonia.Controls.Button Tool(string label, Action click, bool enabled = true, bool danger = false)
             {
-                var remove = new Avalonia.Controls.Button { Content = "Remove", Padding = new Avalonia.Thickness(10, 8), Foreground = Yaparr.AndroidApp.Theme.Brush("Bad") };
-                remove.Click += (_, _) => Ask($"Remove \"{sound.Name}\" from the soundboard for everyone?", "Remove", () =>
+                var button = new Avalonia.Controls.Button { Content = label, FontSize = 13, Padding = new Avalonia.Thickness(10, 6), IsEnabled = enabled, Background = Avalonia.Media.Brushes.Transparent };
+                if (danger) button.Foreground = Yaparr.AndroidApp.Theme.Brush("Bad");
+                button.Click += (_, _) => click();
+                return button;
+            }
+            tools.Children.Add(Tool("Preview", () =>
+            {
+                try { if (!_session.Preview(chat, sound)) chat.Status = "That sound has not finished arriving"; }
+                catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or IOException) { chat.Status = "Couldn't play the sound: " + ex.Message; }
+            }, sound.Available));
+            if (_session.CanRenameSound(chat, sound))
+                tools.Children.Add(Tool("Rename", () => AskText("A new name for the sound:", sound.Name, name =>
+                {
+                    try { _session?.RenameSound(chat, sound, name); }
+                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException) { chat.Status = ex.Message; }
+                }, maxLength: 30)));
+            if (_session.CanRemoveSound(chat, sound))
+                tools.Children.Add(Tool("Remove", () => Ask($"Remove \"{sound.Name}\" from the soundboard for everyone?", "Remove", () =>
                 {
                     try { _session?.RemoveSound(chat, sound); }
                     catch (InvalidOperationException ex) { chat.Status = ex.Message; }
                     return Task.CompletedTask;
-                });
-                Grid.SetColumn(remove, 2);
-                row.Children.Add(remove);
-            }
+                }), danger: true));
+            Grid.SetRow(tools, 1);
+            Grid.SetColumnSpan(tools, 2);
+            row.Children.Add(tools);
             SoundList.Children.Add(row);
         }
+    }
+
+    // A tap on someone in the voice bar: silence the sounds they play from the soundboard (their voice stays), or hear them again.
+    private void VoiceMemberTapped(object? sender, TappedEventArgs e)
+    {
+        if (_session == null || sender is not Control { DataContext: VoiceMember { IsSelf: false } member }) return;
+        ActionList.Children.Clear();
+        ActionTitle.Text = member.Name;
+        AddAction(member.SoundsSilenced ? "Hear the sounds they play again" : "Silence the sounds they play", () => _session.SetSoundsSilenced(member.Account, !member.SoundsSilenced));
+        ActionPanel.IsVisible = true;
     }
 
     private void SilenceClicked(object? sender, RoutedEventArgs e) => _session?.SilenceSounds(SilenceCheck.IsChecked == true);
@@ -430,16 +459,48 @@ public partial class MainView : UserControl
         var chat = _current;
         var picked = await activity.PickBytesAsync("audio/*", 30 * 1024 * 1024);
         if (picked is not { } file) return;
+        SoundDraft draft;
+        try { draft = await _session.ReadSoundAsync(file.Bytes); }
+        catch (ArgumentException ex) { chat.Status = ex.Message; return; }
         var name = System.IO.Path.GetFileNameWithoutExtension(file.Name).Trim();
         if (name.Length > 30) name = name[..30];
-        AskText("A name for the sound:", name.Length == 0 ? "Sound" : name, async label =>
+        if (name.Length == 0) name = "Sound";
+        if (draft.Seconds > SoundClip.MaxSeconds) AskSoundStart(chat, draft, name, "0");
+        else NameSound(chat, draft, 0, name);
+    }
+
+    // A file longer than a sound can be: where in it the kept part starts.
+    private void AskSoundStart(Chat chat, SoundDraft draft, string name, string initial)
+    {
+        AskText($"This file is {draft.Seconds:0.#} seconds and a sound is at most {SoundClip.MaxSeconds}. Where should it start, in seconds (0 to {draft.LatestStart:0.#})?", initial, text =>
+        {
+            if (!double.TryParse(text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var start) || start < 0 || start > draft.LatestStart)
+            {
+                chat.Status = $"Choose a start between 0 and {draft.LatestStart:0.#} seconds";
+                AskSoundStart(chat, draft, name, text);
+                return;
+            }
+            NameSound(chat, draft, start, name);
+        }, maxLength: 7);
+    }
+
+    // The name, with a way to hear the sound first (only on this phone) before it goes on the soundboard.
+    private void NameSound(Chat chat, SoundDraft draft, double start, string name)
+    {
+        AskText("A name for the sound:", name, label =>
         {
             try
             {
-                await _session!.AddSoundAsync(chat, file.Bytes, label);
+                _session!.AddSound(chat, draft.Clip(start), label);
                 ShowSounds();
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { chat.Status = ex.Message; }
+        }, alternative: "Play it first (only you hear it)", chosen: () =>
+        {
+            var typed = (PromptBox.Text ?? "").Trim();
+            try { _session!.Preview(draft.Clip(start)); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or IOException) { chat.Status = "Couldn't play the sound: " + ex.Message; }
+            NameSound(chat, draft, start, typed.Length > 0 ? typed : name);
         });
     }
 

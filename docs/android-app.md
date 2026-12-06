@@ -127,7 +127,13 @@ Messages only arrive while the phone is connected, so **Stay connected in the ba
 
 In a voice call, **Soundboard** opens a window with the room's sounds. **Play** sends a sound into the call so everyone in the channel hears it (not while you are deafened, and not before it has finished arriving). **Add a sound** takes an audio file (WAV, MP3 or OGG) with Android's file chooser, keeps the first 20 seconds, makes it as loud as the other sounds so one loud file does not blast everyone, and asks for a name. A sound can be removed by whoever added it, and by the owner or an admin of the room. "Silence everybody's sounds for me" turns the sounds of other people off for you (their voices are not affected) and is kept.
 
-Not there yet: choosing which part of a long file to keep, renaming a sound, previewing a sound before sending it, and muting one person's sounds only.
+**A long file.** A sound is at most 20 seconds. When the chosen file is longer, the phone asks where in it the kept part starts (in seconds, from 0 to the latest start that still leaves 20 seconds) and asks again if the number does not fit.
+
+**Hear it first.** The name window for a new sound has **Play it first (only you hear it)**, which plays the sound on this phone only and asks for the name again with what you typed kept. Each sound in the list also has **Preview**, and **Rename** and **Remove** when you may change it (your own sounds, or any sound if you are an owner or admin).
+
+**One person's sounds.** In a call, tap a name in the voice bar and choose **Silence the sounds they play** (or **Hear the sounds they play again**). Their voice is not affected, the choice is kept in the app's settings and applied whenever you join a call, and a silenced person shows "sounds off" under their name. The Soundboard window's own checkbox still silences everybody's sounds.
+
+Tried on the emulator: a 25-second file (the start prompt, a start that does not fit, a start that does), Play it first, saving, and renaming. Not tried: hearing a preview (the emulator has no audio), silencing another person (needs a second person in the call), and a real phone.
 
 ## Settings
 
