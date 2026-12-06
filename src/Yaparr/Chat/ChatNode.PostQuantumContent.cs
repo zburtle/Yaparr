@@ -49,6 +49,21 @@ public sealed partial class ChatNode
         SaveSounds(room);
     }
 
+    private void BackfillOwnPinPq(ChatRoom room)
+    {
+        if (OwnPqForBackfill() is not { } own) return;
+        List<StoredPin> unsigned;
+        lock (room.PinGate) unsigned = room.PinEntries.Values.Where(p => NeedsOwnPq(p.Pq, own)).ToList();
+        unsigned.RemoveAll(p => !IsOwnDevice(p.From));
+        if (unsigned.Count == 0) return;
+        foreach (var p in unsigned)
+        {
+            var signed = p with { Pq = SignPq(SignedPin.PqPayload(room.Key, p)) };
+            lock (room.PinGate) if (room.PinEntries.TryGetValue(p.Id, out var now) && now.Sig == p.Sig) room.PinEntries[p.Id] = signed;
+        }
+        SavePins(room);
+    }
+
     private void BackfillOwnGifPq(ChatRoom room)
     {
         if (OwnPqForBackfill() is not { } own) return;

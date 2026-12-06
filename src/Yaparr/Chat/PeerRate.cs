@@ -34,6 +34,10 @@ public sealed class PeerLimits
     public int GifListsBurst { get; init; } = 250;
     public double GifListsPerSecond { get; init; } = 20;
 
+    /// <summary>Pinned-message lists: one statement per pin or unpin, so a few at a time.</summary>
+    public int PinListsBurst { get; init; } = 60;
+    public double PinListsPerSecond { get; init; } = 5;
+
     /// <summary>Lists of room admins, each statement in them costing a signature check.</summary>
     public int RoleListsBurst { get; init; } = 10;
     public double RoleListsPerSecond { get; init; } = 1;
@@ -98,7 +102,7 @@ internal sealed class TokenBucket
 internal sealed class PeerRate
 {
     private readonly PeerLimits _limits;
-    private readonly TokenBucket _frames, _bytes, _messages, _plays, _soundLists, _gifLists, _roleLists, _modLists, _playlist;
+    private readonly TokenBucket _frames, _bytes, _messages, _plays, _soundLists, _gifLists, _pinLists, _roleLists, _modLists, _playlist;
     private readonly object _gate = new();
     private long _windowStart;
     private int _dropped;
@@ -112,6 +116,7 @@ internal sealed class PeerRate
         _plays = new(limits.PlaysBurst, limits.PlaysPerSecond);
         _soundLists = new(limits.SoundListsBurst, limits.SoundListsPerSecond);
         _gifLists = new(limits.GifListsBurst, limits.GifListsPerSecond);
+        _pinLists = new(limits.PinListsBurst, limits.PinListsPerSecond);
         _roleLists = new(limits.RoleListsBurst, limits.RoleListsPerSecond);
         _modLists = new(limits.ModListsBurst, limits.ModListsPerSecond);
         _playlist = new(limits.PlaylistBurst, limits.PlaylistPerSecond);
@@ -122,6 +127,7 @@ internal sealed class PeerRate
     public bool AdmitPlay() => _plays.TryTake();
     public bool AdmitSoundList() => _soundLists.TryTake();
     public bool AdmitGifList() => _gifLists.TryTake();
+    public bool AdmitPinList() => _pinLists.TryTake();
     public bool AdmitRoleList() => _roleLists.TryTake();
     public bool AdmitModList() => _modLists.TryTake();
     public bool AdmitPlaylist() => _playlist.TryTake();
