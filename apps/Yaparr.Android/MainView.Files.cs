@@ -14,7 +14,8 @@ public sealed partial class MainView
         if (_current == null || _session == null) return;
         ActionTitle.Text = "Add to the message";
         ActionList.Children.Clear();
-        AddAction("Image", async () => await SendPictureFromChooserAsync());
+        AddAction("Image (one or several)", async () => await SendPictureFromChooserAsync());
+        AddAction("Take a photo", async () => await SendPhotoFromCameraAsync());
         AddAction("File of any size", async () => await SendFileFromChooserAsync());
         AddAction("Poll", ShowPollForm);
         ActionPanel.IsVisible = true;
