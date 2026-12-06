@@ -123,6 +123,12 @@ internal sealed class Wire
     /// <summary>Where to ask for the sender's phone to be woken (a wake address), in a hello or when it changes; empty says there is none. Absent from older versions.</summary>
     public string? Wake { get; set; }
 
+    /// <summary>In a hello: this device can show a call it holds to another device of the same account (companion mode, <c>docs/companion-mode.md</c>). Absent from older versions.</summary>
+    public bool? Cmp { get; set; }
+
+    /// <summary>With <see cref="Wire.VoiceWatch"/>: true to start watching the call, false to stop.</summary>
+    public bool? On { get; set; }
+
     /// <summary>True when the sender is signed in to a Yaparr Cloud server (in a hello and in a <c>cld</c> message); said about itself, not a proof.</summary>
     public bool? Cld { get; set; }
 
@@ -197,6 +203,9 @@ internal sealed class Wire
 
     /// <summary>The watch playlist; a request to the streamer about it; and the answer to a question about their library.</summary>
     public const string Playlist = "plist", PlaylistAsk = "plask", PlaylistAnswer = "plans";
+
+    /// <summary>Companion mode, between a person's own devices only: a request to watch the call the other device is in (<c>Room</c>, <c>On</c>), and the call as it is shown to a watcher (<c>Room</c>, the voice channel in <c>Text</c>, empty once the call has ended, and who is speaking, as device ids, in <c>Have</c>).</summary>
+    public const string VoiceWatch = "vwatch", VoiceFeed = "vfeed";
 
     public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
 

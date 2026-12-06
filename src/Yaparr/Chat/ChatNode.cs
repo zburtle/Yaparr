@@ -320,6 +320,15 @@ public sealed partial class ChatNode : IDisposable
         /// <summary>What this device of ours says it is showing, and when it said so (see <c>SetViewing</c>). Only set for another device of our own account.</summary>
         public volatile ViewTarget? Viewing;
         public long ViewingAt;
+
+        /// <summary>This device says it can show its call to another of our devices (companion mode). False for older versions, which never say.</summary>
+        public volatile bool Companion;
+
+        /// <summary>Rooms (by key) this sibling asked to watch our call in, and when it last asked. Only for a sibling.</summary>
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> WatchingOurCall = new();
+
+        /// <summary>What this sibling last showed us of the call it is in, by room key. Only for a sibling.</summary>
+        public readonly System.Collections.Concurrent.ConcurrentDictionary<string, CallFeed> CallFeeds = new();
         public volatile int Degree;
         /// <summary>Whether this peer relays for others: null until it says (older versions never do).</summary>
         private volatile int _canRelay;
@@ -1735,7 +1744,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = _peers.Count + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = _peers.Count + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -1820,12 +1829,13 @@ public sealed partial class ChatNode : IDisposable
                 peer.Degree = wire.Deg;
                 peer.CanRelay = wire.Rly;
                 peer.TakesContentPq = wire.Sg == true;
+                peer.Companion = wire.Cmp == true;
                 peer.WakeUrl = CleanWake(wire.Wake);
                 NoteCloudDevice(peer.Id, wire.Cld == true);
                 LogPeerEvent(peer.Id, $"hello from {peer.Id.Short} ({peer.Name}): declares {wire.Rooms?.Length ?? 0} room(s); we are in {_rooms.Count}");
                 if (first && !EnforceCap(peer)) break;
                 if (first) PeerConnected?.Invoke(peer.Info);
-                if (first && IsSibling(peer)) { SendAccountState(peer); SendDirectSync(peer); SendViewing(peer); }
+                if (first && IsSibling(peer)) { SendAccountState(peer); SendDirectSync(peer); SendViewing(peer); SendWatches(peer); }
                 if (first) SendDmKeyIfKnown(peer);
                 if (first) SendPqProof(peer);
                 // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
@@ -1854,6 +1864,14 @@ public sealed partial class ChatNode : IDisposable
 
             case Wire.View:
                 OnViewing(peer, wire);
+                break;
+
+            case Wire.VoiceWatch when wire.Room != null && wire.On != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } watchedRoom:
+                OnVoiceWatch(peer, watchedRoom, wire.On == true);
+                break;
+
+            case Wire.VoiceFeed when wire.Room != null && wire.Text != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } fedRoom:
+                OnVoiceFeed(peer, fedRoom, wire.Text, wire.Have);
                 break;
 
             case Wire.Direct when wire.Dm != null:

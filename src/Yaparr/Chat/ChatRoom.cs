@@ -200,6 +200,20 @@ public sealed class ChatRoom
     /// <summary>Who is in the voice channel you are in and whom you cannot reach right now (nobody, when you are not in voice).</summary>
     public VoiceReach VoiceReach => _node.GetVoiceReach(this);
 
+    /// <summary>The call another of your devices holds in this room (a phone can show the one the computer is in), or null. Raises <see cref="OtherDeviceCallChanged"/> when it, or who is speaking in it, changes.</summary>
+    public OtherDeviceCall? OtherDeviceCall => _node.GetOtherDeviceCall(this);
+
+    /// <summary>Who the device that holds your call says is speaking in it, as device ids, while <see cref="WatchOtherDeviceCall"/> is on. Only devices of this version or newer say.</summary>
+    public IReadOnlyList<PeerId> OtherDeviceSpeaking => _node.OtherDeviceSpeaking(this);
+
+    /// <summary>Starts or stops asking your other devices for who is speaking in the call they hold. Turn it on while a screen shows that call and off when it closes.</summary>
+    public void WatchOtherDeviceCall(bool on) => _node.WatchOtherDeviceCall(this, on);
+
+    public event Action? OtherDeviceCallChanged;
+    internal void RaiseOtherDeviceCallChanged() => OtherDeviceCallChanged?.Invoke();
+    internal long LastFeedAt, LastWatchAt;
+    internal string LastOtherDeviceCall = "";
+
     /// <summary>You joined voice in this room on another of your devices, so this device left it.</summary>
     public event Action<PeerId>? VoiceTakenOver;
     internal void RaiseVoiceTakenOver(PeerId device) => VoiceTakenOver?.Invoke(device);
