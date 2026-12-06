@@ -46,7 +46,7 @@ public sealed partial class MainView
         {
             var words = pin.Text.Replace('\n', ' ');
             if (words.Length > 100) words = words[..100] + "…";
-            AddAction($"{pin.AuthorName}: {(words.Length == 0 ? "(no words)" : words)}", () => PinnedMessageChosen(chat, pin));
+            AddAction($"{pin.AuthorName}: {(words.Length == 0 ? "(no words)" : words)}{(pin.Edited ? " (edited)" : "")}", () => PinnedMessageChosen(chat, pin));
         }
         ActionPanel.IsVisible = true;
     }
@@ -54,7 +54,7 @@ public sealed partial class MainView
     // A tap on a pin: go to its message, or (the other choice) unpin it when that is allowed.
     private void PinnedMessageChosen(Chat chat, PinnedMessage pin)
     {
-        ActionTitle.Text = $"{pin.AuthorName}, pinned by {pin.PinnedByName}";
+        ActionTitle.Text = $"{pin.AuthorName}, pinned by {pin.PinnedByName}{(pin.Edited ? " (edited)" : "")}";
         ActionList.Children.Clear();
         AddAction("Go to message", async () => await GoToMessageAsync(chat, pin.MessageKey));
         if (CanUnpin(chat, pin)) AddAction("Unpin", () => Unpin(chat, pin), danger: true);
