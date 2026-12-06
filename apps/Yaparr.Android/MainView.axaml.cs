@@ -211,6 +211,7 @@ public partial class MainView : UserControl
         On<Action>(h => session.Notifications.Changed += h, h => session.Notifications.Changed -= h, () => Dispatcher.UIThread.Post(RefreshNotificationList));
         RefreshNotificationList();
         On<Action<PeerId>>(h => session.AvatarChanged += h, h => session.AvatarChanged -= h, _ => ShowMyPicture());
+        On<Action>(h => session.ProfilesChanged += h, h => session.ProfilesChanged -= h, OnProfilesChanged);
         On<Action<Chat>>(h => session.SoundsChanged += h, h => session.SoundsChanged -= h, c => { if (SoundPanel.IsVisible && c == _current) ShowSounds(); });
         On<Action<Chat, Line>>(h => session.EarlierLoaded += h, h => session.EarlierLoaded -= h, KeepPlaceAfterEarlier);
         On<Action<Chat>>(h => session.GifsChanged += h, h => session.GifsChanged -= h, async c => { if (ShelfPanel.IsVisible && _shelfShowsRoom && c == _current) await FillShelfAsync(); });
@@ -531,6 +532,7 @@ public partial class MainView : UserControl
         SettingsName.Text = _settings.DisplayName ?? "";
         SettingsNote.Text = "";
         ShowMyPicture();
+        ShowMyProfile();
         AlwaysOnCheck.IsChecked = _settings.VoiceAlwaysOn;
         SensitivitySlider.Value = _settings.VoiceSensitivity;
         VolumeSlider.Value = _settings.VoiceOutputVolume;
@@ -600,6 +602,63 @@ public partial class MainView : UserControl
         _session?.SetAvatar(null);
         SettingsNote.Text = "Your picture is removed.";
         ShowMyPicture();
+    }
+
+    // ---- your bio, links, status and Do Not Disturb ----
+
+    private void ShowMyProfile()
+    {
+        if (_session == null) return;
+        var profile = _session.MyProfile;
+        var status = _session.MyStatus;
+        StatusEmojiBox.Text = status.Emoji;
+        StatusTextBox.Text = status.Text;
+        DoNotDisturbCheck.IsChecked = status.Dnd;
+        BioBox.Text = profile.Bio;
+        LinkBox1.Text = profile.Links.ElementAtOrDefault(0) ?? "";
+        LinkBox2.Text = profile.Links.ElementAtOrDefault(1) ?? "";
+        LinkBox3.Text = profile.Links.ElementAtOrDefault(2) ?? "";
+    }
+
+    // Someone's profile arrived, or yours changed on another device: the open list of people is read again, and so is the form unless it is being typed in.
+    private void OnProfilesChanged()
+    {
+        if (PeoplePanel.IsVisible && _current != null && _session != null) PeopleList.ItemsSource = _session.PeopleOf(_current);
+        if (_session == null) return;
+        DoNotDisturbCheck.IsChecked = _session.MyStatus.Dnd;
+        if (!BioBox.IsFocused && !StatusTextBox.IsFocused && !StatusEmojiBox.IsFocused && !LinkBox1.IsFocused && !LinkBox2.IsFocused && !LinkBox3.IsFocused) ShowMyProfile();
+    }
+
+    private void SaveProfileClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null) { ProfileNote.Text = "Wait until Yaparr is connected."; return; }
+        var links = ProfileText.ParseLinks(new[] { LinkBox1.Text, LinkBox2.Text, LinkBox3.Text });
+        var bad = links.FirstOrDefault(l => !ChatNode.IsProfileLink(l));
+        if (bad != null) { ProfileNote.Text = $"“{bad}” is not a web address that can be shown (http or https, no spaces)."; return; }
+        try
+        {
+            _session.SetProfileAndStatus(new UserProfile((BioBox.Text ?? "").Trim(), links),
+                new UserStatus((StatusTextBox.Text ?? "").Trim(), (StatusEmojiBox.Text ?? "").Trim(), DoNotDisturbCheck.IsChecked == true));
+            ProfileNote.Text = "Saved. The people in your rooms will see it.";
+        }
+        catch (ArgumentException ex) { ProfileNote.Text = ex.Message; }
+        ShowMyProfile();
+    }
+
+    private void ClearProfileClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null) { ProfileNote.Text = "Wait until Yaparr is connected."; return; }
+        _session.SetProfileAndStatus(new UserProfile("", Array.Empty<string>()), new UserStatus());
+        ProfileNote.Text = "Cleared. Nothing is shared.";
+        ShowMyProfile();
+    }
+
+    private void DoNotDisturbClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null) { DoNotDisturbCheck.IsChecked = false; ProfileNote.Text = "Wait until Yaparr is connected."; return; }
+        bool on = DoNotDisturbCheck.IsChecked == true;
+        _session.SetDoNotDisturb(on);
+        ProfileNote.Text = on ? "Do Not Disturb is on, on all your devices." : "Do Not Disturb is off.";
     }
 
     private void SaveNameClicked(object? sender, RoutedEventArgs e)
@@ -892,8 +951,48 @@ public partial class MainView : UserControl
             NetworkList.Children.Add(row);
         }
         foreach (var room in node.Rooms)
-            if (node.GetRoomGraph(room.RoomId) is { IsSplit: true } graph)
-                NetworkList.Children.Add(new TextBlock { Text = $"{room.Name}: {graph.Describe()}", FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Avalonia.Media.Brushes.DarkOrange });
+        {
+            if (node.GetRoomGraph(room.RoomId) is not { Nodes.Count: > 1 } graph) continue;
+            NetworkList.Children.Add(new TextBlock { Text = "Room: " + room.Name, FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Margin = new Avalonia.Thickness(0, 8, 0, 0), Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+            NetworkList.Children.Add(new TextBlock { Text = graph.Describe(), FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = graph.IsSplit ? Avalonia.Media.Brushes.DarkOrange : Yaparr.AndroidApp.Theme.Brush("Muted") });
+            NetworkList.Children.Add(DrawRoomGraph(graph));
+        }
+    }
+
+    // The members on a circle with this device at the top and a line for each connection; members cut off from this device are orange.
+    private static Avalonia.Controls.Canvas DrawRoomGraph(RoomGraph graph)
+    {
+        const double W = 320, H = 220, R = 13;
+        var canvas = new Avalonia.Controls.Canvas { Width = W, Height = H, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        var order = graph.Nodes.OrderByDescending(n => n.IsSelf).ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var withUs = graph.Groups.Count > 0 ? graph.Groups[0].Select(n => n.Id).ToHashSet() : new HashSet<PeerId>();
+        var at = new Dictionary<PeerId, Avalonia.Point>();
+        for (int i = 0; i < order.Count; i++)
+        {
+            double angle = -Math.PI / 2 + 2 * Math.PI * i / order.Count;
+            at[order[i].Id] = new Avalonia.Point(W / 2 + (W / 2 - 55) * Math.Cos(angle), H / 2 + (H / 2 - 30) * Math.Sin(angle));
+        }
+        foreach (var e in graph.Edges)
+            if (at.TryGetValue(e.A, out var a) && at.TryGetValue(e.B, out var b))
+                canvas.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = a, EndPoint = b, Stroke = Yaparr.AndroidApp.Theme.Brush("Muted"), StrokeThickness = 1.5 });
+        foreach (var n in order)
+        {
+            var p = at[n.Id];
+            var dot = new Avalonia.Controls.Shapes.Ellipse
+            {
+                Width = R * 2, Height = R * 2,
+                Fill = n.IsSelf ? Yaparr.AndroidApp.Theme.Brush("Accent") : withUs.Contains(n.Id) ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.DarkOrange,
+            };
+            Avalonia.Controls.Canvas.SetLeft(dot, p.X - R);
+            Avalonia.Controls.Canvas.SetTop(dot, p.Y - R);
+            canvas.Children.Add(dot);
+            var label = new TextBlock { Text = n.Name, FontSize = 12, MaxWidth = 100, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") };
+            label.Measure(Avalonia.Size.Infinity);
+            Avalonia.Controls.Canvas.SetLeft(label, Math.Clamp(p.X - label.DesiredSize.Width / 2, 0, W - label.DesiredSize.Width));
+            Avalonia.Controls.Canvas.SetTop(label, p.Y + R + 1);
+            canvas.Children.Add(label);
+        }
+        return canvas;
     }
 
     private async void NetworkCopyClicked(object? sender, RoutedEventArgs e)

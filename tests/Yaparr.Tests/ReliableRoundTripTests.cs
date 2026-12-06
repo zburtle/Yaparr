@@ -31,4 +31,26 @@ public class ReliableRoundTripTests
         var ch = new ReliableChannel();
         Assert.Null(ch.OnAck(5, 100));
     }
+
+    [Fact]
+    public void Segments_sent_again_are_counted_apart_from_those_sent_once()
+    {
+        var ch = new ReliableChannel();
+        for (int i = 0; i < 3; i++) ch.Enqueue(new byte[10]);
+        ch.Pump(0, (_, _, _) => { });
+        Assert.Equal((3L, 0L), ch.Transmissions);
+        ch.Pump(400, (_, _, _) => { });   // all three past their timeout
+        Assert.Equal((3L, 3L), ch.Transmissions);
+    }
+
+    [Fact]
+    public void The_counts_are_halved_once_enough_have_been_sent_so_that_they_follow_recent_loss()
+    {
+        var ch = new ReliableChannel(window: 1024);
+        for (int i = 0; i < 401; i++) ch.Enqueue(new byte[10]);
+        ch.Pump(0, (_, _, _) => { });
+        var (sent, resent) = ch.Transmissions;
+        Assert.InRange(sent, 200, 400);
+        Assert.Equal(0, resent);
+    }
 }

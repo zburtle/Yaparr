@@ -20,7 +20,9 @@ Everything here is **opt-in**: each of these tells everyone in your rooms more a
 
 - **In the computer app.** Point at your name above the conversations and open the header: it shows what you share now, a **Do Not Disturb** check box, and **Edit profile and status…**, which opens one window for the emoji and text of your status, Do Not Disturb, your bio and up to three links (a link typed without `https://` gets it; one that is not a web address is refused before anything is saved; **Clear everything** takes it all away). In the list of people in a room, someone's status shows under their state ("💤 Away · Do Not Disturb"), and pointing at them shows their bio and links too; it updates when their status changes (`ChatNode.StatusSeen`) or their profile arrives (`ProfileChanged`). A status only shows for someone who is online, since it travels on their presence. The wording is in `ProfileText` (AppCore). The window is `ProfileDialog`, the rest `MainWindow.Profile.cs`.
 
-Not built yet: the same screens in the Android app, showing a bio next to messages or in a profile card, and a status that clears itself after a time.
+- **In the Android app.** **Settings > You** has a **Status and about me** section under your name: an emoji and text for your status, a **Do Not Disturb** check box (it applies at once, on all your devices), a bio and up to three links, with **Save** and **Clear**. A link is checked the same way as on the computer. The list of **People** in a room shows each person's status under their name, and their bio and links under that, and is read again when one changes or arrives (`Session.ProfilesChanged`). The form also follows changes made on another of your devices, unless you are typing in it. The code is `Session.Profile.cs` and the profile part of `MainView.axaml.cs`.
+
+Not built yet: showing a bio next to messages or in a profile card, and a status that clears itself after a time.
 
 Tests: `tests/Yaparr.Tests/ProfileStatusTests.cs`.
 
