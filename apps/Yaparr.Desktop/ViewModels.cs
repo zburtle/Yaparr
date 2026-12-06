@@ -457,8 +457,16 @@ public sealed class MessageVm : Observable
     public static MessageVm System(string text) => new(DateTimeOffset.Now, "", text, isSystem: true);
 }
 
-public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false, PersonSecurity Security = PersonSecurity.Unknown)
+public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false, PersonSecurity Security = PersonSecurity.Unknown, UserStatus? Status = null, UserProfile? Profile = null)
 {
+    /// <summary>Their custom status as one line ("🌴 On holiday · Do Not Disturb"), or nothing when they show none.</summary>
+    public string StatusLine => Status == null ? "" : ProfileText.StatusLine(Status);
+    public bool HasStatusLine => StatusLine.Length > 0;
+    public string Bio => Profile?.Bio ?? "";
+    public bool HasBio => Bio.Length > 0;
+    public string LinkLines => Profile == null ? "" : string.Join("\n", Profile.Links);
+    public bool HasLinks => LinkLines.Length > 0;
+
     public bool HasSecurity => Security != PersonSecurity.Unknown;
     public string? SecurityTitle => PersonSecurityText.Title(Security);
     public string? SecurityDetail => PersonSecurityText.Detail(Security);

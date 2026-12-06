@@ -525,6 +525,11 @@
                                         PointerReleased="ProfileId_PointerReleased">
                                     <TextBlock x:Name="ProfileIdText" Classes="mono" TextWrapping="Wrap" />
                                 </Border>
+                                <TextBlock Classes="label" Text="STATUS AND ABOUT ME" Margin="0,6,0,0" />
+                                <TextBlock x:Name="ProfileSummaryText" TextWrapping="Wrap" Classes="muted" />
+                                <CheckBox x:Name="DndCheck" Content="Do Not Disturb" Click="Dnd_Click"
+                                          ToolTip.Tip="Silences notifications on all your devices, and tells the people in your rooms" />
+                                <Button Content="Edit profile and status…" Click="EditProfile_Click" HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -1052,6 +1057,9 @@
                                     <ToolTip.Tip>
                                         <StackPanel MaxWidth="280" Spacing="3">
                                             <TextBlock Text="{Binding TipTitle}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Bio}" IsVisible="{Binding HasBio}" TextWrapping="Wrap" FontStyle="Italic" />
+                                            <TextBlock Text="{Binding LinkLines}" IsVisible="{Binding HasLinks}" TextWrapping="Wrap" Opacity="0.8" />
                                             <TextBlock Text="{Binding TipDetail}" TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding TipSeen}" IsVisible="{Binding HasTipSeen}" Opacity="0.7" />
                                             <TextBlock Text="{Binding SecurityTitle}" IsVisible="{Binding HasSecurity}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0" />
@@ -1074,6 +1082,7 @@
                                             <Path IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="14" Height="14" VerticalAlignment="Center" ToolTip.Tip="Uses Yaparr Cloud" />
                                         </StackPanel>
                                         <TextBlock Classes="state" Classes.online="{Binding Online}" Classes.warn="{Binding Warn}" Text="{Binding StateText}" />
+                                        <TextBlock Classes="muted small" Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>

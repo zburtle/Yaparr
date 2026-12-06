@@ -522,6 +522,10 @@ public partial class MainWindow : Window
         _node.BlockChanged += (id, blocked) => UI(() => OnBlockChanged(id, blocked));
         _node.PeerRenamed += p => UI(() => OnPeerRenamed(p));
         _node.AvatarChanged += account => UI(() => OnAvatarChanged(account));
+        _node.ProfileChanged += account => UI(() => OnProfileChanged(account));
+        _node.StatusSeen += _ => UI(() => RefreshPeers());
+        _node.StatusChanged += () => UI(ShowOwnProfile);
+        _node.SettingChanged += (_, _) => UI(ShowOwnProfile);
         AvatarPictures.Source = account => _node?.AvatarOf(new PeerId(account));
         _node.AccountLearned += _ => UI(ClaimOwnMessages);
         _node.SyncedRoomChanged += OnSyncedRoomChanged;
@@ -533,6 +537,7 @@ public partial class MainWindow : Window
         _node.IncomingDirectChat += chat => _ = AddDirect(chat);
 
         ShowOwnName(name);
+        ShowOwnProfile();
         // The id to share is the account's, which is the same on every one of your devices.
         IdText.Text = _node.AccountId.Short;
         ProfileIdText.Text = _node.AccountId.Value;
@@ -958,7 +963,7 @@ public partial class MainWindow : Window
         var banned = open.Banned.Where(b => !listed.Contains(b.Account.Value) && !blocked.Contains(b.Account.Value))
             .Select(b => new PeerVm(b.Account.Value, b.Name, false, now, BannedHere: true));
         var people = online.Concat(offline).Concat(banned).Concat(shut)
-            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)) })
+            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)), Status = p.Online ? _node.StatusOf(new PeerId(p.Id)) : null, Profile = _node.ProfileOf(new PeerId(p.Id)) })
             .OrderByDescending(p => p.Online)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
