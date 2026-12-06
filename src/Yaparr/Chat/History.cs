@@ -53,6 +53,12 @@ public interface IChatHistoryStore
     /// <summary>The rooms that have anything removed.</summary>
     IReadOnlyList<string> RoomsWithRemoved();
 
+    /// <summary>
+    /// Candidates for <see cref="Disappearing"/>: the messages (not reactions) of a room written at or before <paramref name="newestTs"/> whose text may carry a timer (a store may return
+    /// others, the caller checks). Used to sweep what has expired out of the history, wherever it came from.
+    /// </summary>
+    IReadOnlyList<(string Key, StoredMessage Message)> WithTimers(string roomKey, long newestTs);
+
     /// <summary>The newest <paramref name="perChannel"/> messages (not reactions) of each channel, in no particular order.</summary>
     IReadOnlyList<StoredMessage> Newest(string roomKey, int perChannel);
 
@@ -245,6 +251,13 @@ public sealed class MemoryHistoryStore : IChatHistoryStore, IDirectHistoryStore
     public IReadOnlyList<string> RemovedKeys(string roomKey)
     {
         lock (_gate) return _removed.TryGetValue(roomKey, out var set) ? set.Order(StringComparer.Ordinal).ToList() : new List<string>();
+    }
+
+    public IReadOnlyList<(string Key, StoredMessage Message)> WithTimers(string roomKey, long newestTs)
+    {
+        lock (_gate)
+            return Room(roomKey).Where(kv => kv.Value.Target == null && kv.Value.Message.Ts <= newestTs && Disappearing.MayHaveTimer(kv.Value.Message.Text))
+                .Select(kv => (kv.Key, kv.Value.Message)).ToList();
     }
 
     public IReadOnlyList<string> RoomsWithRemoved()
@@ -534,6 +547,8 @@ internal sealed class RoomHistory
     /// <summary>False if it was already here.</summary>
     public bool TryAdd(StoredMessage m)
     {
+        // A message that has already expired is not kept: it is remembered as removed, so no one's copy of it comes back.
+        if (Disappearing.IsExpired(m)) { RemoveForGood(new[] { SignedMessage.Key(m) }); return false; }
         string? target = MessageEnvelope.TryReadReaction(m.Text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(m.Text) ? "" : null;
         return _store.Add(_roomKey, SignedMessage.Key(m), m, target);
     }
@@ -545,6 +560,26 @@ internal sealed class RoomHistory
     {
         var list = keys as IReadOnlyCollection<string> ?? keys.ToList();
         _store.ApplyRemoved(_roomKey, list);
+    }
+
+    private long _sweptAt;
+
+    /// <summary>
+    /// Removes the messages whose timer has run out (<see cref="Disappearing"/>), and the reactions on them, for good, and returns what went (so the pictures they showed can be released).
+    /// It looks at most once every <paramref name="minGap"/> unless that is zero. The shortest timer is an hour, so only messages older than that are looked at.
+    /// </summary>
+    public List<StoredMessage> PurgeExpired(TimeSpan minGap = default)
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        if (minGap > TimeSpan.Zero && now - Interlocked.Read(ref _sweptAt) < minGap.TotalMilliseconds) return new();
+        Interlocked.Exchange(ref _sweptAt, now);
+        var gone = _store.WithTimers(_roomKey, now - (long)Disappearing.Timers.Min().TotalMilliseconds)
+            .Where(w => Disappearing.IsExpired(w.Message, now)).ToList();
+        if (gone.Count == 0) return new();
+        var keys = gone.Select(g => g.Key).ToList();
+        keys.AddRange(_store.ReactionsTo(_roomKey, keys).Select(SignedMessage.Key));
+        _store.ApplyRemoved(_roomKey, keys);
+        return gone.Select(g => g.Message).ToList();
     }
 
     /// <summary>Forgets messages (by key), here and in the store, so they are not served to anyone else either.</summary>
@@ -593,6 +628,6 @@ internal sealed class RoomHistory
 
     /// <summary>Messages of the shared window that are not among <paramref name="have"/>: the newest <paramref name="cap"/>, oldest first.</summary>
     public List<StoredMessage> Missing(HashSet<string> have, int cap) =>
-        _store.Window(_roomKey, Since(), _max, _max * ReactionBudget).Where(w => !have.Contains(w.Key)).Select(w => w.Message)
+        _store.Window(_roomKey, Since(), _max, _max * ReactionBudget).Where(w => !have.Contains(w.Key) && !Disappearing.IsExpired(w.Message)).Select(w => w.Message)
             .OrderByDescending(m => m.Ts).Take(cap).OrderBy(m => m.Ts).ToList();
 }

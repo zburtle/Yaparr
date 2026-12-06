@@ -1296,7 +1296,23 @@ public sealed partial class ChatNode : IDisposable
     public const int InitialHistoryPerChannel = 100;
 
     private bool IsShown(ChatRoom room, StoredMessage m) =>
-        m.Chan != RoomChannels.StartMarker && !IsBlocked(new PeerId(m.From)) && !IsBannedIn(room, new PeerId(m.From)) && !IsMessageDeleted(room, m);
+        m.Chan != RoomChannels.StartMarker && !IsBlocked(new PeerId(m.From)) && !IsBannedIn(room, new PeerId(m.From)) && !IsMessageDeleted(room, m) && !Disappearing.IsExpired(m);
+
+    private static readonly TimeSpan SweepGap = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Removes the messages of <paramref name="room"/> whose timer has run out (see <see cref="Disappearing"/>) from the store, with the reactions on them and the pictures only they
+    /// showed, and tells the room so they leave the screen (<see cref="ChatRoom.MessagesExpired"/>). Returns how many messages went.
+    /// </summary>
+    internal int PurgeExpired(ChatRoom room, TimeSpan minGap = default)
+    {
+        var gone = room.History.PurgeExpired(minGap);
+        if (gone.Count == 0) return 0;
+        ReleasePictureFiles(gone.Select(m => Attachment.TryParse(m.Text, out var a, out _) ? a.Hash : null).OfType<string>().Distinct().ToList());
+        room.RaiseExpired(gone.Select(SignedMessage.Key).ToList());
+        room.RaiseHistoryChanged();   // the apps already read the history again when it changes
+        return gone.Count;
+    }
 
     internal ISet<string> WhichAreShown(ChatRoom room, IReadOnlyCollection<string> keys) =>
         room.History.Find(keys).Where(m => IsShown(room, m)).Select(SignedMessage.Key).ToHashSet();
@@ -1308,7 +1324,13 @@ public sealed partial class ChatNode : IDisposable
         return shown;
     }
 
-    internal IReadOnlyList<ChatMessage> GetHistory(ChatRoom room) =>
+    internal IReadOnlyList<ChatMessage> GetHistory(ChatRoom room)
+    {
+        PurgeExpired(room);
+        return GetHistoryUnpurged(room);
+    }
+
+    private IReadOnlyList<ChatMessage> GetHistoryUnpurged(ChatRoom room) =>
         room.History.Newest(InitialHistoryPerChannel).Where(m => IsShown(room, m)).Select(m => Fetching(ToChatMessage(room, m, catchUp: false))).ToList();
 
     /// <summary>
@@ -2410,6 +2432,7 @@ public sealed partial class ChatNode : IDisposable
     private Task MaintainRoomAsync(ChatRoom room)
     {
         long now = Environment.TickCount64;
+        PurgeExpired(room, SweepGap);
         TopUpConnections(room);
         MaintainRoster(room);
         MaintainVoice(room, now);
