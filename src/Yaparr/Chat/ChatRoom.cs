@@ -223,6 +223,42 @@ public sealed class ChatRoom
     /// </summary>
     public RemoteTalk HoldToTalkOnOtherDevice() => _node.HoldToTalkOnOtherDevice(this);
 
+    /// <summary>Sets how loud <paramref name="person"/> (a device in the call) is made for the device that holds your call, 0 to 200 percent.</summary>
+    public Task<CallControlResult> SetOtherDeviceVolumeAsync(PeerId person, int percent, CancellationToken cancel = default) =>
+        _node.ControlOtherDeviceCallAsync(this, "volume", null, person.Value, Math.Clamp(percent, 0, 200), cancel);
+
+    /// <summary>Silences <paramref name="person"/> for the device that holds your call (without telling them), or stops silencing them.</summary>
+    public Task<CallControlResult> MuteOnOtherDeviceAsync(PeerId person, bool muted, CancellationToken cancel = default) =>
+        _node.ControlOtherDeviceCallAsync(this, "localmute", muted, person.Value, null, cancel);
+
+    /// <summary>Plays a sound of the room's soundboard (see <see cref="Sounds"/>) in the call the device that holds it is in.</summary>
+    public Task<CallControlResult> PlaySoundOnOtherDeviceAsync(string soundId, CancellationToken cancel = default) =>
+        _node.ControlOtherDeviceCallAsync(this, "sound", null, soundId, null, cancel);
+
+    /// <summary>Moves the call another of your devices holds to another voice channel of this room (the device joins it with its own audio).</summary>
+    public Task<CallControlResult> SwitchOtherDeviceChannelAsync(string channelId, CancellationToken cancel = default) =>
+        _node.ControlOtherDeviceCallAsync(this, "channel", null, channelId, null, cancel);
+
+    /// <summary>How the device that holds your call has set people apart from the default (its last word, while <see cref="WatchOtherDeviceCall"/> is on): who is louder, quieter or silenced for it.</summary>
+    public IReadOnlyDictionary<PeerId, PersonMix> OtherDeviceMix => _node.OtherDeviceMix(this);
+
+    /// <summary>Another of your devices set how loud a person is, or silenced them, for the call this device is in: the app puts its own controls in line (read <see cref="Yaparr.Voice.VoiceSession.GetVolume"/>).</summary>
+    public event Action<PeerId>? VoiceMixChanged;
+    internal void RaiseVoiceMixChanged(PeerId person) => VoiceMixChanged?.Invoke(person);
+
+    /// <summary>
+    /// Another of your devices asked for the call this device is in to move to another voice channel. The app joins it (<see cref="JoinVoice(string)"/> with its own audio set up),
+    /// since only it has the microphone and speakers; with no one listening the order is answered as not understood.
+    /// </summary>
+    public event Action<PeerId, string>? VoiceSwitchRequested;
+    internal bool RaiseVoiceSwitchRequested(PeerId device, string channel)
+    {
+        var handlers = VoiceSwitchRequested;
+        if (handlers == null) return false;
+        handlers(device, channel);
+        return true;
+    }
+
     /// <summary>Another of your devices ordered the call this device is in (mute, deafen or leave) and it was done: the app puts its own buttons in line. For a leave the session has already ended.</summary>
     public event Action<PeerId, CallCommand>? VoiceControlled;
     internal void RaiseVoiceControlled(PeerId device, CallCommand command) => VoiceControlled?.Invoke(device, command);

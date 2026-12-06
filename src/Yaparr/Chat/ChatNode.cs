@@ -1905,7 +1905,7 @@ public sealed partial class ChatNode : IDisposable
                 break;
 
             case Wire.VoiceFeed when wire.Room != null && wire.Text != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } fedRoom:
-                OnVoiceFeed(peer, fedRoom, wire.Text, wire.Have, wire.Ptt == true);
+                OnVoiceFeed(peer, fedRoom, wire.Text, wire.Have, wire.Ptt == true, wire.Mix);
                 break;
 
             case Wire.Direct when wire.Dm != null:

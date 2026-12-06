@@ -242,6 +242,13 @@ public sealed class VoiceSession : IDisposable
 
     public void SetLocalMute(PeerId peer, bool muted) => Remote(peer).LocalMute = muted;
 
+    /// <summary>How loud <paramref name="peer"/> is made for you, as a factor (1 is as received), and whether you silenced them for yourself. Only people set apart from the default are listed.</summary>
+    public IReadOnlyList<(PeerId Peer, float Gain, bool LocalMute)> Mix =>
+        _remotes.Values.Where(r => r.Gain != 1f || r.LocalMute).Select(r => (r.Id, r.Gain, r.LocalMute)).ToList();
+
+    /// <summary>How loud <paramref name="peer"/> is made for you now: 1 is as received.</summary>
+    public float GetVolume(PeerId peer) => _remotes.TryGetValue(peer, out var r) ? r.Gain : 1f;
+
     private readonly ConcurrentDictionary<PeerId, bool> _soundboardMuted = new();
     private readonly List<SoundPlayback> _sounds = new();
     private volatile bool _allSoundboardsMuted;

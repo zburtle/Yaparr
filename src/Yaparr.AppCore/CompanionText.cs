@@ -22,6 +22,7 @@ public static class CompanionText
         CallControlResult.NotInCall => "Your other device is not in a call any more.",
         CallControlResult.Unreachable => "Your other device is out of reach right now, so nothing was sent.",
         CallControlResult.NotPushToTalk => "Hold to talk works when your other device is set to push to talk (Settings > Voice there).",
+        CallControlResult.NotFound => "That is not there any more (the person left, the sound is still being fetched or was removed, or the channel is gone).",
         CallControlResult.NeedsUpdate => "Your other device needs a newer Yaparr to be controlled from here.",
         _ => "Your other device did not answer. Look at the call to see whether it happened.",
     };

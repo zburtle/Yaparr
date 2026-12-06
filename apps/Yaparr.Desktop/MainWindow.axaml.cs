@@ -790,6 +790,18 @@ public partial class MainWindow : Window
                     break;
             }
         });
+        // Another of your devices set how loud someone is for this call: the slider follows, which also keeps it for that person (see OnPersonVolumeEdited).
+        room.VoiceMixChanged += person => UI(() =>
+        {
+            if (_voiceConv != conv || _voice == null) return;
+            if (conv.VoiceMembers.FirstOrDefault(m => m.Id == person.Value) is { } member)
+                member.Volume = Math.Round(_voice.GetVolume(person) * 100);
+        });
+        // Another of your devices asked for this call to move to another voice channel: it is joined the way a click would.
+        room.VoiceSwitchRequested += (_, channel) => UI(() =>
+        {
+            if (_voiceConv == conv) JoinVoiceIn(conv, room, channel);
+        });
         room.VoiceTakenOver += _ => UI(() =>
         {
             if (_voiceConv == conv) LeaveVoiceCore();

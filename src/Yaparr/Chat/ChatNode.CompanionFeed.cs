@@ -11,7 +11,10 @@ namespace Yaparr.Chat;
 public sealed record OtherDeviceCall(PeerId Device, string Channel, bool CanMirror, bool Live, bool CanControl = false, bool PushToTalk = false, bool Relayed = false);
 
 /// <summary>What a sibling last showed of the call it holds in a room: the voice channel, who was speaking (device ids) and when it was said.</summary>
-internal sealed record CallFeed(string Channel, IReadOnlyList<PeerId> Speaking, long At, bool PushToTalk = false);
+internal sealed record CallFeed(string Channel, IReadOnlyList<PeerId> Speaking, long At, bool PushToTalk = false, IReadOnlyDictionary<PeerId, PersonMix>? Mix = null);
+
+/// <summary>How a person is made louder or quieter for a device, in percent (100 is as received), and whether that device has silenced them for itself.</summary>
+public sealed record PersonMix(int Percent, bool Silenced);
 
 // Companion mode, stage 1 (docs/companion-mode.md): another device of yours, a phone, shows a call that the computer is in. Who is in the call and who is muted already reaches
 // every device of the room, as the signed voice announcements; what no other device can know is who is speaking, since that comes from the audio of the device in the call. So a
@@ -90,7 +93,24 @@ public sealed partial class ChatNode
             Text = ended || session == null ? "" : session.ChannelId,
             Have = speaking,
             Ptt = !ended && session != null && session.Activation == Yaparr.Voice.VoiceActivation.PushToTalk,
+            Mix = ended || session == null ? null : FeedMix(session.Mix),
         });
+    }
+
+    /// <summary>The people set apart from the default, as said in the feed: <c>id|percent|m</c>, <c>m</c> for silenced. At most 64.</summary>
+    internal static string[] FeedMix(IEnumerable<(PeerId Peer, float Gain, bool LocalMute)> mix) =>
+        mix.Take(64).Select(m => $"{m.Peer.Value}|{(int)Math.Round(m.Gain * 100)}{(m.LocalMute ? "|m" : "")}").ToArray();
+
+    private static Dictionary<PeerId, PersonMix> ReadMix(string[]? text)
+    {
+        var mix = new Dictionary<PeerId, PersonMix>();
+        foreach (var entry in (text ?? Array.Empty<string>()).Take(64))
+        {
+            var parts = entry.Split('|');
+            if (parts.Length is < 2 or > 3 || parts[0].Length > 128 || !IsValidPeerId(parts[0]) || !int.TryParse(parts[1], out var percent)) continue;
+            mix[new PeerId(parts[0])] = new PersonMix(Math.Clamp(percent, 0, 200), parts.Length == 3 && parts[2] == "m");
+        }
+        return mix;
     }
 
     /// <summary>The ids said to be speaking: the others who are, and this device when its own microphone is being sent. At most 64, each once.</summary>
@@ -103,7 +123,7 @@ public sealed partial class ChatNode
 
     // ---- the device that shows it ---------------------------------------------------------------
 
-    private void OnVoiceFeed(PeerState peer, ChatRoom room, string channel, string[]? speaking, bool pushToTalk)
+    private void OnVoiceFeed(PeerState peer, ChatRoom room, string channel, string[]? speaking, bool pushToTalk, string[]? mix)
     {
         if (channel.Length > 64) return;
         // Only what we asked for.
@@ -114,7 +134,7 @@ public sealed partial class ChatNode
             var ids = new List<PeerId>();
             foreach (var text in (speaking ?? Array.Empty<string>()).Take(64))
                 if (text.Length <= 128 && IsValidPeerId(text)) ids.Add(new PeerId(text));
-            peer.CallFeeds[room.Key] = new CallFeed(channel, ids, Environment.TickCount64, pushToTalk);
+            peer.CallFeeds[room.Key] = new CallFeed(channel, ids, Environment.TickCount64, pushToTalk, ReadMix(mix));
         }
         RefreshOtherDeviceCall(room);
     }
@@ -127,6 +147,15 @@ public sealed partial class ChatNode
         foreach (var peer in _peers.Values)
             if (IsSibling(peer) && peer.CallFeeds.TryGetValue(room.Key, out var feed) && feed.At >= cutoff) speaking.AddRange(feed.Speaking);
         return speaking.Distinct().ToList();
+    }
+
+    /// <summary>How the device that holds our call has set people apart from the default, from its last feed (empty when it is too old).</summary>
+    internal IReadOnlyDictionary<PeerId, PersonMix> OtherDeviceMix(ChatRoom room)
+    {
+        long cutoff = Environment.TickCount64 - FeedFreshMs;
+        foreach (var peer in _peers.Values)
+            if (IsSibling(peer) && peer.CallFeeds.TryGetValue(room.Key, out var feed) && feed.At >= cutoff && feed.Mix != null) return feed.Mix;
+        return new Dictionary<PeerId, PersonMix>();
     }
 
     /// <summary>The call another device of this account holds in the room, or null when none does.</summary>
@@ -149,7 +178,7 @@ public sealed partial class ChatNode
     private void RefreshOtherDeviceCall(ChatRoom room)
     {
         var call = GetOtherDeviceCall(room);
-        var key = (call == null ? "" : call.Channel + "|" + call.CanMirror + "|" + call.Live + "|" + call.CanControl + "|" + call.PushToTalk + "|" + call.Relayed) + "#" + string.Join(",", OtherDeviceSpeaking(room).Select(p => p.Value).Order(StringComparer.Ordinal));
+        var key = (call == null ? "" : call.Channel + "|" + call.CanMirror + "|" + call.Live + "|" + call.CanControl + "|" + call.PushToTalk + "|" + call.Relayed + "|" + string.Join(",", OtherDeviceMix(room).OrderBy(m => m.Key.Value, StringComparer.Ordinal).Select(m => m.Key.Value + "=" + m.Value.Percent + m.Value.Silenced))) + "#" + string.Join(",", OtherDeviceSpeaking(room).Select(p => p.Value).Order(StringComparer.Ordinal));
         string previous;
         lock (room.IndirectGate) { previous = room.LastOtherDeviceCall; room.LastOtherDeviceCall = key; }
         if (previous != key) room.RaiseOtherDeviceCallChanged();
