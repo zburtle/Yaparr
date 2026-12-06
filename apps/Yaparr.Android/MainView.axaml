@@ -163,6 +163,7 @@
                                         <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                                         <TextBlock Grid.Column="2" Text="{Binding LastTimeText}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
                                     </Grid>
+                                    <TextBlock Text="{Binding TypingText}" IsVisible="{Binding HasTypingText}" FontSize="13" FontStyle="Italic" MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Accent}" />
                                     <TextBlock Text="{Binding Preview}" IsVisible="{Binding ShowPreview}" FontSize="13" MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                     <TextBlock Text="{Binding SyncText}" IsVisible="{Binding HasSyncText}" FontSize="13" MaxLines="1" Foreground="{DynamicResource Accent}" />
                                     <ProgressBar IsVisible="{Binding IsSyncing}" IsIndeterminate="True" Height="2" MinHeight="2" MinWidth="0" Width="64" HorizontalAlignment="Left" />
@@ -349,6 +350,9 @@
                     <CheckBox x:Name="RequirePostQuantumCheck" Content="Only connect with post-quantum encryption" Click="RequirePostQuantumChanged" />
                     <TextBlock Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
 
+                    <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="TypingCheck" Content="Show when people are typing, and let them see when I am" Click="TypingChanged" />
+                    <TextBlock Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="LinkPreviewCheck" Content="Show a preview under the links I send" Click="LinkPreviewChanged" />
                     <TextBlock Text="Sends the page's title and picture with a link you send." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />

@@ -1,5 +1,8 @@
+using System.Net;
+using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Discovery;
+using Yaparr.Identity;
 
 namespace Yaparr.Tests;
 
@@ -133,4 +136,85 @@ public class TypingTests
         Assert.True(fromAlice.IsTyping);
         await TestUtil.WaitFor(() => !fromAlice.IsTyping, 10_000);
     }
+
+    [Fact]
+    public async Task Typing_is_heard_only_by_direct_neighbours_and_never_passed_on()
+    {
+        const int count = 12;
+        var hub = new InMemoryDiscoveryHub();
+        var nodes = new List<ChatNode>();
+        try
+        {
+            var rooms = new List<ChatRoom>();
+            for (int i = 0; i < count; i++)
+            {
+                var n = new ChatNode(new ChatNodeOptions
+                {
+                    DisplayName = "n" + i,
+                    TargetConnections = 3,
+                    MaxConnections = 4,
+                    DiscoveryFactory = mux => hub.CreateClient(new IPEndPoint(IPAddress.Loopback, mux.LocalPort)),
+                    DiscoveryInterval = TimeSpan.FromMilliseconds(400),
+                    MaintenanceInterval = TimeSpan.FromMilliseconds(200),
+                    ShuffleInterval = TimeSpan.FromMilliseconds(600),
+                    PresenceInterval = TimeSpan.FromMilliseconds(500),
+                    Network = TestUtil.FastNetwork,
+                });
+                nodes.Add(n);
+                rooms.Add(await n.JoinRoomAsync("ring"));
+            }
+            await TestUtil.WaitFor(() => rooms.All(r => r.Members.Count == count - 1), 60_000);
+            await TestUtil.WaitFor(() => nodes.All(n => n.ConnectedPeers.Count >= 1), 15_000);
+
+            var neighbours = nodes[0].ConnectedPeers.Select(p => p.Id).ToHashSet();
+            Assert.True(neighbours.Count < count - 1, "the test needs a node that is not a neighbour");
+            rooms[0].SendTyping();
+            await TestUtil.WaitFor(() => nodes.Zip(rooms).Where(x => neighbours.Contains(x.First.Id)).All(x => x.Second.Typing.Any(p => p.Id == nodes[0].Id)));
+            await Task.Delay(800);
+            for (int i = 1; i < count; i++)
+                if (!neighbours.Contains(nodes[i].Id)) Assert.Empty(rooms[i].Typing);
+        }
+        finally { foreach (var n in nodes) n.Dispose(); }
+    }
+
+    [Fact]
+    public async Task Typing_to_a_person_reaches_each_of_their_devices_but_not_your_own_other_device()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var firstId = PeerIdentity.Generate();
+        using var secondId = firstId.CreateDevice();
+        using var desktop = TestUtil.NewNode(hub, "zach", identity: firstId);
+        using var phone = TestUtil.NewNode(hub, "zach", identity: secondId);
+        using var friend = TestUtil.NewNode(hub, "bob");
+        var rd = await desktop.JoinRoomAsync("lobby");
+        var rp = await phone.JoinRoomAsync("lobby");
+        var rf = await friend.JoinRoomAsync("lobby");
+        await TestUtil.WaitFor(() => rd.Members.Count == 2 && rp.Members.Count == 2 && rf.Members.Count == 2);
+
+        var fromFriend = await friend.OpenDirectChatAsync(desktop.AccountId);
+        await fromFriend.SendAsync("hi");
+        var dd = await desktop.OpenDirectChatAsync(friend.AccountId);
+        var dp = await phone.OpenDirectChatAsync(friend.AccountId);
+        await TestUtil.WaitFor(() => dd.History.Any() && dp.History.Any());
+
+        fromFriend.SendTyping();
+        await TestUtil.WaitFor(() => dd.IsTyping && dp.IsTyping);
+
+        // The friend's chat with Zach does not show Zach's own devices to each other as typing in the notes chat.
+        var notes = desktop.NotesChat;
+        dp.SendTyping();
+        await Task.Delay(500);
+        Assert.False(notes.IsTyping);
+    }
+}
+
+public class TypingTextTests
+{
+    [Theory]
+    [InlineData("", new string[0])]
+    [InlineData("Ann is typing…", new[] { "Ann" })]
+    [InlineData("Ann and Bo are typing…", new[] { "Ann", "Bo" })]
+    [InlineData("Ann, Bo and Cy are typing…", new[] { "Ann", "Bo", "Cy" })]
+    [InlineData("Several people are typing…", new[] { "Ann", "Bo", "Cy", "Di" })]
+    public void Says_who_is_typing(string expected, string[] names) => Assert.Equal(expected, TypingText.For(names));
 }

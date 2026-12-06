@@ -474,6 +474,7 @@ public partial class MainView : UserControl
         VolumeSlider.Value = _settings.VoiceOutputVolume;
         AutoVolumeCheck.IsChecked = _settings.VoiceAutomaticVolume;
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
+        TypingCheck.IsChecked = _settings.TypingIndicators;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;
         NotifyCheck.IsChecked = _settings.NotifyMessages;
         BackgroundCheck.IsChecked = _settings.BackgroundConnection;
@@ -597,6 +598,14 @@ public partial class MainView : UserControl
         _settings.RequirePostQuantum = RequirePostQuantumCheck.IsChecked == true;
         _data.SaveSettings(_settings);
         _session?.SetRequirePostQuantum(_settings.RequirePostQuantum);
+    }
+
+    private void TypingChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _settings.TypingIndicators = TypingCheck.IsChecked == true;
+        _data.SaveSettings(_settings);
+        if (_session?.Node is { } node) node.TypingIndicators = _settings.TypingIndicators;
     }
 
     private void LinkPreviewChanged(object? sender, RoutedEventArgs e)
@@ -1389,6 +1398,7 @@ public partial class MainView : UserControl
     private void InputChanged(object? sender, TextChangedEventArgs e)
     {
         UpdateEmojiBar();
+        if (!string.IsNullOrEmpty(InputBox.Text)) { _current?.Room?.SendTyping(); _current?.Direct?.SendTyping(); }
         if (_current is not { IsRoom: true } chat || _session == null) { MentionBar.IsVisible = false; return; }
         var text = InputBox.Text ?? "";
         int caret = Math.Min(InputBox.CaretIndex, text.Length);

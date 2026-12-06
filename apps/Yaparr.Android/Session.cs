@@ -190,6 +190,7 @@ public sealed partial class Session : IDisposable
         var node = _node = new ChatNode(new ChatNodeOptions
         {
             DisplayName = name,
+            TypingIndicators = _settings.TypingIndicators,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -334,6 +335,7 @@ public sealed partial class Session : IDisposable
         _rooms[room] = chat;
         room.MessageReceived += m => UI(() => OnMessage(chat, m));
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        room.TypingChanged += () => UI(() => chat.SetTyping(room.Typing.Select(p => p.DisplayName).ToList()));
         room.ChannelsChanged += () => UI(() => RefreshChannels(chat, room));
         room.MemberJoined += _ => UI(() => ShowMembers(chat, room));
         room.MemberLeft += _ => UI(() => ShowMembers(chat, room));
@@ -805,6 +807,7 @@ public sealed partial class Session : IDisposable
         _directs[direct.PeerId.Value] = chat;
         direct.MessageReceived += m => UI(() => OnMessage(chat, m));
         direct.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        direct.TypingChanged += () => UI(() => chat.SetTyping(direct.IsTyping ? new[] { direct.DisplayName } : Array.Empty<string>()));
         direct.EarlierHistoryReceived += () => UI(() => OnEarlierArrived(chat));
         // History taken in from the account's kept copy: what is missing from the window is added (a direct message is never removed by it).
         direct.HistoryChanged += () => UI(() => { foreach (var m in direct.History) { var l = ToLine(m); if (chat.Add(l)) TrackFile(l); } DropDeletedNotes(chat); RefreshReactions(chat); });

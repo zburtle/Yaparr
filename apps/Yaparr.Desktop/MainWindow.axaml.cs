@@ -453,6 +453,7 @@ public partial class MainWindow : Window
         SetUpAppearance();
         SetUpNotifications();
         SetUpLinkPreviews();
+        SetUpTyping();
         SetUpSecurity();
         SetUpTray();
         VoiceView.Attach(_settings, OnVoiceSettingChanged, () => _voice?.InputLevel);
@@ -481,6 +482,7 @@ public partial class MainWindow : Window
         _node = new ChatNode(new ChatNodeOptions
         {
             DisplayName = name,
+            TypingIndicators = _settings.TypingIndicators,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -774,6 +776,7 @@ public partial class MainWindow : Window
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
         WireReactions(conv, room.GetReactions, (key, emoji, on, channel) => room.SendReactionAsync(key, emoji, on, channel),
             (key, custom, on, channel) => room.SendReactionAsync(key, custom, on, channel));
+        room.TypingChanged += () => UI(() => ShowTyping(conv, room));
         room.VoiceChanged += () => UI(() => RefreshVoice(conv, room));
         room.VoiceTakenOver += _ => UI(() =>
         {
@@ -1015,6 +1018,7 @@ public partial class MainWindow : Window
             chat.DeliveryChanged += s => UI(() => conv.ApplyDelivery(s, chat.GetDeliveryDetails(s.MessageId)));
             // Another of your devices read it: nothing here is new any more.
             chat.ReadChanged += () => UI(() => conv.Unread = 0);
+            chat.TypingChanged += () => UI(() => conv.SetTyping(chat.IsTyping ? new[] { chat.DisplayName } : Array.Empty<string>()));
             _directConversations[chat.PeerId] = conv;
         }
 
