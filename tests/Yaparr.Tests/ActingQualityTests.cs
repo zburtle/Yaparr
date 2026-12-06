@@ -29,6 +29,8 @@ public class ActingQualityTests(Xunit.Abstractions.ITestOutputHelper output)
             views[0].QualityProvider = () => Bad;
             views[1].QualityProvider = () => Bad;
             views[2].QualityProvider = () => Good;
+            // All three have said how they are before the watch starts: decided on the first report alone, it would say "1 of 1 viewers".
+            await TestUtil.WaitFor(() => source.Room is { Viewers: 3, Troubled: 2 }, 60_000);
             sharer.StartQualityWatchForTest();
             Assert.Equal(6000, source.EffectiveKbps);
             await TestUtil.WaitFor(() => !said.IsEmpty, 60_000);

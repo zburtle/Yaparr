@@ -232,7 +232,7 @@ public class PreviewTests
             }
             Assert.True(deltas > 50);
             Assert.Equal(3, viewer.FramesIn);   // only the key frames were taken in
-            Assert.True(viewer.DecoderCpu > TimeSpan.Zero, "the decoder's processor time is counted");
+            // Not that it is above zero: Windows counts a thread's time in steps of about 16 ms, and three small pictures can take less than one.
         }
     }
 }
