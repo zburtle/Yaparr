@@ -700,13 +700,13 @@ public sealed partial class Session : IDisposable
         if (!blocked && _settings.BlockedPeers.RemoveAll(b => b.Id == id.Value) > 0) _data.SaveSettings(_settings);
     }
 
-    /// <summary>Whether you can delete this message for everyone: an owner or admin, in a room.</summary>
-    public bool CanDelete(Chat chat, Line line) => chat.Room is { MyRole: >= RoomRole.Admin } && line.Source != null;
+    /// <summary>Whether you can delete this message for everyone: an owner or admin, or the author, in a room that has an owner.</summary>
+    public bool CanDelete(Chat chat, Line line) => chat.Room is { Owner: not null } room && !line.IsMarker && (room.MyRole >= RoomRole.Admin || line.Mine);
 
     /// <summary>Deletes a message for everyone in the room (owners and admins only).</summary>
     public void DeleteMessage(Chat chat, Line line)
     {
-        if (chat.Room is { } room && line.Source != null) room.DeleteMessage(line.Source);
+        if (chat.Room is { } room && !line.IsMarker) room.DeleteMessage(line.Id);
     }
 
     /// <summary>Whether this message is a note in Notes to self, which can be deleted (for good, on all your devices).</summary>

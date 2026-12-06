@@ -1029,12 +1029,28 @@ public sealed class ConversationVm : Observable
     public void Reload(IReadOnlyList<MessageVm> current, Func<IReadOnlyCollection<string>, ISet<string>>? stillShown = null)
     {
         var keep = current.Where(m => m.Id != null).Select(m => m.Id!).ToHashSet();
-        var others = Messages.Where(m => m.Id != null && m.Key != null && !keep.Contains(m.Id)).Select(m => m.Key!).ToList();
+        // Every channel is looked at, not only the one on show: a message deleted in another channel must not come back when that channel is opened.
+        var others = AllMessages.Where(m => m.Id != null && m.Key != null && !keep.Contains(m.Id)).Select(m => m.Key!).Distinct().ToList();
         var shown = stillShown != null && others.Count > 0 ? stillShown(others) : new HashSet<string>();
-        for (int i = Messages.Count - 1; i >= 0; i--)
-            if (Messages[i].Id is { } id && !keep.Contains(id) && !(Messages[i].Key is { } key && shown.Contains(key))) { _ids.Remove(id); Messages.RemoveAt(i); }
+        var gone = AllMessages.Where(m => m.Id is { } id && !keep.Contains(id) && !(m.Key is { } key && shown.Contains(key))).ToList();
+        RemoveFromView(gone);
         foreach (var m in current) Add(m);
         for (int i = 0; i < Messages.Count; i++) MarkDays(i);
+    }
+
+    // Takes messages off the screen and out of what each channel keeps, so that going to another channel and back does not bring them back.
+    private void RemoveFromView(IReadOnlyCollection<MessageVm> gone)
+    {
+        if (gone.Count == 0) return;
+        var set = new HashSet<MessageVm>(gone);
+        for (int i = Messages.Count - 1; i >= 0; i--)
+            if (set.Contains(Messages[i])) Messages.RemoveAt(i);
+        foreach (var list in _stored.Values) list.RemoveAll(set.Contains);
+        foreach (var m in gone)
+        {
+            if (m.Id != null) _ids.Remove(m.Id);
+            if (m.Key != null && _byKey.TryGetValue(m.Key, out var held) && ReferenceEquals(held, m)) _byKey.Remove(m.Key);
+        }
     }
 
     // ---- channels ----
@@ -1235,6 +1251,7 @@ public sealed class ConversationVm : Observable
     {
         for (int i = Messages.Count - 1; i >= 0; i--)
             if (Messages[i].Id is { } id && ids.Contains(id)) Messages.RemoveAt(i);
+        foreach (var list in _stored.Values) list.RemoveAll(m => m.Id is { } id && ids.Contains(id));
         for (int i = 0; i < Messages.Count; i++) MarkDays(i);
     }
 

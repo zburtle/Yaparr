@@ -51,7 +51,7 @@ public partial class MainWindow
         // By key, so the message you have just sent (shown before it has come back as a ChatMessage, so it has no source yet) can be deleted too.
         // Owners and admins delete any message; everyone deletes their own.
         // Only the words of your own plain message in a room or a chat with someone can be changed (not a note).
-        EditMessageItem.IsVisible = (room is { Owner: not null } || (_selected is { IsRoom: false, IsNotes: false })) && message is { Key: not null, IsSystem: false, IsMine: true, Attachment: null, File: null, Poll: null, Invite: null, IsFailed: false };
+        EditMessageItem.IsVisible = (room != null || _selected is { IsRoom: false, IsNotes: false }) && message is { Key: not null, IsSystem: false, IsMine: true, Attachment: null, File: null, Poll: null, Invite: null };
         DeleteMessageItem.IsVisible = room is { Owner: not null } && message is { Key: not null, IsSystem: false } && (room.MyRole >= RoomRole.Admin || message.IsMine);
         // A note in Notes to self is deleted for good on all your devices.
         DeleteNoteItem.IsVisible = SelectedNotes != null && message is { Id: not null, IsSystem: false };
