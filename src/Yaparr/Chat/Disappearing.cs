@@ -31,6 +31,15 @@ public static class Disappearing
     }
 
     /// <summary>The timer for a number of seconds read from a header, or null when it is not one of <see cref="Timers"/>.</summary>
+    /// <summary>The timer a message text carries, wherever it is written: in the envelope header of words, or in the description of a picture, GIF or file. Reactions and edits carry none.</summary>
+    internal static TimeSpan? TimerOf(string text)
+    {
+        if (!MayHaveTimer(text) || MessageEnvelope.AnnotationTarget(text) != null) return null;
+        if (Attachment.TryParse(text, out var picture, out _)) return picture.DisappearAfter;
+        if (Yaparr.Chat.Files.FileOffer.TryParse(text, out var offer, out _)) return offer.DisappearAfter;
+        return MessageEnvelope.Parse(text).DisappearAfter;
+    }
+
     internal static TimeSpan? FromSeconds(int? seconds) =>
         seconds is { } s && Timers.FirstOrDefault(t => (int)t.TotalSeconds == s) is { } t && t != default ? t : null;
 
@@ -40,8 +49,7 @@ public static class Disappearing
     /// <summary>When the message disappears (unix milliseconds), or null when it has no timer. Reactions never carry one.</summary>
     public static long? ExpiresAt(StoredMessage m)
     {
-        if (!MayHaveTimer(m.Text) || MessageEnvelope.AnnotationTarget(m.Text) != null) return null;
-        return MessageEnvelope.Parse(m.Text).DisappearAfter is { } after ? m.Ts + (long)after.TotalMilliseconds : null;
+        return TimerOf(m.Text) is { } after ? m.Ts + (long)after.TotalMilliseconds : null;
     }
 
     public static bool IsExpired(StoredMessage m, long nowMs) => ExpiresAt(m) is { } at && at <= nowMs;
@@ -49,8 +57,7 @@ public static class Disappearing
     /// <summary>The same for a direct message: counted from the time its author signed (<see cref="DirectRecord.St"/>), or the time kept for one from before that was recorded.</summary>
     public static long? ExpiresAt(DirectRecord r)
     {
-        if (!MayHaveTimer(r.Text) || MessageEnvelope.AnnotationTarget(r.Text) != null) return null;
-        return MessageEnvelope.Parse(r.Text).DisappearAfter is { } after ? (r.St > 0 ? r.St : r.Ts) + (long)after.TotalMilliseconds : null;
+        return TimerOf(r.Text) is { } after ? (r.St > 0 ? r.St : r.Ts) + (long)after.TotalMilliseconds : null;
     }
 
     public static bool IsExpired(DirectRecord r, long nowMs) => ExpiresAt(r) is { } at && at <= nowMs;

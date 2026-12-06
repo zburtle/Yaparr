@@ -1189,7 +1189,8 @@ public sealed partial class Session : IDisposable
         if (_node is not { } node) return;
         var prepared = await Task.Run(() => ImageTools.Prepare(original, fileName));
         var attachment = await node.RelayAttachmentAsync(node.PrepareAttachment(prepared.Bytes, prepared.FileName, prepared.Thumbnail), chat.Room, chat.Direct?.PeerId);
-        var text = attachment.ToText(caption, replyKey);
+        var timer = chat.Disappear;
+        var text = attachment.ToText(caption, replyKey, timer);
         string id;
         string? channel = null;
         if (chat.Room is { } room)
@@ -1198,7 +1199,7 @@ public sealed partial class Session : IDisposable
             id = channel == RoomChannels.DefaultText ? await room.SendAsync(text) : await room.SendAsync(text, channel);
         }
         else id = await chat.Direct!.SendAsync(text);
-        var line = new Line(ChatMessage.KeyOf(node.Id, id), node.DisplayName, caption, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, attachment)) { Attachment = attachment, ReplyKey = replyKey };
+        var line = new Line(ChatMessage.KeyOf(node.Id, id), node.DisplayName, caption, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, attachment)) { Attachment = attachment, ReplyKey = replyKey, DisappearAfter = timer };
         if (chat.Add(line))
         {
             if (!_pictureLines.TryGetValue(attachment.Hash, out var list)) _pictureLines[attachment.Hash] = list = new List<Line>();

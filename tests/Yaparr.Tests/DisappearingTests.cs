@@ -236,4 +236,60 @@ public class DisappearingTests
         Assert.Single(history.PurgeExpired());
         Assert.Empty(history.Find(new[] { SignedMessage.Key(edit) }));
     }
+    private static Attachment SomePicture() => new(new string('a', 64), "p.png", 1000, "image/png", 20, 10);
+
+    [Fact]
+    public void A_picture_a_gif_and_a_file_carry_the_timer_in_their_signed_text()
+    {
+        foreach (var timer in Disappearing.Timers)
+        {
+            Assert.True(Attachment.TryParse(SomePicture().ToText("hi", null, timer), out var picture, out var caption));
+            Assert.Equal(timer, picture.DisappearAfter);
+            Assert.Equal("hi", caption);
+            var gif = SomePicture() with { Mime = "image/gif", FileName = "g.gif" };
+            Assert.True(Attachment.TryParse(gif.ToText("", null, timer), out var parsedGif, out _));
+            Assert.Equal(timer, parsedGif.DisappearAfter);
+            var offer = new Yaparr.Chat.Files.FileOffer(new string('b', 64), "f.zip", 5_000_000, Yaparr.Chat.Files.FileOffer.DefaultPieceSize);
+            Assert.True(Yaparr.Chat.Files.FileOffer.TryParse(offer.ToText("see", timer), out var parsedOffer, out var offerCaption));
+            Assert.Equal(timer, parsedOffer.DisappearAfter);
+            Assert.Equal("see", offerCaption);
+        }
+        Assert.True(Attachment.TryParse(SomePicture().ToText("hi"), out var plain, out _));
+        Assert.Null(plain.DisappearAfter);
+        Assert.Throws<ArgumentException>(() => SomePicture().ToText("hi", null, TimeSpan.FromMinutes(5)));
+        Assert.Throws<ArgumentException>(() => new Yaparr.Chat.Files.FileOffer(new string('b', 64), "f", 1, 262144).ToText("", TimeSpan.FromMinutes(5)));
+        // A number that is no offered timer (a modified client) is no timer.
+        Assert.True(Attachment.TryParse(SomePicture().ToText("hi").Replace("}", ",\"d\":5}"), out var odd, out _));
+        Assert.Null(odd.DisappearAfter);
+
+        using var id = PeerIdentity.Generate();
+        var key = RoomKey.Generate().ToString();
+        var signed = SignedMessage.Create(id, key, "a", SomePicture().ToText("hi", null, Hour));
+        Assert.True(SignedMessage.Verify(signed, key));
+        Assert.False(SignedMessage.Verify(signed with { Text = SomePicture().ToText("hi", null, TimeSpan.FromDays(7)) }, key));
+        Assert.Equal(signed.Ts + 3_600_000, Disappearing.ExpiresAt(signed));
+        var file = SignedMessage.Create(id, key, "a", new Yaparr.Chat.Files.FileOffer(new string('b', 64), "f", 1, 262144).ToText("", Hour));
+        Assert.Equal(file.Ts + 3_600_000, Disappearing.ExpiresAt(file));
+    }
+
+    [Fact]
+    public void A_picture_or_file_message_shows_its_timer_in_its_parts_and_is_swept_when_it_runs_out()
+    {
+        using var id = PeerIdentity.Generate();
+        var from = new PeerInfo(id.Id, "a", null, false, id.Id);
+        var shown = new ChatMessage(from, "room", "m1", SomePicture().ToText("hi", null, Hour), DateTimeOffset.UtcNow, Attachment: SomePicture() with { DisappearAfter = Hour });
+        Assert.Equal(Hour, shown.Parts.DisappearAfter);
+        var offerText = new Yaparr.Chat.Files.FileOffer(new string('b', 64), "f", 1, 262144).ToText("see", Hour);
+        Assert.Equal(Hour, new ChatMessage(from, "room", "m2", offerText, DateTimeOffset.UtcNow).Parts.DisappearAfter);
+
+        var history = new RoomHistory("room", new MemoryHistoryStore(), 500, TimeSpan.FromDays(7));
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var pic = SignedMessage.Create(id, "room", "a", SomePicture().ToText("hi", null, Hour), now - 3_600_000 + 1000);
+        var file = SignedMessage.Create(id, "room", "a", new Yaparr.Chat.Files.FileOffer(new string('b', 64), "f", 1, 262144).ToText("", Hour), now - 3_600_000 + 1000);
+        Assert.True(history.TryAdd(pic));
+        Assert.True(history.TryAdd(file));
+        Thread.Sleep(1200);
+        Assert.Equal(2, history.PurgeExpired().Count);
+        Assert.False(history.TryAdd(SignedMessage.Create(id, "room", "a", SomePicture().ToText("late", null, Hour), now - 2 * 3_600_000)));
+    }
 }
