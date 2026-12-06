@@ -441,6 +441,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="{Binding OtherCallText}" IsVisible="{Binding HasOtherCallText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     <ItemsControl ItemsSource="{Binding VoiceMembers}" IsVisible="{Binding HasVoiceMembers}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>

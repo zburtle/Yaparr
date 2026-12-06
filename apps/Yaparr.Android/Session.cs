@@ -42,6 +42,7 @@ public sealed partial class Session : IDisposable
     internal ChatNode? Node => _node;
     private Yaparr.History.Sqlite.SqliteHistoryStore? _historyStore;
     private Chat? _open;
+    private ChatRoom? _watching;   // the room whose call on another device of ours we are asking to see who is speaking in
     private bool _channelChoiceDirty;
 
     public Session(AppData data, AppSettings settings)
@@ -342,6 +343,7 @@ public sealed partial class Session : IDisposable
         // History taken in from the account's kept copy (or messages it removed): the window is read again.
         room.HistoryChanged += () => UI(() => Reload(chat, room));
         room.VoiceChanged += () => UI(() => RefreshVoice(chat));
+        room.OtherDeviceCallChanged += () => UI(() => RefreshVoice(chat));
         room.MediaGroupsChanged += () => UI(() => RefreshShares(chat));
         room.SoundsChanged += () => UI(() => SoundsChanged?.Invoke(chat));
         room.GifsChanged += () => UI(() => GifsChanged?.Invoke(chat));
@@ -590,6 +592,15 @@ public sealed partial class Session : IDisposable
         if (inCall)
             foreach (var p in participants.Where(p => p.Channel == chat.VoiceChannelId))
                 mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.IsSelf) { Muted = p.Muted, Deafened = p.Deafened, Speaking = _speaking.Contains(p.Peer.Id.Value) });
+        // Not in the call here, but another of your devices is: the same people are shown, lit up when that device says they are talking (companion mode).
+        var other = inCall ? null : room.OtherDeviceCall;
+        if (other != null)
+        {
+            var talking = room.OtherDeviceSpeaking.Select(p => p.Value).ToHashSet();
+            foreach (var p in participants.Where(p => p.Channel == other.Channel))
+                mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.Peer.Id == other.Device) { Muted = p.Muted, Deafened = p.Deafened, Speaking = talking.Contains(p.Peer.Id.Value) });
+        }
+        chat.OtherCallText = Yaparr.AppCore.CompanionText.Of(other);
         var channels = new List<VoiceChannelVm>();
         foreach (var c in room.Channels.Where(c => c.Kind == ChannelKind.Voice).OrderBy(c => c.Order))
         {
@@ -757,7 +768,7 @@ public sealed partial class Session : IDisposable
         {
             _directs.Remove(direct.PeerId.Value);
         }
-        if (_open == chat) _open = null;
+        if (_open == chat) { _open = null; RefreshWatch(); }
         Notifications.RemoveChat(KeyOf(chat));
         Chats.Remove(chat);
     }
@@ -1261,6 +1272,7 @@ public sealed partial class Session : IDisposable
     public void Open(Chat chat)
     {
         _open = chat;
+        RefreshWatch();
         MarkRead(chat);
         Notifications.MarkChatRead(KeyOf(chat));
         if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.Clear(Android.App.Application.Context, KeyOf(chat));
@@ -1269,7 +1281,21 @@ public sealed partial class Session : IDisposable
     public void Close()
     {
         _open = null;
+        RefreshWatch();
         Save();
+    }
+
+    /// <summary>
+    /// Asks for who is speaking in the call another of your devices is in, but only while the room is open and the app is in front: it is for showing on the screen
+    /// and costs nothing when no one looks. Call when the room on show or the app's being in front changes.
+    /// </summary>
+    public void RefreshWatch()
+    {
+        var wanted = AppHost.InForeground ? _open?.Room : null;
+        if (ReferenceEquals(wanted, _watching)) return;
+        _watching?.WatchOtherDeviceCall(false);
+        _watching = wanted;
+        wanted?.WatchOtherDeviceCall(true);
     }
 
     /// <summary>Shows another text channel of the open room.</summary>

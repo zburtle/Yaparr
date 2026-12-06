@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-**Status:** design only; nothing here is built. Written from reading the code, with no prototype, so the numbers and the unchecked points below are open.
+**Status:** stage 1 (the mirror) is built, in the library and the Android app: see [What stage 1 does](#what-stage-1-does). Stages 2 to 4 are design only. The Android part has not been built or tried on a phone (the environment it was written in could not reach the Android SDK), so it is covered by the repository's Android build and needs trying on a real phone and computer; the library part has tests (`CompanionFeedTests`).
 
 The idea: while the computer runs a game and holds the voice call, the phone (Android) shows who is in the call and who is talking, and controls the call: mute, deafen, leave, push-to-talk, volumes, the soundboard, switching channel. It does this from the same network as the computer or from anywhere else. It also covers the other way of using two devices, the phone as the voice device while the computer runs the game, which already works (below) and only needs to be easier to start.
 
@@ -30,12 +30,12 @@ This was chosen over a game overlay (a window drawn over the game): an overlay d
 
 Both are accepted only from `IsSibling` peers, in the same style as `Wire.Takeover` (a `case ... when IsSibling(peer)` branch in `ChatNode`), and dropped when this device has no active voice session for the room.
 
-- **`vstate`, computer to phone (live only, nothing replayed).** Sent to siblings that have asked for it (see subscribing below). Carries the room and channel, the speaking set as *changes* (a person's id and a flag, so a quiet call sends nothing), and the device's own mute, deafen and activation mode. The roster itself and everyone's mute state stay on the existing signed voice announcements, so there is one source for those.
+- **`vfeed`, computer to phone (live only, nothing replayed).** Sent to siblings that have asked for it (see subscribing below). Carries the room, the voice channel (empty once the call has ended) and **the whole set of who is speaking now** (device ids), not changes: it is sent when someone starts or stops speaking and again every 5 seconds, so a lost one is put right by the next, and a phone that was away needs nothing earlier. The roster itself and everyone's mute state stay on the existing signed voice announcements, so there is one source for those. (The first draft of this page said `vstate` with changes; a snapshot is simpler and heals itself.) The device's own activation mode comes with the controls, in stage 2.
 - **`vcmd`, phone to computer.** One message per action, each with a command id so the answer can be matched. Commands: `mute`, `deafen`, `leave`, `ptt` (down or up), `volume` (person, gain), `localmute` (person, flag), `sound` (play a sound by id), `channel` (switch). The device answers with `vack` (the id and whether it was applied) and the state change goes out through the usual `PublishVoiceState`, so the phone also sees the result the way everyone else does.
 
-**Subscribing.** The phone sends `vwatch` for a room when its companion screen opens and `vwatch` off when it closes, and again every 30 s while open. The computer sends `vstate` only to siblings that watched in the last 90 s, so nothing is sent while the phone is in a pocket.
+**Subscribing.** The phone sends `vwatch` for a room when its companion screen opens and `vwatch` off when it closes, and again every 30 s while open (and to a device it has only just met). The computer sends `vfeed` only to siblings that asked in the last 90 s, so nothing is sent while the phone is in a pocket. A request made while the computer is not in a call is remembered, so the call shows as soon as it starts.
 
-**Capability.** A sibling announces `Cmp` (companion capable) in the hello and in a `caps` message, so the phone shows the remote screen only when the device holding the call can answer, and an older desktop shows "update Yaparr on your computer" and not a dead button. Unknown wire types appear to be ignored by the switch in `ChatNode` and not disconnected; a test should pin that down before the first release carries the messages.
+**Capability.** A device says `Cmp` (companion capable) in its hello (not in a later `caps` message: it never changes while connected), so the phone shows the remote screen only when the device holding the call can answer, and an older desktop shows "update Yaparr on your computer" and not a dead button. Unknown wire types appear to be ignored by the switch in `ChatNode` and not disconnected; a test should pin that down before the first release carries the messages.
 
 ### Hold-to-talk
 
@@ -81,9 +81,16 @@ The desktop app needs almost nothing: the library handles `vcmd` and sets `Muted
 - A lost phone is the same problem as any lost linked device (see the limit in [Devices and accounts](devices-and-accounts.md)); the switch above lets someone turn remote control off on the computer.
 - The speaking feed leaks nothing the phone could not hear in the call, and it goes only to your own devices.
 
+## What stage 1 does
+
+- **Library.** `ChatRoom.OtherDeviceCall` (the call another of your devices holds in the room: which device, which channel, `CanMirror` for "that device is connected and says it can show it", `Live` for "it has said who is speaking recently"), `ChatRoom.OtherDeviceSpeaking` (device ids), `ChatRoom.WatchOtherDeviceCall(bool)` and the event `OtherDeviceCallChanged`. The messages are `Wire.VoiceWatch` (`vwatch`) and `Wire.VoiceFeed` (`vfeed`) in `ChatNode.CompanionFeed.cs`. Both are accepted only from `IsSibling` peers; a `vfeed` is taken only for a room being watched; at most 64 ids; what a device said counts for 15 seconds without a newer one, and a device that has gone counts for nothing, so a speaker is never left lit.
+- **Android.** While a room is open and the app is in front, the phone watches it (`Session.RefreshWatch`, which the activity calls on resume and pause). When another of your devices is in the room's call and this phone is not, the voice bar lists the people in that channel as the usual chips, with muted and deafened state from the signed announcements and a lit chip for whoever the other device says is speaking, under a line that says which of three states it is in (`CompanionText`: live, finding out, can't be shown).
+- **Not yet:** nothing on the phone changes the call (stage 2), the desktop app shows nothing new, and the phone does not keep watching with the screen off.
+- **Older versions.** A device that does not know the messages ignores them (a test sends a message of an unknown kind and checks that the connection and the chat carry on), so a new phone with an old computer shows the roster and the line "who is speaking can't be shown".
+
 ## Stages
 
-1. **Mirror (small).** `vwatch`, `vstate`, the `Cmp` capability, the speaking feed, and the remote screen with people, rings, muted and deafened. Includes the test that unknown wire types are ignored. Delivers the "second screen" use on its own.
+1. **Mirror (small, built).** `vwatch`, `vstate`, the `Cmp` capability, the speaking feed, and the remote screen with people, rings, muted and deafened. Includes the test that unknown wire types are ignored. Delivers the "second screen" use on its own.
 2. **Controls (small to medium).** `vcmd` and `vack` for mute, deafen and leave; the remote screen's buttons; the ongoing notification's Mute and Deafen actions; the switch on the computer.
 3. **Hold-to-talk (medium).** The heartbeat and the 1.5 s release rule on the computer, the button, the path indicator, and tests for the release cases (phone vanishes, call ends, local key pressed, network change).
 4. **The rest (medium).** Volume and local mute, the soundboard, channel switching, "Move voice to this phone", and a quick-settings tile.

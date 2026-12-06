@@ -251,6 +251,17 @@ public sealed class Chat : Observable
 
     public bool HasVoiceMembers => VoiceMembers.Count > 0;
 
+    private string _otherCallText = "";
+
+    /// <summary>What to say above the people when the call is on another of your devices (empty when it is not).</summary>
+    public string OtherCallText
+    {
+        get => _otherCallText;
+        set { if (_otherCallText == value) return; _otherCallText = value; Raise(); Raise(nameof(HasOtherCallText)); }
+    }
+
+    public bool HasOtherCallText => _otherCallText.Length > 0;
+
     /// <summary>The screens shared in the voice channel this phone is in.</summary>
     public ObservableCollection<ShareItem> Shares { get; } = new();
 
