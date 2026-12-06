@@ -86,6 +86,16 @@ A message can use small pictures written as `:name:` (a name is 2 to 32 lower-ca
 - **A room's emoji.** `room.Emoji` lists them, `room.AddEmoji(name, bytes)` adds one. They are entries of the room's GIF shelf (see [pictures-and-gifs.md](pictures-and-gifs.md)) that carry a name: the same signed list, passed around the same way, with the same removals (`RemoveGif` by whoever added it, `DeleteGif` by the owner and admins) and the same hiding of people who are blocked or banned. The name is covered by the entry's signature only when there is one, so an entry for a picture of the shelf is exactly what older versions sign and check, and they ignore the entries that have a name. Where two members add the same name, the earlier statement keeps it (then the lower id), so everyone sees one picture; `AddEmoji` refuses a name that is taken or that is a standard emoji's. Emoji do not appear in `room.Gifs`.
 - **Your own.** A folder on the device (`EmojiShelf`, `emojishelf` in the app data folder, so it is in a backup) with one picture for each name. Adding a picture that is too big shrinks it first where that can be done (`ImageTools.ForEmoji`).
 
+## Text formatting
+
+A message can use a small Markdown subset: `**bold**`, `*italic*`, `***both***`, `~~strike~~`, `` `code` ``, fenced code blocks (three backticks on a line of their own, closed the same way), `||spoiler||` (hidden until clicked or tapped) and `> quote` lines (the `> ` at the start of a line).
+
+- **Plain text on the wire.** The words travel exactly as typed and only the receiving app reads the marks, so nothing changes in the protocol and an older app just shows the characters.
+- **One parser.** `MessageFormat.Parse` (in `Yaparr.AppCore`) cuts the words into `FormattedRun`s (text, `TextStyle` flags, and the number of the spoiler it is in); `MessageFormat.Plain` gives the words without marks, with spoilers as "[spoiler]", for one-line previews. The desktop (`MessageText`) and Android (`LinkText`) apps only draw the runs.
+- **What stays as typed.** A mark that is not closed, or that has a space next to it inside (`2 * 3 * 4`, `~~ x ~~`), is not a mark. Nothing is formatted inside code. Formatting nests (bold inside a spoiler or a quote, italic inside bold); the inside of a code span is never read. There is no escape character, no underscore forms, no lists or headings, no HTML and no images.
+- **Links and emoji** still work in formatted words (not in code, and not while a spoiler is hidden). Link previews are unchanged: the sender's app still looks at the first link in the words.
+- **Spoilers** are hidden again whenever the message is drawn afresh (scrolled back in, a new message list); they hide the look of the words, not the words (they are in the message, and copying a selection on the desktop copies them).
+
 ## Link previews
 
 A message with a web link can carry a card for it: the page's title, a short description and a small square picture. The link stays in the words as it was written; the card is shown below it. `room.SendAsync(text, channelId, replyTo, mentions, preview)` and `DirectChat.SendAsync(text, replyTo, preview)` send one, and `ChatMessage.Parts.Preview` reads it (a `LinkPreview`).
