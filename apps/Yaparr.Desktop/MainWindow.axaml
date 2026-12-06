@@ -609,6 +609,7 @@
                                 <Button Classes="icon" Content="🖥" ToolTip.Tip="{Binding ShareTip}" IsVisible="{Binding CanShare}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreen_Click" />
                                 <Button Classes="icon on" Content="🖥" ToolTip.Tip="Stop sharing" IsVisible="{Binding CanStopSharing}" Click="StopSharing_Click" />
                                 <Button Content="Leave" Foreground="{DynamicResource Bad}" ToolTip.Tip="Leave voice" IsVisible="{Binding CanUseVoiceControls}" Click="LeaveVoice_Click" />
+                                <Button Classes="icon" Content="📌" ToolTip.Tip="Pinned messages in this channel" Click="PinnedMessages_Click" />
                                 <Button Classes="icon" Content="⋯" FontWeight="Bold" ToolTip.Tip="More">
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -856,6 +857,8 @@
                                 <MenuItem x:Name="SavePictureItem" Header="_Save picture as…" Click="SavePicture_Click" />
                                 <MenuItem x:Name="AddToShelfItem" Header="Add to my _GIF shelf" Click="AddToShelf_Click" />
                                 <MenuItem x:Name="RetryItem" Header="_Retry sending" Click="RetryMessage_Click" />
+                                <MenuItem x:Name="PinMessageItem" Header="_Pin to channel" Click="PinMessage_Click" />
+                                <MenuItem x:Name="UnpinMessageItem" Header="Un_pin from channel" Click="UnpinMessage_Click" />
                                 <MenuItem x:Name="DeleteMessageItem" Header="_Delete for everyone" Click="DeleteMessage_Click" />
                                 <MenuItem x:Name="DeleteNoteItem" Header="_Delete note" Click="DeleteNote_Click" />
                                 <MenuItem x:Name="BanSenderItem" Header="Ban sender from this _room…" Click="BanSender_Click" />

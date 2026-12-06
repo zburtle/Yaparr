@@ -145,6 +145,32 @@ public class PinnedMessageTests
     }
 
     [Fact]
+    public async Task A_pin_can_be_taken_down_from_another_device_of_the_pinners_account_but_not_by_another_account()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        var owner = TestUtil.NewNode(hub, "owner");
+        var key = RoomKey.Generate(owner.AccountId);
+        var ro = await owner.JoinRoomAsync(key, "lobby");
+        // Two devices of bob's account.
+        var account = PeerIdentity.Generate();
+        var phone = TestUtil.NewNode(hub, "bob phone", identity: account.CreateDevice());
+        var laptop = TestUtil.NewNode(hub, "bob laptop", identity: account.CreateDevice());
+        var carol = TestUtil.NewNode(hub, "carol");
+        using var _ = owner; using var __ = phone; using var ___ = laptop; using var ____ = carol;
+        var rp = await phone.JoinRoomAsync(RoomKey.Parse(key.ToString()), "lobby");
+        var rl = await laptop.JoinRoomAsync(RoomKey.Parse(key.ToString()), "lobby");
+        var rc = await carol.JoinRoomAsync(RoomKey.Parse(key.ToString()), "lobby");
+        await TestUtil.WaitFor(() => ro.Members.Count >= 3 && rp.Members.Count >= 3 && rl.Members.Count >= 3 && rc.Members.Count >= 3, 30_000);
+        var message = await SendAndGet(ro, rp, "pin me");
+
+        var pin = rp.PinMessage(message);
+        await TestUtil.WaitFor(() => rl.PinnedMessages.Count == 1 && rc.PinnedMessages.Count == 1 && ro.PinnedMessages.Count == 1, 20_000);
+        Assert.Throws<InvalidOperationException>(() => rc.UnpinMessage(pin.Id));   // another account
+        rl.UnpinMessage(pin.Id);                                                    // the pinner's other device
+        await TestUtil.WaitFor(() => ro.PinnedMessages.Count == 0 && rc.PinnedMessages.Count == 0 && rp.PinnedMessages.Count == 0 && rl.PinnedMessages.Count == 0, 20_000);
+    }
+
+    [Fact]
     public async Task An_admin_can_take_a_pin_down_until_they_lose_the_role()
     {
         var t = await NewTrio();

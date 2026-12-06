@@ -5,8 +5,9 @@ namespace Yaparr.Chat;
 
 // Pinned messages in a channel (not to be mixed up with the pinned rooms and chats of ChatNode.Pins.cs). A pin is a signed statement naming the channel and the
 // message, with a copy of the message's words, passed around the room like the soundboard and the GIF shelf: any member can pin, the newest statement about a
-// pin wins, and a removal is the same pin marked deleted. Only the device that pinned can take its own pin down that way (the id ties a pin to its device); the
-// owner and admins take down any pin with a signed order (SignedMod.DeletePin) that is only good while its signer is an admin, as for the pictures of the shelf.
+// pin wins, and a removal is the same pin marked deleted. The device that pinned takes its own pin down that way (the id ties a pin to its device); another device of the same
+// account gives an order instead (SignedMod.DeletePin from a member, which counts for their own account's pins only, like a member deleting their own message), and the owner and
+// admins take down any pin with the same order, which is then only good while its signer is an admin, as for the pictures of the shelf.
 //
 // Not shared with edit and delete of messages (backlog: tombstones and superseding texts): a pin keeps the words as they were when it was pinned, and a message
 // that is deleted does not unpin itself. When that lands, a pin should follow it: show the new text of an edited message, and drop the pin of a deleted one.
@@ -66,7 +67,14 @@ public sealed partial class ChatNode
             new PeerId(p.From), p.PinnerName, DateTimeOffset.FromUnixTimeMilliseconds(p.At));
 
     private bool PinCounts(ChatRoom room, StoredPin p) =>
-        !p.Deleted && IsValidPeerId(p.From) && !IsBlocked(new PeerId(p.From)) && !IsBannedIn(room, new PeerId(p.From)) && !Moderation(room).Pins.Contains(p.Id);
+        !p.Deleted && IsValidPeerId(p.From) && !IsBlocked(new PeerId(p.From)) && !IsBannedIn(room, new PeerId(p.From)) && !PinTakenDown(room, p);
+
+    private bool PinTakenDown(ChatRoom room, StoredPin p)
+    {
+        var view = Moderation(room);
+        // A member's own order counts only for a pin of their account, one of whose devices signed it.
+        return view.Pins.Contains(p.Id) || (view.OwnPinDeletes.TryGetValue(p.Id, out var signers) && signers.Contains(AuthorOfDevice(p.From).Value));
+    }
 
     // The pins that show: not removed, not by someone blocked or banned, and one pin for each message (two members pinning the same message at once is one pin: the
     // earlier, then the lower id, so that every member sees the same one).
@@ -117,8 +125,9 @@ public sealed partial class ChatNode
             PublishPin(room, SignedPin.CreateRemoval(_identity, room.Key, pin, ts));
             return;
         }
-        // Someone else's pin (or one from another of your devices, whose statement only that device can sign): the owner and admins take it down.
-        if (RoleIn(room, AccountId) < RoomRole.Admin) throw new InvalidOperationException("Only the person who pinned a message, on the device they pinned it from, or the owner and admins of the room can unpin it.");
+        // A pin from another of your devices (whose own statement only that device can sign) or someone else's: the account's own order, or an admin's.
+        if (RoleIn(room, AccountId) < RoomRole.Admin && !IsMyDevice(new PeerId(pin.From)))
+            throw new InvalidOperationException("Only the person who pinned a message, or the owner and admins of the room, can unpin it.");
         PublishMod(room, SignedMod.DeletePin, pinId, "");
         room.RaisePinsChanged();
     }

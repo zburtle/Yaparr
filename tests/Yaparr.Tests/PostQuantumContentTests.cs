@@ -49,9 +49,12 @@ public sealed class PostQuantumContentTests : IDisposable
         rw.StartHostingPlaylist("server");
         rw.AddToPlaylist(Film("one"));
         writer.SetAvatar(Png(2));
-        await TestUtil.WaitFor(() => rb.Sounds.Count == 1 && rb.Gifs.Count == 1 && rb.Playlist.Items.Count == 1 && bob.AvatarOf(writer.AccountId) != null, 20_000);
+        var first = await Pinnable(rw, "first");
+        rw.PinMessage(first);
+        await TestUtil.WaitFor(() => rb.Sounds.Count == 1 && rb.Gifs.Count == 1 && rb.Playlist.Items.Count == 1 && bob.AvatarOf(writer.AccountId) != null && rb.PinnedMessages.Count == 1, 20_000);
 
         writer.SignMessages = false;   // stands in for an earlier version
+        rw.PinMessage(await Pinnable(rw, "second"));
         rw.AddSound("unsigned", Clip());
         rw.AddGif(Png(3));
         rw.AddToPlaylist(Film("two"));
@@ -66,6 +69,14 @@ public sealed class PostQuantumContentTests : IDisposable
         Assert.Single(rb.Gifs);
         Assert.Single(rb.Playlist.Items);
         Assert.Equal(Png(2), bob.AvatarOf(writer.AccountId));
+        Assert.Equal("first", Assert.Single(rb.PinnedMessages).Text);   // the unsigned pin was refused
+    }
+
+    private static async Task<ChatMessage> Pinnable(ChatRoom room, string text)
+    {
+        var id = await room.SendAsync(text);
+        await TestUtil.WaitFor(() => room.GetHistory().Any(m => m.Id == id), 20_000);
+        return room.GetHistory().Single(m => m.Id == id);
     }
 
     [Fact]
@@ -79,13 +90,16 @@ public sealed class PostQuantumContentTests : IDisposable
         rw.StartHostingPlaylist("server");
         rw.AddToPlaylist(Film("one"));
         writer.SetAvatar(Png(2));
+        rw.PinMessage(await Pinnable(rw, "old pin"));
         Assert.All(rw.SoundEntries.Values, s => Assert.Null(s.Pq));
+        Assert.All(rw.PinEntries.Values, p => Assert.Null(p.Pq));
 
         // Their app is updated, and someone joins, learning their key before anything else.
         writer.SignMessages = true;
         using var bob = TestUtil.NewNode(_hub, "bob");
         var rb = await bob.JoinRoomAsync("lobby");
-        await TestUtil.WaitFor(() => rb.Sounds.Count == 1 && rb.Gifs.Count == 1 && rb.Playlist.Items.Count == 1 && bob.AvatarOf(writer.AccountId) != null, 30_000);
+        await TestUtil.WaitFor(() => rb.Sounds.Count == 1 && rb.Gifs.Count == 1 && rb.Playlist.Items.Count == 1 && bob.AvatarOf(writer.AccountId) != null && rb.PinnedMessages.Count == 1, 30_000);
+        Assert.All(rw.PinEntries.Values, p => Assert.NotNull(p.Pq));
         Assert.All(rw.SoundEntries.Values, s => Assert.NotNull(s.Pq));
         Assert.All(rw.GifEntries.Values, g => Assert.NotNull(g.Pq));
         Assert.NotNull(rw.PlaylistState!.Pq);
@@ -98,7 +112,8 @@ public sealed class PostQuantumContentTests : IDisposable
         var sound = SignedSound.Create(_writer, "room", SignedSound.NewId(), "a", "b", new string('a', 64), 100, 100, 1, deleted: false);
         var gif = SignedGif.Create(_writer, "room", SignedGif.NewId(), "b", new string('a', 64), 100, "image/png", 1, 1, 1, deleted: false);
         var list = SignedPlaylist.Create(_writer, "room", "b", "server", 1, false, Array.Empty<PlaylistItem>());
-        foreach (var json in new[] { JsonSerializer.Serialize(sound, web), JsonSerializer.Serialize(gif, web), JsonSerializer.Serialize(list, web) })
+        var pin = SignedPin.Create(_writer, "room", RoomChannels.DefaultText, new string('a', 32), new string('b', 64), "a", "b", "words", 1, 1);
+        foreach (var json in new[] { JsonSerializer.Serialize(sound, web), JsonSerializer.Serialize(gif, web), JsonSerializer.Serialize(list, web), JsonSerializer.Serialize(pin, web) })
             Assert.DoesNotContain("\"pq\"", json);
     }
 }

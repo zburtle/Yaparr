@@ -97,6 +97,9 @@ internal sealed class ModView
     /// <summary>Pins (by pin id) an owner or admin took down.</summary>
     public readonly HashSet<string> Pins = new();
 
+    /// <summary>Pins a member took down that may be their own (by pin id: the accounts that gave the order). It counts only for a pin signed by a device of that account, which is known from the pin itself.</summary>
+    public readonly Dictionary<string, HashSet<string>> OwnPinDeletes = new();
+
     /// <summary>The name an owner or admin gave a sound that was not theirs, by sound id, and when (the sound's own owner can rename it again later).</summary>
     public readonly Dictionary<string, (string Name, long Ts)> SoundNames = new();
     public readonly HashSet<string> Gifs = new();
