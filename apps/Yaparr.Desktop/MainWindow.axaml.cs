@@ -775,6 +775,8 @@ public partial class MainWindow : Window
         conv = new ConversationVm(title, isRoom: true,
             text => conv.CurrentChannel == RoomChannels.DefaultText ? room.SendAsync(text) : room.SendAsync(text, conv.CurrentChannel),
             room.Retry) { Invite = invite, RoomId = room.RoomId };
+        conv.TimerLoad = channel => DisappearPrefs.Get(_settings, DisappearPrefs.RoomKey(room.RoomId, channel));
+        conv.TimerSave = (channel, timer) => { if (DisappearPrefs.Set(_settings, DisappearPrefs.RoomKey(room.RoomId, channel), timer)) SaveChannelPrefs(); };
         _roomConversations[room] = conv;
         room.DeliveryChanged += s => UI(() => conv.ApplyDelivery(s, room.GetDeliveryDetails(s.MessageId)));
 
@@ -1025,6 +1027,8 @@ public partial class MainWindow : Window
             }
             var title = chat.IsNotes ? chat.DisplayName : chat.DisplayName + " (direct)";
             conv = new ConversationVm(title, isRoom: false, chat.SendAsync, chat.Retry) { PeerId = chat.PeerId.Value, IsNotes = chat.IsNotes };
+            conv.TimerLoad = _ => DisappearPrefs.Get(_settings, DisappearPrefs.DirectKey(chat.PeerId.Value));
+            conv.TimerSave = (_, timer) => { if (DisappearPrefs.Set(_settings, DisappearPrefs.DirectKey(chat.PeerId.Value), timer)) SaveChannelPrefs(); };
             chat.DeliveryChanged += s => UI(() => conv.ApplyDelivery(s, chat.GetDeliveryDetails(s.MessageId)));
             // Another of your devices read it: nothing here is new any more.
             chat.ReadChanged += () => UI(() => conv.Unread = 0);

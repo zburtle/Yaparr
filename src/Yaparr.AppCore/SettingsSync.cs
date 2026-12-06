@@ -11,7 +11,7 @@ namespace Yaparr.AppCore;
 public static class SettingsSync
 {
     private const string Muted = "muted:", NotifyAll = "notify-all:", RoomSound = "room-sound:";
-    private const string PinnedChannel = "cp:", CollapsedCategory = "cc:", MutedChannel = "cm:", RecentFirst = "cr:";
+    private const string PinnedChannel = "cp:", CollapsedCategory = "cc:", MutedChannel = "cm:", RecentFirst = "cr:", DisappearTimer = "dt:";
     private const string MessageSoundName = "message-sound", OnlyMentions = "only-mentions", NotifyMessages = "notify-messages", LinkPreviews = "link-previews", LeaveForAbsent = "leave-for-absent";
 
     private static readonly AppSettings Defaults = new();
@@ -27,6 +27,7 @@ public static class SettingsSync
         foreach (var category in s.CollapsedCategories) all[CollapsedCategory + category] = "1";
         foreach (var channel in s.MutedChannels) all[MutedChannel + channel] = "1";
         foreach (var room in s.RecentFirstRooms) all[RecentFirst + room] = "1";
+        foreach (var (where, seconds) in s.DisappearTimers) all[DisappearTimer + where] = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
         if (s.MessageSound != Defaults.MessageSound) all[MessageSoundName] = s.MessageSound;
         if (s.NotifyOnlyMentions != Defaults.NotifyOnlyMentions) all[OnlyMentions] = Flag(s.NotifyOnlyMentions);
         if (s.NotifyMessages != Defaults.NotifyMessages) all[NotifyMessages] = Flag(s.NotifyMessages);
@@ -44,6 +45,15 @@ public static class SettingsSync
         if (name.StartsWith(CollapsedCategory, StringComparison.Ordinal)) return Toggle(s.CollapsedCategories, name[CollapsedCategory.Length..], value != null);
         if (name.StartsWith(MutedChannel, StringComparison.Ordinal)) return Toggle(s.MutedChannels, name[MutedChannel.Length..], value != null);
         if (name.StartsWith(RecentFirst, StringComparison.Ordinal)) return Toggle(s.RecentFirstRooms, name[RecentFirst.Length..], value != null);
+        if (name.StartsWith(DisappearTimer, StringComparison.Ordinal))
+        {
+            var where = name[DisappearTimer.Length..];
+            if (where.Length == 0) return false;
+            if (value == null) return s.DisappearTimers.Remove(where);
+            // Only a timer this version offers is taken; a number it does not know is kept in the account and not used here.
+            return int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && Disappearing.FromSeconds(seconds) != null
+                && DisappearPrefs.Set(s, where, TimeSpan.FromSeconds(seconds));
+        }
         if (name.StartsWith(RoomSound, StringComparison.Ordinal))
         {
             var room = name[RoomSound.Length..];

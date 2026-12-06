@@ -388,6 +388,7 @@ public sealed partial class Session : IDisposable
     private void RefreshChannels(Chat chat, ChatRoom room)
     {
         chat.Prefs = _settings;
+        chat.DisappearChanged = SaveChannelChoices;
         chat.SetChannels(room.Channels);
     }
 
@@ -1438,6 +1439,7 @@ public sealed partial class Session : IDisposable
             _data.SaveSettings(_settings);
             node.MailboxLeaving = _settings.LeaveForAbsent;
             RelayoutAll();
+            foreach (var chat in Chats) chat.TimerChangedElsewhere();
         });
     }
 

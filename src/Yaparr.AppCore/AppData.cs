@@ -167,6 +167,9 @@ public sealed class AppSettings
     /// <summary>Rooms (by id) whose channels are listed most recently active first instead of in the room's order. Kept the same on every device.</summary>
     public List<string> RecentFirstRooms { get; set; } = new();
 
+    /// <summary>The disappearing-message timer chosen for a channel or a chat, in seconds (see <c>DisappearPrefs</c>); one with no timer has no entry. Kept the same on every device.</summary>
+    public Dictionary<string, int> DisappearTimers { get; set; } = new();
+
     /// <summary>The computer app: a message sound of a room's own (a name in <c>UiSounds.MessageStyles</c>), by room id; a room that is not here uses <see cref="MessageSound"/>.</summary>
     public Dictionary<string, string> RoomSounds { get; set; } = new();
 

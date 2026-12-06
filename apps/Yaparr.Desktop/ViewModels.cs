@@ -591,12 +591,17 @@ public sealed class ConversationVm : Observable
 {
     private readonly Dictionary<string, TimeSpan> _timers = new();
 
+    /// <summary>Where the choice is kept so it outlives the app (the settings): reads the timer of a channel (null for a chat without channels), and saves a change. Null keeps it in memory only.</summary>
+    public Func<string?, TimeSpan?>? TimerLoad { get; set; }
+    public Action<string?, TimeSpan?>? TimerSave { get; set; }
+
     /// <summary>The timer that goes on what is written in a channel (null for a chat without channels), or null for none. Kept for each channel while the app runs.</summary>
-    public TimeSpan? DisappearFor(string? channel) => _timers.TryGetValue(channel ?? "", out var t) ? t : null;
+    public TimeSpan? DisappearFor(string? channel) => TimerLoad != null ? TimerLoad(channel) : _timers.TryGetValue(channel ?? "", out var t) ? t : null;
 
     public void SetDisappear(string? channel, TimeSpan? timer)
     {
         if (timer is { } t) _timers[channel ?? ""] = t; else _timers.Remove(channel ?? "");
+        TimerSave?.Invoke(channel, timer);
     }
 
     /// <summary>Counts the reactions on the messages with these keys as they stand now (the room's or the direct chat's).</summary>

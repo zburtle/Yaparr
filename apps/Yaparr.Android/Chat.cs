@@ -165,21 +165,26 @@ public sealed class Chat : Observable
 
     public string CurrentChannel => _channel;
 
-    private readonly Dictionary<string, TimeSpan> _timers = new();
+    private string? TimerKey => Room != null ? DisappearPrefs.RoomKey(Room.RoomId, _channel) : Direct != null ? DisappearPrefs.DirectKey(Direct.PeerId.Value) : null;
+
+    /// <summary>Called after the timer was changed, so the settings can be saved.</summary>
+    public Action? DisappearChanged { get; set; }
 
     /// <summary>The timer that goes on what is written in the channel on show (for a direct chat, in the chat), or null for none. Kept for each channel while the app runs.</summary>
-    public TimeSpan? Disappear => _timers.TryGetValue(Room != null ? _channel : "", out var t) ? t : null;
+    public TimeSpan? Disappear => Prefs != null && TimerKey is { } key ? DisappearPrefs.Get(Prefs, key) : null;
 
     /// <summary>Moves the timer on to the next choice (off, 1 hour, 1 day, 1 week) and returns it.</summary>
     public TimeSpan? CycleDisappear()
     {
-        string key = Room != null ? _channel : "";
         var next = Disappearing.Next(Disappear);
-        if (next is { } t) _timers[key] = t; else _timers.Remove(key);
+        if (Prefs != null && TimerKey is { } key && DisappearPrefs.Set(Prefs, key, next)) DisappearChanged?.Invoke();
         Raise(nameof(Disappear));
         Raise(nameof(DisappearButton));
         return next;
     }
+
+    /// <summary>Another device changed a timer: the button shows the choice again.</summary>
+    public void TimerChangedElsewhere() { Raise(nameof(Disappear)); Raise(nameof(DisappearButton)); }
 
     /// <summary>The text of the timer button: a clock, with the length when one is set.</summary>
     public string DisappearButton => Disappear is { } t ? "⏱ " + Disappearing.Short(t) : "⏱";
