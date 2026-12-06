@@ -147,6 +147,9 @@ public sealed class ChatNodeOptions
 
     public bool SyncHistory { get; init; } = true;
 
+    /// <summary>Whether typing indicators are sent and shown at the start (see <see cref="ChatNode.TypingIndicators"/>, which can be changed later).</summary>
+    public bool TypingIndicators { get; init; } = true;
+
     /// <summary>
     /// How often, while the Yaparr Cloud gateway is carrying the traffic, the node asks whether UDP gets out of the network by itself again (30 s). Two answers in a row let the gateway go,
     /// so it is off within about a minute of the network allowing UDP (a block lifted, or a move to another network that the system did not report).
@@ -418,6 +421,7 @@ public sealed partial class ChatNode : IDisposable
     public ChatNode(ChatNodeOptions? options = null)
     {
         _options = options ?? new ChatNodeOptions();
+        _typingIndicators = _options.TypingIndicators;
         _peerCache = new PeerCache(_options.PeerCachePath);
         _wakeBook = new WakeBook(_options.WakePeersPath);
         _clocks = new ClockOffsets(_options.ClockOffsetsPath);
@@ -433,6 +437,7 @@ public sealed partial class ChatNode : IDisposable
         LoadAccountState();
         LoadOwnDevices();
         LoadAvatars();
+        LoadProfiles();
         foreach (var blocked in _options.BlockedPeers) _blocked[blocked] = 0;
         // Blocks that came with the settings, in case the app's own list does not have them yet.
         lock (_acctGate)
@@ -803,6 +808,7 @@ public sealed partial class ChatNode : IDisposable
         }
         LoadSounds(room);
         LoadGifs(room);
+        LoadPins(room);
         LoadPlaylist(room);
         LoadPqKeys(room);
         LoadRoles(room);
@@ -981,6 +987,8 @@ public sealed partial class ChatNode : IDisposable
         public readonly HashSet<PeerId> Targets = new();
         public readonly HashSet<PeerId> Acked = new();
         public DeliveryStatus? Last;
+        public readonly Queue<DeliveryStatus> Unraised = new();
+        public bool Raising;
     }
 
     /// <summary>Who a message was sent to and who has confirmed it, while it is still being tracked (about ten minutes after sending).</summary>
@@ -1008,9 +1016,30 @@ public sealed partial class ChatNode : IDisposable
             status = new DeliveryStatus(o.Id, state, delivered, total);
             if (status == o.Last) return;
             o.Last = status;
+            o.Unraised.Enqueue(status);
+            if (o.Raising) return;
+            o.Raising = true;
         }
-        if (o.Room != null) o.Room.RaiseDelivery(status);
-        else if (o.DirectPeer is { } peer && _directChats.TryGetValue(peer, out var chat)) chat.RaiseDelivery(status);
+        RaiseDeliveries(o);
+    }
+
+    // One thread at a time tells what became of a message, in the order it was worked out. Acknowledgements arrive on several threads, and without this
+    // an older figure could be told after a newer one and stay on show. The listeners are not called under the lock.
+    private void RaiseDeliveries(Outgoing o)
+    {
+        bool done = false;
+        try
+        {
+            while (true)
+            {
+                DeliveryStatus? status;
+                lock (o)
+                    if (!o.Unraised.TryDequeue(out status)) { o.Raising = false; done = true; return; }
+                if (o.Room != null) o.Room.RaiseDelivery(status);
+                else if (o.DirectPeer is { } peer && _directChats.TryGetValue(peer, out var chat)) chat.RaiseDelivery(status);
+            }
+        }
+        finally { if (!done) lock (o) o.Raising = false; }   // a listener threw
     }
 
     private int _networkKickPending;
@@ -1542,16 +1571,28 @@ public sealed partial class ChatNode : IDisposable
 
     private TimeSpan PresenceLifetime => _options.PresenceInterval * 3;
 
+    private readonly object _beaconGate = new();
+
+    // The status is read and the time taken together, so a beacon made a moment before a status was set can never carry a later time than the one that announces it.
+    private StoredPresence OwnBeacon(ChatRoom room)
+    {
+        lock (_beaconGate)
+        {
+            var status = MyStatus;
+            return SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, status);
+        }
+    }
+
     private void SendPresence(ChatRoom room)
     {
-        var beacon = SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false);
+        var beacon = OwnBeacon(room);
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Presence, Room = RefTo(room, member), Pres = new[] { beacon } });
     }
 
     private void SendPresenceTo(ChatRoom room, PeerState peer, bool includeCache)
     {
-        var beacons = new List<StoredPresence> { SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false) };
+        var beacons = new List<StoredPresence> { OwnBeacon(room) };
         if (includeCache)
         {
             long cutoff = Environment.TickCount64 - (long)PresenceLifetime.TotalMilliseconds;
@@ -1565,17 +1606,21 @@ public sealed partial class ChatNode : IDisposable
     private void OnPresence(PeerState peer, ChatRoom room, StoredPresence[] beacons)
     {
         bool changed = false;
-        foreach (var b in beacons.Take(64))
+        foreach (var sent in beacons.Take(64))
         {
-            if (!IsValidPeerId(b.From) || b.From == Id.Value || !SignedPresence.Verify(b, room.Key)) continue;
+            bool statusChanged = false;
+            if (!IsValidPeerId(sent.From) || sent.From == Id.Value || !SignedPresence.Verify(sent, room.Key)) continue;
+            var b = SignedPresence.Trusted(sent, room.Key);   // a status nobody signed for is dropped, the person still counts as online
             if (LearnAccount(b)) changed = true;
             var id = new PeerId(b.From);
             lock (room.IndirectGate)
             {
                 if (room.Presence.TryGetValue(id, out var old) && old.Beacon.Ts >= b.Ts) continue;
                 if (room.Presence.Count >= 1000 && !room.Presence.ContainsKey(id)) continue;
+                statusChanged = StatusDiffers(old?.Beacon, b);
                 room.Presence[id] = new PresenceEntry(b, Environment.TickCount64);
             }
+            if (statusChanged) StatusSeen?.Invoke(AccountOf(id));
             NoteMember(room, id, b.Name);
             changed = true;
             Relay(peer, room, b.From, reference => new Wire { Type = Wire.Presence, Room = reference, Pres = new[] { b } });
@@ -1666,6 +1711,7 @@ public sealed partial class ChatNode : IDisposable
         SendVoiceStateTo(room, peer);
         SendSoundsTo(room, peer);
         SendGifsTo(room, peer);
+        SendPinsTo(room, peer);
         SendPlaylistTo(room, peer);
         BackfillOwnPq(room);
         SendRolesTo(room, peer);
@@ -1887,6 +1933,7 @@ public sealed partial class ChatNode : IDisposable
                 // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
                 if (first) ResendTo(peer, o => o.DirectPeer == peer.AccountId || o.DirectPeer == peer.Id, o => o.DirectWire!);
                 if (first) SendAvatars(peer);
+                if (first) SendProfiles(peer);
                 foreach (var room in _rooms.Values)
                     if (peer.Declares(RefFrom(room, peer))) OnPeerEntersRoom(peer, room);
                 OfferRekeyTo(peer);
@@ -1896,12 +1943,16 @@ public sealed partial class ChatNode : IDisposable
                 OnAvatarClaims(peer, wire.Avs, ReadPqKeys(wire.PqK));
                 break;
 
+            case Wire.Profile when wire.Pfs != null:
+                OnProfileClaims(peer, wire.Pfs, ReadPqKeys(wire.PqK));
+                break;
+
             case Wire.AvatarGet when wire.AvIds != null:
                 OnAvatarGet(peer, wire.AvIds);
                 break;
 
             case Wire.AvatarData when wire.AvBlobs != null:
-                OnAvatarData(wire.AvBlobs);
+                OnAvatarData(peer, wire.AvBlobs);
                 break;
 
             case Wire.Account when wire.Entries != null:
@@ -2005,6 +2056,12 @@ public sealed partial class ChatNode : IDisposable
                 OnPresence(peer, presRoom, wire.Pres);
                 break;
 
+            case Wire.Typing:
+                if (peer.Name == null) break; // the hello comes first
+                if (!rate.AdmitTyping()) { Dropped(peer, rate, "sent too many typing beacons"); break; }
+                OnTyping(peer, wire);
+                break;
+
             case Wire.Voice when wire.Room != null && wire.Vox != null
                                  && ResolveRoom(peer, wire.Room) is { } voiceRoom && voiceRoom.MemberStates.ContainsKey(peer.Id):
                 OnVoiceState(peer, voiceRoom, wire.Vox, ReadPqKeys(wire.PqK));
@@ -2014,6 +2071,12 @@ public sealed partial class ChatNode : IDisposable
                                  && ResolveRoom(peer, wire.Room) is { } soundRoom && soundRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitSoundList()) { Dropped(peer, rate, "sent too many sound lists"); break; }
                 OnSounds(peer, soundRoom, wire.Snd, ReadPqKeys(wire.PqK));
+                break;
+
+            case Wire.Pin when wire.Room != null && wire.Pn != null
+                               && ResolveRoom(peer, wire.Room) is { } pinRoom && pinRoom.MemberStates.ContainsKey(peer.Id):
+                if (!rate.AdmitPinList()) { Dropped(peer, rate, "sent too many pinned-message lists"); break; }
+                OnPins(peer, pinRoom, wire.Pn, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Gif when wire.Room != null && wire.Gf != null
@@ -2283,8 +2346,10 @@ public sealed partial class ChatNode : IDisposable
                 wire.Dsg = null;
                 wire.Snd = wire.Snd?.Select(s => s with { Pq = null }).ToArray();
                 wire.Gf = wire.Gf?.Select(g => g with { Pq = null }).ToArray();
+                wire.Pn = wire.Pn?.Select(p => p with { Pq = null }).ToArray();
                 wire.Pls = wire.Pls?.Select(p => p with { Pq = null }).ToArray();
                 wire.Avs = wire.Avs?.Select(a => a with { Pq = null }).ToArray();
+                wire.Pfs = wire.Pfs?.Select(a => a with { Pq = null }).ToArray();
                 if (wire.Pl != null) wire.Pl = wire.Pl with { Pq = null };
                 if (wire.Ask != null) wire.Ask = wire.Ask with { Pq = null };
                 wire.Vox = wire.Vox?.Select(v => v with { Pq = null }).ToArray();
@@ -2305,8 +2370,10 @@ public sealed partial class ChatNode : IDisposable
         foreach (var r in wire.Dm ?? Array.Empty<DirectRecord>()) yield return r.Pq;
         foreach (var s in wire.Snd ?? Array.Empty<StoredSound>()) yield return s.Pq;
         foreach (var g in wire.Gf ?? Array.Empty<StoredGif>()) yield return g.Pq;
+        foreach (var p in wire.Pn ?? Array.Empty<StoredPin>()) yield return p?.Pq;
         foreach (var p in wire.Pls ?? Array.Empty<StoredPlaylist>()) yield return p.Pq;
         foreach (var a in wire.Avs ?? Array.Empty<StoredAvatar>()) yield return a.Pq;
+        foreach (var a in wire.Pfs ?? Array.Empty<StoredProfile>()) yield return a.Pq;
         foreach (var v in wire.Vox ?? Array.Empty<StoredVoice>()) yield return v.Pq;
         yield return wire.Pl?.Pq;
         yield return wire.Ask?.Pq;

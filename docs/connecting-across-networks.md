@@ -56,6 +56,8 @@ Settings live in `network.json` in the profile folder (all keys optional). The D
 }
 ```
 
+See [Relaying](relaying.md#network-health-why-cant-i-hear-them) for the per-person health diagnosis.
+
 Group members still relay for each other once connected, so a TURN server mainly helps the very first connection.
 
 ### Sharing your relay

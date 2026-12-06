@@ -44,15 +44,16 @@ public class PortalPacingTests
         await server.WriteAsync(Picture(7));
         await server.FlushAsync();
         var clock = System.Diagnostics.Stopwatch.StartNew();
+        // Wait for repeats rather than count what came in a fixed time: a busy build server can hold the clock back for a long while.
+        await TestUtil.WaitFor(() => sink.Length >= 5 * Bytes, 20_000);
         await Task.Delay(1000);
         server.Dispose();
         await pacing.WaitAsync(TimeSpan.FromSeconds(10));
         double seconds = clock.Elapsed.TotalSeconds;
 
-        // About 20 a second. A loaded machine (a shared build server) can hold the clock back for a while and send fewer, so the lower bound is a fraction of the time that really passed
-        // (it got 8 of the 12 asked for in one run); what matters is that the same picture is repeated, and not faster than the rate.
+        // About 20 a second at the most; what matters is that the same picture is repeated, and not faster than the rate.
         int received = (int)(sink.Length / Bytes);
-        Assert.InRange(received, Math.Max(4, (int)(20 * seconds * 0.25)), (int)(20 * seconds * 1.3) + 2);
+        Assert.InRange(received, 5, (int)(20 * seconds * 1.3) + 2);
         var all = sink.ToArray();
         Assert.All(all, b => Assert.Equal(7, b));
     }

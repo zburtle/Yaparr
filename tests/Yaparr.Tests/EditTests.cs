@@ -31,6 +31,13 @@ public class EditEnvelopeTests
     }
 
     [Fact]
+    public void An_edit_is_not_something_to_find_in_a_search_of_its_own()
+    {
+        Assert.Equal("", SearchText.Of(MessageEnvelope.WrapEdit(Key, "new words")));
+        Assert.Equal("plain", SearchText.Of("plain"));
+    }
+
+    [Fact]
     public void A_bad_key_cannot_be_edited_and_an_edit_is_not_a_reaction()
     {
         Assert.Throws<ArgumentException>(() => MessageEnvelope.WrapEdit("short", "x"));

@@ -113,7 +113,7 @@ public static class HistoryMonths
 }
 
 /// <summary>Keeps messages in memory only: for a node that has no store, and for tests.</summary>
-public sealed class MemoryHistoryStore : IChatHistoryStore, IDirectHistoryStore
+public sealed partial class MemoryHistoryStore : IChatHistoryStore, IDirectHistoryStore, ISearchableHistory
 {
     private readonly Dictionary<string, Dictionary<string, (DirectRecord Record, string? Target)>> _chats = new();
 

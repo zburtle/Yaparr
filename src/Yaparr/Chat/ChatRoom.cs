@@ -173,6 +173,8 @@ public sealed class ChatRoom
     internal volatile string? HostedServerId;
     internal readonly Dictionary<string, StoredGif> GifEntries = new();
     internal readonly object GifGate = new();
+    internal readonly Dictionary<string, StoredPin> PinEntries = new();
+    internal readonly object PinGate = new();
     internal readonly Dictionary<string, StoredRole> RoleEntries = new();
     internal readonly object RoleGate = new();
     internal readonly Dictionary<string, StoredMod> ModEntries = new();
@@ -187,6 +189,25 @@ public sealed class ChatRoom
     internal int ChannelCacheVersion = -1;
     internal long LastSoundFetchAt;
     internal long LastPresenceAt, LastShuffleAt;
+
+    internal readonly ConcurrentDictionary<PeerId, long> TypingUntil = new();
+
+    /// <summary>Members who are typing now, as far as their direct neighbours of ours have said (see <see cref="ChatNode.TypingIndicators"/>). Empty when the setting is off or the room is too big.</summary>
+    public IReadOnlyCollection<PeerInfo> Typing
+    {
+        get
+        {
+            long now = Environment.TickCount64;
+            return MemberStates.Values.Where(s => TypingUntil.TryGetValue(s.Id, out var until) && until > now).Select(s => s.Info).ToList();
+        }
+    }
+
+    /// <summary>Someone started or stopped typing; read <see cref="Typing"/> again.</summary>
+    public event Action? TypingChanged;
+    internal void RaiseTypingChanged() => TypingChanged?.Invoke();
+
+    /// <summary>Tells the members we are directly connected to that we are typing. Call it as keys are pressed: it sends at most once every few seconds, and nothing when the setting is off or the room has too many members.</summary>
+    public void SendTyping() => _node.SendTypingToRoom(this);
 
     public IReadOnlyCollection<PeerInfo> Members =>
         MemberStates.Values.Select(s => s.Info).Concat(Indirect.Values).ToList();
@@ -404,6 +425,25 @@ public sealed class ChatRoom
 
     /// <summary>Starts downloading the shelf's pictures that are not here yet; <see cref="GifsChanged"/> is raised as each arrives. Call it when the shelf is opened.</summary>
     public void RequestGifs() => _node.RequestGifs(this);
+
+    /// <summary>
+    /// The room's pinned messages, newest pin first (<see cref="PinnedMessage"/>): any member can pin a message in a channel (<see cref="PinMessage"/>), up to
+    /// <see cref="PinLimits.PerChannel"/> in a channel. The pin keeps a copy of the message's words, so it still shows when the message is no longer on show.
+    /// </summary>
+    public IReadOnlyList<PinnedMessage> PinnedMessages => _node.GetPins(this, null);
+
+    /// <summary>The pinned messages of one text channel, newest pin first.</summary>
+    public IReadOnlyList<PinnedMessage> GetPinnedMessages(string channelId) => _node.GetPins(this, channelId);
+
+    /// <summary>A message was pinned or unpinned.</summary>
+    public event Action? PinsChanged;
+    internal void RaisePinsChanged() => PinsChanged?.Invoke();
+
+    /// <summary>Pins a message of this room. Any member can. Nothing happens if it is pinned already. Throws <see cref="InvalidOperationException"/>, with a message for the person, when the channel has as many pins as it can hold.</summary>
+    public PinnedMessage PinMessage(ChatMessage message) => _node.PinMessage(this, message);
+
+    /// <summary>Takes a pin down. Whoever pinned the message can; the owner and admins can take down any pin (a signed order, like taking down a picture).</summary>
+    public void UnpinMessage(string pinId) => _node.UnpinMessage(this, pinId);
 
     // ---- the watch playlist (see ChatNode.Playlist) ----
 
@@ -626,6 +666,12 @@ public sealed class DirectChat
     /// </summary>
     public int RequestMessages(IEnumerable<string> keys) => _node.RequestDirectMessages(PeerId, keys);
 
+    /// <summary>
+    /// Brings a message this device holds to the screen by the key a search found it under (<see cref="SearchHit.Key"/>; it is not the key a reply names it by) and returns
+    /// the key it goes by on screen, for <see cref="RequestMessages"/> and for finding it in a list. Null when it is not held or is not shown.
+    /// </summary>
+    public string? ShowHeld(string searchKey) => _node.ShowHeldDirect(PeerId, searchKey);
+
     /// <summary>The messages before the one with the id <paramref name="beforeId"/> (<see cref="ChatMessage.Id"/>), oldest first, up to <paramref name="count"/> of them.</summary>
     public HistoryPage GetEarlierHistory(string beforeId, int count = 100) => _node.GetEarlierDirectHistory(PeerId, beforeId, Math.Clamp(count, 1, 500));
 
@@ -646,6 +692,18 @@ public sealed class DirectChat
 
     /// <summary>Another of your devices read this conversation.</summary>
     public event Action? ReadChanged;
+
+    internal long TypingUntil;
+
+    /// <summary>Whether the other person is typing to you now (see <see cref="ChatNode.TypingIndicators"/>).</summary>
+    public bool IsTyping => !IsNotes && Environment.TickCount64 < Volatile.Read(ref TypingUntil);
+
+    /// <summary>The other person started or stopped typing.</summary>
+    public event Action? TypingChanged;
+    internal void RaiseTypingChanged() => TypingChanged?.Invoke();
+
+    /// <summary>Tells the other person's connected devices that you are typing. Sends at most once every few seconds, and nothing when the setting is off.</summary>
+    public void SendTyping() => _node.SendTypingToPerson(PeerId);
 
     public event Action<ChatMessage>? MessageReceived;
     public event Action<DeliveryStatus>? DeliveryChanged;

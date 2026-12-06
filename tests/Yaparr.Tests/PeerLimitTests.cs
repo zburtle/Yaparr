@@ -72,6 +72,9 @@ public class PeerLimitTests
         var received = new ConcurrentQueue<string>();
         bob.IncomingDirectChat += c => c.MessageReceived += m => received.Enqueue(m.Text);
         var toBob = await alice.ConnectAsync(Local(bob), bob.Id).WaitAsync(TimeSpan.FromSeconds(10));
+        // Not before their hello is here: a message sent ahead of it is sent a second time when it comes, and the copy uses up part of the allowance.
+        await TestUtil.WaitFor(() => alice.ConnectedPeers.Any(p => p.DisplayName == "bob"));
+        await Task.Delay(500);   // the name shows a moment before the rest of what the hello starts is done
         for (int i = 0; i < 30; i++) await toBob.SendAsync($"message {i}");
 
         await TestUtil.WaitFor(() => received.Count >= 5);

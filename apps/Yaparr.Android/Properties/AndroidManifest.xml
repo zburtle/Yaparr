@@ -6,4 +6,10 @@
       <action android:name="org.unifiedpush.android.distributor.REGISTER" />
     </intent>
   </queries>
+  <application>
+    <!-- The camera app writes a photo taken for a message to the app's cache folder through this, so no camera or storage permission is needed. -->
+    <provider android:name="androidx.core.content.FileProvider" android:authorities="org.yaparr.android.photos" android:exported="false" android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_paths" />
+    </provider>
+  </application>
 </manifest>

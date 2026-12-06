@@ -233,6 +233,7 @@ public sealed partial class ChatNode
             if (!room.MemberStates.ContainsKey(peer.Id)) continue;
             SendSoundsTo(room, peer);
             SendGifsTo(room, peer);
+            SendPinsTo(room, peer);
             SendPlaylistTo(room, peer);
         }
         SendAvatars(peer);

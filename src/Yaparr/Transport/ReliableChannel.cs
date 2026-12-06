@@ -79,10 +79,19 @@ internal sealed class ReliableChannel
 
     public long OldestUnackedAge(long now) => _inFlight.Count == 0 ? 0 : now - _inFlight.Values.Min(f => f.FirstSentAt);
 
-    public void OnAck(uint next)
+    /// <summary>
+    /// Takes the segments the other end has confirmed off the list. Returns the shortest time one of them took to be confirmed, or
+    /// null when none can say: a segment that was sent again is left out, since the confirmation may be for either copy (Karn's rule).
+    /// </summary>
+    public double? OnAck(uint next, long now)
     {
+        double? sample = null;
         foreach (var seq in _inFlight.Keys.Where(s => (int)(s - next) < 0).ToList())
-            _inFlight.Remove(seq);
+        {
+            if (_inFlight.Remove(seq, out var f) && f.Retries == 0)
+                sample = sample is { } best ? Math.Min(best, now - f.FirstSentAt) : now - f.FirstSentAt;
+        }
+        return sample;
     }
 
     /// <summary>False when the peer broke a limit; the connection should be closed.</summary>

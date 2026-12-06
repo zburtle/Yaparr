@@ -9,9 +9,9 @@ namespace Yaparr.History.Sqlite;
 /// The messages of every room, in one SQLite database that SQLCipher encrypts as a whole (the key comes from <see cref="Yaparr.Identity.HistoryCipher.DatabaseKey"/>),
 /// so the file shows nothing of who said what or when. Everything is kept; nothing is read whole (see <see cref="IChatHistoryStore"/>).
 /// </summary>
-public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore, IDisposable
+public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore, ISearchableHistory, IDisposable
 {
-    private const int Version = 5, Chunk = 400;
+    private const int Version = 6, Chunk = 400;
 
     static SqliteHistoryStore() => SQLitePCL.Batteries_V2.Init();
 
@@ -28,6 +28,7 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         _db.Open();
         try
         {
+            SearchIndex.Register(_db);
             if (key != null)
             {
                 if (key.Length != 32) throw new ArgumentException("The key must be 32 bytes.", nameof(key));
@@ -87,6 +88,8 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         // Version 5: the same two for direct messages.
         if (Convert.ToInt64(Scalar("SELECT count(*) FROM pragma_table_info('direct') WHERE name = 'pq'")) == 0)
             Exec("ALTER TABLE direct ADD COLUMN pq TEXT NOT NULL DEFAULT ''; ALTER TABLE direct ADD COLUMN unverified INTEGER NOT NULL DEFAULT 0;");
+        // Version 6: the search index (see SearchIndex), made from the messages held and kept up to date by triggers from then on.
+        SearchIndex.Create(_db);
         Exec($"PRAGMA user_version = {Version}");
     }
 

@@ -136,6 +136,9 @@ public partial class MainWindow
         // After the list has been laid out, which a conversation only just opened has not been yet.
         var target = original;
         Avalonia.Threading.Dispatcher.UIThread.Post(() => { if (_selected == conv && conv.Messages.Contains(target)) MessageList.ScrollIntoView(target); }, Avalonia.Threading.DispatcherPriority.Background);
+        // A message that has only just been put into the list (one older than what was read) has no size yet, so the first scroll lands short of it: again once it has been laid out.
+        await Task.Delay(150);
+        if (_selected == conv && conv.Messages.Contains(target)) MessageList.ScrollIntoView(target);
     }
 
     // ---- naming people

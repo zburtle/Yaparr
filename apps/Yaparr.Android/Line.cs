@@ -97,7 +97,10 @@ public sealed partial class Line : Observable
     }
 
     /// <summary>A short form of the message for the reply bar and the quote under a reply.</summary>
-    public string Preview => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment != null ? (Text.Length == 0 ? "Picture" : "Picture: " + Text) : Text.Length > 120 ? Text[..120] + "\u2026" : Text;
+    /// <summary>The words without their formatting marks (and with spoilers hidden), for one-line previews.</summary>
+    private string Plain => Yaparr.AppCore.MessageFormat.Plain(Text);
+
+    public string Preview => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment != null ? (Text.Length == 0 ? "Picture" : "Picture: " + Plain) : Plain.Length > 120 ? Plain[..120] + "\u2026" : Plain;
 
 
     public string Id { get; }
@@ -207,7 +210,7 @@ public sealed partial class Line : Observable
     private bool _thumbnailTried;
 
     /// <summary>The line for the chat list: the words, or that it is a picture.</summary>
-    public string PreviewText => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment == null ? Text : Text.Length == 0 ? "Picture" : "Picture: " + Text;
+    public string PreviewText => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment == null ? Plain : Text.Length == 0 ? "Picture" : "Picture: " + Plain;
 
     public HorizontalAlignment Align => Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     public IBrush Fill => MentionsMe && !Mine ? Resource("Mention") : Resource(Mine ? "BubbleMine" : "BubbleOther");

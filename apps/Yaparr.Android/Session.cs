@@ -41,6 +41,9 @@ public sealed partial class Session : IDisposable
 
     internal ChatNode? Node => _node;
     private Yaparr.History.Sqlite.SqliteHistoryStore? _historyStore;
+
+    /// <summary>The search of the messages this phone holds; null while the history is not open.</summary>
+    public ISearchableHistory? MessageSearch => _historyStore;
     private Chat? _open;
     private bool _channelChoiceDirty;
 
@@ -190,6 +193,7 @@ public sealed partial class Session : IDisposable
         var node = _node = new ChatNode(new ChatNodeOptions
         {
             DisplayName = name,
+            TypingIndicators = _settings.TypingIndicators,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -335,6 +339,7 @@ public sealed partial class Session : IDisposable
         room.MessageReceived += m => UI(() => OnMessage(chat, m));
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
         room.MessageEdited += key => UI(() => ApplyEdit(chat, key, room.GetMessage(key)));
+        room.TypingChanged += () => UI(() => chat.SetTyping(room.Typing.Select(p => p.DisplayName).ToList()));
         room.ChannelsChanged += () => UI(() => RefreshChannels(chat, room));
         room.MemberJoined += _ => UI(() => ShowMembers(chat, room));
         room.MemberLeft += _ => UI(() => ShowMembers(chat, room));
@@ -443,6 +448,7 @@ public sealed partial class Session : IDisposable
         });
         call.Session.SpeakingChanged += (id, speaking) => UI(() => OnSpeaking(id.Value, speaking));
         call.Session.SoundboardsMuted = _settings.SoundboardsMuted;
+        foreach (var silenced in _settings.SoundboardMuted) call.Session.SetSoundboardMute(new PeerId(silenced), true);
         call.Session.SoundboardVolume = Math.Clamp(_settings.SoundboardVolume, 0, 200) / 100f;
         _call = call;
         _callChat = chat;
@@ -484,6 +490,44 @@ public sealed partial class Session : IDisposable
     public bool PlaySound(Chat chat, string id) => _callChat == chat && _call != null && !_call.Session.Deafened && chat.Room is { } room && room.PlaySound(id);
 
     /// <summary>Makes a sound from the first 20 seconds of an audio file (WAV, MP3 or OGG) and adds it to the soundboard. Throws <see cref="ArgumentException"/> with a message for the person.</summary>
+    public Task<SoundDraft> ReadSoundAsync(byte[] file) => Task.Run(() =>
+    {
+        var (samples, rate, channels) = AudioFiles.Decode(file);
+        return new SoundDraft(samples, rate, channels);
+    });
+
+    /// <summary>Adds a sound made from part of a file (see <see cref="ReadSoundAsync"/>) to the soundboard.</summary>
+    public void AddSound(Chat chat, SoundClip clip, string name) => chat.Room?.AddSound(name, clip);
+
+    /// <summary>Plays a sound on this phone only, before or after it is on the soundboard.</summary>
+    public void Preview(SoundClip clip) => VoiceAudio.PlayOnce(clip.ToSamples(), null);
+
+    public bool Preview(Chat chat, SoundInfo sound)
+    {
+        if (chat.Room?.GetSound(sound.Id) is not { } clip) return false;
+        Preview(clip);
+        return true;
+    }
+
+    /// <summary>You can rename a sound you added; an owner or admin can rename any.</summary>
+    public bool CanRenameSound(Chat chat, SoundInfo sound) => IsMine(sound) || chat.Room is { MyRole: >= RoomRole.Admin };
+
+    public void RenameSound(Chat chat, SoundInfo sound, string name) => chat.Room?.RenameSound(sound.Id, name);
+
+    /// <summary>Whether the sounds this person (an account) plays are silenced for you. Their voice is not affected.</summary>
+    public bool IsSoundsSilenced(string account) => _settings.SoundboardMuted.Contains(account);
+
+    /// <summary>Silences, or lets be heard again, the sounds one person plays from the soundboard. It is of the person, so it holds on all their devices and in every room.</summary>
+    public void SetSoundsSilenced(string account, bool silenced)
+    {
+        var list = _settings.SoundboardMuted;
+        if (silenced) { if (!list.Contains(account)) list.Add(account); }
+        else list.Remove(account);
+        _data.SaveSettings(_settings);
+        _call?.Session.SetSoundboardMute(new PeerId(account), silenced);
+        if (_callChat is { } chat) RefreshVoice(chat);
+    }
+
     public async Task AddSoundAsync(Chat chat, byte[] file, string name)
     {
         if (chat.Room is not { } room) return;
@@ -590,7 +634,10 @@ public sealed partial class Session : IDisposable
         var mine = new List<VoiceMember>();
         if (inCall)
             foreach (var p in participants.Where(p => p.Channel == chat.VoiceChannelId))
-                mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.IsSelf) { Muted = p.Muted, Deafened = p.Deafened, Speaking = _speaking.Contains(p.Peer.Id.Value) });
+            {
+                string account = (p.Peer.AccountId ?? p.Peer.Id).Value;
+                mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.IsSelf) { Account = account, Muted = p.Muted, Deafened = p.Deafened, Speaking = _speaking.Contains(p.Peer.Id.Value), SoundsSilenced = !p.IsSelf && IsSoundsSilenced(account) });
+            }
         var channels = new List<VoiceChannelVm>();
         foreach (var c in room.Channels.Where(c => c.Kind == ChannelKind.Voice).OrderBy(c => c.Order))
         {
@@ -807,6 +854,7 @@ public sealed partial class Session : IDisposable
         direct.MessageReceived += m => UI(() => OnMessage(chat, m));
         direct.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
         direct.MessageEdited += key => UI(() => ApplyEdit(chat, key, direct.GetMessage(key)));
+        direct.TypingChanged += () => UI(() => chat.SetTyping(direct.IsTyping ? new[] { direct.DisplayName } : Array.Empty<string>()));
         direct.EarlierHistoryReceived += () => UI(() => OnEarlierArrived(chat));
         // History taken in from the account's kept copy: what is missing from the window is added (a direct message is never removed by it).
         direct.HistoryChanged += () => UI(() => { foreach (var m in direct.History) { var l = ToLine(m); if (chat.Add(l)) TrackFile(l); } DropDeletedNotes(chat); RefreshReactions(chat); });
@@ -948,7 +996,7 @@ public sealed partial class Session : IDisposable
             MessageKey = m.Key,
             Mentioned = line.MentionsMe || replyToMe,
         });
-        if (!_settings.NotifyMessages || !OperatingSystem.IsAndroidVersionAtLeast(26)) return;
+        if (!_settings.NotifyMessages || _node is { DoNotDisturb: true } || !OperatingSystem.IsAndroidVersionAtLeast(26)) return;   // Do Not Disturb: nothing is posted
         Notifier.Message(Android.App.Application.Context, KeyOf(chat), chat.Title, line.Who, body, !chat.IsRoom, m.Channel);
     }
 
