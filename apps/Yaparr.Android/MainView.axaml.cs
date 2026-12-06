@@ -802,7 +802,7 @@ public partial class MainView : UserControl
             if (d.Fix == HealthFix.RelayViaMember && h.RelayOptions is { Count: > 0 } options)
             {
                 var via = options[0];
-                var button = new Button { Content = $"Ask {via.Name} to relay", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Margin = new Avalonia.Thickness(0, 4, 0, 0) };
+                var button = new Avalonia.Controls.Button { Content = $"Ask {via.Name} to relay", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Margin = new Avalonia.Thickness(0, 4, 0, 0) };
                 var status = new TextBlock { FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") };
                 button.Click += async (_, _) =>
                 {
