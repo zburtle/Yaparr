@@ -981,6 +981,8 @@ public sealed partial class ChatNode : IDisposable
         public readonly HashSet<PeerId> Targets = new();
         public readonly HashSet<PeerId> Acked = new();
         public DeliveryStatus? Last;
+        public readonly Queue<DeliveryStatus> Unraised = new();
+        public bool Raising;
     }
 
     /// <summary>Who a message was sent to and who has confirmed it, while it is still being tracked (about ten minutes after sending).</summary>
@@ -1008,9 +1010,30 @@ public sealed partial class ChatNode : IDisposable
             status = new DeliveryStatus(o.Id, state, delivered, total);
             if (status == o.Last) return;
             o.Last = status;
+            o.Unraised.Enqueue(status);
+            if (o.Raising) return;
+            o.Raising = true;
         }
-        if (o.Room != null) o.Room.RaiseDelivery(status);
-        else if (o.DirectPeer is { } peer && _directChats.TryGetValue(peer, out var chat)) chat.RaiseDelivery(status);
+        RaiseDeliveries(o);
+    }
+
+    // One thread at a time tells what became of a message, in the order it was worked out. Acknowledgements arrive on several threads, and without this
+    // an older figure could be told after a newer one and stay on show. The listeners are not called under the lock.
+    private void RaiseDeliveries(Outgoing o)
+    {
+        bool done = false;
+        try
+        {
+            while (true)
+            {
+                DeliveryStatus? status;
+                lock (o)
+                    if (!o.Unraised.TryDequeue(out status)) { o.Raising = false; done = true; return; }
+                if (o.Room != null) o.Room.RaiseDelivery(status);
+                else if (o.DirectPeer is { } peer && _directChats.TryGetValue(peer, out var chat)) chat.RaiseDelivery(status);
+            }
+        }
+        finally { if (!done) lock (o) o.Raising = false; }   // a listener threw
     }
 
     private int _networkKickPending;
@@ -1845,7 +1868,7 @@ public sealed partial class ChatNode : IDisposable
                 break;
 
             case Wire.AvatarData when wire.AvBlobs != null:
-                OnAvatarData(wire.AvBlobs);
+                OnAvatarData(peer, wire.AvBlobs);
                 break;
 
             case Wire.Account when wire.Entries != null:

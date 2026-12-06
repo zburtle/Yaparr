@@ -239,6 +239,8 @@ public sealed partial class ChatNode
                     catch (OperationCanceledException) { return false; }
                     if (data == null || data.Length > GifLimits.MaxBytes || !ImageSniffer.TryRead(data, out var info) || info.Mime != g.Mime) continue;
                     _blobs.Save(g.Hash, data);
+                    // The picture may have been removed while it was on the way, and then nothing else would ever delete it.
+                    ReleaseSoundFiles(new[] { g.Hash });
                     room.RaiseGifsChanged();
                     return true;
                 }
