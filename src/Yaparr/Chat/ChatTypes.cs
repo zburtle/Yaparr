@@ -129,6 +129,9 @@ internal sealed class Wire
     /// <summary>In a hello: this device takes orders for its call from another device of the same account (<see cref="Wire.VoiceCommand"/>). Absent from older versions.</summary>
     public bool? Ctl { get; set; }
 
+    /// <summary>In a <see cref="Wire.VoiceFeed"/>: the device in the call is set to push-to-talk, so a hold ordered from another device would be heard.</summary>
+    public bool? Ptt { get; set; }
+
     /// <summary>With <see cref="Wire.VoiceWatch"/>: true to start watching the call, false to stop. With <see cref="Wire.VoiceCommand"/>: the value to set.</summary>
     public bool? On { get; set; }
 
@@ -210,7 +213,7 @@ internal sealed class Wire
     /// <summary>Companion mode, between a person's own devices only: a request to watch the call the other device is in (<c>Room</c>, <c>On</c>), and the call as it is shown to a watcher (<c>Room</c>, the voice channel in <c>Text</c>, empty once the call has ended, and who is speaking, as device ids, in <c>Have</c>).</summary>
     public const string VoiceWatch = "vwatch", VoiceFeed = "vfeed";
 
-    /// <summary>Companion mode, stage 2, between a person's own devices only: an order for the call the other device is in (<c>Room</c>, a number for the order in <c>Id</c>, <c>mute</c>, <c>deafen</c> or <c>leave</c> in <c>Text</c>, and for the first two the value in <c>On</c>), and the answer to it (<c>Id</c> of the order, and <c>ok</c>, <c>off</c> (the person turned this off on that device), <c>nocall</c> or <c>unknown</c> in <c>Text</c>).</summary>
+    /// <summary>Companion mode, stage 2, between a person's own devices only: an order for the call the other device is in (<c>Room</c>, a number for the order in <c>Id</c>, <c>mute</c>, <c>deafen</c> or <c>leave</c> in <c>Text</c>, and for the first two the value in <c>On</c>), and the answer to it (<c>Id</c> of the order, and <c>ok</c>, <c>off</c> (the person turned this off on that device), <c>nocall</c>, <c>notptt</c> (a hold for a device not set to push-to-talk) or <c>unknown</c> in <c>Text</c>). The order <c>ptt</c> holds push-to-talk for that device while <c>On</c> is true, said again every half second, and lets go when it is false or has not been said for 1.5 seconds.</summary>
     public const string VoiceCommand = "vcmd", VoiceAck = "vack";
 
     public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";

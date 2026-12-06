@@ -12,7 +12,7 @@ public enum VoiceActivation
 {
     /// <summary>Sends while you are talking, judged by the input level.</summary>
     VoiceActivity,
-    /// <summary>Sends only while <see cref="VoiceSession.PushToTalkHeld"/> is true.</summary>
+    /// <summary>Sends only while <see cref="VoiceSession.PushToTalkHeld"/> is true, or another of the person's devices holds it for this one (<see cref="VoiceSession.RemotePushToTalkHeld"/>).</summary>
     PushToTalk,
     /// <summary>Always sends.</summary>
     Open,
@@ -108,7 +108,32 @@ public sealed class VoiceSession : IDisposable
     /// <summary>The loudness (0 to 1, as RMS) above which voice activation starts sending.</summary>
     public float Sensitivity { get; set; } = 0.012f;
 
-    public bool PushToTalkHeld { get; set; }
+    private volatile bool _pushToTalkHeld;
+    private long _remoteHoldUntil;
+
+    /// <summary>
+    /// How long a hold ordered from another of the person's devices lasts without being ordered again (<see cref="HoldPushToTalkRemotely"/>). The other device says again
+    /// every half second while its button is down, so one that stops, for any reason (it dropped, slept, crashed), lets go of the microphone within this time.
+    /// </summary>
+    public const long RemoteHoldMilliseconds = 1500;
+
+    /// <summary>The push-to-talk key (or button) of this device is down. When it goes down it also ends a hold ordered from another device: the person at this device wins.</summary>
+    public bool PushToTalkHeld
+    {
+        get => _pushToTalkHeld;
+        set
+        {
+            _pushToTalkHeld = value;
+            if (value) Volatile.Write(ref _remoteHoldUntil, 0);
+        }
+    }
+
+    /// <summary>Another of the person's devices is holding push-to-talk for this one, and said so recently enough (see <see cref="RemoteHoldMilliseconds"/>).</summary>
+    public bool RemotePushToTalkHeld => Environment.TickCount64 < Volatile.Read(ref _remoteHoldUntil);
+
+    internal void HoldPushToTalkRemotely() => Volatile.Write(ref _remoteHoldUntil, Environment.TickCount64 + RemoteHoldMilliseconds);
+
+    internal void ReleaseRemotePushToTalk() => Volatile.Write(ref _remoteHoldUntil, 0);
 
     private volatile IVoiceProcessor? _processor;
 
@@ -378,7 +403,7 @@ public sealed class VoiceSession : IDisposable
                 bool gate = !_muted && !_deafened && Activation switch
                 {
                     VoiceActivation.Open => true,
-                    VoiceActivation.PushToTalk => PushToTalkHeld,
+                    VoiceActivation.PushToTalk => _pushToTalkHeld || RemotePushToTalkHeld,
                     _ => level >= Sensitivity,
                 };
                 if (gate) _hangover = HangoverFrames;

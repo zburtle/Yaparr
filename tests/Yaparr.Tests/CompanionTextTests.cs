@@ -30,4 +30,21 @@ public class CompanionTextTests
         // The one that has the person do something names where.
         Assert.Contains("voice settings", CompanionText.Of(CallControlResult.NotAllowed));
     }
+
+    [Fact]
+    public void The_hint_under_the_talk_button_says_only_what_matters_and_only_when_it_is_known()
+    {
+        using var device = PeerIdentity.Generate();
+        OtherDeviceCall Call(bool control = true, bool live = true, bool ptt = true, bool relayed = false) =>
+            new(device.Id, "voice", CanMirror: true, Live: live, CanControl: control, PushToTalk: ptt, Relayed: relayed);
+
+        Assert.Equal("", CompanionText.TalkHint(null));
+        Assert.Equal("", CompanionText.TalkHint(Call(control: false)));
+        Assert.Equal("", CompanionText.TalkHint(Call(live: false, ptt: false)));   // not known yet: nothing is claimed
+        Assert.Contains("push to talk", CompanionText.TalkHint(Call(ptt: false)));
+        Assert.Contains("moment late", CompanionText.TalkHint(Call(relayed: true)));
+        Assert.Equal("", CompanionText.TalkHint(Call()));
+        // Not being set to push-to-talk matters more than being relayed.
+        Assert.Contains("push to talk", CompanionText.TalkHint(Call(ptt: false, relayed: true)));
+    }
 }

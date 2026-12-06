@@ -42,6 +42,8 @@ public sealed partial class Session : IDisposable
     internal ChatNode? Node => _node;
     private Yaparr.History.Sqlite.SqliteHistoryStore? _historyStore;
     private Chat? _open;
+    private RemoteTalk? _talk;   // the talk button held for the call on another of our devices, and the room it is for
+    private Chat? _talkChat;
     private ChatRoom? _watching;   // the room whose call on another device of ours we are asking to see who is speaking in
     private bool _channelChoiceDirty;
 
@@ -589,6 +591,35 @@ public sealed partial class Session : IDisposable
         if (result != CallControlResult.Done) UI(() => Notice?.Invoke(CompanionText.Of(result)));
     }
 
+    /// <summary>The talk button went down: holds push-to-talk on the call another of your devices holds in this room, until <see cref="StopRemoteTalk"/>.</summary>
+    public void StartRemoteTalk(Chat chat)
+    {
+        StopRemoteTalk();
+        if (chat.Room is not { } room || _callChat == chat || !chat.CanTalkOther) return;
+        var talk = room.HoldToTalkOnOtherDevice();
+        _talk = talk;
+        _talkChat = chat;
+        chat.TalkingOther = true;
+        talk.Ended += why => UI(() =>
+        {
+            // Refused, or the other device stopped answering: the button lets go, and the person is told why.
+            if (!ReferenceEquals(_talk, talk)) return;
+            StopRemoteTalk();
+            Notice?.Invoke(CompanionText.Of(why));
+        });
+    }
+
+    /// <summary>The talk button came up (or the screen went away, or the other device's call ended): lets go of the microphone there.</summary>
+    public void StopRemoteTalk()
+    {
+        var talk = _talk;
+        var chat = _talkChat;
+        _talk = null;
+        _talkChat = null;
+        if (chat != null) chat.TalkingOther = false;
+        talk?.Dispose();
+    }
+
     // The notification's buttons: for the call on this phone, or else for the one on your other device.
     public void MuteFromNotification() { if (_call != null) ToggleMute(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Mute); }
     public void DeafenFromNotification() { if (_call != null) ToggleDeafen(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Deafen); }
@@ -633,7 +664,7 @@ public sealed partial class Session : IDisposable
         }
         chat.OtherCallText = Yaparr.AppCore.CompanionText.Of(other);
         // The other device's buttons show its state; this phone's own are not in use then (and are gone as soon as this phone is in the call itself).
-        if (inCall) chat.CanControlOther = false;
+        if (inCall) { chat.CanControlOther = false; chat.CanTalkOther = false; chat.TalkHint = ""; }
         else
         {
             var theirs = other == null ? null : participants.FirstOrDefault(p => p.Peer.Id == other.Device);
@@ -641,6 +672,9 @@ public sealed partial class Session : IDisposable
             chat.Deafened = theirs?.Deafened ?? false;
             bool before = chat.CanControlOther;
             chat.CanControlOther = other is { CanControl: true };
+            chat.CanTalkOther = other is { CanControl: true, PushToTalk: true };
+            chat.TalkHint = Yaparr.AppCore.CompanionText.TalkHint(other);
+            if (!chat.CanTalkOther && _talkChat == chat) StopRemoteTalk();
             // The notification names the call and its state, so it is made again when they change.
             string key = other == null ? "" : other.Device.Value + "|" + chat.Muted + "|" + chat.Deafened + "|" + chat.CanControlOther;
             if (key != chat.OtherCallKey) { chat.OtherCallKey = key; CallChanged?.Invoke(); }
@@ -1325,6 +1359,7 @@ public sealed partial class Session : IDisposable
     public void Close()
     {
         _open = null;
+        StopRemoteTalk();
         RefreshWatch();
         Save();
     }
@@ -1335,6 +1370,8 @@ public sealed partial class Session : IDisposable
     /// </summary>
     public void RefreshWatch()
     {
+        // A button held on a screen that goes away is let go of.
+        if (!AppHost.InForeground) StopRemoteTalk();
         var wanted = AppHost.InForeground ? _open?.Room : null;
         if (ReferenceEquals(wanted, _watching)) return;
         _watching?.WatchOtherDeviceCall(false);

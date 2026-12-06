@@ -5,11 +5,13 @@ namespace Yaparr.Chat;
 
 /// <summary>A call held by another device of the same account, as far as this device knows. <paramref name="CanMirror"/> is whether that device is connected and can show us who is speaking.</summary>
 /// <param name="CanControl">That device takes orders for its call (<see cref="ChatRoom.ControlOtherDeviceCallAsync"/>); whether the person allows it is only known by asking.</param>
+/// <param name="PushToTalk">The device is set to push-to-talk (as of its last feed, so only known when <paramref name="Live"/>), so a hold ordered from here would be heard.</param>
+/// <param name="Relayed">The connection to that device goes through another device, so what is ordered may be a little late.</param>
 /// <param name="Live">The device has said who is speaking recently, so <see cref="ChatRoom.OtherDeviceSpeaking"/> can be believed (it needs <see cref="ChatRoom.WatchOtherDeviceCall"/> on).</param>
-public sealed record OtherDeviceCall(PeerId Device, string Channel, bool CanMirror, bool Live, bool CanControl = false);
+public sealed record OtherDeviceCall(PeerId Device, string Channel, bool CanMirror, bool Live, bool CanControl = false, bool PushToTalk = false, bool Relayed = false);
 
 /// <summary>What a sibling last showed of the call it holds in a room: the voice channel, who was speaking (device ids) and when it was said.</summary>
-internal sealed record CallFeed(string Channel, IReadOnlyList<PeerId> Speaking, long At);
+internal sealed record CallFeed(string Channel, IReadOnlyList<PeerId> Speaking, long At, bool PushToTalk = false);
 
 // Companion mode, stage 1 (docs/companion-mode.md): another device of yours, a phone, shows a call that the computer is in. Who is in the call and who is muted already reaches
 // every device of the room, as the signed voice announcements; what no other device can know is who is speaking, since that comes from the audio of the device in the call. So a
@@ -54,7 +56,13 @@ public sealed partial class ChatNode
 
     private void OnVoiceWatch(PeerState peer, ChatRoom room, bool on)
     {
-        if (!on) { peer.WatchingOurCall.TryRemove(room.Key, out _); return; }
+        if (!on)
+        {
+            peer.WatchingOurCall.TryRemove(room.Key, out _);
+            // A screen that stops showing the call has no button held on it any more.
+            room.ActiveVoice?.ReleaseRemotePushToTalk();
+            return;
+        }
         // Remembered even while this device is not in a call, so that the watcher sees the call as soon as one starts.
         peer.WatchingOurCall[room.Key] = Environment.TickCount64;
         if (room.ActiveVoice != null) SendCallFeed(peer, room, ended: false);
@@ -81,6 +89,7 @@ public sealed partial class ChatNode
             Room = RefTo(room, sibling),
             Text = ended || session == null ? "" : session.ChannelId,
             Have = speaking,
+            Ptt = !ended && session != null && session.Activation == Yaparr.Voice.VoiceActivation.PushToTalk,
         });
     }
 
@@ -94,7 +103,7 @@ public sealed partial class ChatNode
 
     // ---- the device that shows it ---------------------------------------------------------------
 
-    private void OnVoiceFeed(PeerState peer, ChatRoom room, string channel, string[]? speaking)
+    private void OnVoiceFeed(PeerState peer, ChatRoom room, string channel, string[]? speaking, bool pushToTalk)
     {
         if (channel.Length > 64) return;
         // Only what we asked for.
@@ -105,7 +114,7 @@ public sealed partial class ChatNode
             var ids = new List<PeerId>();
             foreach (var text in (speaking ?? Array.Empty<string>()).Take(64))
                 if (text.Length <= 128 && IsValidPeerId(text)) ids.Add(new PeerId(text));
-            peer.CallFeeds[room.Key] = new CallFeed(channel, ids, Environment.TickCount64);
+            peer.CallFeeds[room.Key] = new CallFeed(channel, ids, Environment.TickCount64, pushToTalk);
         }
         RefreshOtherDeviceCall(room);
     }
@@ -132,14 +141,15 @@ public sealed partial class ChatNode
         bool mirror = _peers.TryGetValue(call.Key, out var peer) && peer.Companion && peer.Connection.State == ConnectionState.Established;
         bool live = mirror && peer!.CallFeeds.TryGetValue(room.Key, out var feed) && feed.At >= Environment.TickCount64 - FeedFreshMs;
         bool control = peer is { Controllable: true } && peer.Connection.State == ConnectionState.Established;
-        return new OtherDeviceCall(call.Key, call.Value.State.Chan ?? RoomChannels.DefaultVoice, mirror, live, control);
+        bool talk = live && peer!.CallFeeds.TryGetValue(room.Key, out var seen) && seen.PushToTalk;
+        return new OtherDeviceCall(call.Key, call.Value.State.Chan ?? RoomChannels.DefaultVoice, mirror, live, control, talk, peer?.Connection.IsRelayed == true);
     }
 
     // Raises the room's event when what is shown of the other device's call has changed since it was last raised.
     private void RefreshOtherDeviceCall(ChatRoom room)
     {
         var call = GetOtherDeviceCall(room);
-        var key = (call == null ? "" : call.Channel + "|" + call.CanMirror + "|" + call.Live + "|" + call.CanControl) + "#" + string.Join(",", OtherDeviceSpeaking(room).Select(p => p.Value).Order(StringComparer.Ordinal));
+        var key = (call == null ? "" : call.Channel + "|" + call.CanMirror + "|" + call.Live + "|" + call.CanControl + "|" + call.PushToTalk + "|" + call.Relayed) + "#" + string.Join(",", OtherDeviceSpeaking(room).Select(p => p.Value).Order(StringComparer.Ordinal));
         string previous;
         lock (room.IndirectGate) { previous = room.LastOtherDeviceCall; room.LastOtherDeviceCall = key; }
         if (previous != key) room.RaiseOtherDeviceCallChanged();

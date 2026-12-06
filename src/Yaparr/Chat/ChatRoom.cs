@@ -217,6 +217,12 @@ public sealed class ChatRoom
     public Task<CallControlResult> ControlOtherDeviceCallAsync(CallCommand command, bool value = true, CancellationToken cancel = default) =>
         _node.ControlOtherDeviceCallAsync(this, command, value, cancel);
 
+    /// <summary>
+    /// Holds push-to-talk on the call another of your devices holds, until the returned <see cref="RemoteTalk"/> is disposed (a button held down on a phone). Only does anything while
+    /// that device is set to push-to-talk (<see cref="OtherDeviceCall.PushToTalk"/>); otherwise <see cref="RemoteTalk.Ended"/> says so.
+    /// </summary>
+    public RemoteTalk HoldToTalkOnOtherDevice() => _node.HoldToTalkOnOtherDevice(this);
+
     /// <summary>Another of your devices ordered the call this device is in (mute, deafen or leave) and it was done: the app puts its own buttons in line. For a leave the session has already ended.</summary>
     public event Action<PeerId, CallCommand>? VoiceControlled;
     internal void RaiseVoiceControlled(PeerId device, CallCommand command) => VoiceControlled?.Invoke(device, command);

@@ -327,15 +327,23 @@ public sealed partial class ChatNode : IDisposable
         /// <summary>This device says it takes orders for its call from another of our devices. False for older versions.</summary>
         public volatile bool Controllable;
 
-        private long _commandWindow;
-        private int _commandCount;
+        private long _commandWindow, _talkWindow;
+        private int _commandCount, _talkCount;
 
-        /// <summary>Whether one more order from this sibling is within the limit (<c>CommandsPerWindow</c> in five seconds).</summary>
-        public bool AdmitCommand(int limit)
+        /// <summary>
+        /// Whether one more order from this sibling is within the limit in five seconds. Holding push-to-talk says itself again every half second, so it counts apart from
+        /// the other orders (<paramref name="talk"/>), which a person gives by hand.
+        /// </summary>
+        public bool AdmitCommand(int limit, bool talk = false)
         {
             lock (_gate)
             {
                 long now = Environment.TickCount64;
+                if (talk)
+                {
+                    if (now - _talkWindow >= 5_000) { _talkWindow = now; _talkCount = 0; }
+                    return ++_talkCount <= limit;
+                }
                 if (now - _commandWindow >= 5_000) { _commandWindow = now; _commandCount = 0; }
                 return ++_commandCount <= limit;
             }
@@ -1897,7 +1905,7 @@ public sealed partial class ChatNode : IDisposable
                 break;
 
             case Wire.VoiceFeed when wire.Room != null && wire.Text != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } fedRoom:
-                OnVoiceFeed(peer, fedRoom, wire.Text, wire.Have);
+                OnVoiceFeed(peer, fedRoom, wire.Text, wire.Have, wire.Ptt == true);
                 break;
 
             case Wire.Direct when wire.Dm != null:

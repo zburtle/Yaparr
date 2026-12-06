@@ -463,6 +463,12 @@
                         <Button Grid.Column="1" Content="{Binding DeafenLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="RemoteDeafenClicked" />
                         <Button Grid.Column="2" Content="Leave there" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Foreground="{DynamicResource Bad}" Click="RemoteLeaveClicked" />
                     </Grid>
+                    <!-- Hold to talk, in the call on the other device: a plain area, since a button would take the press and release for itself. -->
+                    <Border IsVisible="{Binding CanControlOther}" IsEnabled="{Binding CanTalkOther}" Opacity="{Binding TalkOpacity}" Background="{Binding TalkFill}" CornerRadius="6" Padding="4,16"
+                            PointerPressed="RemoteTalkPressed" PointerReleased="RemoteTalkReleased" PointerCaptureLost="RemoteTalkLost" AutomationProperties.Name="Hold to talk">
+                        <TextBlock Text="{Binding TalkLabel}" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{Binding TalkInk}" />
+                    </Border>
+                    <TextBlock Text="{Binding TalkHint}" IsVisible="{Binding HasTalkHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6" IsVisible="{Binding InVoice}">
                         <Button Content="{Binding MuteLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="MuteClicked" />
                         <Button Grid.Column="1" Content="{Binding DeafenLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="DeafenClicked" />

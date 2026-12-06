@@ -271,6 +271,36 @@ public sealed class Chat : Observable
         set { if (_canControlOther == value) return; _canControlOther = value; Raise(); }
     }
 
+    private bool _canTalkOther, _talkingOther;
+    private string _talkHint = "";
+
+    /// <summary>The other device is set to push-to-talk, so holding the talk button there is heard.</summary>
+    public bool CanTalkOther
+    {
+        get => _canTalkOther;
+        set { if (_canTalkOther == value) return; _canTalkOther = value; Raise(); Raise(nameof(TalkOpacity)); }
+    }
+
+    /// <summary>The talk button is held down now.</summary>
+    public bool TalkingOther
+    {
+        get => _talkingOther;
+        set { if (_talkingOther == value) return; _talkingOther = value; Raise(); Raise(nameof(TalkLabel)); Raise(nameof(TalkFill)); Raise(nameof(TalkInk)); }
+    }
+
+    /// <summary>Why the talk button does nothing, or that the connection may make it late (empty: nothing to say).</summary>
+    public string TalkHint
+    {
+        get => _talkHint;
+        set { if (_talkHint == value) return; _talkHint = value; Raise(); Raise(nameof(HasTalkHint)); }
+    }
+
+    public bool HasTalkHint => _talkHint.Length > 0;
+    public string TalkLabel => _talkingOther ? "Talking…" : "Hold to talk";
+    public double TalkOpacity => _canTalkOther ? 1 : 0.45;
+    public Avalonia.Media.IBrush TalkFill => _talkingOther ? Theme.Brush("Accent") : Theme.Brush("BubbleOther");
+    public Avalonia.Media.IBrush TalkInk => _talkingOther ? Avalonia.Media.Brushes.White : Theme.Brush("Ink");
+
     /// <summary>What the notification last showed of the call on the other device (device, muted, deafened, controllable), to tell when it must be made again.</summary>
     public string OtherCallKey { get; set; } = "";
 

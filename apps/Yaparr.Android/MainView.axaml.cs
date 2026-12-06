@@ -1210,6 +1210,19 @@ public partial class MainView : UserControl
     private void DeafenClicked(object? sender, RoutedEventArgs e) => _session?.ToggleDeafen();
 
     // The call is on another of your devices (see Session.ControlOtherCall).
+    // Hold to talk on the call of another of your devices: down while the finger is down, and let go when it comes up or the touch is taken away.
+    private void RemoteTalkPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_current == null || _session == null) return;
+        e.Pointer.Capture(sender as IInputElement);
+        _session.StartRemoteTalk(_current);
+        e.Handled = true;
+    }
+
+    private void RemoteTalkReleased(object? sender, PointerReleasedEventArgs e) => _session?.StopRemoteTalk();
+
+    private void RemoteTalkLost(object? sender, PointerCaptureLostEventArgs e) => _session?.StopRemoteTalk();
+
     private void RemoteMuteClicked(object? sender, RoutedEventArgs e) { if (_current != null) _session?.ControlOtherCall(_current, CallCommand.Mute); }
 
     private void RemoteDeafenClicked(object? sender, RoutedEventArgs e) { if (_current != null) _session?.ControlOtherCall(_current, CallCommand.Deafen); }

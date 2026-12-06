@@ -5,7 +5,14 @@ using Yaparr.Transport;
 namespace Yaparr.Chat;
 
 /// <summary>What one of your devices can order another of your devices to do in the call it is in.</summary>
-public enum CallCommand { Mute, Deafen, Leave }
+public enum CallCommand
+{
+    Mute,
+    Deafen,
+    Leave,
+    /// <summary>Hold push-to-talk (the value true) or let go of it (false). See <see cref="RemoteTalk"/>.</summary>
+    Talk,
+}
 
 /// <summary>How an order for the call on another of your devices ended.</summary>
 public enum CallControlResult
@@ -20,6 +27,8 @@ public enum CallControlResult
     Unreachable,
     /// <summary>The device that holds the call is an older version that does not take orders.</summary>
     NeedsUpdate,
+    /// <summary>The device is not set to push-to-talk, so holding it would do nothing.</summary>
+    NotPushToTalk,
     /// <summary>The device did not answer in time. It may or may not have done it: the call's state, when it arrives, says.</summary>
     TimedOut,
 }
@@ -31,6 +40,9 @@ public sealed partial class ChatNode
 {
     /// <summary>How many orders one of your devices may give in five seconds.</summary>
     internal const int CommandsPerWindow = 20;
+
+    /// <summary>How many times a device may say that it holds push-to-talk in five seconds (it says so twice a second).</summary>
+    internal const int TalkPerWindow = 40;
 
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(5);
 
@@ -54,7 +66,8 @@ public sealed partial class ChatNode
     private void OnVoiceCommand(PeerState peer, ChatRoom room, Wire wire)
     {
         // A device that gives more orders than a person can has nothing answered.
-        if (!peer.AdmitCommand(CommandsPerWindow)) return;
+        bool talking = wire.Text == "ptt";
+        if (!peer.AdmitCommand(talking ? TalkPerWindow : CommandsPerWindow, talking)) return;
         string answer;
         var session = room.ActiveVoice;
         if (!_allowRemoteVoiceControl) answer = "off";
@@ -71,6 +84,14 @@ public sealed partial class ChatNode
                     session.Deafened = wire.On == true;
                     room.RaiseVoiceControlled(peer.Id, CallCommand.Deafen);
                     answer = "ok";
+                    break;
+                case "ptt" when wire.On != null:
+                    if (session.Activation != Yaparr.Voice.VoiceActivation.PushToTalk) { session.ReleaseRemotePushToTalk(); answer = "notptt"; }
+                    else
+                    {
+                        if (wire.On == true) session.HoldPushToTalkRemotely(); else session.ReleaseRemotePushToTalk();
+                        answer = "ok";
+                    }
                     break;
                 case "leave":
                     // The same way as when you join on another device: the call ends here, and the app is told so that it puts its own screen in order.
@@ -89,7 +110,7 @@ public sealed partial class ChatNode
     // ---- the device that gives the order --------------------------------------------------------
 
     /// <summary>Orders the call another of your devices holds in <paramref name="room"/>. For <see cref="CallCommand.Leave"/> <paramref name="value"/> is not used.</summary>
-    internal async Task<CallControlResult> ControlOtherDeviceCallAsync(ChatRoom room, CallCommand command, bool value, CancellationToken cancel)
+    internal async Task<CallControlResult> ControlOtherDeviceCallAsync(ChatRoom room, CallCommand command, bool value, CancellationToken cancel, TimeSpan? timeout = null)
     {
         var call = GetOtherDeviceCall(room);
         if (call == null) return CallControlResult.NotInCall;
@@ -106,17 +127,18 @@ public sealed partial class ChatNode
                 Type = Wire.VoiceCommand,
                 Room = RefTo(room, peer),
                 Id = id,
-                Text = command switch { CallCommand.Mute => "mute", CallCommand.Deafen => "deafen", _ => "leave" },
+                Text = command switch { CallCommand.Mute => "mute", CallCommand.Deafen => "deafen", CallCommand.Talk => "ptt", _ => "leave" },
                 On = command == CallCommand.Leave ? null : value,
             });
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            limit.CancelAfter(CommandTimeout);
+            limit.CancelAfter(timeout ?? CommandTimeout);
             string text = await answer.Task.WaitAsync(limit.Token).ConfigureAwait(false);
             return text switch
             {
                 "ok" => CallControlResult.Done,
                 "off" => CallControlResult.NotAllowed,
                 "nocall" => CallControlResult.NotInCall,
+                "notptt" => CallControlResult.NotPushToTalk,
                 _ => CallControlResult.NeedsUpdate,
             };
         }
@@ -134,5 +156,74 @@ public sealed partial class ChatNode
     private void OnVoiceAck(PeerState peer, string id, string answer)
     {
         if (_pendingCommands.TryGetValue(id, out var pending) && pending.Device == peer.Id) pending.Answer.TrySetResult(answer);
+    }
+
+    /// <summary>Starts holding push-to-talk on the call another of your devices holds in <paramref name="room"/>; ends when disposed.</summary>
+    internal RemoteTalk HoldToTalkOnOtherDevice(ChatRoom room) => new(this, room);
+}
+
+/// <summary>
+/// The button for talking in the call another of your devices holds, held down. It says so every half second, and the other device lets go of the microphone by itself
+/// when it has not heard for a second and a half, so a phone that drops, sleeps or crashes while the button is held cannot leave it open. Dispose when the button comes up.
+/// </summary>
+public sealed class RemoteTalk : IDisposable
+{
+    private static readonly TimeSpan Beat = TimeSpan.FromMilliseconds(500), BeatTimeout = TimeSpan.FromMilliseconds(1500);
+    private const int AllowedMisses = 2;
+
+    private readonly ChatNode _node;
+    private readonly ChatRoom _room;
+    private readonly CancellationTokenSource _stop = new();
+    private int _ended, _misses;
+
+    internal RemoteTalk(ChatNode node, ChatRoom room)
+    {
+        _node = node;
+        _room = room;
+        _ = RunAsync();
+    }
+
+    /// <summary>True until it ended (refused, out of reach, or no longer wanted).</summary>
+    public bool Held => Volatile.Read(ref _ended) == 0;
+
+    /// <summary>The other device did not take the hold (and why), or stopped answering, so the microphone is not open there (or will not be for long). Not raised by <see cref="Dispose"/>. May be raised on any thread.</summary>
+    public event Action<CallControlResult>? Ended;
+
+    private async Task RunAsync()
+    {
+        try
+        {
+            using var timer = new PeriodicTimer(Beat);
+            do _ = BeatAsync(true);
+            while (await timer.WaitForNextTickAsync(_stop.Token).ConfigureAwait(false));
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task BeatAsync(bool hold)
+    {
+        try
+        {
+            var result = await _node.ControlOtherDeviceCallAsync(_room, CallCommand.Talk, hold, _stop.Token, BeatTimeout).ConfigureAwait(false);
+            if (result == CallControlResult.Done) Interlocked.Exchange(ref _misses, 0);
+            else if (result == CallControlResult.TimedOut) { if (Interlocked.Increment(ref _misses) > AllowedMisses) End(result); }
+            else End(result);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void End(CallControlResult why)
+    {
+        if (Interlocked.Exchange(ref _ended, 1) != 0) return;
+        _stop.Cancel();
+        Ended?.Invoke(why);
+    }
+
+    /// <summary>The button came up: stop saying it, and tell the other device to let go now (it would anyway in a moment).</summary>
+    public void Dispose()
+    {
+        bool wasHeld = Interlocked.Exchange(ref _ended, 1) == 0;
+        _stop.Cancel();
+        if (wasHeld) _ = _node.ControlOtherDeviceCallAsync(_room, CallCommand.Talk, false, CancellationToken.None, BeatTimeout);
     }
 }
