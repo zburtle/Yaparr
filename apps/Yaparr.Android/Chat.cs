@@ -199,7 +199,7 @@ public sealed class Chat : Observable
     public bool InVoice
     {
         get => _inVoice;
-        set { if (_inVoice == value) return; _inVoice = value; Raise(); Raise(nameof(CanJoinVoice)); Raise(nameof(CanShareScreen)); Raise(nameof(ShowShareHint)); }
+        set { if (_inVoice == value) return; _inVoice = value; Raise(); Raise(nameof(CanJoinVoice)); Raise(nameof(CanShareScreen)); Raise(nameof(ShowShareHint)); Raise(nameof(CanSoundboard)); }
     }
 
     public bool Muted
@@ -268,8 +268,14 @@ public sealed class Chat : Observable
     public bool CanControlOther
     {
         get => _canControlOther;
-        set { if (_canControlOther == value) return; _canControlOther = value; Raise(); }
+        set { if (_canControlOther == value) return; _canControlOther = value; Raise(); Raise(nameof(CanSoundboard)); }
     }
+
+    /// <summary>The soundboard can be used: in this phone's call, or in the one on your other device (which plays it there).</summary>
+    public bool CanSoundboard => _inVoice || _canControlOther;
+
+    /// <summary>The voice channel the call on your other device is in (empty when there is none), for moving the call to this phone.</summary>
+    public string OtherCallChannel { get; set; } = "";
 
     private bool _canTalkOther, _talkingOther;
     private string _talkHint = "";
@@ -333,6 +339,7 @@ public sealed class Chat : Observable
                 VoiceChannels[i].Name = channels[i].Name;
                 VoiceChannels[i].MembersText = channels[i].MembersText;
                 VoiceChannels[i].InCall = channels[i].InCall;
+                VoiceChannels[i].CanSwitchThere = channels[i].CanSwitchThere;
             }
         }
         else

@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-**Status:** stages 1 (the mirror), 2 (mute, deafen and leave) and 3 (hold to talk) are built, in the library, the computer app and the Android app: see [What stage 1 does](#what-stage-1-does), [What stage 2 does](#what-stage-2-does) and [What stage 3 does](#what-stage-3-does). Stage 4 is design only. The Android part has not been built or tried on a phone (the environment it was written in could not reach the Android SDK), so it is covered by the repository's Android build and needs trying on a real phone and computer; the library part has tests (`CompanionFeedTests`, `CompanionControlTests`, `CompanionTalkTests`).
+**Status:** stages 1 (the mirror), 2 (mute, deafen and leave), 3 (hold to talk) and 4 (the rest) are built, in the library, the computer app and the Android app: see [What stage 1 does](#what-stage-1-does), [What stage 2 does](#what-stage-2-does) and [What stage 3 does](#what-stage-3-does) and [What stage 4 does](#what-stage-4-does). The Android part has not been built or tried on a phone (the environment it was written in could not reach the Android SDK), so it is covered by the repository's Android build and needs trying on a real phone and computer; the library part has tests (`CompanionFeedTests`, `CompanionControlTests`, `CompanionTalkTests`, `CompanionMixTests`).
 
 The idea: while the computer runs a game and holds the voice call, the phone (Android) shows who is in the call and who is talking, and controls the call: mute, deafen, leave, push-to-talk, volumes, the soundboard, switching channel. It does this from the same network as the computer or from anywhere else. It also covers the other way of using two devices, the phone as the voice device while the computer runs the game, which already works (below) and only needs to be easier to start.
 
@@ -103,12 +103,20 @@ The desktop app needs almost nothing: the library handles `vcmd` and sets `Muted
 - **Android.** Under the buttons for the other device there is a **Hold to talk** area (a plain area, not a button, which would take the press and the release for itself): the finger down starts the hold, up or a touch taken away lets go, and it lights up and says "Talking…" while held. It is dimmed unless the computer is set to push-to-talk, with a line saying so; a line also says when the connection goes through another device, which can make the voice start a moment late. The hold is let go when the screen leaves the room, when Yaparr leaves the front, and when the other device refuses or stops answering (and the person is told why).
 - **Not yet:** the phone does not play the little click when the hold starts, the computer shows nothing while it is held from the phone, and the notification has no talk button (a notification button cannot be held).
 
+## What stage 4 does
+
+- **Orders.** `vcmd` gains `volume` (`Arg` the person, `Num` 0 to 200), `localmute`, `sound` (`Arg` the sound id), and `channel` (`Text` the voice channel to move the call to). The answers add `nofound` (no such person, sound or voice channel) and `unknown` for a channel that is not there. Volume and local mute are the computer's own per-person settings, so they change what the person hears at the computer, and the computer's app saves them like a slider moved there.
+- **The mix in the feed.** `vfeed` carries `Mix`, each person's volume and whether they are silenced (`id|percent[|m]`, at most 64), so the phone's sliders start where the computer's are. `ChatRoom.OtherDeviceMix`, `SetOtherDeviceVolumeAsync`, `MuteOnOtherDeviceAsync`, `PlaySoundOnOtherDeviceAsync` and `SwitchOtherDeviceChannelAsync` are the calls.
+- **Computer.** Follows a switch of channel the way it follows a click on the channel, and shows a volume set from the phone on that person's slider.
+- **Android.** Pressing a person in the call opens a panel with a volume slider (sent after a 300 ms pause) and a silence box. The soundboard plays on the other device while the call is there. Each voice channel row has **Switch there** when the call is on the computer, and **Move voice to this phone** joins the same channel here (the computer's end is left by the phone's own join taking the call over, as when another device joins). A **Mute** quick-settings tile mutes and unmutes the call here or on the other device, and is greyed out when there is no call.
+- **Not yet:** the tile does not know whether the other device is muted (it shows the phone's own state, or "not muted" for a call elsewhere).
+
 ## Stages
 
 1. **Mirror (small, built).** `vwatch`, `vstate`, the `Cmp` capability, the speaking feed, and the remote screen with people, rings, muted and deafened. Includes the test that unknown wire types are ignored. Delivers the "second screen" use on its own.
 2. **Controls (small to medium, built).** `vcmd` and `vack` for mute, deafen and leave; the remote screen's buttons; the ongoing notification's Mute and Deafen actions; the switch on the computer.
 3. **Hold-to-talk (medium, built).** The heartbeat and the 1.5 s release rule on the computer, the button, the path indicator, and tests for the release cases (phone vanishes, call ends, local key pressed, network change).
-4. **The rest (medium).** Volume and local mute, the soundboard, channel switching, "Move voice to this phone", and a quick-settings tile.
+4. **The rest (medium, built).** Volume and local mute, the soundboard, channel switching, "Move voice to this phone", and a quick-settings tile.
 
 Each stage can ship alone. Stage 1 on its own is a useful, safe release; stage 3 carries the most risk and the most tests.
 

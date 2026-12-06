@@ -435,8 +435,11 @@
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Ink}" />
                                         <TextBlock Text="{Binding MembersText}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                     </StackPanel>
-                                    <Button Grid.Column="1" Classes="primary" Content="Join voice" Padding="14,6" IsVisible="{Binding CanJoin}" Click="JoinVoiceClicked" />
-                                    <TextBlock Grid.Column="1" Text="You're here" IsVisible="{Binding InCall}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                        <Button Content="Switch there" Padding="14,6" IsVisible="{Binding CanSwitchThere}" Click="SwitchThereClicked" />
+                                        <Button Classes="primary" Content="Join voice" Padding="14,6" IsVisible="{Binding CanJoin}" Click="JoinVoiceClicked" />
+                                        <TextBlock Text="You're here" IsVisible="{Binding InCall}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
+                                    </StackPanel>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -448,7 +451,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:VoiceMember">
-                                <Border Background="{Binding Fill}" CornerRadius="14" Padding="10,4" Margin="0,0,6,6">
+                                <Border Background="{Binding Fill}" CornerRadius="14" Padding="10,4" Margin="0,0,6,6" PointerPressed="VoiceChipPressed">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{Binding Ink}" />
                                         <TextBlock Text="{Binding State}" FontSize="11" Foreground="{Binding Ink}" Opacity="0.7" />
@@ -475,7 +478,8 @@
                         <Button Grid.Column="2" Content="{Binding RouteLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="RouteClicked" />
                         <Button Grid.Column="3" Content="Leave" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Foreground="{DynamicResource Bad}" Click="LeaveVoiceClicked" />
                     </Grid>
-                    <Button Content="Soundboard" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding InVoice}" Click="SoundboardClicked" />
+                    <Button Content="Soundboard" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanSoundboard}" Click="SoundboardClicked" />
+                    <Button Content="Move voice to this phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding InVoiceElsewhere}" Click="MoveHereClicked" />
                     <Button Content="Share my screen" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanShareScreen}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreenClicked" />
                     <TextBlock Text="{Binding Reason, Source={x:Static core:ScreenGate.Instance}}" IsVisible="{Binding Blocked, Source={x:Static core:ScreenGate.Instance}}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="{Binding ShareHint}" IsVisible="{Binding ShowShareHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
@@ -917,6 +921,19 @@
         </Border>
 
         <!-- A line of text to answer. -->
+        <!-- One person in the call on your other device: how loud they are there, and silencing them there (opened by touching their name). -->
+        <Border x:Name="PersonPanel" IsVisible="False" Background="#99000000" PointerPressed="OverlayBackdropPressed">
+            <Border Background="{DynamicResource Surface}" CornerRadius="16" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center">
+                <StackPanel Spacing="10">
+                    <TextBlock x:Name="PersonTitle" FontWeight="Bold" FontSize="20" Foreground="{DynamicResource Ink}" />
+                    <TextBlock x:Name="PersonVolumeText" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <Slider x:Name="PersonSlider" Minimum="0" Maximum="200" SmallChange="5" LargeChange="25" />
+                    <CheckBox x:Name="PersonSilenceCheck" Content="Silence them on my other device" />
+                    <Button Content="Close" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="PersonCloseClicked" />
+                </StackPanel>
+            </Border>
+        </Border>
+
         <!-- Every channel of the room: find one by typing, and choose for yourself which to pin, mute or hide (reached from the # button in front of the channels). -->
         <Border x:Name="ChannelPanel" IsVisible="False" Background="#99000000" PointerPressed="OverlayBackdropPressed">
             <Border Background="{DynamicResource Surface}" CornerRadius="16" Margin="16,40" Padding="16" MaxWidth="460" VerticalAlignment="Stretch">

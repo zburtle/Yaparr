@@ -484,7 +484,14 @@ public sealed partial class Session : IDisposable
     public bool CanRemoveSound(Chat chat, SoundInfo sound) => IsMine(sound) || chat.Room is { MyRole: >= RoomRole.Admin };
 
     /// <summary>Plays the sound into the voice channel, for everyone in it. False if you are not in voice, are deafened, or the sound has not finished arriving.</summary>
-    public bool PlaySound(Chat chat, string id) => _callChat == chat && _call != null && !_call.Session.Deafened && chat.Room is { } room && room.PlaySound(id);
+    public bool PlaySound(Chat chat, string id)
+    {
+        // The call is on another of your devices: the sound is played there.
+        if (_callChat != chat && chat.CanControlOther && chat.Room is { } other) { _ = ReportAsync(other.PlaySoundOnOtherDeviceAsync(id)); return true; }
+        return PlayHere(chat, id);
+    }
+
+    private bool PlayHere(Chat chat, string id) => _callChat == chat && _call != null && !_call.Session.Deafened && chat.Room is { } room && room.PlaySound(id);
 
     /// <summary>Makes a sound from the first 20 seconds of an audio file (WAV, MP3 or OGG) and adds it to the soundboard. Throws <see cref="ArgumentException"/> with a message for the person.</summary>
     public async Task AddSoundAsync(Chat chat, byte[] file, string name)
@@ -580,16 +587,27 @@ public sealed partial class Session : IDisposable
     {
         if (chat.Room is not { } room || _callChat == chat) return;
         bool value = command switch { CallCommand.Mute => !chat.Muted, CallCommand.Deafen => !chat.Deafened, _ => true };
-        _ = ControlOtherCallAsync(room, command, value);
+        _ = ReportAsync(room.ControlOtherDeviceCallAsync(command, value));
     }
 
-    private async Task ControlOtherCallAsync(ChatRoom room, CallCommand command, bool value)
+    // Says at once, in a message, when an order for the call on your other device did not go through.
+    private async Task ReportAsync(Task<CallControlResult> order)
     {
         CallControlResult result;
-        try { result = await room.ControlOtherDeviceCallAsync(command, value).ConfigureAwait(false); }
+        try { result = await order.ConfigureAwait(false); }
         catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { result = CallControlResult.Unreachable; }
         if (result != CallControlResult.Done) UI(() => Notice?.Invoke(CompanionText.Of(result)));
     }
+
+    /// <summary>How loud a person is made on your other device, and whether it has silenced them (100 and no when they are as received).</summary>
+    public (int Percent, bool Silenced) OtherMixOf(Chat chat, string person) =>
+        chat.Room is { } room && room.OtherDeviceMix.TryGetValue(new PeerId(person), out var mix) ? (mix.Percent, mix.Silenced) : (100, false);
+
+    public void SetOtherVolume(Chat chat, string person, int percent) { if (chat.Room is { } room && _callChat != chat) _ = ReportAsync(room.SetOtherDeviceVolumeAsync(new PeerId(person), percent)); }
+
+    public void SilenceOnOther(Chat chat, string person, bool silenced) { if (chat.Room is { } room && _callChat != chat) _ = ReportAsync(room.MuteOnOtherDeviceAsync(new PeerId(person), silenced)); }
+
+    public void SwitchOtherChannel(Chat chat, string channel) { if (chat.Room is { } room && _callChat != chat) _ = ReportAsync(room.SwitchOtherDeviceChannelAsync(channel)); }
 
     /// <summary>The talk button went down: holds push-to-talk on the call another of your devices holds in this room, until <see cref="StopRemoteTalk"/>.</summary>
     public void StartRemoteTalk(Chat chat)
@@ -621,6 +639,10 @@ public sealed partial class Session : IDisposable
     }
 
     // The notification's buttons: for the call on this phone, or else for the one on your other device.
+    /// <summary>Whether there is a call to mute (here or on another device) and whether its microphone is muted, for the quick-settings tile.</summary>
+    public (bool InCall, bool Muted) MuteTileState() =>
+        _call != null ? (true, _call.Session.Muted) : OtherCallChat is { } chat ? (true, chat.Muted) : (false, false);
+
     public void MuteFromNotification() { if (_call != null) ToggleMute(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Mute); }
     public void DeafenFromNotification() { if (_call != null) ToggleDeafen(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Deafen); }
     public void LeaveFromNotification() { if (_call != null) LeaveVoice(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Leave); }
@@ -663,6 +685,7 @@ public sealed partial class Session : IDisposable
                 mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.Peer.Id == other.Device) { Muted = p.Muted, Deafened = p.Deafened, Speaking = talking.Contains(p.Peer.Id.Value) });
         }
         chat.OtherCallText = Yaparr.AppCore.CompanionText.Of(other);
+        chat.OtherCallChannel = other?.Channel ?? "";
         // The other device's buttons show its state; this phone's own are not in use then (and are gone as soon as this phone is in the call itself).
         if (inCall) { chat.CanControlOther = false; chat.CanTalkOther = false; chat.TalkHint = ""; }
         else
@@ -683,7 +706,7 @@ public sealed partial class Session : IDisposable
         foreach (var c in room.Channels.Where(c => c.Kind == ChannelKind.Voice).OrderBy(c => c.Order))
         {
             var names = participants.Where(p => p.Channel == c.Id).Select(p => p.IsSelf ? "You" : p.Peer.DisplayName).ToList();
-            channels.Add(new VoiceChannelVm(c.Id, c.Name) { MembersText = names.Count == 0 ? "No one" : string.Join(", ", names), InCall = inCall && chat.VoiceChannelId == c.Id });
+            channels.Add(new VoiceChannelVm(c.Id, c.Name) { MembersText = names.Count == 0 ? "No one" : string.Join(", ", names), InCall = inCall && chat.VoiceChannelId == c.Id, CanSwitchThere = other is { CanControl: true } && c.Id != other.Channel });
         }
         chat.SetVoice(channels, mine);
         // Another of your devices is in the call and this one is not: this phone can still share its screen into it.

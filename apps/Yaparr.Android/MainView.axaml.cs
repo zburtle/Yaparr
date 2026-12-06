@@ -999,9 +999,70 @@ public partial class MainView : UserControl
 
     // ---- voice ----
 
-    private async void JoinVoiceClicked(object? sender, RoutedEventArgs e)
+    private async void JoinVoiceClicked(object? sender, RoutedEventArgs e) =>
+        await JoinVoiceAsync((sender as Control)?.DataContext is VoiceChannelVm vm ? vm.Id : RoomChannels.DefaultVoice);
+
+    // The call is on another of your devices: join the same channel here, which takes the call over (that device leaves it).
+    private async void MoveHereClicked(object? sender, RoutedEventArgs e)
     {
-        string channel = (sender as Control)?.DataContext is VoiceChannelVm vm ? vm.Id : RoomChannels.DefaultVoice;
+        if (_current is { OtherCallChannel: { Length: > 0 } channel }) await JoinVoiceAsync(channel);
+    }
+
+    // ... and the call on the other device moves to this channel, from here.
+    private void SwitchThereClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current != null && (sender as Control)?.DataContext is VoiceChannelVm vm) _session?.SwitchOtherChannel(_current, vm.Id);
+    }
+
+    // Touching a name in the call on your other device: how loud they are there, and silencing them there.
+    private string? _personId;
+    private bool _loadingPerson, _personHooked;
+    private Avalonia.Threading.DispatcherTimer? _volumeSend;
+
+    private void VoiceChipPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (_current is not { CanControlOther: true } chat || _session == null) return;
+        if ((sender as Control)?.DataContext is not VoiceMember member || member.IsSelf) return;
+        if (!_personHooked)
+        {
+            _personHooked = true;
+            PersonSlider.PropertyChanged += (_, args) => { if (args.Property == Avalonia.Controls.Primitives.RangeBase.ValueProperty) PersonVolumeChanged(PersonSlider.Value); };
+            PersonSilenceCheck.IsCheckedChanged += (_, _) =>
+            {
+                if (!_loadingPerson && _personId != null && _current != null) _session?.SilenceOnOther(_current, _personId, PersonSilenceCheck.IsChecked == true);
+            };
+        }
+        var (percent, silenced) = _session.OtherMixOf(chat, member.Id);
+        _loadingPerson = true;
+        _personId = member.Id;
+        PersonTitle.Text = member.Name;
+        PersonSlider.Value = percent;
+        PersonVolumeText.Text = $"Volume on your other device: {percent}%";
+        PersonSilenceCheck.IsChecked = silenced;
+        _loadingPerson = false;
+        PersonPanel.IsVisible = true;
+        e.Handled = true;
+    }
+
+    // The slider is followed as it moves, but only said to the other device once it has rested for a moment (a device takes only so many orders).
+    private void PersonVolumeChanged(double value)
+    {
+        if (_loadingPerson || _personId == null) return;
+        PersonVolumeText.Text = $"Volume on your other device: {(int)value}%";
+        _volumeSend?.Stop();
+        _volumeSend = new Avalonia.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(300) };
+        _volumeSend.Tick += (timer, _) =>
+        {
+            ((Avalonia.Threading.DispatcherTimer)timer!).Stop();
+            if (_current != null && _personId != null) _session?.SetOtherVolume(_current, _personId, (int)PersonSlider.Value);
+        };
+        _volumeSend.Start();
+    }
+
+    private void PersonCloseClicked(object? sender, RoutedEventArgs e) => PersonPanel.IsVisible = false;
+
+    private async Task JoinVoiceAsync(string channel)
+    {
         if (_current == null || _session == null || MainActivity.Instance is not { } activity) return;
         var chat = _current;
         // The microphone is asked for the first time someone joins; without it there is no call.
