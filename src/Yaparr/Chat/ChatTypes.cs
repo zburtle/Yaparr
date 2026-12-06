@@ -126,7 +126,10 @@ internal sealed class Wire
     /// <summary>In a hello: this device can show a call it holds to another device of the same account (companion mode, <c>docs/companion-mode.md</c>). Absent from older versions.</summary>
     public bool? Cmp { get; set; }
 
-    /// <summary>With <see cref="Wire.VoiceWatch"/>: true to start watching the call, false to stop.</summary>
+    /// <summary>In a hello: this device takes orders for its call from another device of the same account (<see cref="Wire.VoiceCommand"/>). Absent from older versions.</summary>
+    public bool? Ctl { get; set; }
+
+    /// <summary>With <see cref="Wire.VoiceWatch"/>: true to start watching the call, false to stop. With <see cref="Wire.VoiceCommand"/>: the value to set.</summary>
     public bool? On { get; set; }
 
     /// <summary>True when the sender is signed in to a Yaparr Cloud server (in a hello and in a <c>cld</c> message); said about itself, not a proof.</summary>
@@ -206,6 +209,9 @@ internal sealed class Wire
 
     /// <summary>Companion mode, between a person's own devices only: a request to watch the call the other device is in (<c>Room</c>, <c>On</c>), and the call as it is shown to a watcher (<c>Room</c>, the voice channel in <c>Text</c>, empty once the call has ended, and who is speaking, as device ids, in <c>Have</c>).</summary>
     public const string VoiceWatch = "vwatch", VoiceFeed = "vfeed";
+
+    /// <summary>Companion mode, stage 2, between a person's own devices only: an order for the call the other device is in (<c>Room</c>, a number for the order in <c>Id</c>, <c>mute</c>, <c>deafen</c> or <c>leave</c> in <c>Text</c>, and for the first two the value in <c>On</c>), and the answer to it (<c>Id</c> of the order, and <c>ok</c>, <c>off</c> (the person turned this off on that device), <c>nocall</c> or <c>unknown</c> in <c>Text</c>).</summary>
+    public const string VoiceCommand = "vcmd", VoiceAck = "vack";
 
     public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
 

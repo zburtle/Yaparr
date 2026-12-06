@@ -209,6 +209,18 @@ public sealed class ChatRoom
     /// <summary>Starts or stops asking your other devices for who is speaking in the call they hold. Turn it on while a screen shows that call and off when it closes.</summary>
     public void WatchOtherDeviceCall(bool on) => _node.WatchOtherDeviceCall(this, on);
 
+    /// <summary>
+    /// Mutes, deafens or takes out of voice the call another of your devices holds in this room (a phone orders the computer). <paramref name="value"/> is the new state
+    /// for <see cref="CallCommand.Mute"/> and <see cref="CallCommand.Deafen"/>. Not kept to be sent later: with the other device out of reach it ends at once with
+    /// <see cref="CallControlResult.Unreachable"/>. What the call looks like afterwards arrives as the usual <see cref="VoiceChanged"/>.
+    /// </summary>
+    public Task<CallControlResult> ControlOtherDeviceCallAsync(CallCommand command, bool value = true, CancellationToken cancel = default) =>
+        _node.ControlOtherDeviceCallAsync(this, command, value, cancel);
+
+    /// <summary>Another of your devices ordered the call this device is in (mute, deafen or leave) and it was done: the app puts its own buttons in line. For a leave the session has already ended.</summary>
+    public event Action<PeerId, CallCommand>? VoiceControlled;
+    internal void RaiseVoiceControlled(PeerId device, CallCommand command) => VoiceControlled?.Invoke(device, command);
+
     public event Action? OtherDeviceCallChanged;
     internal void RaiseOtherDeviceCallChanged() => OtherDeviceCallChanged?.Invoke();
     internal long LastFeedAt, LastWatchAt;

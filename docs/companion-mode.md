@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-**Status:** stage 1 (the mirror) is built, in the library and the Android app: see [What stage 1 does](#what-stage-1-does). Stages 2 to 4 are design only. The Android part has not been built or tried on a phone (the environment it was written in could not reach the Android SDK), so it is covered by the repository's Android build and needs trying on a real phone and computer; the library part has tests (`CompanionFeedTests`).
+**Status:** stages 1 (the mirror) and 2 (mute, deafen and leave) are built, in the library, the computer app and the Android app: see [What stage 1 does](#what-stage-1-does) and [What stage 2 does](#what-stage-2-does). Stages 3 and 4 are design only. The Android part has not been built or tried on a phone (the environment it was written in could not reach the Android SDK), so it is covered by the repository's Android build and needs trying on a real phone and computer; the library part has tests (`CompanionFeedTests`, `CompanionControlTests`).
 
 The idea: while the computer runs a game and holds the voice call, the phone (Android) shows who is in the call and who is talking, and controls the call: mute, deafen, leave, push-to-talk, volumes, the soundboard, switching channel. It does this from the same network as the computer or from anywhere else. It also covers the other way of using two devices, the phone as the voice device while the computer runs the game, which already works (below) and only needs to be easier to start.
 
@@ -88,10 +88,17 @@ The desktop app needs almost nothing: the library handles `vcmd` and sets `Muted
 - **Not yet:** nothing on the phone changes the call (stage 2), the desktop app shows nothing new, and the phone does not keep watching with the screen off.
 - **Older versions.** A device that does not know the messages ignores them (a test sends a message of an unknown kind and checks that the connection and the chat carry on), so a new phone with an old computer shows the roster and the line "who is speaking can't be shown".
 
+## What stage 2 does
+
+- **Library.** `ChatRoom.ControlOtherDeviceCallAsync(CallCommand, value)` (`Mute`, `Deafen`, `Leave`) on the device that is not in the call; it returns a `CallControlResult`: `Done`, `NotAllowed` (turned off on the other device), `NotInCall`, `Unreachable` (not connected: nothing is sent or kept), `NeedsUpdate` (an older version) or `TimedOut` (no answer in 5 seconds; it may have happened, and the call's state says). The messages are `Wire.VoiceCommand` (`vcmd`: an order number in `Id`, `mute`, `deafen` or `leave` in `Text`, the value in `On`) and `Wire.VoiceAck` (`vack`: the order's number and `ok`, `off`, `nocall` or `unknown`). A device says `Ctl` in its hello when it understands orders (`OtherDeviceCall.CanControl`).
+- **The computer.** Orders are accepted only from `IsSibling` peers, at most 20 in five seconds (past that nothing is answered), only while the device is in a call in that room, and only while `ChatNode.AllowRemoteVoiceControl` is on (the setting **Let my other devices mute, deafen and end my call** in Settings > Voice, on by default, for this computer only and not synced). It sets `Muted` or `Deafened` on the session, or ends it as a takeover does (`session.Leave()`), then raises `ChatRoom.VoiceControlled` so the app's own buttons and screen follow; the usual signed voice announcement then tells everyone. An answer is believed only when it comes from the device the order was given to.
+- **Android.** When another of your devices is in the call, can be controlled and this phone is not in a call, the voice panel shows **Mute / Unmute**, **Deafen / Undeafen** and **Leave there**, showing that device's state (from its signed announcements, so the label changes when the computer has really done it, not when the button was pressed). A refusal, an update needed, no connection or no answer is said in a message (`CompanionText`). While Yaparr stays connected in the background, the ongoing notification has the same three buttons, for the call on this phone or else for the one on your other device (Android shows three at most), and is made again when the state changes. With "Stay connected in the background" off there is no notification outside a call on this phone, so none for the other device's call either.
+- **Not yet:** push-to-talk, volumes, the soundboard and switching channel (stages 3 and 4), a way to turn remote control off from the phone (it is turned off on the computer), and the phone cannot take over the call except by joining it.
+
 ## Stages
 
 1. **Mirror (small, built).** `vwatch`, `vstate`, the `Cmp` capability, the speaking feed, and the remote screen with people, rings, muted and deafened. Includes the test that unknown wire types are ignored. Delivers the "second screen" use on its own.
-2. **Controls (small to medium).** `vcmd` and `vack` for mute, deafen and leave; the remote screen's buttons; the ongoing notification's Mute and Deafen actions; the switch on the computer.
+2. **Controls (small to medium, built).** `vcmd` and `vack` for mute, deafen and leave; the remote screen's buttons; the ongoing notification's Mute and Deafen actions; the switch on the computer.
 3. **Hold-to-talk (medium).** The heartbeat and the 1.5 s release rule on the computer, the button, the path indicator, and tests for the release cases (phone vanishes, call ends, local key pressed, network change).
 4. **The rest (medium).** Volume and local mute, the soundboard, channel switching, "Move voice to this phone", and a quick-settings tile.
 

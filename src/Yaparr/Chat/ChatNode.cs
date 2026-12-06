@@ -324,6 +324,23 @@ public sealed partial class ChatNode : IDisposable
         /// <summary>This device says it can show its call to another of our devices (companion mode). False for older versions, which never say.</summary>
         public volatile bool Companion;
 
+        /// <summary>This device says it takes orders for its call from another of our devices. False for older versions.</summary>
+        public volatile bool Controllable;
+
+        private long _commandWindow;
+        private int _commandCount;
+
+        /// <summary>Whether one more order from this sibling is within the limit (<c>CommandsPerWindow</c> in five seconds).</summary>
+        public bool AdmitCommand(int limit)
+        {
+            lock (_gate)
+            {
+                long now = Environment.TickCount64;
+                if (now - _commandWindow >= 5_000) { _commandWindow = now; _commandCount = 0; }
+                return ++_commandCount <= limit;
+            }
+        }
+
         /// <summary>Rooms (by key) this sibling asked to watch our call in, and when it last asked. Only for a sibling.</summary>
         public readonly System.Collections.Concurrent.ConcurrentDictionary<string, long> WatchingOurCall = new();
 
@@ -1744,7 +1761,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = _peers.Count + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = _peers.Count + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -1830,6 +1847,7 @@ public sealed partial class ChatNode : IDisposable
                 peer.CanRelay = wire.Rly;
                 peer.TakesContentPq = wire.Sg == true;
                 peer.Companion = wire.Cmp == true;
+                peer.Controllable = wire.Ctl == true;
                 peer.WakeUrl = CleanWake(wire.Wake);
                 NoteCloudDevice(peer.Id, wire.Cld == true);
                 LogPeerEvent(peer.Id, $"hello from {peer.Id.Short} ({peer.Name}): declares {wire.Rooms?.Length ?? 0} room(s); we are in {_rooms.Count}");
@@ -1868,6 +1886,14 @@ public sealed partial class ChatNode : IDisposable
 
             case Wire.VoiceWatch when wire.Room != null && wire.On != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } watchedRoom:
                 OnVoiceWatch(peer, watchedRoom, wire.On == true);
+                break;
+
+            case Wire.VoiceCommand when wire.Room != null && wire.Id != null && wire.Text != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } commandRoom:
+                OnVoiceCommand(peer, commandRoom, wire);
+                break;
+
+            case Wire.VoiceAck when wire.Id != null && wire.Text != null && IsSibling(peer):
+                OnVoiceAck(peer, wire.Id, wire.Text);
                 break;
 
             case Wire.VoiceFeed when wire.Room != null && wire.Text != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } fedRoom:

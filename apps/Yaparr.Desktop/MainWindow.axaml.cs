@@ -504,6 +504,7 @@ public partial class MainWindow : Window
             Vpn = _vpn.LoadConfigIfEnabled(),
             Log = _log.Write,
         });
+        _node.AllowRemoteVoiceControl = _settings.AllowRemoteVoiceControl;
         _node.NetworkStatusChanged += _ => UI(UpdateStatus);
         _node.GatewayStateChanged += _ => UI(UpdateStatus);
         // A network that does not let UDP out: signed in to Yaparr Cloud, messages go through its gateway (if the person allows it).
@@ -775,6 +776,20 @@ public partial class MainWindow : Window
         WireReactions(conv, room.GetReactions, (key, emoji, on, channel) => room.SendReactionAsync(key, emoji, on, channel),
             (key, custom, on, channel) => room.SendReactionAsync(key, custom, on, channel));
         room.VoiceChanged += () => UI(() => RefreshVoice(conv, room));
+        // Another of your devices (the phone) ordered this call: the buttons follow what the session now is, or the call is left the way it is when you leave by hand.
+        room.VoiceControlled += (_, command) => UI(() =>
+        {
+            if (_voiceConv != conv) return;
+            switch (command)
+            {
+                case CallCommand.Mute when _voice != null: conv.Muted = _voice.Muted; break;
+                case CallCommand.Deafen when _voice != null: conv.Deafened = _voice.Deafened; break;
+                case CallCommand.Leave:
+                    LeaveVoiceCore();
+                    StatusText.Text = "You left voice from another of your devices.";
+                    break;
+            }
+        });
         room.VoiceTakenOver += _ => UI(() =>
         {
             if (_voiceConv == conv) LeaveVoiceCore();

@@ -73,6 +73,8 @@ public sealed class AppSettings
     public int VoiceOutputVolume { get; set; } = 100;
     /// <summary>Send all the time instead of only when talking.</summary>
     public bool VoiceAlwaysOn { get; set; }
+    /// <summary>Do what another of this person's devices orders for the call this device is in: mute, deafen, leave (companion mode). On by default.</summary>
+    public bool AllowRemoteVoiceControl { get; set; } = true;
     /// <summary>Send only while a key is held (instead of voice activation).</summary>
     public bool VoicePushToTalk { get; set; }
     /// <summary>What to hold: an Avalonia key name such as F13, or Mouse3 (middle), Mouse4 (back) or Mouse5 (forward); none until one is chosen.</summary>

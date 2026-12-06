@@ -1209,6 +1209,13 @@ public partial class MainView : UserControl
 
     private void DeafenClicked(object? sender, RoutedEventArgs e) => _session?.ToggleDeafen();
 
+    // The call is on another of your devices (see Session.ControlOtherCall).
+    private void RemoteMuteClicked(object? sender, RoutedEventArgs e) { if (_current != null) _session?.ControlOtherCall(_current, CallCommand.Mute); }
+
+    private void RemoteDeafenClicked(object? sender, RoutedEventArgs e) { if (_current != null) _session?.ControlOtherCall(_current, CallCommand.Deafen); }
+
+    private void RemoteLeaveClicked(object? sender, RoutedEventArgs e) { if (_current != null) _session?.ControlOtherCall(_current, CallCommand.Leave); }
+
     // Where the sound goes: a small window in the middle, as in Android's own call screen, with the one in use marked.
     private void RouteClicked(object? sender, RoutedEventArgs e)
     {

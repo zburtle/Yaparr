@@ -19,4 +19,15 @@ public class CompanionTextTests
         Assert.DoesNotContain("out of reach", live);
         Assert.Contains("out of reach", cannot);
     }
+
+    [Fact]
+    public void Every_way_an_order_can_fail_says_so_and_a_success_says_nothing()
+    {
+        Assert.Equal("", CompanionText.Of(CallControlResult.Done));
+        var failures = Enum.GetValues<CallControlResult>().Where(r => r != CallControlResult.Done).Select(CompanionText.Of).ToList();
+        Assert.All(failures, line => Assert.NotEmpty(line));
+        Assert.Equal(failures.Count, failures.Distinct().Count());
+        // The one that has the person do something names where.
+        Assert.Contains("voice settings", CompanionText.Of(CallControlResult.NotAllowed));
+    }
 }

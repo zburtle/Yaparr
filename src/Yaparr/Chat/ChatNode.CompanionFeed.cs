@@ -4,8 +4,9 @@ using Yaparr.Transport;
 namespace Yaparr.Chat;
 
 /// <summary>A call held by another device of the same account, as far as this device knows. <paramref name="CanMirror"/> is whether that device is connected and can show us who is speaking.</summary>
+/// <param name="CanControl">That device takes orders for its call (<see cref="ChatRoom.ControlOtherDeviceCallAsync"/>); whether the person allows it is only known by asking.</param>
 /// <param name="Live">The device has said who is speaking recently, so <see cref="ChatRoom.OtherDeviceSpeaking"/> can be believed (it needs <see cref="ChatRoom.WatchOtherDeviceCall"/> on).</param>
-public sealed record OtherDeviceCall(PeerId Device, string Channel, bool CanMirror, bool Live);
+public sealed record OtherDeviceCall(PeerId Device, string Channel, bool CanMirror, bool Live, bool CanControl = false);
 
 /// <summary>What a sibling last showed of the call it holds in a room: the voice channel, who was speaking (device ids) and when it was said.</summary>
 internal sealed record CallFeed(string Channel, IReadOnlyList<PeerId> Speaking, long At);
@@ -130,14 +131,15 @@ public sealed partial class ChatNode
         if (found is not { } call) return null;
         bool mirror = _peers.TryGetValue(call.Key, out var peer) && peer.Companion && peer.Connection.State == ConnectionState.Established;
         bool live = mirror && peer!.CallFeeds.TryGetValue(room.Key, out var feed) && feed.At >= Environment.TickCount64 - FeedFreshMs;
-        return new OtherDeviceCall(call.Key, call.Value.State.Chan ?? RoomChannels.DefaultVoice, mirror, live);
+        bool control = peer is { Controllable: true } && peer.Connection.State == ConnectionState.Established;
+        return new OtherDeviceCall(call.Key, call.Value.State.Chan ?? RoomChannels.DefaultVoice, mirror, live, control);
     }
 
     // Raises the room's event when what is shown of the other device's call has changed since it was last raised.
     private void RefreshOtherDeviceCall(ChatRoom room)
     {
         var call = GetOtherDeviceCall(room);
-        var key = (call == null ? "" : call.Channel + "|" + call.CanMirror + "|" + call.Live) + "#" + string.Join(",", OtherDeviceSpeaking(room).Select(p => p.Value).Order(StringComparer.Ordinal));
+        var key = (call == null ? "" : call.Channel + "|" + call.CanMirror + "|" + call.Live + "|" + call.CanControl) + "#" + string.Join(",", OtherDeviceSpeaking(room).Select(p => p.Value).Order(StringComparer.Ordinal));
         string previous;
         lock (room.IndirectGate) { previous = room.LastOtherDeviceCall; room.LastOtherDeviceCall = key; }
         if (previous != key) room.RaiseOtherDeviceCallChanged();

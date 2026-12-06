@@ -553,6 +553,7 @@ public sealed partial class Session : IDisposable
         _call.Session.Muted = !_call.Session.Muted;
         _callChat.Muted = _call.Session.Muted;
         RefreshVoice(_callChat);
+        CallChanged?.Invoke();
     }
 
     public void ToggleDeafen()
@@ -561,7 +562,37 @@ public sealed partial class Session : IDisposable
         _call.Session.Deafened = !_call.Session.Deafened;
         _callChat.Deafened = _call.Session.Deafened;
         RefreshVoice(_callChat);
+        CallChanged?.Invoke();
     }
+
+    // ---- the call on another of your devices (companion mode) ----
+
+    /// <summary>The room whose call another of your devices holds and can be ordered from here (this phone is not in a call), or null.</summary>
+    public Chat? OtherCallChat => _call == null ? Chats.FirstOrDefault(c => c.CanControlOther) : null;
+
+    /// <summary>
+    /// Mutes or unmutes, deafens or undeafens (each the other way round from how it is), or takes out of voice, the call another of your devices holds in this room. The state
+    /// shown follows when the other device's own announcement arrives; a refusal or no answer is said at once.
+    /// </summary>
+    public void ControlOtherCall(Chat chat, CallCommand command)
+    {
+        if (chat.Room is not { } room || _callChat == chat) return;
+        bool value = command switch { CallCommand.Mute => !chat.Muted, CallCommand.Deafen => !chat.Deafened, _ => true };
+        _ = ControlOtherCallAsync(room, command, value);
+    }
+
+    private async Task ControlOtherCallAsync(ChatRoom room, CallCommand command, bool value)
+    {
+        CallControlResult result;
+        try { result = await room.ControlOtherDeviceCallAsync(command, value).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { result = CallControlResult.Unreachable; }
+        if (result != CallControlResult.Done) UI(() => Notice?.Invoke(CompanionText.Of(result)));
+    }
+
+    // The notification's buttons: for the call on this phone, or else for the one on your other device.
+    public void MuteFromNotification() { if (_call != null) ToggleMute(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Mute); }
+    public void DeafenFromNotification() { if (_call != null) ToggleDeafen(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Deafen); }
+    public void LeaveFromNotification() { if (_call != null) LeaveVoice(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Leave); }
 
     /// <summary>Where the sound can go now, and which of those it goes to.</summary>
     public IReadOnlyList<(AudioRoute Route, string Label, bool Selected)> VoiceRoutes() =>
@@ -601,6 +632,19 @@ public sealed partial class Session : IDisposable
                 mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.Peer.Id == other.Device) { Muted = p.Muted, Deafened = p.Deafened, Speaking = talking.Contains(p.Peer.Id.Value) });
         }
         chat.OtherCallText = Yaparr.AppCore.CompanionText.Of(other);
+        // The other device's buttons show its state; this phone's own are not in use then (and are gone as soon as this phone is in the call itself).
+        if (inCall) chat.CanControlOther = false;
+        else
+        {
+            var theirs = other == null ? null : participants.FirstOrDefault(p => p.Peer.Id == other.Device);
+            chat.Muted = theirs?.Muted ?? false;
+            chat.Deafened = theirs?.Deafened ?? false;
+            bool before = chat.CanControlOther;
+            chat.CanControlOther = other is { CanControl: true };
+            // The notification names the call and its state, so it is made again when they change.
+            string key = other == null ? "" : other.Device.Value + "|" + chat.Muted + "|" + chat.Deafened + "|" + chat.CanControlOther;
+            if (key != chat.OtherCallKey) { chat.OtherCallKey = key; CallChanged?.Invoke(); }
+        }
         var channels = new List<VoiceChannelVm>();
         foreach (var c in room.Channels.Where(c => c.Kind == ChannelKind.Voice).OrderBy(c => c.Order))
         {

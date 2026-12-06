@@ -262,6 +262,18 @@ public sealed class Chat : Observable
 
     public bool HasOtherCallText => _otherCallText.Length > 0;
 
+    private bool _canControlOther;
+
+    /// <summary>Another of your devices is in this room's call and takes orders, so the buttons for mute, deafen and leave on it are shown.</summary>
+    public bool CanControlOther
+    {
+        get => _canControlOther;
+        set { if (_canControlOther == value) return; _canControlOther = value; Raise(); }
+    }
+
+    /// <summary>What the notification last showed of the call on the other device (device, muted, deafened, controllable), to tell when it must be made again.</summary>
+    public string OtherCallKey { get; set; } = "";
+
     /// <summary>The screens shared in the voice channel this phone is in.</summary>
     public ObservableCollection<ShareItem> Shares { get; } = new();
 

@@ -457,6 +457,12 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <!-- The call is on another of your devices: mute, deafen and leave it from here. -->
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6" IsVisible="{Binding CanControlOther}">
+                        <Button Content="{Binding MuteLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="RemoteMuteClicked" />
+                        <Button Grid.Column="1" Content="{Binding DeafenLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="RemoteDeafenClicked" />
+                        <Button Grid.Column="2" Content="Leave there" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Foreground="{DynamicResource Bad}" Click="RemoteLeaveClicked" />
+                    </Grid>
                     <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6" IsVisible="{Binding InVoice}">
                         <Button Content="{Binding MuteLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="MuteClicked" />
                         <Button Grid.Column="1" Content="{Binding DeafenLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="DeafenClicked" />
