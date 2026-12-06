@@ -1397,6 +1397,9 @@ public partial class MainView : UserControl
         if (start >= caret || text[start] != '@') { MentionBar.IsVisible = false; return; }
         var prefix = text[(start + 1)..caret];
         var people = _session.Mentionable(chat).Where(p => p.Name.StartsWith(prefix, StringComparison.CurrentCultureIgnoreCase)).Take(12).ToList();
+        // Everyone at once, offered first to those who may call everyone: from anyone else the members' apps would not take it.
+        if (chat.Room is { MyRole: >= RoomRole.Admin } && Mention.EveryoneName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            people.Insert(0, new Person(Mention.EveryoneName, Mention.Everyone.Account.Value));
         MentionList.ItemsSource = people;
         MentionBar.IsVisible = people.Count > 0;
     }
