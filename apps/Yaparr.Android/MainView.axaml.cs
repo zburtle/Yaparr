@@ -2033,6 +2033,51 @@ public partial class MainView : UserControl
         PeoplePanel.IsVisible = true;
     }
 
+    // A tap on a name beside a message: the person's profile card.
+    private void SenderTapped(object? sender, TappedEventArgs e)
+    {
+        if (_session == null || sender is not Control { DataContext: Line { Account: { Length: 64 } account } line }) return;
+        e.Handled = true;
+        if (_session.CardFor(account, line.Who) is { } card) ShowProfileCard(card);
+    }
+
+    private void ShowProfileCard(ProfileCard card)
+    {
+        var body = ProfileCardBody.Children;
+        body.Clear();
+        var head = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12 };
+        var picture = AvatarBrushes.For(card.Account);
+        var initial = new TextBlock { Foreground = Avalonia.Media.Brushes.White, FontWeight = Avalonia.Media.FontWeight.SemiBold, FontSize = 20, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        if (picture == null && card.Name.Length > 0) initial.Text = new System.Globalization.StringInfo(card.Name).SubstringByTextElements(0, 1).ToUpperInvariant();
+        head.Children.Add(new Border { Width = 48, Height = 48, CornerRadius = new Avalonia.CornerRadius(24), Background = picture ?? Yaparr.AndroidApp.Theme.TintFor(card.Name), Child = initial });
+        head.Children.Add(new TextBlock { Text = card.IsMe ? card.Name + " (you)" : card.Name, FontSize = 18, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 250, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        body.Add(head);
+        if (card.HasStatus) body.Add(new TextBlock { Text = card.Status, FontSize = 15, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        if (card.HasBio) body.Add(new TextBlock { Text = card.Bio, FontSize = 14, FontStyle = Avalonia.Media.FontStyle.Italic, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        foreach (var link in card.Links)
+        {
+            var url = link;
+            var tap = new TextBlock { Text = url, FontSize = 14, Padding = new Avalonia.Thickness(0, 6), Background = Avalonia.Media.Brushes.Transparent, TextDecorations = Avalonia.Media.TextDecorations.Underline, Foreground = Yaparr.AndroidApp.Theme.Brush("Accent"), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            tap.Tapped += (_, _) => { ProfileCardPanel.IsVisible = false; OpenLink(url); };
+            body.Add(tap);
+        }
+        if (card.IsEmpty) body.Add(new TextBlock { Text = card.EmptyText, FontSize = 14, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+        if (!card.IsMe && _session?.Node?.IsBlocked(new PeerId(card.Account)) == false)
+        {
+            var chat = new Button { Content = "Send a direct message", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            chat.Click += async (_, _) =>
+            {
+                ProfileCardPanel.IsVisible = false;
+                if (_session != null) OpenChat(await _session.OpenDirectAsync(new PeerId(card.Account)));
+            };
+            body.Add(chat);
+        }
+        var close = new Button { Content = "Close", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        close.Click += (_, _) => ProfileCardPanel.IsVisible = false;
+        body.Add(close);
+        ProfileCardPanel.IsVisible = true;
+    }
+
     private void PeopleCloseClicked(object? sender, RoutedEventArgs e) => PeoplePanel.IsVisible = false;
 
     // A tap on a person in the list: write to them, and what an owner or admin can do about them.

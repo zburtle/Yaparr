@@ -1,5 +1,6 @@
 using Yaparr.AppCore;
 using Yaparr.Chat;
+using Yaparr.Identity;
 
 namespace Yaparr.AndroidApp;
 
@@ -30,6 +31,10 @@ public sealed partial class Session
         node.SetProfile(profile.Bio, profile.Links);
         node.SetStatus(status);
     }
+
+    /// <summary>The profile card of a person (a tap on their name beside a message): what they have shared, as far as we have heard.</summary>
+    public ProfileCard? CardFor(string account, string name) =>
+        _node is { } node && account.Length == 64 ? ProfileCard.For(node, new PeerId(account), name) : null;
 
     /// <summary>Turns Do Not Disturb on or off for all your devices, leaving the rest of your status as it is.</summary>
     public void SetDoNotDisturb(bool on)
