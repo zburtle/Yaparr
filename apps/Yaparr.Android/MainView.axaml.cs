@@ -892,8 +892,48 @@ public partial class MainView : UserControl
             NetworkList.Children.Add(row);
         }
         foreach (var room in node.Rooms)
-            if (node.GetRoomGraph(room.RoomId) is { IsSplit: true } graph)
-                NetworkList.Children.Add(new TextBlock { Text = $"{room.Name}: {graph.Describe()}", FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Avalonia.Media.Brushes.DarkOrange });
+        {
+            if (node.GetRoomGraph(room.RoomId) is not { Nodes.Count: > 1 } graph) continue;
+            NetworkList.Children.Add(new TextBlock { Text = "Room: " + room.Name, FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Margin = new Avalonia.Thickness(0, 8, 0, 0), Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+            NetworkList.Children.Add(new TextBlock { Text = graph.Describe(), FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = graph.IsSplit ? Avalonia.Media.Brushes.DarkOrange : Yaparr.AndroidApp.Theme.Brush("Muted") });
+            NetworkList.Children.Add(DrawRoomGraph(graph));
+        }
+    }
+
+    // The members on a circle with this device at the top and a line for each connection; members cut off from this device are orange.
+    private static Avalonia.Controls.Canvas DrawRoomGraph(RoomGraph graph)
+    {
+        const double W = 320, H = 220, R = 13;
+        var canvas = new Avalonia.Controls.Canvas { Width = W, Height = H, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        var order = graph.Nodes.OrderByDescending(n => n.IsSelf).ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var withUs = graph.Groups.Count > 0 ? graph.Groups[0].Select(n => n.Id).ToHashSet() : new HashSet<PeerId>();
+        var at = new Dictionary<PeerId, Avalonia.Point>();
+        for (int i = 0; i < order.Count; i++)
+        {
+            double angle = -Math.PI / 2 + 2 * Math.PI * i / order.Count;
+            at[order[i].Id] = new Avalonia.Point(W / 2 + (W / 2 - 55) * Math.Cos(angle), H / 2 + (H / 2 - 30) * Math.Sin(angle));
+        }
+        foreach (var e in graph.Edges)
+            if (at.TryGetValue(e.A, out var a) && at.TryGetValue(e.B, out var b))
+                canvas.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = a, EndPoint = b, Stroke = Yaparr.AndroidApp.Theme.Brush("Muted"), StrokeThickness = 1.5 });
+        foreach (var n in order)
+        {
+            var p = at[n.Id];
+            var dot = new Avalonia.Controls.Shapes.Ellipse
+            {
+                Width = R * 2, Height = R * 2,
+                Fill = n.IsSelf ? Yaparr.AndroidApp.Theme.Brush("Accent") : withUs.Contains(n.Id) ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.DarkOrange,
+            };
+            Avalonia.Controls.Canvas.SetLeft(dot, p.X - R);
+            Avalonia.Controls.Canvas.SetTop(dot, p.Y - R);
+            canvas.Children.Add(dot);
+            var label = new TextBlock { Text = n.Name, FontSize = 12, MaxWidth = 100, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") };
+            label.Measure(Avalonia.Size.Infinity);
+            Avalonia.Controls.Canvas.SetLeft(label, Math.Clamp(p.X - label.DesiredSize.Width / 2, 0, W - label.DesiredSize.Width));
+            Avalonia.Controls.Canvas.SetTop(label, p.Y + R + 1);
+            canvas.Children.Add(label);
+        }
+        return canvas;
     }
 
     private async void NetworkCopyClicked(object? sender, RoutedEventArgs e)
