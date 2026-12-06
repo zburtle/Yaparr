@@ -68,7 +68,9 @@ public class ProfileStatusTests
         using var firstId = PeerIdentity.Generate();
         using var secondId = firstId.CreateDevice();
         using var desktop = TestUtil.NewNode(hub, "zach", identity: firstId);
-        using var phone = TestUtil.NewNode(hub, "zach", identity: secondId);
+        // Linked with the account's signing key, as the app does before it links a device: with a key of its own the phone's profile was refused by a friend
+        // who had met the desktop (it showed "a post-quantum key that is not the one remembered"), and the test sometimes timed out.
+        using var phone = TestUtil.NewNode(hub, "zach", identity: secondId, accountEntries: desktop.PostQuantumKeyEntries());
         using var friend = TestUtil.NewNode(hub, "bob");
         var rd = await desktop.JoinRoomAsync("lobby");
         var rp = await phone.JoinRoomAsync("lobby");

@@ -224,6 +224,9 @@ public sealed class PostQuantumControlTests : IDisposable
 
         var rc = await Join(carol);
         await TestUtil.WaitFor(() => Has(rc, "films"), 20_000);
-        Assert.NotEmpty(Stored<StoredChannel>(Path.Combine(_root, "carol"), "channels").Single().Pq!);
+        // The channel shows as soon as it is held; the file it is kept in is written a moment later.
+        var carolDirectory = Path.Combine(_root, "carol");
+        await TestUtil.WaitFor(() => Stored<StoredChannel>(carolDirectory, "channels").Length == 1, 10_000);
+        Assert.NotEmpty(Stored<StoredChannel>(carolDirectory, "channels").Single().Pq!);
     }
 }
