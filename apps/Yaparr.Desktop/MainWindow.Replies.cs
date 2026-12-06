@@ -46,6 +46,7 @@ public partial class MainWindow
 
     private void StartReply(MessageVm message)
     {
+        if (_editing != null) ClearReply();
         _replyTo = message;
         ReplyBarTitle.Text = message.IsMine ? "Replying to yourself" : "Replying to " + message.Sender;
         ReplyBarText.Text = message.Preview;

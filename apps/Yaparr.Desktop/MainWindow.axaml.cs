@@ -1025,6 +1025,10 @@ public partial class MainWindow : Window
         var kept = chat.History;
         chat.MessageReceived += m => UI(() => OnMessage(conv, ToVm(m), announce: !m.IsCatchUp));
         chat.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
+        chat.MessageEdited += key => UI(() =>
+        {
+            if (conv.FindByKey(key) is { } shown && chat.GetMessage(key) is { Edited: true } edited) shown.ApplyEdit(edited.Parts.Body);
+        });
         WireReactions(conv, chat.GetReactions, (key, emoji, on, _) => chat.SendReactionAsync(key, emoji, on),
             (key, custom, on, _) => chat.SendReactionAsync(key, custom, on));
         conv.EarlierSource = async (_, _, beforeId) =>
@@ -1394,11 +1398,13 @@ public partial class MainWindow : Window
 
         if (_editing is { Key: { } editKey } editing)
         {
-            if (SelectedRoom is not { } editRoom) return;
+            var editRoom = SelectedRoom;
+            var editDirect = editRoom == null ? DirectChatFor(conv) : null;
+            if (editRoom == null && editDirect == null) return;
             try
             {
                 // Unchanged words are not worth an edit.
-                if (text != editing.Text) await editRoom.EditMessage(editKey, text, editing.Channel);
+                if (text != editing.Text) { if (editRoom != null) await editRoom.EditMessage(editKey, text, editing.Channel); else await editDirect!.EditMessage(editKey, text); }
                 ClearReply();
                 InputBox.Text = "";
             }

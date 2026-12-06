@@ -204,3 +204,67 @@ public class EditTests
         Assert.DoesNotContain(rd.GetHistory(), m => m.Body == "fisrt");
     }
 }
+
+[Trait(TestTraits.Category, TestTraits.Integration)]
+public class DirectEditTests
+{
+    private static async Task<(ChatNode Alice, ChatNode Bob, DirectChat ToBob, DirectChat ToAlice)> Pair()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        var alice = TestUtil.NewNode(hub, "alice");
+        var bob = TestUtil.NewNode(hub, "bob");
+        var ra = await alice.JoinRoomAsync("lobby");
+        var rb = await bob.JoinRoomAsync("lobby");
+        await TestUtil.WaitFor(() => ra.Members.Count == 1 && rb.Members.Count == 1);
+        return (alice, bob, await alice.OpenDirectChatAsync(bob.Id), await bob.OpenDirectChatAsync(alice.Id));
+    }
+
+    private static bool Shows(DirectChat chat, string text, bool edited) => chat.History.Any(m => m.Body == text && m.Edited == edited);
+
+    [Fact]
+    public async Task An_edit_in_a_direct_chat_shows_on_both_sides_and_is_not_a_message()
+    {
+        var (alice, bob, toBob, toAlice) = await Pair();
+        using var _ = alice; using var __ = bob;
+        var received = new List<ChatMessage>();
+        var edited = new List<string>();
+        toAlice.MessageReceived += m => { lock (received) received.Add(m); };
+        toAlice.MessageEdited += k => { lock (edited) edited.Add(k); };
+
+        string id = await toBob.SendAsync("helo");
+        await TestUtil.WaitFor(() => Shows(toAlice, "helo", false));
+        var theirKey = toAlice.History.Single().Key;
+        var myKey = toBob.History.Single().Key;
+
+        await toBob.EditMessage(myKey, "hello");
+        await TestUtil.WaitFor(() => Shows(toAlice, "hello", true) && Shows(toBob, "hello", true));
+        Assert.Single(toAlice.History);
+        Assert.Single(toBob.History);
+        lock (received) Assert.Single(received);
+        await TestUtil.WaitFor(() => { lock (edited) return edited.Contains(theirKey); }, 5_000);
+        Assert.Equal("hello", toAlice.GetMessage(theirKey)?.Body);
+        Assert.True(toBob.GetMessage(myKey)?.Edited);
+        Assert.Equal(ChatMessage.KeyOf(alice.Id, id), myKey);
+
+        await toBob.EditMessage(myKey, "hello!");
+        await TestUtil.WaitFor(() => Shows(toAlice, "hello!", true) && Shows(toBob, "hello!", true));
+    }
+
+    [Fact]
+    public async Task Nobody_can_edit_what_the_other_person_wrote_in_a_direct_chat()
+    {
+        var (alice, bob, toBob, toAlice) = await Pair();
+        using var _ = alice; using var __ = bob;
+        await toBob.SendAsync("from alice");
+        await TestUtil.WaitFor(() => Shows(toAlice, "from alice", false));
+        var key = toAlice.History.Single().Key;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(async () => await toAlice.EditMessage(key, "bob was here"));
+        // Sent by hand, it names her message but is signed as his: it does not count.
+        await toAlice.SendAsync(MessageEnvelope.WrapEdit(key, "forged"));
+        await Task.Delay(1500);
+        Assert.True(Shows(toBob, "from alice", false));
+        Assert.True(Shows(toAlice, "from alice", false));
+        await Assert.ThrowsAsync<KeyNotFoundException>(async () => await toBob.EditMessage(new string('c', 32), "nothing"));
+    }
+}

@@ -1339,7 +1339,7 @@ public sealed partial class ChatNode : IDisposable
         m.Attachment == null && m.File == null && m.Parts is { Poll: null, Reaction: null, Edit: null };
 
     // The new words in the place of the old, with the reply and the names the message had (the edit does not carry them).
-    private static ChatMessage Edited(ChatMessage m, MessageEdit edit)
+    internal static ChatMessage Edited(ChatMessage m, MessageEdit edit)
     {
         var parts = m.Parts;
         string text;

@@ -677,6 +677,19 @@ public sealed class DirectChat
 
     public Task<string> SendAsync(string text) => Task.FromResult(_node.SendDirectMessage(PeerId, text));
 
+    /// <summary>Someone changed the words of a message (its key on this device, <see cref="ChatMessage.Key"/>): read it again with <see cref="GetMessage"/>.</summary>
+    public event Action<string>? MessageEdited;
+    internal void RaiseEdited(string key) => MessageEdited?.Invoke(key);
+
+    /// <summary>One message by its <see cref="ChatMessage.Key"/> with the words as edited, or null when it is not held.</summary>
+    public ChatMessage? GetMessage(string messageKey) => _node.GetDirectMessage(PeerId, messageKey);
+
+    /// <summary>
+    /// Changes the words of a message you wrote in this chat (by its <see cref="ChatMessage.Key"/>; any of your devices may). Best effort, as in a room: the other person may
+    /// have, and keep, the old words. Only plain words can be changed. Returns the id of the edit.
+    /// </summary>
+    public Task<string> EditMessage(string messageKey, string newText) => Task.FromResult(_node.EditDirectMessage(PeerId, messageKey, newText));
+
     /// <summary>Sends a message that answers the message with the key <paramref name="replyTo"/> (<see cref="ChatMessage.Key"/>).</summary>
     public Task<string> SendAsync(string text, string? replyTo, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null) => Task.FromResult(_node.SendDirectMessage(PeerId, MessageEnvelope.Wrap(text, replyTo, null, preview, emoji)));
 
@@ -689,6 +702,7 @@ public sealed class DirectChat
     internal void RaiseMessage(ChatMessage m)
     {
         if (m.Parts.Reaction is { } reaction) ReactionsChanged?.Invoke(reaction.Target);
+        else if (m.Parts.Edit is { } edited) _node.AnnounceDirectEdit(PeerId, edited);
         else MessageReceived?.Invoke(m);
     }
     internal void RaiseDelivery(DeliveryStatus s) => DeliveryChanged?.Invoke(s);
