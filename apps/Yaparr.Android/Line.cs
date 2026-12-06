@@ -105,7 +105,21 @@ public sealed partial class Line : Observable
 
     public string Id { get; }
     public string Who { get; }
-    public string Text { get; }
+    private string _text = "";
+    public string Text { get => _text; private set => _text = value; }
+
+    /// <summary>The author changed the words after sending them: "(edited)" shows by the time.</summary>
+    public bool Edited { get; init; }
+    private bool _editedNow;
+    public bool ShowEdited => Edited || _editedNow;
+
+    /// <summary>Shows the words an edit changed this message to.</summary>
+    public void ApplyEdit(string text)
+    {
+        Text = text;
+        _editedNow = true;
+        foreach (var name in new[] { nameof(Text), nameof(HasText), nameof(HasPlainText), nameof(IsBigEmoji), nameof(Preview), nameof(PreviewText), nameof(ShowEdited) }) Raise(name);
+    }
     public DateTimeOffset When { get; }
     public string Time { get; }
     public bool Mine { get; }

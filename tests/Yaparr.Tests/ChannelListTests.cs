@@ -139,3 +139,44 @@ public sealed class ChannelListTests
         Assert.False(conv.ShowCategories);
     }
 }
+
+public sealed class DeletedMessageViewTests
+{
+    private static MessageVm Message(string id, string channel) =>
+        new(DateTimeOffset.UtcNow, "bob", "hi " + id, id: id) { Key = id.PadRight(32, '0'), Channel = channel };
+
+    [Fact]
+    public void A_deleted_message_does_not_come_back_when_its_channel_is_left_and_opened_again()
+    {
+        var conv = new ConversationVm("Room", isRoom: true, _ => Task.FromResult(""));
+        conv.SetChannels(new[] { new ChannelInfo(RoomChannels.DefaultText, "general", ChannelKind.Text, 0, true), new ChannelInfo("c1", "memes", ChannelKind.Text, 1, false) });
+        conv.SelectChannel(RoomChannels.DefaultText);
+        var doomed = Message("a", RoomChannels.DefaultText);
+        var kept = Message("b", RoomChannels.DefaultText);
+        conv.Add(doomed);
+        conv.Add(kept);
+
+        // The history now holds only "b": "a" was deleted (and nothing says it is still shown).
+        conv.Reload(new[] { kept }, _ => new HashSet<string>());
+        Assert.DoesNotContain(conv.Messages, m => m.Id == "a");
+
+        conv.SelectChannel("c1");
+        conv.SelectChannel(RoomChannels.DefaultText);
+        Assert.DoesNotContain(conv.Messages, m => m.Id == "a");
+        Assert.Contains(conv.Messages, m => m.Id == "b");
+        Assert.Null(conv.FindByKey(doomed.Key!));
+    }
+
+    [Fact]
+    public void A_message_deleted_in_a_channel_that_is_not_on_show_is_gone_when_it_is_opened()
+    {
+        var conv = new ConversationVm("Room", isRoom: true, _ => Task.FromResult(""));
+        conv.SetChannels(new[] { new ChannelInfo(RoomChannels.DefaultText, "general", ChannelKind.Text, 0, true), new ChannelInfo("c1", "memes", ChannelKind.Text, 1, false) });
+        conv.SelectChannel(RoomChannels.DefaultText);
+        var elsewhere = Message("x", "c1");
+        conv.Add(elsewhere);
+        conv.Reload(Array.Empty<MessageVm>(), _ => new HashSet<string>());
+        conv.SelectChannel("c1");
+        Assert.Empty(conv.Messages);
+    }
+}

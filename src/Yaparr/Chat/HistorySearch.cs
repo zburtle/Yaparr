@@ -124,7 +124,7 @@ public static class SearchText
     /// </summary>
     public static string Of(string text)
     {
-        if (text.Length == 0 || MessageEnvelope.IsReactionText(text) || MessageEnvelope.IsStartText(text)) return "";
+        if (text.Length == 0 || MessageEnvelope.IsReactionText(text) || MessageEnvelope.IsEditText(text) || MessageEnvelope.IsStartText(text)) return "";
         var body = MessageEnvelope.Parse(text).Body;
         return body.Length == 0 || body[0] == '\u0001' ? "" : body;
     }

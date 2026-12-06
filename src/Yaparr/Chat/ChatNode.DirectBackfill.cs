@@ -97,8 +97,8 @@ public sealed partial class ChatNode
             }
             newKeys |= KeepDirectPqKeys(r, keys);
             added++;
-            if (asked.Wanted && !MessageEnvelope.IsReactionText(r.Text) && IsShownDirect(r, person)) ShowDirect(r, catchUp: true);   // shows it, and fetches its picture
-            else if (!MessageEnvelope.IsReactionText(r.Text)) AutoFetch(ToDirectMessage(r, person), trustedOnly: !r.Mine && !IsAcquaintanceAccount(person));
+            if (asked.Wanted && MessageEnvelope.AnnotationTarget(r.Text) == null && IsShownDirect(r, person)) ShowDirect(r, catchUp: true);   // shows it, and fetches its picture
+            else if (MessageEnvelope.AnnotationTarget(r.Text) == null) AutoFetch(ToDirectMessage(r, person), trustedOnly: !r.Mine && !IsAcquaintanceAccount(person));
         }
         if (newKeys) SavePqKeys();
         if (added > 0) GetDirectChat(person).RaiseEarlierHistory();

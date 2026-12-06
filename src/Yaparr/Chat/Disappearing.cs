@@ -40,7 +40,7 @@ public static class Disappearing
     /// <summary>When the message disappears (unix milliseconds), or null when it has no timer. Reactions never carry one.</summary>
     public static long? ExpiresAt(StoredMessage m)
     {
-        if (!MayHaveTimer(m.Text) || MessageEnvelope.IsReactionText(m.Text)) return null;
+        if (!MayHaveTimer(m.Text) || MessageEnvelope.AnnotationTarget(m.Text) != null) return null;
         return MessageEnvelope.Parse(m.Text).DisappearAfter is { } after ? m.Ts + (long)after.TotalMilliseconds : null;
     }
 
@@ -49,7 +49,7 @@ public static class Disappearing
     /// <summary>The same for a direct message: counted from the time its author signed (<see cref="DirectRecord.St"/>), or the time kept for one from before that was recorded.</summary>
     public static long? ExpiresAt(DirectRecord r)
     {
-        if (!MayHaveTimer(r.Text) || MessageEnvelope.IsReactionText(r.Text)) return null;
+        if (!MayHaveTimer(r.Text) || MessageEnvelope.AnnotationTarget(r.Text) != null) return null;
         return MessageEnvelope.Parse(r.Text).DisappearAfter is { } after ? (r.St > 0 ? r.St : r.Ts) + (long)after.TotalMilliseconds : null;
     }
 

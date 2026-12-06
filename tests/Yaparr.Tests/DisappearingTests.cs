@@ -213,4 +213,27 @@ public class DisappearingTests
         lock (got) Assert.Equal(Hour, got.Single(m => m.Parts.Body == "this will go").Parts.DisappearAfter);
         Assert.Equal(2, chat.History.Count);
     }
+    [Fact]
+    public void An_edited_message_keeps_its_timer_and_its_edits_go_with_it()
+    {
+        using var id = PeerIdentity.Generate();
+        var from = new PeerInfo(id.Id, "a", null, false, id.Id);
+        var shown = new ChatMessage(from, "room", "m1", MessageEnvelope.Wrap("old words", null, null, disappearAfter: Hour), DateTimeOffset.UtcNow);
+        var edited = ChatNode.Edited(shown, new MessageEdit("new words", 1));
+        Assert.Equal("new words", edited.Parts.Body);
+        Assert.Equal(Hour, edited.Parts.DisappearAfter);
+
+        // The edit is a message of its own filed under the message; it has no timer of its own, and the sweep takes it with the message.
+        var store = new MemoryHistoryStore();
+        var history = new RoomHistory("room", store, 500, TimeSpan.FromDays(7));
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var soon = SignedMessage.Create(id, "room", "a", MessageEnvelope.Wrap("old words", null, null, disappearAfter: Hour), now - 3_600_000 + 1000);
+        var edit = SignedMessage.Create(id, "room", "a", MessageEnvelope.WrapEdit(SignedMessage.Key(soon), "new words"), now - 500);
+        Assert.Null(Disappearing.ExpiresAt(edit));
+        Assert.True(history.TryAdd(soon));
+        Assert.True(history.TryAdd(edit));
+        Thread.Sleep(1200);
+        Assert.Single(history.PurgeExpired());
+        Assert.Empty(history.Find(new[] { SignedMessage.Key(edit) }));
+    }
 }

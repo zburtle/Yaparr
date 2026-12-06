@@ -780,6 +780,10 @@ public partial class MainWindow : Window
 
         room.MessageReceived += m => UI(() => OnMessage(conv, ToVm(m), announce: !m.IsCatchUp));
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
+        room.MessageEdited += key => UI(() =>
+        {
+            if (conv.FindByKey(key) is { } shown && room.GetMessage(key) is { Edited: true } edited) shown.ApplyEdit(edited.Parts.Body);
+        });
         WireReactions(conv, room.GetReactions, (key, emoji, on, channel) => room.SendReactionAsync(key, emoji, on, channel),
             (key, custom, on, channel) => room.SendReactionAsync(key, custom, on, channel));
         room.TypingChanged += () => UI(() => ShowTyping(conv, room));
@@ -1031,6 +1035,10 @@ public partial class MainWindow : Window
         var kept = chat.History;
         chat.MessageReceived += m => UI(() => OnMessage(conv, ToVm(m), announce: !m.IsCatchUp));
         chat.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
+        chat.MessageEdited += key => UI(() =>
+        {
+            if (conv.FindByKey(key) is { } shown && chat.GetMessage(key) is { Edited: true } edited) shown.ApplyEdit(edited.Parts.Body);
+        });
         WireReactions(conv, chat.GetReactions, (key, emoji, on, _) => chat.SendReactionAsync(key, emoji, on),
             (key, custom, on, _) => chat.SendReactionAsync(key, custom, on));
         conv.EarlierSource = async (_, _, beforeId) =>
@@ -1080,7 +1088,7 @@ public partial class MainWindow : Window
         var invite = m.Invite;
         var vm = new MessageVm(m.Timestamp, m.From.DisplayName, invite != null ? "" : m.File != null ? m.FileCaption : parts.Body, m.IsCatchUp, isMine: mine, id: m.Id, attachment: m.Attachment)
         {
-            Poll = parts.Poll, Invite = invite, File = m.File, Source = m, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
+            Poll = parts.Poll, Invite = invite, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && NamesMe(m),
             Channel = m.Channel,
         };
@@ -1397,6 +1405,22 @@ public partial class MainWindow : Window
         var conv = _selected;
         var text = InputBox.Text?.Trim() ?? "";
         if (conv == null || text.Length == 0 || _node == null) return;
+
+        if (_editing is { Key: { } editKey } editing)
+        {
+            var editRoom = SelectedRoom;
+            var editDirect = editRoom == null ? DirectChatFor(conv) : null;
+            if (editRoom == null && editDirect == null) return;
+            try
+            {
+                // Unchanged words are not worth an edit.
+                if (text != editing.Text) { if (editRoom != null) await editRoom.EditMessage(editKey, text, editing.Channel); else await editDirect!.EditMessage(editKey, text); }
+                ClearReply();
+                InputBox.Text = "";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException) { StatusText.Text = ex.Message; }
+            return;
+        }
 
         try
         {

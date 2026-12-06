@@ -813,6 +813,8 @@
                                             <TextBlock Classes="time" Text="Not verified" IsVisible="{Binding Unverified}"
                                                        ToolTip.Tip="It has no post-quantum signature from the author, whose key you know. It may only have passed through an older version." />
                                             <TextBlock Classes="time" Text="{Binding DisappearingText}" IsVisible="{Binding IsDisappearing}" ToolTip.Tip="{Binding DisappearingTip}" />
+                                            <TextBlock Classes="time" Text="(edited)" IsVisible="{Binding ShowEdited}"
+                                                       ToolTip.Tip="The author changed this message. Anyone who saw the earlier words may still have them." />
                                             <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" />
                                         </StackPanel>
                                     </Border>
@@ -865,6 +867,7 @@
                                 <MenuItem x:Name="SavePictureItem" Header="_Save picture as…" Click="SavePicture_Click" />
                                 <MenuItem x:Name="AddToShelfItem" Header="Add to my _GIF shelf" Click="AddToShelf_Click" />
                                 <MenuItem x:Name="RetryItem" Header="_Retry sending" Click="RetryMessage_Click" />
+                                <MenuItem x:Name="EditMessageItem" Header="_Edit" Click="EditMessage_Click" />
                                 <MenuItem x:Name="PinMessageItem" Header="_Pin to channel" Click="PinMessage_Click" />
                                 <MenuItem x:Name="UnpinMessageItem" Header="Un_pin from channel" Click="UnpinMessage_Click" />
                                 <MenuItem x:Name="DeleteMessageItem" Header="_Delete for everyone" Click="DeleteMessage_Click" />

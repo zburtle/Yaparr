@@ -167,7 +167,7 @@ public sealed partial class ChatNode
     internal string? ShowHeldDirect(PeerId person, string storeKey)
     {
         var r = _directHistory.Find(person.Value, storeKey);
-        if (r == null || MessageEnvelope.IsReactionText(r.Text) || !IsShownDirect(r, person)) return null;
+        if (r == null || MessageEnvelope.AnnotationTarget(r.Text) != null || !IsShownDirect(r, person)) return null;
         ShowDirect(r, catchUp: true);
         return ChatMessage.KeyOf(r.Mine ? Id : person, r.Id);
     }
@@ -180,7 +180,7 @@ public sealed partial class ChatNode
     }
 
     private IReadOnlyList<ChatMessage> GetDirectHistoryUnpurged(PeerId person) =>
-        _directHistory.Newest(person.Value, InitialHistoryPerChannel).Where(r => IsShownDirect(r, person)).Select(r => FetchingDirect(r, person)).ToList();
+        WithDirectEdits(person, _directHistory.Newest(person.Value, InitialHistoryPerChannel).Where(r => IsShownDirect(r, person)).Select(r => (r, FetchingDirect(r, person))).ToList());
 
     private ChatMessage FetchingDirect(DirectRecord r, PeerId person)
     {
@@ -196,18 +196,18 @@ public sealed partial class ChatNode
         if (_directHistory.FindById(person.Value, beforeId) is not { } at) return new HistoryPage(Array.Empty<ChatMessage>(), false);
         long ts = at.Ts;
         string key = DirectHistory.Key(at);
-        var shown = new List<ChatMessage>();
+        var shown = new List<(DirectRecord Record, ChatMessage Message)>();
         for (int round = 0; round < 20; round++)
         {
             var raw = _directHistory.Before(person.Value, ts, key, count);
-            foreach (var r in raw) if (IsShownDirect(r, person)) shown.Add(FetchingDirect(r, person));
-            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(shown, false); }
+            foreach (var r in raw) if (IsShownDirect(r, person)) shown.Add((r, FetchingDirect(r, person)));
+            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(WithDirectEdits(person, shown), false); }
             ts = raw[^1].Ts;
             key = DirectHistory.Key(raw[^1]);
-            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(shown, true); }
+            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(WithDirectEdits(person, shown), true); }
         }
         shown.Reverse();
-        return new HistoryPage(shown, true);
+        return new HistoryPage(WithDirectEdits(person, shown), true);
     }
 
     internal string? DirectNameOf(PeerId person) => _directHistory.LastName(person.Value) is { Length: > 0 } name ? name : null;

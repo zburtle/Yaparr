@@ -344,6 +344,7 @@ public sealed partial class Session : IDisposable
         _rooms[room] = chat;
         room.MessageReceived += m => UI(() => OnMessage(chat, m));
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        room.MessageEdited += key => UI(() => ApplyEdit(chat, key, room.GetMessage(key)));
         room.TypingChanged += () => UI(() => chat.SetTyping(room.Typing.Select(p => p.DisplayName).ToList()));
         room.ChannelsChanged += () => UI(() => RefreshChannels(chat, room));
         room.MemberJoined += _ => UI(() => ShowMembers(chat, room));
@@ -755,13 +756,13 @@ public sealed partial class Session : IDisposable
         if (!blocked && _settings.BlockedPeers.RemoveAll(b => b.Id == id.Value) > 0) _data.SaveSettings(_settings);
     }
 
-    /// <summary>Whether you can delete this message for everyone: an owner or admin, in a room.</summary>
-    public bool CanDelete(Chat chat, Line line) => chat.Room is { MyRole: >= RoomRole.Admin } && line.Source != null;
+    /// <summary>Whether you can delete this message for everyone: an owner or admin, or the author, in a room that has an owner.</summary>
+    public bool CanDelete(Chat chat, Line line) => chat.Room is { Owner: not null } room && !line.IsMarker && (room.MyRole >= RoomRole.Admin || line.Mine);
 
     /// <summary>Deletes a message for everyone in the room (owners and admins only).</summary>
     public void DeleteMessage(Chat chat, Line line)
     {
-        if (chat.Room is { } room && line.Source != null) room.DeleteMessage(line.Source);
+        if (chat.Room is { } room && !line.IsMarker) room.DeleteMessage(line.Id);
     }
 
     /// <summary>Whether this message is a note in Notes to self, which can be deleted (for good, on all your devices).</summary>
@@ -861,6 +862,7 @@ public sealed partial class Session : IDisposable
         _directs[direct.PeerId.Value] = chat;
         direct.MessageReceived += m => UI(() => OnMessage(chat, m));
         direct.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        direct.MessageEdited += key => UI(() => ApplyEdit(chat, key, direct.GetMessage(key)));
         direct.TypingChanged += () => UI(() => chat.SetTyping(direct.IsTyping ? new[] { direct.DisplayName } : Array.Empty<string>()));
         direct.EarlierHistoryReceived += () => UI(() => OnEarlierArrived(chat));
         // History taken in from the account's kept copy: what is missing from the window is added (a direct message is never removed by it).
@@ -884,6 +886,24 @@ public sealed partial class Session : IDisposable
 
     // ---- messages ----
 
+    // An edit arrived (or was made here): the line shows the new words.
+    private static void ApplyEdit(Chat chat, string key, ChatMessage? edited)
+    {
+        if (edited is { Edited: true } && chat.FindByKey(key) is { } line) line.ApplyEdit(edited.Parts.Body);
+    }
+
+    /// <summary>Whether the words of this message can be changed: it is yours, plain words, in a room or a chat with someone.</summary>
+    public bool CanEdit(Chat chat, Line line) =>
+        line is { Mine: true, HasPoll: false, HasFile: false, Invite: null, IsMarker: false } && line.Attachment == null && !line.Id.StartsWith("marker:", StringComparison.Ordinal)
+        && (chat.Room != null || chat.Direct is { IsNotes: false });
+
+    /// <summary>Changes the words of one of your messages (see <see cref="ChatRoom.EditMessage"/>); everyone sees them with "(edited)".</summary>
+    public async Task EditAsync(Chat chat, Line line, string text)
+    {
+        if (chat.Room is { } room) await room.EditMessage(line.Id, text, line.Channel == RoomChannels.DefaultText ? null : line.Channel);
+        else if (chat.Direct is { } direct) await direct.EditMessage(line.Id, text);
+    }
+
     private Line ToLine(ChatMessage m)
     {
         bool mine = _node != null && _node.IsMyDevice(m.From.Id);
@@ -892,7 +912,7 @@ public sealed partial class Session : IDisposable
         var line = new Line(m.Key, m.From.DisplayName, invite != null ? "" : m.File != null ? m.FileCaption : m.Attachment != null ? parts.Body : m.Body, m.Timestamp, mine, m.Channel, m)
         {
             Invite = invite,
-            SentHere = _node != null && m.From.Id == _node.Id,
+            SentHere = _node != null && m.From.Id == _node.Id, Edited = m.Edited,
             Poll = parts.Poll, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && !mine && (m.Room != null && _rooms.Keys.FirstOrDefault(r => r.Name == m.Room) is { } named
                 ? named.Names(m, _node.AccountId)

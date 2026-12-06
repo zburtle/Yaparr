@@ -459,7 +459,7 @@ public static class HistoryImport
             {
                 var loaded = files.Load(room);
                 var good = loaded.Where(m => SignedMessage.Verify(m, room)).Select(m =>
-                    (SignedMessage.Key(m), m, MessageEnvelope.TryReadReaction(m.Text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(m.Text) ? "" : null)).ToList();
+                    (SignedMessage.Key(m), m, MessageEnvelope.AnnotationTarget(m.Text))).ToList();
                 int added = store.AddMany(room, good);
                 total += added;
                 log?.Invoke($"history of room {room[..Math.Min(8, room.Length)]}: {added} message(s) brought over ({loaded.Count - good.Count} dropped)");
@@ -555,7 +555,7 @@ internal sealed class RoomHistory
     {
         // A message that has already expired is not kept: it is remembered as removed, so no one's copy of it comes back.
         if (Disappearing.IsExpired(m)) { RemoveForGood(new[] { SignedMessage.Key(m) }); return false; }
-        string? target = MessageEnvelope.TryReadReaction(m.Text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(m.Text) ? "" : null;
+        string? target = MessageEnvelope.AnnotationTarget(m.Text);
         return _store.Add(_roomKey, SignedMessage.Key(m), m, target);
     }
 
