@@ -765,7 +765,21 @@ public sealed class ConversationVm : Observable
 
     public bool HasSyncText => _syncText.Length > 0;
 
-    public bool ShowSubtitle => _syncText.Length == 0;
+    public bool ShowSubtitle => _syncText.Length == 0 && _typingText.Length == 0;
+
+    private string _typingText = "";
+
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown in place of the subtitle.</summary>
+    public string TypingText
+    {
+        get => _typingText;
+        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); Raise(nameof(ShowSubtitle)); }
+    }
+
+    public bool HasTypingText => _typingText.Length > 0;
+
+    /// <summary>Says who is typing now (their names); an empty list clears it.</summary>
+    public void SetTyping(IReadOnlyList<string> names) => TypingText = Yaparr.AppCore.TypingText.For(names);
 
     /// <summary>The room is working on it, so the list shows a progress bar.</summary>
     public bool IsSyncing

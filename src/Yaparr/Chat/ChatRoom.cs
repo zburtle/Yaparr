@@ -190,6 +190,25 @@ public sealed class ChatRoom
     internal long LastSoundFetchAt;
     internal long LastPresenceAt, LastShuffleAt;
 
+    internal readonly ConcurrentDictionary<PeerId, long> TypingUntil = new();
+
+    /// <summary>Members who are typing now, as far as their direct neighbours of ours have said (see <see cref="ChatNode.TypingIndicators"/>). Empty when the setting is off or the room is too big.</summary>
+    public IReadOnlyCollection<PeerInfo> Typing
+    {
+        get
+        {
+            long now = Environment.TickCount64;
+            return MemberStates.Values.Where(s => TypingUntil.TryGetValue(s.Id, out var until) && until > now).Select(s => s.Info).ToList();
+        }
+    }
+
+    /// <summary>Someone started or stopped typing; read <see cref="Typing"/> again.</summary>
+    public event Action? TypingChanged;
+    internal void RaiseTypingChanged() => TypingChanged?.Invoke();
+
+    /// <summary>Tells the members we are directly connected to that we are typing. Call it as keys are pressed: it sends at most once every few seconds, and nothing when the setting is off or the room has too many members.</summary>
+    public void SendTyping() => _node.SendTypingToRoom(this);
+
     public IReadOnlyCollection<PeerInfo> Members =>
         MemberStates.Values.Select(s => s.Info).Concat(Indirect.Values).ToList();
 
@@ -652,6 +671,18 @@ public sealed class DirectChat
 
     /// <summary>Another of your devices read this conversation.</summary>
     public event Action? ReadChanged;
+
+    internal long TypingUntil;
+
+    /// <summary>Whether the other person is typing to you now (see <see cref="ChatNode.TypingIndicators"/>).</summary>
+    public bool IsTyping => !IsNotes && Environment.TickCount64 < Volatile.Read(ref TypingUntil);
+
+    /// <summary>The other person started or stopped typing.</summary>
+    public event Action? TypingChanged;
+    internal void RaiseTypingChanged() => TypingChanged?.Invoke();
+
+    /// <summary>Tells the other person's connected devices that you are typing. Sends at most once every few seconds, and nothing when the setting is off.</summary>
+    public void SendTyping() => _node.SendTypingToPerson(PeerId);
 
     public event Action<ChatMessage>? MessageReceived;
     public event Action<DeliveryStatus>? DeliveryChanged;
