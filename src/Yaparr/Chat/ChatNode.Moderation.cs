@@ -62,8 +62,10 @@ public sealed partial class ChatNode
     {
         long cutoff = DateTimeOffset.UtcNow.Subtract(_options.MaxHistoryAge).ToUnixTimeMilliseconds();
         long removalCutoff = DateTimeOffset.UtcNow.Subtract(OldRemovalAge).ToUnixTimeMilliseconds();
+        // A pinned message's delete order is kept however old: the pin outlives the message and must not come back when the order is forgotten.
+        var pinned = PinnedMessageKeys(room);
         lock (room.ModGate)
-            foreach (var k in room.ModEntries.Where(kv => (kv.Value.Kind == SignedMod.DeleteMessage && kv.Value.Ts < cutoff)
+            foreach (var k in room.ModEntries.Where(kv => (kv.Value.Kind == SignedMod.DeleteMessage && kv.Value.Ts < cutoff && !pinned.Contains(kv.Value.Target))
                                                           || (kv.Value.Kind is SignedMod.RemoveFromRoom or SignedMod.KickFromVoice && kv.Value.Ts < removalCutoff)).Select(kv => kv.Key).ToList())
                 room.ModEntries.Remove(k);
     }

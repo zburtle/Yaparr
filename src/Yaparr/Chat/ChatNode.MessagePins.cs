@@ -9,8 +9,8 @@ namespace Yaparr.Chat;
 // account gives an order instead (SignedMod.DeletePin from a member, which counts for their own account's pins only, like a member deleting their own message), and the owner and
 // admins take down any pin with the same order, which is then only good while its signer is an admin, as for the pictures of the shelf.
 //
-// Not shared with edit and delete of messages (backlog: tombstones and superseding texts): a pin keeps the words as they were when it was pinned, and a message
-// that is deleted does not unpin itself. When that lands, a pin should follow it: show the new text of an edited message, and drop the pin of a deleted one.
+// A pin follows its message (#427): it shows the words of an edited message as they are now (WithCurrentWords) and falls back to its own copy when the message is no
+// longer held; a deleted message takes its pin with it (PinnedMessageDeleted), and PruneMods keeps the delete order of a pinned message so the pin does not come back.
 public sealed partial class ChatNode
 {
     private const int PinBatch = 32;
@@ -67,7 +67,31 @@ public sealed partial class ChatNode
             new PeerId(p.From), p.PinnerName, DateTimeOffset.FromUnixTimeMilliseconds(p.At));
 
     private bool PinCounts(ChatRoom room, StoredPin p) =>
-        !p.Deleted && IsValidPeerId(p.From) && !IsBlocked(new PeerId(p.From)) && !IsBannedIn(room, new PeerId(p.From)) && !PinTakenDown(room, p);
+        !p.Deleted && IsValidPeerId(p.From) && !IsBlocked(new PeerId(p.From)) && !IsBannedIn(room, new PeerId(p.From)) && !PinTakenDown(room, p) && !PinnedMessageDeleted(room, p);
+
+    // The message was deleted (by an admin, or by its author: an order of the author's account counts for their own messages only): its pin goes with it.
+    // Read from the orders, not from the history, so it holds when the message itself is no longer held; PruneMods keeps the order of a pinned message.
+    private bool PinnedMessageDeleted(ChatRoom room, StoredPin p)
+    {
+        var view = Moderation(room);
+        if (view.Messages.Count == 0 && view.OwnDeletes.Count == 0) return false;
+        return view.Messages.Contains(p.MsgKey)
+               || (view.OwnDeletes.TryGetValue(p.MsgKey, out var signers) && IsValidPeerId(p.MsgFrom) && signers.Contains(AuthorOfDevice(p.MsgFrom).Value));
+    }
+
+    /// <summary>The keys of the messages that have a live pin, whose delete orders are not forgotten with the old ones.</summary>
+    private HashSet<string> PinnedMessageKeys(ChatRoom room)
+    {
+        lock (room.PinGate) return room.PinEntries.Values.Where(p => !p.Deleted).Select(p => p.MsgKey).ToHashSet();
+    }
+
+    // The pin's words: what the message says now when it is held and was edited (EditMessage), else the copy made when it was pinned (the message may have aged out).
+    private PinnedMessage WithCurrentWords(ChatRoom room, PinnedMessage pin)
+    {
+        if (GetMessage(room, pin.MessageKey) is not { Edited: true } edited) return pin;
+        var words = edited.Parts.Body;
+        return pin with { Text = words.Length <= PinLimits.MaxText ? words : words[..(char.IsHighSurrogate(words[PinLimits.MaxText - 1]) ? PinLimits.MaxText - 1 : PinLimits.MaxText)], Edited = true };
+    }
 
     private bool PinTakenDown(ChatRoom room, StoredPin p)
     {
@@ -84,7 +108,7 @@ public sealed partial class ChatNode
         lock (room.PinGate) all = room.PinEntries.Values.ToArray();
         return all.Where(p => (channel == null || p.Chan == channel) && PinCounts(room, p))
             .GroupBy(p => (p.Chan, p.MsgKey)).Select(g => g.OrderBy(p => p.At).ThenBy(p => p.Id, StringComparer.Ordinal).First())
-            .OrderByDescending(p => p.At).ThenBy(p => p.Id, StringComparer.Ordinal).Select(ToInfo).ToList();
+            .OrderByDescending(p => p.At).ThenBy(p => p.Id, StringComparer.Ordinal).Select(p => WithCurrentWords(room, ToInfo(p))).ToList();
     }
 
     private int LivePinsIn(ChatRoom room, string channel)
