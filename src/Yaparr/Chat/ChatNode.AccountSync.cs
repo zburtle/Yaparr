@@ -235,7 +235,15 @@ public sealed partial class ChatNode
         }
         else if (e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal))
         {
-            SettingChanged?.Invoke(e.Key[SettingPrefix.Length..], e.Deleted ? null : e.Value);
+            var setting = e.Key[SettingPrefix.Length..];
+            SettingChanged?.Invoke(setting, e.Deleted ? null : e.Value);
+            // A status set on another of your devices is yours here too, so the rooms are told at once: a beacon this device sent a moment before the setting arrived
+            // is newer than the one the other device sent, and without a fresh one the room shows no status until the next beacon, half a minute later.
+            if (setting is StatusTextSetting or StatusEmojiSetting or DndSetting)
+            {
+                foreach (var room in _rooms.Values) SendPresence(room);
+                StatusChanged?.Invoke();
+            }
         }
         else if (e.Key.StartsWith(ReadPrefix, StringComparison.Ordinal))
         {

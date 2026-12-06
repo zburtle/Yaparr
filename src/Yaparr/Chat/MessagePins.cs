@@ -23,9 +23,10 @@ public static class PinLimits
 /// <param name="MessageKey">The key of the pinned message (what <see cref="ChatMessage"/> ids make with their sender: see <c>SignedMessage.KeyOf</c>), to jump to it when it is on show.</param>
 /// <param name="Author">The device that sent the message, and the name it went by.</param>
 /// <param name="Text">The words of the message as they were when it was pinned: the pin still shows them after the message is gone from the catch-up window.</param>
+/// <param name="Edited"><see cref="Text"/> is the edited words of the message (the pin follows <c>EditMessage</c> while the message is held).</param>
 /// <param name="PinnedBy">The device that pinned it, and the name it went by.</param>
 public sealed record PinnedMessage(string Id, string Channel, string MessageKey, PeerId Author, string AuthorName, string Text, DateTimeOffset MessageTime,
-    PeerId PinnedBy, string PinnedByName, DateTimeOffset PinnedAt);
+    PeerId PinnedBy, string PinnedByName, DateTimeOffset PinnedAt, bool Edited = false);
 
 /// <summary>
 /// A signed statement by a room member that a message is pinned in a channel (or that the pin was taken down again). <c>At</c> is when it was pinned and never

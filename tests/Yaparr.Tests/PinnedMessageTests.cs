@@ -171,6 +171,69 @@ public class PinnedMessageTests
     }
 
     [Fact]
+    public async Task A_pin_shows_the_edited_words_of_its_message()
+    {
+        var t = await NewTrio();
+        using var _ = t.Owner; using var __ = t.B; using var ___ = t.C;
+        var message = await SendAndGet(t.Rc, t.Rb, "meet at nine");
+        t.Rb.PinMessage(message);
+        await TestUtil.WaitFor(() => t.Rc.PinnedMessages.Count == 1 && t.Ro.PinnedMessages.Count == 1, 20_000);
+        Assert.False(t.Ro.PinnedMessages.Single().Edited);
+
+        await t.Rc.EditMessage(message.Key, "meet at ten");
+        await TestUtil.WaitFor(() => t.Ro.PinnedMessages.Single().Text == "meet at ten" && t.Rb.PinnedMessages.Single().Text == "meet at ten", 20_000);
+        Assert.True(t.Ro.PinnedMessages.Single().Edited);
+    }
+
+    [Fact]
+    public async Task A_pin_goes_when_its_message_is_deleted_by_its_author_or_by_an_admin()
+    {
+        var t = await NewTrio();
+        using var _ = t.Owner; using var __ = t.B; using var ___ = t.C;
+        var byCarol = await SendAndGet(t.Rc, t.Rb, "carol's");
+        var byBob = await SendAndGet(t.Rb, t.Rb, "bob's");
+        t.Rb.PinMessage(byCarol);
+        t.Rb.PinMessage(byBob);
+        await TestUtil.WaitFor(() => t.Ro.PinnedMessages.Count == 2 && t.Rc.PinnedMessages.Count == 2, 20_000);
+
+        t.Rc.DeleteMessage(byCarol.Key);   // the author of the message, who did not pin it
+        await TestUtil.WaitFor(() => t.Ro.PinnedMessages.Count == 1 && t.Rb.PinnedMessages.Count == 1 && t.Rc.PinnedMessages.Count == 1, 20_000);
+        Assert.Equal("bob's", t.Ro.PinnedMessages.Single().Text);
+
+        t.Ro.DeleteMessage(byBob.Key);     // an admin
+        await TestUtil.WaitFor(() => t.Ro.PinnedMessages.Count == 0 && t.Rb.PinnedMessages.Count == 0 && t.Rc.PinnedMessages.Count == 0, 20_000);
+    }
+
+    [Fact]
+    public async Task The_delete_order_of_a_pinned_message_is_kept_when_old_orders_are_forgotten()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        var identity = PeerIdentity.Generate();
+        using var a = TestUtil.NewNode(hub, "owner", identity: identity);
+        var room = await a.JoinRoomAsync(RoomKey.Generate(identity.AccountId), "lobby");
+        var pinnedKey = new string('a', 32);
+        var otherKey = new string('c', 32);
+        long old = DateTimeOffset.UtcNow.AddDays(-30).ToUnixTimeMilliseconds();
+        var pin = SignedPin.Create(identity, room.Key, RoomChannels.DefaultText, pinnedKey, new string('b', 64), "x", "owner", "words", 1, old);
+        lock (room.PinGate) room.PinEntries[pin.Id] = pin;
+        lock (room.ModGate)
+            foreach (var key in new[] { pinnedKey, otherKey })
+            {
+                var order = SignedMod.Create(identity, room.Key, SignedMod.DeleteMessage, key, "", old);
+                room.ModEntries[SignedMod.SlotOf(order, identity.Id)] = order;
+            }
+
+        typeof(ChatNode).GetMethod("PruneMods", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.Invoke(a, new object[] { room });
+
+        lock (room.ModGate)
+        {
+            Assert.Contains(room.ModEntries.Values, m => m.Target == pinnedKey);   // the pin outlives the message, so its order stays
+            Assert.DoesNotContain(room.ModEntries.Values, m => m.Target == otherKey);
+        }
+        Assert.Empty(room.PinnedMessages);   // and the pin stays hidden
+    }
+
+    [Fact]
     public async Task An_admin_can_take_a_pin_down_until_they_lose_the_role()
     {
         var t = await NewTrio();
@@ -190,16 +253,19 @@ public class PinnedMessageTests
     }
 
     [Fact]
-    public async Task A_pin_keeps_its_words_when_the_message_is_gone_and_a_channel_holds_a_limited_number()
+    public async Task A_pin_keeps_its_words_when_the_message_is_not_held_and_a_channel_holds_a_limited_number()
     {
         var t = await NewTrio();
         using var _ = t.Owner; using var __ = t.B; using var ___ = t.C;
         var message = await SendAndGet(t.Rb, t.Rb, "keep me");
         t.Rb.PinMessage(message);
         await TestUtil.WaitFor(() => t.Rc.PinnedMessages.Count == 1, 20_000);
-        t.Ro.DeleteMessage(message);   // an admin takes the message away; the pin has its own copy
-        await TestUtil.WaitFor(() => t.Rc.GetHistory().All(m => m.Text != "keep me"), 20_000);
-        Assert.Equal("keep me", t.Rc.PinnedMessages.Single().Text);
+        // A pin of a message that has aged out of this device's history (here: one it never held) still shows its own copy of the words.
+        var stranger = PeerIdentity.Generate();
+        var gone = SignedPin.Create(stranger, t.Rc.Key, RoomChannels.DefaultText, new string('d', 32), new string('e', 64), "old friend", "stranger", "long ago", 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() - 60_000);
+        lock (t.Rc.PinGate) t.Rc.PinEntries[gone.Id] = gone;
+        Assert.Contains(t.Rc.PinnedMessages, p => p.Text == "long ago" && !p.Edited);
+        Assert.Contains(t.Rc.PinnedMessages, p => p.Text == "keep me");
 
         // Fill the channel up to the limit with pins from a stranger, as they would arrive, and see that no more are taken.
         var who = PeerIdentity.Generate();
