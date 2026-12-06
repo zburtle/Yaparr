@@ -339,6 +339,7 @@
                 <MenuItem Header="_Join with invite…" Click="JoinRoom_Click" />
                 <Separator />
                 <MenuItem Header="_Settings…" InputGesture="Ctrl+," Click="Settings_Click" />
+                <MenuItem Header="_Search messages…" InputGesture="Ctrl+Shift+F" Click="Search_Click" />
                 <MenuItem Header="_Notifications…" InputGesture="Ctrl+Shift+N" Click="Notifications_Click" />
                 <MenuItem Header="Go to the first unread m_ention" Click="GoToFirstMention_Click" />
                 <Separator />
@@ -1102,7 +1103,12 @@
             </Border>
         </Grid>
     </Button>
-    <Border x:Name="SyncIcon" HorizontalAlignment="Right" VerticalAlignment="Top" Width="28" Height="32" Margin="0,0,52,0" Background="Transparent" IsVisible="False"
+    <Button x:Name="SearchButton" Classes="ghost" HorizontalAlignment="Right" VerticalAlignment="Top" Width="34" Height="28" Margin="0,2,50,0" Padding="0"
+            BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+            AutomationProperties.Name="Search messages" ToolTip.Tip="Search the messages on this device (Ctrl+Shift+F)" Click="Search_Click">
+        <TextBlock Text="🔍" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Button>
+    <Border x:Name="SyncIcon" HorizontalAlignment="Right" VerticalAlignment="Top" Width="28" Height="32" Margin="0,0,88,0" Background="Transparent" IsVisible="False"
             ToolTip.Tip="Syncing">
         <Path Classes="spinner" Data="M8,1 A7,7 0 1 1 1,8" Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeLineCap="Round" Width="16" Height="16"
               HorizontalAlignment="Center" VerticalAlignment="Center"><Path.RenderTransform><RotateTransform /></Path.RenderTransform></Path>
@@ -1493,6 +1499,41 @@
                     </ListBox>
                     <TextBlock x:Name="NotificationsEmpty" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" Margin="32" VerticalAlignment="Center" IsVisible="False"
                                Text="Nothing missed. Messages that would notify you while you are elsewhere are listed here." />
+                </Grid>
+            </Grid>
+        </Border>
+    </Border>
+
+    <!-- Search over the window: the messages this device holds, in every room and chat or in one (in:), newest first. A click goes to the message. Escape, the cross or a click outside puts it away. -->
+    <Border x:Name="SearchOverlay" IsVisible="False" Background="#D8000000" Padding="24" Focusable="True"
+            AutomationProperties.Name="Search messages"
+            PointerPressed="SearchOverlay_PointerPressed" KeyDown="SearchOverlay_KeyDown">
+        <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Stretch" Width="560" MaxWidth="600" MaxHeight="720" Padding="0"
+                KeyboardNavigation.TabNavigation="Cycle">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid ColumnDefinitions="*,Auto" Margin="18,12,12,4">
+                    <TextBlock Text="Search messages" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="ghost" Content="✕" AutomationProperties.Name="Close search" ToolTip.Tip="Close (Esc)" Click="CloseSearch_Click" />
+                </Grid>
+                <StackPanel Grid.Row="1" Margin="18,0,18,8" Spacing="4">
+                    <TextBox x:Name="SearchBox" PlaceholderText="Words, from:name, in:room, after:2026-01-31, before:2026-02-28"
+                             TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Search" />
+                    <TextBlock x:Name="SearchStatus" Classes="muted small" TextWrapping="Wrap" Text="Searches the messages this device holds." />
+                </StackPanel>
+                <Grid Grid.Row="2">
+                    <ListBox x:Name="SearchList" Classes="flat" Margin="6,0,6,8" SelectionChanged="SearchList_SelectionChanged" AutomationProperties.Name="Results">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:SearchItem">
+                                <Grid ColumnDefinitions="*,Auto" Margin="4,6">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock local:SnippetText.Parts="{Binding Parts}" Classes="muted" MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding TimeText}" Classes="muted small" Margin="8,2,4,0" VerticalAlignment="Top" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
             </Grid>
         </Border>

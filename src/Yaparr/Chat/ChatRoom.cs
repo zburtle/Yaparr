@@ -651,6 +651,12 @@ public sealed class DirectChat
     /// </summary>
     public int RequestMessages(IEnumerable<string> keys) => _node.RequestDirectMessages(PeerId, keys);
 
+    /// <summary>
+    /// Brings a message this device holds to the screen by the key a search found it under (<see cref="SearchHit.Key"/>; it is not the key a reply names it by) and returns
+    /// the key it goes by on screen, for <see cref="RequestMessages"/> and for finding it in a list. Null when it is not held or is not shown.
+    /// </summary>
+    public string? ShowHeld(string searchKey) => _node.ShowHeldDirect(PeerId, searchKey);
+
     /// <summary>The messages before the one with the id <paramref name="beforeId"/> (<see cref="ChatMessage.Id"/>), oldest first, up to <paramref name="count"/> of them.</summary>
     public HistoryPage GetEarlierHistory(string beforeId, int count = 100) => _node.GetEarlierDirectHistory(PeerId, beforeId, Math.Clamp(count, 1, 500));
 

@@ -41,6 +41,9 @@ public sealed partial class Session : IDisposable
 
     internal ChatNode? Node => _node;
     private Yaparr.History.Sqlite.SqliteHistoryStore? _historyStore;
+
+    /// <summary>The search of the messages this phone holds; null while the history is not open.</summary>
+    public ISearchableHistory? MessageSearch => _historyStore;
     private Chat? _open;
     private bool _channelChoiceDirty;
 
