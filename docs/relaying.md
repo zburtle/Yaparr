@@ -45,6 +45,8 @@ The network check (Settings > Network) shows them under "Connected to N people",
 
 `ChatNode.GetRoomGraph(roomId)` says who in a room is connected to whom: this device's own connections plus the connections each member reports to us. `RoomGraph.Groups` splits the members by who can reach whom, and `IsSplit` / `Describe()` tell an owner when the room has fallen into groups that cannot reach each other. A link between two other members only shows once one of them has reported it, so a room can look split for a moment after someone joins.
 
-Settings > About > Copy diagnostics has a "Network health" section with the same diagnoses and any split rooms.
+Settings > About > Copy diagnostics also has a "Network health" section with the same diagnoses and any split rooms.
 
-Not there yet: a round-trip figure (nothing measures it per connection, so `RttMs` is always empty), a way to ask a member to relay for someone, and the panel and graph drawing in the apps.
+**Settings > Network** in the Desktop app shows it as the Network Health panel (`NetworkHealthView`), under the connection check: a row for each person with the diagnosis and a button for the fix (the TURN buttons open Settings > TURN relay), and for each room a small graph of who is connected to whom, with members cut off from you drawn in orange and a warning when the room has split. It refreshes every few seconds while it is showing.
+
+Not there yet: a round-trip figure (nothing measures it per connection, so `RttMs` is always empty), a way to ask a member to relay for someone, and the panel on Android.
