@@ -457,6 +457,7 @@ public partial class MainWindow : Window
         SetUpTray();
         VoiceView.Attach(_settings, OnVoiceSettingChanged, () => _voice?.InputLevel);
         NetworkView.Attach(() => _node);
+        HealthView.Attach(() => _node, () => _voice, ShowSettings);
         VpnPanel.Attach(_vpn);
         TurnPanel.Attach(() => _node, Path.Combine(_data.Directory, "network.json"));
         SetUpReplies();

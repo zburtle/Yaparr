@@ -69,6 +69,14 @@ public static class DiagnosticsReport
         Line($"Rooms: {node.Rooms.Count}");
         Line();
 
+        Line("Network health (what each connection looks like to Yaparr)");
+        var health = node.GetNetworkHealth(p => voice != null && voice.HeardFrom.Contains(p) && voice.Quality(p) is { Received: > 0 } q ? q.LossRate : null);
+        if (health.Count == 0) Line("  nobody connected");
+        foreach (var (h, d) in health) Line($"  {h.Id.Short}  {h.Link}  [{d.Level}] {d.Text}  (can relay: {h.RelaysForOthers?.ToString().ToLowerInvariant() ?? "unknown"}; fix: {d.Fix})");
+        foreach (var room in node.Rooms)
+            if (node.GetRoomGraph(room.RoomId) is { IsSplit: true } graph) Line($"  Room {room.Name}: {graph.Describe()}");
+        Line();
+
         Line("Voice");
         Line($"  Microphone: {settings.VoiceInput ?? "default"}; speakers: {settings.VoiceOutput ?? "default"}");
         Line($"  Voice quality {Yaparr.Voice.VoiceSession.NormalizeBitrate(settings.VoiceBitrateKbps)} kbit/s, echo cancellation {OnOff(settings.VoiceEchoCancellation)}, noise suppressor {settings.VoiceNoiseSuppressor}{(settings.VoiceNoiseSuppressor == "RNNoise" ? "" : " (" + settings.VoiceNoiseSuppression + ")")}, click suppression {(settings.VoiceNoiseSuppressor == "RNNoise" ? "not used with RNNoise" : OnOff(settings.VoiceClickSuppression))}, automatic volume {OnOff(settings.VoiceAutomaticVolume)}, leveling people {OnOff(settings.VoiceLevelSpeakers)}, {(settings.VoiceAlwaysOn ? "always sending" : "sending when talking")}");
