@@ -2064,7 +2064,7 @@ public partial class MainView : UserControl
         if (card.IsEmpty) body.Add(new TextBlock { Text = card.EmptyText, FontSize = 14, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
         if (!card.IsMe && _session?.Node?.IsBlocked(new PeerId(card.Account)) == false)
         {
-            var chat = new Button { Content = "Send a direct message", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            var chat = new Avalonia.Controls.Button { Content = "Send a direct message", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
             chat.Click += async (_, _) =>
             {
                 ProfileCardPanel.IsVisible = false;
@@ -2072,7 +2072,7 @@ public partial class MainView : UserControl
             };
             body.Add(chat);
         }
-        var close = new Button { Content = "Close", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        var close = new Avalonia.Controls.Button { Content = "Close", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
         close.Click += (_, _) => ProfileCardPanel.IsVisible = false;
         body.Add(close);
         ProfileCardPanel.IsVisible = true;
