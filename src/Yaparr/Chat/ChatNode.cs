@@ -147,6 +147,9 @@ public sealed class ChatNodeOptions
 
     public bool SyncHistory { get; init; } = true;
 
+    /// <summary>Whether typing indicators are sent and shown at the start (see <see cref="ChatNode.TypingIndicators"/>, which can be changed later).</summary>
+    public bool TypingIndicators { get; init; } = true;
+
     /// <summary>
     /// How often, while the Yaparr Cloud gateway is carrying the traffic, the node asks whether UDP gets out of the network by itself again (30 s). Two answers in a row let the gateway go,
     /// so it is off within about a minute of the network allowing UDP (a block lifted, or a move to another network that the system did not report).
@@ -418,6 +421,7 @@ public sealed partial class ChatNode : IDisposable
     public ChatNode(ChatNodeOptions? options = null)
     {
         _options = options ?? new ChatNodeOptions();
+        _typingIndicators = _options.TypingIndicators;
         _peerCache = new PeerCache(_options.PeerCachePath);
         _wakeBook = new WakeBook(_options.WakePeersPath);
         _clocks = new ClockOffsets(_options.ClockOffsetsPath);
@@ -1947,6 +1951,12 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Presence when wire.Room != null && wire.Pres != null
                                     && ResolveRoom(peer, wire.Room) is { } presRoom && presRoom.MemberStates.ContainsKey(peer.Id):
                 OnPresence(peer, presRoom, wire.Pres);
+                break;
+
+            case Wire.Typing:
+                if (peer.Name == null) break; // the hello comes first
+                if (!rate.AdmitTyping()) { Dropped(peer, rate, "sent too many typing beacons"); break; }
+                OnTyping(peer, wire);
                 break;
 
             case Wire.Voice when wire.Room != null && wire.Vox != null

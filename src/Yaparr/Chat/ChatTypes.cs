@@ -207,6 +207,9 @@ internal sealed class Wire
     public const string Back = "back";
 
     public const string Ack = "ack", Hello = "hi", Join = "join", Leave = "leave", Message = "msg", Introduce = "peers", Sync = "sync", Want = "want", History = "hist", Links = "links", Presence = "pres", Voice = "voice";
+
+    /// <summary>A person is typing: unsigned, never kept, never passed on. In a room <c>Room</c> says which; without it, it is a direct chat with the sender.</summary>
+    public const string Typing = "typ";
 }
 
 internal sealed class WirePeer

@@ -33,6 +33,8 @@ signed presence beacons: every `PresenceInterval` (30 s) each member signs "I'm 
 pass it on, and a member who leaves sends a signed "gone". A member counts as online for three intervals after their
 last beacon (so a crash takes up to 90 s to show), and beacons from non-members are rejected.
 
+**Typing indicators.** `room.SendTyping()` and `DirectChat.SendTyping()` tell the people you are directly connected to that you are typing (call them as keys are pressed); `room.Typing` / `DirectChat.IsTyping` say who is typing to you, and `TypingChanged` is raised when that changes. A typing beacon (wire type `typ`) is unsigned, never stored and never passed on, so only your direct neighbours hear it; it counts for `ChatNode.TypingLifetime` (5 s) and is sent at most once every `ChatNode.TypingSendInterval` (3 s) for each room or chat. Only direct chats and rooms of up to `ChatNode.TypingMaxMembers` (25) members, you included, have it, because presence traffic already grows with the size of a room; a beacon from a blocked or banned member, from a room over the limit, or in a direct chat that does not exist yet (it never starts one) is ignored, and a peer is rate limited (`PeerLimits.TypingBurst`). `ChatNode.TypingIndicators` (start value `ChatNodeOptions.TypingIndicators`, on by default) turns it off: you then neither send nor show it, and what was showing is cleared.
+
 ## Catch-up
 
 Group messages are signed by their author (ECDSA, bound to the room) and kept for good: in memory, or persisted with
