@@ -503,6 +503,10 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         }
     }
 
+    public IReadOnlyList<DirectRecord> DirectWithTimers(string peer, long newestTs) =>
+        DirectQuery($"SELECT {DirectColumns} FROM direct WHERE peer = $p AND target IS NULL AND ts <= $t AND body LIKE '%\"d\":%'",
+            c => { c.Parameters.AddWithValue("$p", peer); c.Parameters.AddWithValue("$t", newestTs); });
+
     public IReadOnlyList<DirectRecord> DirectNewest(string peer, int count) =>
         DirectQuery($"SELECT {DirectColumns} FROM direct WHERE peer = $p AND target IS NULL ORDER BY ts DESC, key DESC LIMIT $n",
             c => { c.Parameters.AddWithValue("$p", peer); c.Parameters.AddWithValue("$n", count); });

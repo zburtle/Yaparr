@@ -152,4 +152,65 @@ public class DisappearingTests
         Assert.Equal("this will go", got[0].Parts.Body);
         Assert.Single(rb.GetHistory());
     }
+    private static DirectRecord Direct(PeerIdentity me, string peer, string id, long ts, string text) => new(id, peer, "them", false, ts, text, St: ts);
+
+    [Theory]
+    [InlineData("memory")]
+    [InlineData("sqlite")]
+    public void In_a_direct_chat_an_expired_message_is_refused_and_one_that_runs_out_is_swept_with_its_reactions(string kind)
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "yaparr-disappear-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        IDirectHistoryStore store = kind == "memory" ? new MemoryHistoryStore() : new SqliteHistoryStore(Path.Combine(dir, "h.db"));
+        try
+        {
+            using var me = PeerIdentity.Generate();
+            string peer = new string('b', 64);
+            var history = new DirectHistory(store, 500, TimeSpan.FromDays(7));
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            string timed = MessageEnvelope.Wrap("secret", null, null, disappearAfter: Hour);
+
+            var late = Direct(me, peer, "late", now - 2 * 3_600_000, timed);
+            Assert.False(history.TryAdd(late));
+            Assert.Null(history.Find(peer, DirectHistory.Key(late)));
+            Assert.Contains(DirectHistory.Key(late), history.RemovedKeys(peer));
+
+            var soon = Direct(me, peer, "soon", now - 3_600_000 + 1500, timed);
+            var plain = Direct(me, peer, "plain", now - 2 * 3_600_000, "stays");
+            // A reaction names its message by the key a reply uses, which is not the key the store keeps it under.
+            Func<DirectRecord, IEnumerable<string>> names = x => new[] { ChatMessage.KeyOf(new PeerId(peer), x.Id) };
+            var reaction = Direct(me, peer, "react", now - 500, MessageEnvelope.WrapReaction(names(soon).Single(), "👍", true));
+            Assert.True(history.TryAdd(soon));
+            Assert.True(history.TryAdd(plain));
+            Assert.True(history.TryAdd(reaction));
+            Assert.Empty(history.PurgeExpired(peer, names));
+
+            Thread.Sleep(1700);
+            Assert.DoesNotContain(history.Missing(new HashSet<string>(), 100), r => r.Id == "soon");
+            Assert.Equal("soon", Assert.Single(history.PurgeAllExpired(TimeSpan.Zero, names)).Id);
+            Assert.Equal(new[] { "plain" }, history.Newest(peer, 100).Select(r => r.Id));
+            Assert.Empty(history.ReactionsTo(peer, names(soon).ToList()));
+            Assert.False(history.TryAdd(soon));   // it cannot be brought back
+        }
+        finally { (store as IDisposable)?.Dispose(); try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public async Task A_direct_message_sent_with_a_timer_arrives_with_it_and_leaves_both_screens_when_it_runs_out()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var alice = TestUtil.NewNode(hub, "alice");
+        using var bob = TestUtil.NewNode(hub, "bob");
+        // They meet in a room, as in the other direct chat tests.
+        await Task.WhenAll(alice.JoinRoomAsync("lobby"), bob.JoinRoomAsync("lobby"));
+        await TestUtil.WaitFor(() => alice.Rooms.All(x => x.Members.Count == 1), 30_000);
+        var got = new List<ChatMessage>();
+        bob.IncomingDirectChat += c => c.MessageReceived += m => { lock (got) got.Add(m); };
+        var chat = await alice.OpenDirectChatAsync(bob.AccountId);
+        await chat.SendAsync("ordinary");
+        await chat.SendAsync("this will go", null, disappearAfter: Hour);
+        await TestUtil.WaitFor(() => { lock (got) return got.Count == 2; }, 30_000);
+        lock (got) Assert.Equal(Hour, got.Single(m => m.Parts.Body == "this will go").Parts.DisappearAfter);
+        Assert.Equal(2, chat.History.Count);
+    }
 }

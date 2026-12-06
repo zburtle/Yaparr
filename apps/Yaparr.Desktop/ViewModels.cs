@@ -85,6 +85,14 @@ public sealed class MessageVm : Observable
     public Attachment? Attachment { get; }
     public ChatMessage? Source { get; init; }
 
+    /// <summary>The timer this message carries, if any (see <see cref="Disappearing"/>).</summary>
+    public TimeSpan? DisappearAfter { get; init; }
+    public bool IsDisappearing => DisappearAfter != null;
+
+    /// <summary>What the message shows about its timer. It says "disappearing", never "deleted for everyone": a modified app or a screenshot can keep it.</summary>
+    public string DisappearingText => DisappearAfter is { } span ? "⏱ " + Disappearing.Describe(span) : "";
+    public string DisappearingTip => "Disappearing message: apps that follow the rules remove it " + (DisappearAfter is { } s ? Disappearing.Describe(s).Replace("disappears ", "") : "") + ", but a changed app or a screenshot can keep it.";
+
     /// <summary>What a marker row at the top of the list shows (see <see cref="MarkerRow"/>).</summary>
     public enum MarkerKind { None, Loading, End }
 
@@ -558,6 +566,16 @@ public sealed class ReactionChipVm : Observable
 
 public sealed class ConversationVm : Observable
 {
+    private readonly Dictionary<string, TimeSpan> _timers = new();
+
+    /// <summary>The timer that goes on what is written in a channel (null for a chat without channels), or null for none. Kept for each channel while the app runs.</summary>
+    public TimeSpan? DisappearFor(string? channel) => _timers.TryGetValue(channel ?? "", out var t) ? t : null;
+
+    public void SetDisappear(string? channel, TimeSpan? timer)
+    {
+        if (timer is { } t) _timers[channel ?? ""] = t; else _timers.Remove(channel ?? "");
+    }
+
     /// <summary>Counts the reactions on the messages with these keys as they stand now (the room's or the direct chat's).</summary>
     public Func<IReadOnlyCollection<string>, ReactionSet>? ReactionSource { get; set; }
 

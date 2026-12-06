@@ -518,6 +518,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var d in _discoveries)
             foreach (var peerTopic in peerTopics)
                 _ = RunLoopAsync(() => d.AnnounceAsync(peerTopic, _cts.Token), $"peer announce ({d.GetType().Name})");
+        _ = RunLoopAsync(() => { PurgeExpiredDirect(null); return Task.CompletedTask; }, "disappearing messages", null, SweepGap);
         _ = Task.Run(OutboxLoopAsync);
         _ = Task.Run(RedialLoopAsync);
         if (_options.FindOwnDevices) _ = Task.Run(SiblingLoopAsync);

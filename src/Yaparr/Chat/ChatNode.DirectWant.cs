@@ -28,6 +28,7 @@ public sealed partial class ChatNode
     {
         var found = new List<DirectRecord>();
         var person = new PeerId(key);
+        PurgeExpiredDirect(person);
         long ts = long.MaxValue - 1;
         string cursor = "";
         for (int read = 0; read < DirectKeyScanMax; )

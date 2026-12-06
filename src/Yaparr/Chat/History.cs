@@ -140,6 +140,12 @@ public sealed class MemoryHistoryStore : IChatHistoryStore, IDirectHistoryStore
         }
     }
 
+    public IReadOnlyList<DirectRecord> DirectWithTimers(string peer, long newestTs)
+    {
+        lock (_gate)
+            return Chat(peer).Values.Where(v => v.Target == null && v.Record.Ts <= newestTs && Disappearing.MayHaveTimer(v.Record.Text)).Select(v => v.Record).ToList();
+    }
+
     public IReadOnlyList<DirectRecord> DirectNewest(string peer, int count)
     {
         lock (_gate)

@@ -107,6 +107,13 @@ public sealed partial class Line : Observable
     public string Time { get; }
     public bool Mine { get; }
 
+    /// <summary>The timer this message carries, if any (see <see cref="Disappearing"/>).</summary>
+    public TimeSpan? DisappearAfter { get; init; }
+    public bool IsDisappearing => DisappearAfter != null;
+
+    /// <summary>What the message says about its timer: "disappearing", never "deleted for everyone", since a changed app or a screenshot can keep it.</summary>
+    public string DisappearingText => DisappearAfter is { } span ? "⏱ " + Disappearing.Describe(span) : "";
+
     /// <summary>The text channel of a room message; null for a direct message.</summary>
     public string? Channel { get; }
 

@@ -39,6 +39,9 @@ public interface IDirectHistoryStore
         return added;
     }
 
+    /// <summary>Candidates for <see cref="Disappearing"/> in a conversation: messages (not reactions) at or before <paramref name="newestTs"/> whose text may carry a timer (the caller checks).</summary>
+    IReadOnlyList<DirectRecord> DirectWithTimers(string peer, long newestTs);
+
     /// <summary>The newest <paramref name="count"/> messages (not reactions) of a conversation, in no particular order.</summary>
     IReadOnlyList<DirectRecord> DirectNewest(string peer, int count);
 
@@ -134,7 +137,36 @@ internal sealed class DirectHistory
     public IReadOnlyList<string> RemovedKeys(string peer) => (_store as IChatHistoryStore)?.RemovedKeys(RemovedRoom(peer)) ?? Array.Empty<string>();
 
     /// <summary>False if it was already here.</summary>
-    public bool TryAdd(DirectRecord r) => _store.AddDirect(Key(r), r, ReactionTargetOf(r.Text));
+    public bool TryAdd(DirectRecord r)
+    {
+        // An expired message is not kept: it is remembered as removed, so no copy of it comes back.
+        if (Disappearing.IsExpired(r)) { RemoveForGood(r.Peer, new[] { Key(r) }); return false; }
+        return _store.AddDirect(Key(r), r, ReactionTargetOf(r.Text));
+    }
+
+    private long _sweptAt;
+
+    /// <summary>Removes the expired messages of a conversation (see <see cref="Disappearing"/>) with the reactions on them, for good; returns what went.</summary>
+    public List<DirectRecord> PurgeExpired(string peer, Func<DirectRecord, IEnumerable<string>> namesOf)
+    {
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var gone = _store.DirectWithTimers(peer, now - (long)Disappearing.Timers.Min().TotalMilliseconds).Where(r => Disappearing.IsExpired(r, now)).ToList();
+        if (gone.Count == 0) return new();
+        // A reaction names its message by the key a reply uses (the keys a node knows it by, see namesOf), not the key the store keeps it under.
+        var keys = gone.Select(Key).ToList();
+        keys.AddRange(_store.DirectReactionsTo(peer, gone.SelectMany(namesOf).ToList()).Select(Key));
+        RemoveForGood(peer, keys);
+        return gone;
+    }
+
+    /// <summary>Every conversation, at most once in <paramref name="minGap"/>.</summary>
+    public List<DirectRecord> PurgeAllExpired(TimeSpan minGap, Func<DirectRecord, IEnumerable<string>> namesOf)
+    {
+        long now = Environment.TickCount64;
+        if (now - Interlocked.Read(ref _sweptAt) < minGap.TotalMilliseconds) return new();
+        Interlocked.Exchange(ref _sweptAt, now);
+        return Peers().SelectMany(p => PurgeExpired(p, namesOf)).ToList();
+    }
 
     public void SetVerified(DirectRecord r) { if (r.Pq != null) _store.SetDirectVerified(r.Peer, Key(r), r.Pq); }
 
@@ -173,7 +205,7 @@ internal sealed class DirectHistory
         _store.DirectWindow(Since(), _max, _max * RoomHistory.ReactionBudget, cap).Select(w => w.Key).ToArray();
 
     public List<DirectRecord> Missing(HashSet<string> have, int cap) =>
-        _store.DirectWindow(Since(), _max, _max * RoomHistory.ReactionBudget, int.MaxValue).Where(w => !have.Contains(w.Key)).Select(w => w.Record)
+        _store.DirectWindow(Since(), _max, _max * RoomHistory.ReactionBudget, int.MaxValue).Where(w => !have.Contains(w.Key) && !Disappearing.IsExpired(w.Record)).Select(w => w.Record)
             .OrderByDescending(r => r.Ts).Take(cap).OrderBy(r => r.Ts).ToList();
 }
 

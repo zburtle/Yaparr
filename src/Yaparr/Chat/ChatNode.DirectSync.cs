@@ -145,10 +145,29 @@ public sealed partial class ChatNode
         r.Mine ? new PeerInfo(Id, DisplayName, null, false, AccountId) : new PeerInfo(person, r.Name.Length > 0 ? r.Name : person.Short, null, false, person),
         null, r.Id, r.Text, DateTimeOffset.FromUnixTimeMilliseconds(r.Ts)) with { Unverified = StillUnverified(r) };
 
-    private bool IsShownDirect(DirectRecord r, PeerId person) => r.Mine || !IsBlocked(person);
+    private bool IsShownDirect(DirectRecord r, PeerId person) => (r.Mine || !IsBlocked(person)) && !Disappearing.IsExpired(r);
+
+    /// <summary>Removes the expired messages (see <see cref="Disappearing"/>) of one conversation, or of all when <paramref name="person"/> is null (at most every 30 s); the chat tells its screen.</summary>
+    internal int PurgeExpiredDirect(PeerId? person)
+    {
+        var gone = person is { } p
+            ? _directHistory.PurgeExpired(p.Value, r => MessageKeysOf(r, p))
+            : _directHistory.PurgeAllExpired(TimeSpan.FromSeconds(25), r => MessageKeysOf(r, new PeerId(r.Peer)));
+        if (gone.Count == 0) return 0;
+        ReleasePictureFiles(gone.Select(r => Attachment.TryParse(r.Text, out var a, out _) ? a.Hash : null).OfType<string>().Distinct().ToList());
+        foreach (var peer in gone.Select(r => r.Peer).Distinct())
+            if (IsValidPeerId(peer) && _directChats.TryGetValue(new PeerId(peer), out var chat)) chat.RaiseHistoryChanged();
+        return gone.Count;
+    }
 
     /// <summary>The newest <see cref="InitialHistoryPerChannel"/> messages of a direct chat, oldest first.</summary>
-    internal IReadOnlyList<ChatMessage> GetDirectHistory(PeerId person) =>
+    internal IReadOnlyList<ChatMessage> GetDirectHistory(PeerId person)
+    {
+        PurgeExpiredDirect(person);
+        return GetDirectHistoryUnpurged(person);
+    }
+
+    private IReadOnlyList<ChatMessage> GetDirectHistoryUnpurged(PeerId person) =>
         _directHistory.Newest(person.Value, InitialHistoryPerChannel).Where(r => IsShownDirect(r, person)).Select(r => FetchingDirect(r, person)).ToList();
 
     private ChatMessage FetchingDirect(DirectRecord r, PeerId person)
@@ -161,6 +180,7 @@ public sealed partial class ChatNode
     /// <summary>Messages of a direct chat before the one with this id (<see cref="ChatMessage.Id"/>), oldest first (see <see cref="GetEarlierHistory"/>).</summary>
     internal HistoryPage GetEarlierDirectHistory(PeerId person, string beforeId, int count)
     {
+        PurgeExpiredDirect(person);
         if (_directHistory.FindById(person.Value, beforeId) is not { } at) return new HistoryPage(Array.Empty<ChatMessage>(), false);
         long ts = at.Ts;
         string key = DirectHistory.Key(at);

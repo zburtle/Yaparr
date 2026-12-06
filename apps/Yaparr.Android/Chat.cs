@@ -165,6 +165,25 @@ public sealed class Chat : Observable
 
     public string CurrentChannel => _channel;
 
+    private readonly Dictionary<string, TimeSpan> _timers = new();
+
+    /// <summary>The timer that goes on what is written in the channel on show (for a direct chat, in the chat), or null for none. Kept for each channel while the app runs.</summary>
+    public TimeSpan? Disappear => _timers.TryGetValue(Room != null ? _channel : "", out var t) ? t : null;
+
+    /// <summary>Moves the timer on to the next choice (off, 1 hour, 1 day, 1 week) and returns it.</summary>
+    public TimeSpan? CycleDisappear()
+    {
+        string key = Room != null ? _channel : "";
+        var next = Disappearing.Next(Disappear);
+        if (next is { } t) _timers[key] = t; else _timers.Remove(key);
+        Raise(nameof(Disappear));
+        Raise(nameof(DisappearButton));
+        return next;
+    }
+
+    /// <summary>The text of the timer button: a clock, with the length when one is set.</summary>
+    public string DisappearButton => Disappear is { } t ? "⏱ " + Disappearing.Short(t) : "⏱";
+
     public string Title
     {
         get => _title;
@@ -451,6 +470,7 @@ public sealed class Chat : Observable
         foreach (var line in _all.Where(Belongs)) Shown.Add(line);
         for (int i = 0; i < Shown.Count; i++) MarkDaysAround(i);
         Raise(nameof(CurrentChannel));
+        Raise(nameof(DisappearButton));
     }
 
     // A date line above the first message of each day, as on the computer: the message at this place and the one after it are looked at again (markers are not messages).

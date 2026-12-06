@@ -1716,6 +1716,14 @@ public partial class MainView : UserControl
         if (saved && _current != null) ShowChatNote(_current, "Picture saved");
     }
 
+    // Each press moves this chat's (or channel's) timer on: off, 1 hour, 1 day, 1 week.
+    private void TimerClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current is not { } chat) return;
+        var timer = chat.CycleDisappear();
+        chat.Status = timer is { } t ? $"New messages here disappear after {Disappearing.Name(t)}. A changed app or a screenshot can still keep them." : "New messages here no longer disappear.";
+    }
+
     private async void SendClicked(object? sender, RoutedEventArgs e) => await SendAsync();
 
     private async void InputKeyDown(object? sender, KeyEventArgs e)

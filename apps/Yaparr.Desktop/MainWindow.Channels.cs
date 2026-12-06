@@ -52,6 +52,26 @@ public partial class MainWindow
     {
         // The words stay out of the way of the November 10th ship while she sails along the box.
         InputBox.PlaceholderText = InputShip.IsVisible ? "" : ComposerPlaceholder();
+        ShowTimer();
+    }
+
+    // The timer button shows the choice for the channel (or chat) that is open: a clock, with its length when one is set.
+    private void ShowTimer()
+    {
+        var timer = _selected?.DisappearFor(_selected.IsRoom ? _selected.CurrentChannel : null);
+        TimerButton.Content = timer == null ? "⏱" : "⏱ " + Disappearing.Short(timer.Value);
+        ToolTip.SetTip(TimerButton, timer == null
+            ? "Disappearing messages: off. Click to make what you write here disappear after 1 hour, 1 day or 1 week."
+            : $"What you write here disappears after {Disappearing.Name(timer)} (click to change). Apps that follow the rules remove it; a changed app or a screenshot can keep it.");
+    }
+
+    private void Timer_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_selected is not { } conv) return;
+        string? channel = conv.IsRoom ? conv.CurrentChannel : null;
+        conv.SetDisappear(channel, Disappearing.Next(conv.DisappearFor(channel)));
+        ShowTimer();
+        StatusText.Text = conv.DisappearFor(channel) is { } t ? $"New messages here disappear after {Disappearing.Name(t)}." : "New messages here no longer disappear.";
     }
 
     private string ComposerPlaceholder() =>
