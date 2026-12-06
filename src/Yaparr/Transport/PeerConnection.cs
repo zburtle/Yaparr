@@ -193,6 +193,30 @@ public sealed class PeerConnection : IDisposable
     /// <summary>How long the other end takes to confirm what we send it, in milliseconds, or null when nothing has been confirmed yet.</summary>
     public double? RoundTripMs => Volatile.Read(ref _roundTripMs) is var v && !double.IsNaN(v) ? v : null;
 
+    /// <summary>The fewest segments sent that <see cref="LossRate"/> is worked out from: with fewer, one resent segment would read as heavy loss.</summary>
+    public const int MinSegmentsForLoss = 30;
+
+    /// <summary>
+    /// The share of the reliable segments we sent lately that had to be sent again (0 to 1), as an estimate of the packets lost on the way, or null
+    /// when too little has been sent to say. A segment the other end was only slow to confirm counts too, so a line that is busy or slow reads as
+    /// somewhat lossy; and it only covers what we send, not what we receive.
+    /// </summary>
+    public double? LossRate
+    {
+        get
+        {
+            long sent = 0, again = 0;
+            lock (_gate)
+                foreach (var ch in _channels.Values)
+                {
+                    var (s, a) = ch.Transmissions;
+                    sent += s;
+                    again += a;
+                }
+            return sent >= MinSegmentsForLoss ? (double)again / (sent + again) : null;
+        }
+    }
+
     /// <summary>Sends a ping now, so the other end hears from us even if there is nothing else to say.</summary>
     internal void SendPing()
     {

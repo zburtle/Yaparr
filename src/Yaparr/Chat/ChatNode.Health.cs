@@ -7,7 +7,7 @@ public sealed partial class ChatNode
 {
     /// <summary>
     /// How each person we are connected to is reached, with a diagnosis for each. <paramref name="loss"/> gives the share of packets lost
-    /// for someone, when something measured it (voice does); there is no round-trip figure to give yet.
+    /// for someone, when something measured it (voice does); without one the share of reliable segments the connection had to send again is used.
     /// </summary>
     public IReadOnlyList<(PeerHealth Health, HealthDiagnosis Diagnosis)> GetNetworkHealth(Func<PeerId, double?>? loss = null)
     {
@@ -15,7 +15,7 @@ public sealed partial class ChatNode
         var list = new List<PeerHealth>();
         foreach (var p in _peers.Values.OrderBy(p => p.Id.Value, StringComparer.Ordinal))
             list.Add(new PeerHealth(p.Id, p.Name ?? p.Id.Short, GetLink(p.Id),
-                p.Connection.RelayedVia, p.Connection.RelayedVia is { } via ? NameOf(via) : null, p.CanRelay, p.Connection.RoundTripMs, loss?.Invoke(p.Id),
+                p.Connection.RelayedVia, p.Connection.RelayedVia is { } via ? NameOf(via) : null, p.CanRelay, p.Connection.RoundTripMs, loss?.Invoke(p.Id) ?? p.Connection.LossRate,
                 RelayOptionsFor(p.Id)));
         // People our rooms know of that we are not connected to: the ones a member could carry a connection to.
         foreach (var (id, name) in UnconnectedMembers().OrderBy(m => m.Id.Value, StringComparer.Ordinal))

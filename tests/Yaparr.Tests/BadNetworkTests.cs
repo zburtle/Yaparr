@@ -54,6 +54,25 @@ public class BadNetworkTests
     }
 
     [Fact]
+    public async Task The_loss_estimate_is_empty_at_first_and_follows_the_packets_lost_on_the_way()
+    {
+        using var alice = Node("alice", unackedSeconds: 15);
+        using var bob = Node("bob", unackedSeconds: 15);
+        alice.Start(); bob.Start();
+        using var proxy = new FlakyProxy(Local(bob)) { Loss = 0.3, DelayMs = 5 };
+        bob.IncomingDirectChat += c => { };
+        var toBob = await alice.ConnectAsync(proxy.EndPoint, bob.Id).WaitAsync(TimeSpan.FromSeconds(20));
+        var health = () => alice.GetNetworkHealth().Single(h => h.Health.Id == bob.Id).Health;
+        Assert.Null(health().LossRate);
+
+        for (int i = 0; i < 60; i++) await toBob.SendAsync($"message {i}");
+        await TestUtil.WaitFor(() => health().LossRate != null, 40_000);
+        await TestUtil.WaitFor(() => health().LossRate is > 0.1, 40_000);
+        Assert.True(proxy.Dropped > 0);
+        Assert.Equal(CheckLevel.Warning, alice.GetNetworkHealth().Single(h => h.Health.Id == bob.Id).Diagnosis.Level);
+    }
+
+    [Fact]
     public async Task A_message_sent_into_a_dead_path_is_flagged_then_delivered_once_the_path_returns()
     {
         using var alice = Node("alice");
