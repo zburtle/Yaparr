@@ -1,4 +1,5 @@
 using Yaparr.Chat;
+using Yaparr.Chat.Files;
 using Yaparr.Discovery;
 using Yaparr.Identity;
 using Yaparr.History.Sqlite;
@@ -291,5 +292,36 @@ public class DisappearingTests
         Thread.Sleep(1200);
         Assert.Equal(2, history.PurgeExpired().Count);
         Assert.False(history.TryAdd(SignedMessage.Create(id, "room", "a", SomePicture().ToText("late", null, Hour), now - 2 * 3_600_000)));
+    }
+    [Fact]
+    public async Task A_file_is_only_expired_when_every_offer_of_it_had_a_timer_and_the_last_has_run_out_and_it_is_remembered_after_a_restart()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "yaparr-lib-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var source = Path.Combine(dir, "f.bin");
+            Directory.CreateDirectory(dir);
+            File.WriteAllBytes(source, new byte[300_000]);
+            var (offer, hashes) = await PieceHashes.HashStreamAsync(File.OpenRead(source), "f.bin", null, default);
+            var library = new FileLibrary(Path.Combine(dir, "files"));
+            library.AddScope(offer.Root, "room", null);
+            library.AddShared(source, offer, hashes);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+            Assert.False(library.IsExpired(offer.Root, now));                     // no offer noted: nothing says it expires
+            library.NoteOffer(offer.Root, now + 1000);
+            Assert.False(library.IsExpired(offer.Root, now));
+            Assert.True(library.IsExpired(offer.Root, now + 1000));                // the timer has run out
+            library.NoteOffer(offer.Root, now + 5000);                              // offered again with a later end: the last one counts
+            Assert.False(library.IsExpired(offer.Root, now + 1000));
+            Assert.True(library.IsExpired(offer.Root, now + 5000));
+
+            Assert.True(new FileLibrary(Path.Combine(dir, "files")).IsExpired(offer.Root, now + 5000));   // after a restart
+
+            library.NoteOffer(offer.Root, null);                                    // offered without a timer: on offer for good
+            Assert.False(library.IsExpired(offer.Root, now + 10_000));
+            Assert.False(new FileLibrary(Path.Combine(dir, "files")).IsExpired(offer.Root, now + 10_000));
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
     }
 }

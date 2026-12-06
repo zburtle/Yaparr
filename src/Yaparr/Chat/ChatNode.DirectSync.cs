@@ -155,6 +155,7 @@ public sealed partial class ChatNode
             : _directHistory.PurgeAllExpired(TimeSpan.FromSeconds(25), r => MessageKeysOf(r, new PeerId(r.Peer)));
         if (gone.Count == 0) return 0;
         ReleasePictureFiles(gone.Select(r => Attachment.TryParse(r.Text, out var a, out _) ? a.Hash : null).OfType<string>().Distinct().ToList());
+        ReleaseFileOffers(gone.Select(r => r.Text));
         foreach (var peer in gone.Select(r => r.Peer).Distinct())
             if (IsValidPeerId(peer) && _directChats.TryGetValue(new PeerId(peer), out var chat)) chat.RaiseHistoryChanged();
         return gone.Count;

@@ -38,6 +38,7 @@ The same ideas as [streams](streams-and-large-rooms.md) and [relaying](relaying.
 - A request that gets no answer within a stall time is cancelled and asked of someone else; a holder that disconnects has its requests handed to the others at once, and when it comes back it is asked again. When no holder is connected the download waits (state *waiting for someone who has it*) and carries on when one appears, with no timeout.
 - A piece is always asked for whole but received in blocks, so a piece cut in two by a disconnect keeps the blocks that did arrive.
 - The piece list and every piece are checked against the root, so a holder cannot make up or change content. A holder cannot make the downloader hold more than a piece list and the pieces in flight.
+- A file offered with a disappearing-message timer is only given while an offer of it is alive: once every offer had a timer and the last has run out, requests are refused, by the sender and by members who have it (see [Rooms and messages](rooms-and-messages.md#disappearing-messages)). What was downloaded stays where it was saved.
 - Requests are only answered for a file whose offer was posted where the asker is: a member of a room (not banned in it) in which this offer was seen, the other person's devices in the direct chat it was posted in, or one of our own devices. Where an offer was seen is remembered with the file (`FileScope`), and the root itself is 256 random-looking bits that only the people who read the message have.
 
 ## In code
