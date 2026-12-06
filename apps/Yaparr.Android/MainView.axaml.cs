@@ -770,8 +770,59 @@ public partial class MainView : UserControl
             row.Children.Add(text);
             NetworkList.Children.Add(row);
         }
+        AddPeopleHealth();
         NetworkAgain.IsEnabled = NetworkCopy.IsEnabled = true;
         _checkingNetwork = false;
+    }
+
+    // "Why can't I hear them?": under the check, how each person is reached with a plain-language diagnosis, and a button to ask a member to carry
+    // the connection when one can. The same figures as Settings > Network on the computer; there is no room graph here, only the warning for a split room.
+    private void AddPeopleHealth()
+    {
+        if (_session?.Node is not { } node) return;
+        var health = node.GetNetworkHealth();
+        if (health.Count > 0)
+            NetworkList.Children.Add(new TextBlock { Text = "People", FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Margin = new Avalonia.Thickness(0, 8, 0, 0), Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        foreach (var (h, d) in health.OrderByDescending(x => x.Diagnosis.Level).ThenBy(x => x.Health.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var color = d.Level switch
+            {
+                CheckLevel.Ok => Avalonia.Media.Brushes.SeaGreen,
+                CheckLevel.Info => Avalonia.Media.Brushes.Gray,
+                CheckLevel.Warning => Avalonia.Media.Brushes.DarkOrange,
+                _ => Avalonia.Media.Brushes.Firebrick,
+            };
+            var glyph = d.Level switch { CheckLevel.Ok => "\u2713", CheckLevel.Info => "\u2022", CheckLevel.Warning => "!", _ => "\u2715" };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
+            row.Children.Add(new TextBlock { Text = glyph, Foreground = color, FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Width = 18, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top });
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = h.Name, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+            var detail = d.Text + (h.RttMs is { } rtt ? $" Round trip {rtt:0} ms." : "");
+            text.Children.Add(new TextBlock { Text = detail, FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+            if (d.Fix == HealthFix.RelayViaMember && h.RelayOptions is { Count: > 0 } options)
+            {
+                var via = options[0];
+                var button = new Button { Content = $"Ask {via.Name} to relay", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Margin = new Avalonia.Thickness(0, 4, 0, 0) };
+                var status = new TextBlock { FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") };
+                button.Click += async (_, _) =>
+                {
+                    button.IsEnabled = false;
+                    status.IsVisible = true;
+                    status.Text = "Trying\u2026";
+                    try { status.Text = RelayRequestText.Describe(await node.RequestRelayAsync(h.Id, via.Id), via.Name); }
+                    catch (OperationCanceledException) { status.Text = "Cancelled."; }
+                    finally { button.IsEnabled = true; }
+                };
+                text.Children.Add(button);
+                text.Children.Add(status);
+            }
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            NetworkList.Children.Add(row);
+        }
+        foreach (var room in node.Rooms)
+            if (node.GetRoomGraph(room.RoomId) is { IsSplit: true } graph)
+                NetworkList.Children.Add(new TextBlock { Text = $"{room.Name}: {graph.Describe()}", FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Avalonia.Media.Brushes.DarkOrange });
     }
 
     private async void NetworkCopyClicked(object? sender, RoutedEventArgs e)

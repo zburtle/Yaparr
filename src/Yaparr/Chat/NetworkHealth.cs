@@ -11,6 +11,8 @@ public enum HealthFix
     SetUpTurn,
     /// <summary>A TURN server is set up but off.</summary>
     EnableTurn,
+    /// <summary>A member that is connected to them can carry the connection: <c>ChatNode.RequestRelayAsync</c> tries it at once, without the usual wait.</summary>
+    RelayViaMember,
     /// <summary>Wait: Yaparr is already trying again, or looking for a member to carry the connection.</summary>
     Wait,
     /// <summary>Ask the person (or a member with an open connection) to check their network.</summary>
@@ -25,7 +27,10 @@ public sealed record HealthDiagnosis(CheckLevel Level, string Text, HealthFix Fi
 /// known for someone heard in a call (see <c>VoiceSession.Quality</c>) and there is no round-trip figure for a connection yet.
 /// </summary>
 public sealed record PeerHealth(PeerId Id, string Name, PeerLink Link, PeerId? Via = null, string? ViaName = null,
-    bool? RelaysForOthers = null, double? RttMs = null, double? LossRate = null);
+    bool? RelaysForOthers = null, double? RttMs = null, double? LossRate = null, IReadOnlyList<RelayOption>? RelayOptions = null);
+
+/// <summary>A connected member that could carry the connection to someone (see <c>ChatNode.RequestRelayAsync</c>).</summary>
+public sealed record RelayOption(PeerId Id, string Name);
 
 /// <summary>What the diagnosis needs to know about this device's own network.</summary>
 public sealed record OwnNetwork(NatType Nat, bool CanRelay, bool TurnSetUp, bool TurnEnabled, bool TurnWorking, bool VpnUp = false)
@@ -84,6 +89,8 @@ public static class HealthDiagnoser
         string name = peer.Name;
         switch (peer.Link)
         {
+            case PeerLink.Offline when peer.RelayOptions is { Count: > 0 } offered:
+                return new(CheckLevel.Problem, $"Not connected to {name}, but {offered[0].Name} is connected to them and can carry the connection.", HealthFix.RelayViaMember);
             case PeerLink.Offline:
                 return own.Strict
                     ? new(CheckLevel.Problem, $"Not connected to {name}. Your router is strict, so a direct connection is unlikely.", TurnFix(own))
@@ -104,7 +111,12 @@ public static class HealthDiagnoser
         var level = quality != null ? CheckLevel.Warning : peer.Link == PeerLink.ViaServer ? CheckLevel.Info : CheckLevel.Ok;
         var text = quality == null ? path : $"{path} {quality}";
         var fix = HealthFix.None;
-        if (peer.Link == PeerLink.ViaServer && quality != null) fix = HealthFix.Wait;   // members take a connection off the server when they can
+        if (peer.Link == PeerLink.ViaServer && peer.RelayOptions is { Count: > 0 } options)
+        {
+            fix = HealthFix.RelayViaMember;
+            text += $" {options[0].Name} can carry it instead.";
+        }
+        else if (peer.Link == PeerLink.ViaServer && quality != null) fix = HealthFix.Wait;   // members take a connection off the server when they can
         else if (peer.Link == PeerLink.Relayed && quality != null && own.TurnSetUp && !own.TurnEnabled) fix = HealthFix.EnableTurn;
         return new(level, text, fix);
     }

@@ -75,7 +75,8 @@ public sealed class NetworkHealthView : UserControl
         var title = h.Name + (h.RelaysForOthers == true ? "  ·  relays for others" : "");
         text.Children.Add(new TextBlock { Text = title, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
         text.Children.Add(new TextBlock { Text = d.Text, Foreground = Brush("Muted"), TextWrapping = TextWrapping.Wrap });
-        if (FixButton(d.Fix) is { } fix) text.Children.Add(fix);
+        if (h.RttMs is { } rtt) text.Children.Add(new TextBlock { Text = $"Round trip {rtt:0} ms", Foreground = Brush("Muted"), FontSize = 12 });
+        if (FixButton(h, d.Fix) is { } fix) text.Children.Add(fix);
         var row = new DockPanel { LastChildFill = true };
         var glyph = new TextBlock { Text = LevelGlyph(d.Level), Foreground = LevelBrush(d.Level), FontWeight = FontWeight.Bold, FontSize = 15, Width = 22 };
         DockPanel.SetDock(glyph, Dock.Left);
@@ -87,8 +88,9 @@ public sealed class NetworkHealthView : UserControl
 
     private static void AutomationProperties(Control c, string name) => Avalonia.Automation.AutomationProperties.SetName(c, name);
 
-    private Button? FixButton(HealthFix fix)
+    private Control? FixButton(PeerHealth h, HealthFix fix)
     {
+        if (fix == HealthFix.RelayViaMember && h.RelayOptions is { Count: > 0 } options) return RelayButton(h, options[0]);
         var (label, section) = fix switch
         {
             HealthFix.SetUpTurn => ("Set up a TURN relay…", "turn"),
@@ -99,6 +101,27 @@ public sealed class NetworkHealthView : UserControl
         var button = new Button { Content = label, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
         button.Click += (_, _) => _openSettings(section!);
         return button;
+    }
+
+    // Asks for a path through a member now, and says how it went in place of the button (the list is rebuilt every few seconds, so the answer is kept by the person).
+    private Control RelayButton(PeerHealth h, RelayOption via)
+    {
+        var button = new Button { Content = $"Ask {via.Name} to relay", HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+        var panel = new StackPanel { Spacing = 2 };
+        var status = new TextBlock { Foreground = Brush("Muted"), TextWrapping = TextWrapping.Wrap, IsVisible = false };
+        panel.Children.Add(button);
+        panel.Children.Add(status);
+        button.Click += async (_, _) =>
+        {
+            if (_node() is not { } node) return;
+            button.IsEnabled = false;
+            status.IsVisible = true;
+            status.Text = "Trying…";
+            try { status.Text = RelayRequestText.Describe(await node.RequestRelayAsync(h.Id, via.Id), via.Name); }
+            catch (OperationCanceledException) { status.Text = "Cancelled."; }
+            finally { button.IsEnabled = true; }
+        };
+        return panel;
     }
 
     private Control RoomView(string name, RoomGraph graph)

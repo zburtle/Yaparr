@@ -104,6 +104,35 @@ public class NetworkHealthTests
         Assert.Equal(CheckLevel.Problem, HealthDiagnoser.Diagnose(Peer(PeerLink.NotResponding), Own()).Level);
     }
 
+    private static readonly RelayOption[] AlexCanRelay = { new(Alex, "Alex") };
+
+    [Fact]
+    public void Someone_we_cannot_reach_but_a_member_can_gets_the_relay_fix_even_behind_a_strict_router()
+    {
+        var peer = new PeerHealth(Sam, "Sam", PeerLink.Offline, RelayOptions: AlexCanRelay);
+        var d = HealthDiagnoser.Diagnose(peer, Own(NatType.Symmetric, canRelay: false, turnSetUp: false));
+        Assert.Equal(HealthFix.RelayViaMember, d.Fix);
+        Assert.Contains("Alex", d.Text);
+    }
+
+    [Fact]
+    public void A_connection_on_the_shared_server_offers_a_member_instead()
+    {
+        var peer = new PeerHealth(Sam, "Sam", PeerLink.ViaServer, RelayOptions: AlexCanRelay);
+        var d = HealthDiagnoser.Diagnose(peer, Own());
+        Assert.Equal(HealthFix.RelayViaMember, d.Fix);
+        Assert.Contains("Alex can carry it instead", d.Text);
+        Assert.Equal(HealthFix.None, HealthDiagnoser.Diagnose(peer with { RelayOptions = null }, Own()).Fix);
+    }
+
+    [Fact]
+    public void A_slow_round_trip_is_reported_with_its_figure()
+    {
+        var d = HealthDiagnoser.Diagnose(Peer(PeerLink.Direct, rtt: 450), Own());
+        Assert.Equal(CheckLevel.Warning, d.Level);
+        Assert.Contains("450 ms", d.Text);
+    }
+
     private static RoomGraph Graph(params (PeerId, PeerId)[] edges) => new("room",
         new[] { new GraphNode(Me, "You", true), new GraphNode(Sam, "Sam", false), new GraphNode(Alex, "Alex", false), new GraphNode(Kim, "Kim", false) },
         edges.Select(e => new GraphEdge(e.Item1, e.Item2)).ToList());
@@ -164,5 +193,56 @@ public class NetworkHealthTests
         Assert.Equal(2, graph!.Nodes.Count);
         Assert.False(graph.IsSplit);
         Assert.Null(a.GetRoomGraph("no such room"));
+    }
+
+    [Fact]
+    public async Task A_connection_measures_its_round_trip_from_confirmed_messages()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var a = TestUtil.NewNode(hub, "a");
+        using var b = TestUtil.NewNode(hub, "b");
+        var ra = await a.JoinRoomAsync("rtt");
+        await b.JoinRoomAsync("rtt");
+        await TestUtil.WaitFor(() => ra.Members.Count == 1);
+        await TestUtil.WaitFor(() => a.GetNetworkHealth().Any(h => h.Health.RttMs != null), 10_000);
+        var rtt = a.GetNetworkHealth().Single().Health.RttMs!.Value;
+        Assert.InRange(rtt, 0, 1000);   // same machine: far less in practice, but a loaded test host can be slow
+    }
+
+    [Fact]
+    public async Task A_relay_can_be_requested_at_once_for_someone_a_member_can_reach()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var relay = TestUtil.NewNode(hub, "relay", relayCapable: true);
+        // A long wait, so that what connects them is the request and not the automatic fallback.
+        using var a = TestUtil.NewNode(hub, "a", fallbackDelay: TimeSpan.FromMinutes(10));
+        using var b = TestUtil.NewNode(hub, "b", fallbackDelay: TimeSpan.FromMinutes(10));
+        a.Mux.OutboundFilter = (_, to) => to.Port != b.LocalPort;
+        b.Mux.OutboundFilter = (_, to) => to.Port != a.LocalPort;
+        await relay.JoinRoomAsync("mesh");
+        await a.JoinRoomAsync("mesh");
+        await b.JoinRoomAsync("mesh");
+        await TestUtil.WaitFor(() => a.Network.Get(relay.Id) != null && b.Network.Get(relay.Id) != null);
+        await TestUtil.WaitFor(() => a.GetNetworkHealth().Any(h => h.Health.Id == b.Id && h.Health.RelayOptions is { Count: > 0 }), 10_000);
+
+        var (health, diagnosis) = a.GetNetworkHealth().Single(h => h.Health.Id == b.Id);
+        Assert.Equal(HealthFix.RelayViaMember, diagnosis.Fix);
+        Assert.Equal(relay.Id, health.RelayOptions![0].Id);
+        Assert.Null(a.Network.Get(b.Id));
+
+        Assert.Equal(RelayRequestResult.Connected, await a.RequestRelayAsync(b.Id, relay.Id));
+        Assert.Equal(relay.Id, a.Network.Get(b.Id)!.RelayedVia);
+        Assert.Equal(RelayRequestResult.NotNeeded, await a.RequestRelayAsync(b.Id));
+    }
+
+    [Fact]
+    public async Task A_relay_request_says_why_it_cannot_be_made()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var off = TestUtil.NewNode(hub, "off", relaying: false);
+        using var a = TestUtil.NewNode(hub, "a");
+        Assert.Equal(RelayRequestResult.RelayingOff, await off.RequestRelayAsync(Sam));
+        Assert.Equal(RelayRequestResult.NoMemberCanRelay, await a.RequestRelayAsync(Sam));
+        Assert.Equal(RelayRequestResult.NotPossible, await a.RequestRelayAsync(a.Id));
     }
 }
