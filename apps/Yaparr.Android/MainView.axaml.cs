@@ -1467,6 +1467,7 @@ public partial class MainView : UserControl
 
     private void StartReply(Line line)
     {
+        if (_editing != null) ClearReply();
         _replyTo = line;
         ReplyBarTitle.Text = line.Mine ? "Replying to yourself" : "Replying to " + line.Who;
         ReplyBarText.Text = line.Preview;
@@ -1474,8 +1475,24 @@ public partial class MainView : UserControl
         InputBox.Focus();
     }
 
+    // Editing: the box holds the words of your own message until they are sent or given up.
+    private Line? _editing;
+
+    private void StartEdit(Line line)
+    {
+        ClearReply();
+        _editing = line;
+        ReplyBarTitle.Text = "Editing your message. Anyone who saw the old words may keep them.";
+        ReplyBarText.Text = line.Preview;
+        ReplyBar.IsVisible = true;
+        InputBox.Text = line.Text;
+        InputBox.Focus();
+        InputBox.CaretIndex = InputBox.Text.Length;
+    }
+
     private void ClearReply()
     {
+        if (_editing != null) { _editing = null; InputBox.Text = ""; }
         _replyTo = null;
         ReplyBar.IsVisible = false;
     }
@@ -1497,10 +1514,11 @@ public partial class MainView : UserControl
                 try { _session.Shelf.Add(shelved); ShowChatNote(chat, "Added to the GIF shelf"); }
                 catch (Exception ex) when (ex is ArgumentException or IOException) { ShowChatNote(chat, ex.Message); }
             });
+        if (_session.CanEdit(chat, line)) AddAction("Edit", () => StartEdit(line));
         AddPinActions(chat, line);
         if (line.Text.Length > 0) AddAction("Copy text", async () => await CopyAsync(line.Text, "Copied"));
         if (_session.CanDelete(chat, line))
-            AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room?", "Delete", () =>
+            AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room? This is best effort: someone who was offline, or whose app keeps what it saw, may still have it.", "Delete", () =>
             {
                 _session?.DeleteMessage(chat, line);
                 return Task.CompletedTask;
@@ -1984,6 +2002,17 @@ public partial class MainView : UserControl
     {
         var text = (InputBox.Text ?? "").Trim();
         if (text.Length == 0 || _current is not { } chat || _session == null) return;
+        if (_editing is { } editing)
+        {
+            try
+            {
+                if (text != editing.Text) await _session.EditAsync(chat, editing, text);
+                ClearReply();
+                InputBox.Text = "";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException) { chat.Status = "Could not change it: " + ex.Message; }
+            return;
+        }
         var reply = _replyTo;
         var mentions = NamedPeople(text);
         InputBox.Text = "";

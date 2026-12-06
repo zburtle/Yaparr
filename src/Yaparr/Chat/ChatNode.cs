@@ -1338,7 +1338,44 @@ public sealed partial class ChatNode : IDisposable
     }
 
     internal IReadOnlyList<ChatMessage> GetHistory(ChatRoom room) =>
-        room.History.Newest(InitialHistoryPerChannel).Where(m => IsShown(room, m)).Select(m => Fetching(ToChatMessage(room, m, catchUp: false))).ToList();
+        WithEdits(room, room.History.Newest(InitialHistoryPerChannel).Where(m => IsShown(room, m)).Select(m => Fetching(ToChatMessage(room, m, catchUp: false))).ToList());
+
+    /// <summary>
+    /// The messages with the words their authors have changed them to (see <see cref="EditTally"/>), marked <see cref="ChatMessage.Edited"/>. One read of the edits for all of them.
+    /// A message the edit does not apply to (it is not the author's, or it has an attachment, a file or a poll) is left as it was.
+    /// </summary>
+    /// <summary>One message by key with its words as edited, or null when it is not held or not shown (deleted, or from someone blocked or banned).</summary>
+    internal ChatMessage? GetMessage(ChatRoom room, string key)
+    {
+        if (!MessageEnvelope.IsKey(key) || room.History.Find(new[] { key }).FirstOrDefault() is not { } m || !IsShown(room, m)) return null;
+        return WithEdits(room, new[] { ToChatMessage(room, m, catchUp: false) })[0];
+    }
+
+    internal IReadOnlyList<ChatMessage> WithEdits(ChatRoom room, IReadOnlyList<ChatMessage> shown)
+    {
+        if (shown.Count == 0) return shown;
+        var authors = shown.ToDictionary(m => m.Key, m => m.From.Id.Value);
+        var found = room.History.ReactionsTo(authors.Keys.ToList()).Where(m => MessageEnvelope.IsEditText(m.Text)).ToList();
+        if (found.Count == 0) return shown;
+        var edits = EditTally.Build(found.Select(m => (SignedMessage.Key(m), m.From, m.Ts, m.Text)),
+            from => IsMyDevice(new PeerId(from)) ? AccountId : AccountOf(new PeerId(from)), key => authors.GetValueOrDefault(key));
+        if (edits.Count == 0) return shown;
+        return shown.Select(m => edits.TryGetValue(m.Key, out var edit) && CanBeEdited(m) ? Edited(m, edit) : m).ToList();
+    }
+
+    // Only the words of a plain message can be replaced; what it carries (a picture, a file, a poll) stays as it was sent.
+    internal static bool CanBeEdited(ChatMessage m) =>
+        m.Attachment == null && m.File == null && m.Parts is { Poll: null, Reaction: null, Edit: null };
+
+    // The new words in the place of the old, with the reply and the names the message had (the edit does not carry them).
+    internal static ChatMessage Edited(ChatMessage m, MessageEdit edit)
+    {
+        var parts = m.Parts;
+        string text;
+        try { text = MessageEnvelope.Wrap(edit.Body, parts.ReplyTo, parts.Mentions); }
+        catch (InvalidOperationException) { return m; }
+        return m with { Text = text, Edited = true };
+    }
 
     /// <summary>
     /// Messages of a channel before the one with the key <paramref name="beforeKey"/>, oldest first, up to <paramref name="count"/> of them (fewer when some are
@@ -1358,14 +1395,14 @@ public sealed partial class ChatNode : IDisposable
             var raw = room.History.Before(chan, ts, key, count);
             foreach (var m in raw)
                 if (IsShown(room, m)) shown.Add(Fetching(ToChatMessage(room, m, catchUp: false)));
-            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(shown, false, AtStart: RoomStartOf(room) != null); }
+            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(WithEdits(room, shown), false, AtStart: RoomStartOf(room) != null); }
             var last = raw[^1];
             ts = last.Ts;
             key = SignedMessage.Key(last);
-            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(shown, true); }
+            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(WithEdits(room, shown), true); }
         }
         shown.Reverse();
-        return new HistoryPage(shown, true);
+        return new HistoryPage(WithEdits(room, shown), true);
     }
 
     /// <summary>
@@ -1381,6 +1418,24 @@ public sealed partial class ChatNode : IDisposable
         return ReactionTally.Build(reactions.Select(m => (SignedMessage.Key(m), m.From, m.Ts, m.Text)),
             // Your own device is yours even when it is a linked one (its id is not the account's, and nothing says so until a certificate is seen).
             from => IsMyDevice(new PeerId(from)) ? AccountId : AccountOf(new PeerId(from)), account => IsBlocked(account) || IsBannedIn(room, account));
+    }
+
+    /// <summary>
+    /// Replaces the words of one of your own messages. It is a new signed message that names the old one (the old one stays in the history, and replies and reactions stay
+    /// on its key); everyone who gets it shows the new words with "(edited)". Anyone who already has the old words may keep them, so this is best effort.
+    /// </summary>
+    internal string EditMessage(ChatRoom room, string key, string newText, string? channel)
+    {
+        if (!MessageEnvelope.IsKey(key)) throw new ArgumentException("That is not the key of a message.", nameof(key));
+        if (string.IsNullOrWhiteSpace(newText)) throw new ArgumentException("A message needs some words. To remove it, delete it.", nameof(newText));
+        var original = room.History.Find(new[] { key }).FirstOrDefault();
+        if (original == null) throw new KeyNotFoundException("That message is not held here, so it cannot be changed.");
+        if (!IsMyDevice(new PeerId(original.From)) && AccountOf(new PeerId(original.From)) != AccountId) throw new InvalidOperationException("You can only change your own messages.");
+        if (!IsShown(room, original)) throw new InvalidOperationException("That message has been deleted.");
+        if (!CanBeEdited(ToChatMessage(room, original, catchUp: false))) throw new InvalidOperationException("Only the words of a plain message can be changed.");
+        var id = SendRoomMessage(room, MessageEnvelope.WrapEdit(key, newText.Trim()), channel ?? (original.Chan is { Length: > 0 } c ? c : null));
+        room.RaiseEdited(key);
+        return id;
     }
 
     private ChatMessage ToChatMessage(ChatRoom room, StoredMessage m, bool catchUp)
@@ -1475,6 +1530,7 @@ public sealed partial class ChatNode : IDisposable
             {
                 _options.Log?.Invoke($"message from {new PeerId(m.From).Short} in '{room.Name}' via {peer?.Id.Short ?? "the mailbox"}{(fresh ? "" : " (catch-up)")}");
                 var shown = ToChatMessage(room, m, catchUp: !fresh);
+                if (!MessageEnvelope.IsEditText(m.Text)) shown = WithEdits(room, new[] { shown })[0];
                 room.RaiseMessage(shown);
                 AutoFetch(shown);
             }

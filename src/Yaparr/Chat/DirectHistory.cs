@@ -122,7 +122,7 @@ internal sealed class DirectHistory
     public static string RemovedRoom(string peer) => RemovedPrefix + peer;
 
     public static string? ReactionTargetOf(string text) =>
-        MessageEnvelope.TryReadReaction(text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(text) ? "" : null;
+        MessageEnvelope.AnnotationTarget(text);
 
     /// <summary>
     /// Removes messages of a conversation (by <see cref="Key"/>) for good: forgotten here, and remembered as removed so they are never kept again, by this device or by any other of

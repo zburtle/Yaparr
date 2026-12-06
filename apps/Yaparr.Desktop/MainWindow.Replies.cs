@@ -46,6 +46,7 @@ public partial class MainWindow
 
     private void StartReply(MessageVm message)
     {
+        if (_editing != null) ClearReply();
         _replyTo = message;
         ReplyBarTitle.Text = message.IsMine ? "Replying to yourself" : "Replying to " + message.Sender;
         ReplyBarText.Text = message.Preview;
@@ -53,10 +54,29 @@ public partial class MainWindow
         InputBox.Focus();
     }
 
+    // ---- editing: the composer holds the words of your own message until you send them or press Escape
+
+    private MessageVm? _editing;
+
+    private void EditMessage_Click(object? sender, RoutedEventArgs e)
+    {
+        if (MessageList.SelectedItem is not MessageVm { Key: not null, IsSystem: false, IsMine: true } message) return;
+        ClearReply();
+        _editing = message;
+        ReplyBarTitle.Text = "Editing your message (everyone who is online sees the new words; anyone who saw the old ones may keep them)";
+        ReplyBarText.Text = message.Preview;
+        ReplyBar.IsVisible = true;
+        InputBox.Text = message.Text;
+        InputBox.Focus();
+        InputBox.CaretIndex = InputBox.Text.Length;
+    }
+
     private void CancelReply_Click(object? sender, RoutedEventArgs e) { ClearReply(); InputBox.Focus(); }
 
     private void ClearReply()
     {
+        // Giving up an edit gives up the words that were put in the box for it.
+        if (_editing != null) { _editing = null; InputBox.Text = ""; }
         _replyTo = null;
         ReplyBar.IsVisible = false;
     }
@@ -198,7 +218,7 @@ public partial class MainWindow
             }
             return false;
         }
-        if (e.Key == Key.Escape && _replyTo != null) { ClearReply(); return true; }
+        if (e.Key == Key.Escape && (_replyTo != null || _editing != null)) { ClearReply(); return true; }
         return false;
     }
 
