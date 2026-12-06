@@ -47,6 +47,7 @@ public partial class MainWindow
         VoiceView.SetActive(false);
         VpnPanel.SetActive(false);
         TurnPanel.SetActive(false);
+        HealthView.SetActive(false);
         // Focus goes back to where it was, so the keyboard carries on from the same place.
         (_settingsOpener as Control)?.Focus();
         _settingsOpener = null;
@@ -65,6 +66,7 @@ public partial class MainWindow
         VoiceView.SetActive(key == "voice");
         VpnPanel.SetActive(key == "vpn");
         TurnPanel.SetActive(key == "turn");
+        HealthView.SetActive(key == "network");
         if (key == "network") NetworkView.Activate();
         if (key == "blocked") RefreshBlocked();
         if (key == "cloud") FillServerForm();

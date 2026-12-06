@@ -437,6 +437,7 @@ public sealed partial class ChatNode : IDisposable
         LoadAccountState();
         LoadOwnDevices();
         LoadAvatars();
+        LoadProfiles();
         foreach (var blocked in _options.BlockedPeers) _blocked[blocked] = 0;
         // Blocks that came with the settings, in case the app's own list does not have them yet.
         lock (_acctGate)
@@ -1492,14 +1493,14 @@ public sealed partial class ChatNode : IDisposable
 
     private void SendPresence(ChatRoom room)
     {
-        var beacon = SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false);
+        var beacon = SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, MyStatus);
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Presence, Room = RefTo(room, member), Pres = new[] { beacon } });
     }
 
     private void SendPresenceTo(ChatRoom room, PeerState peer, bool includeCache)
     {
-        var beacons = new List<StoredPresence> { SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false) };
+        var beacons = new List<StoredPresence> { SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, MyStatus) };
         if (includeCache)
         {
             long cutoff = Environment.TickCount64 - (long)PresenceLifetime.TotalMilliseconds;
@@ -1513,9 +1514,10 @@ public sealed partial class ChatNode : IDisposable
     private void OnPresence(PeerState peer, ChatRoom room, StoredPresence[] beacons)
     {
         bool changed = false;
-        foreach (var b in beacons.Take(64))
+        foreach (var sent in beacons.Take(64))
         {
-            if (!IsValidPeerId(b.From) || b.From == Id.Value || !SignedPresence.Verify(b, room.Key)) continue;
+            if (!IsValidPeerId(sent.From) || sent.From == Id.Value || !SignedPresence.Verify(sent, room.Key)) continue;
+            var b = SignedPresence.Trusted(sent, room.Key);   // a status nobody signed for is dropped, the person still counts as online
             if (LearnAccount(b)) changed = true;
             var id = new PeerId(b.From);
             lock (room.IndirectGate)
@@ -1835,6 +1837,7 @@ public sealed partial class ChatNode : IDisposable
                 // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
                 if (first) ResendTo(peer, o => o.DirectPeer == peer.AccountId || o.DirectPeer == peer.Id, o => o.DirectWire!);
                 if (first) SendAvatars(peer);
+                if (first) SendProfiles(peer);
                 foreach (var room in _rooms.Values)
                     if (peer.Declares(RefFrom(room, peer))) OnPeerEntersRoom(peer, room);
                 OfferRekeyTo(peer);
@@ -1842,6 +1845,10 @@ public sealed partial class ChatNode : IDisposable
 
             case Wire.Avatar when wire.Avs != null:
                 OnAvatarClaims(peer, wire.Avs, ReadPqKeys(wire.PqK));
+                break;
+
+            case Wire.Profile when wire.Pfs != null:
+                OnProfileClaims(peer, wire.Pfs, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.AvatarGet when wire.AvIds != null:
@@ -2239,6 +2246,7 @@ public sealed partial class ChatNode : IDisposable
                 wire.Gf = wire.Gf?.Select(g => g with { Pq = null }).ToArray();
                 wire.Pls = wire.Pls?.Select(p => p with { Pq = null }).ToArray();
                 wire.Avs = wire.Avs?.Select(a => a with { Pq = null }).ToArray();
+                wire.Pfs = wire.Pfs?.Select(a => a with { Pq = null }).ToArray();
                 if (wire.Pl != null) wire.Pl = wire.Pl with { Pq = null };
                 if (wire.Ask != null) wire.Ask = wire.Ask with { Pq = null };
                 wire.Vox = wire.Vox?.Select(v => v with { Pq = null }).ToArray();
@@ -2261,6 +2269,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var g in wire.Gf ?? Array.Empty<StoredGif>()) yield return g.Pq;
         foreach (var p in wire.Pls ?? Array.Empty<StoredPlaylist>()) yield return p.Pq;
         foreach (var a in wire.Avs ?? Array.Empty<StoredAvatar>()) yield return a.Pq;
+        foreach (var a in wire.Pfs ?? Array.Empty<StoredProfile>()) yield return a.Pq;
         foreach (var v in wire.Vox ?? Array.Empty<StoredVoice>()) yield return v.Pq;
         yield return wire.Pl?.Pq;
         yield return wire.Ask?.Pq;

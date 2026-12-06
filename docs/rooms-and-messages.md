@@ -35,6 +35,13 @@ last beacon (so a crash takes up to 90 s to show), and beacons from non-members 
 
 **Typing indicators.** `room.SendTyping()` and `DirectChat.SendTyping()` tell the people you are directly connected to that you are typing (call them as keys are pressed); `room.Typing` / `DirectChat.IsTyping` say who is typing to you, and `TypingChanged` is raised when that changes. A typing beacon (wire type `typ`) is unsigned, never stored and never passed on, so only your direct neighbours hear it; it counts for `ChatNode.TypingLifetime` (5 s) and is sent at most once every `ChatNode.TypingSendInterval` (3 s) for each room or chat. Only direct chats and rooms of up to `ChatNode.TypingMaxMembers` (25) members, you included, have it, because presence traffic already grows with the size of a room; a beacon from a blocked or banned member, from a room over the limit, or in a direct chat that does not exist yet (it never starts one) is ignored, and a peer is rate limited (`PeerLimits.TypingBurst`). `ChatNode.TypingIndicators` (start value `ChatNodeOptions.TypingIndicators`, on by default) turns it off: you then neither send nor show it, and what was showing is cleared. In the apps (`AppSettings.TypingIndicators`, a setting of the device, not synced) the conversation list says "Ann is typing…" (`TypingText.For`) in place of the subtitle or last message, the message box sends it as you type, and Settings has a **Typing** checkbox (desktop and Android).
 
+**Custom status and Do Not Disturb (opt-in).** A person who sets a status (up to 80 characters of text, and an emoji) or turns on Do Not Disturb
+(`ChatNode.SetStatus`) has them carried on their presence beacons, so they cost no server and reach members you are only connected to through someone else.
+Nothing is added to a beacon of someone who sets none. The status is covered by a second signature (`StoredPresence.Sig2`); the first one is the one older
+versions check, so they still see the person online, just without the status. A beacon whose status does not match its second signature is treated as having no status
+(`SignedPresence.Trusted`). `ChatNode.StatusOf(account)` gives what a person shows. Do Not Disturb silences notifications on all the person's devices (the desktop app
+plays no sound, flashes and shows no pop-up; the phone posts nothing); messages still count as unread. See [devices-and-accounts.md](devices-and-accounts.md#profile-bio-and-status).
+
 ## Catch-up
 
 Group messages are signed by their author (ECDSA, bound to the room) and kept for good: in memory, or persisted with

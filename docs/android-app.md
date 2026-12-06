@@ -45,9 +45,9 @@ A date line ("Today", "Yesterday", or the date) is shown above the first message
 
 A long press on a message opens a small window with what can be done with it: **Reply**, **Copy text**, and, for the owner or an admin of the room, **Delete for everyone** (after a question). A reply shows a bar above the message box ("Replying to ...", with a cross to drop it), and the sent message carries a quote of the one it answers, in the chat and for everyone else; a tap on the quote goes to that message, in its channel. A quote whose message is not on the phone says "An earlier message". A picture can be a reply too.
 
-Typing an **@** and the start of a name in a room offers the people there, as buttons above the keyboard; choosing one puts their name in the text and names them in the message, so they are told. A message that names you has a yellow bubble.
+Typing an **@** and the start of a name in a room offers the people there, as buttons above the keyboard; choosing one puts their name in the text and names them in the message, so they are told. A message that names you has a yellow bubble. The owner and the admins of a room are offered **everyone** first: it names all its members, and counts only when it comes from them.
 
-Not there yet: @everyone, and asking the other members for an original message the phone does not have.
+Not there yet: asking the other members for an original message the phone does not have.
 
 ## Reactions
 

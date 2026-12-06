@@ -931,7 +931,7 @@ public sealed partial class Session : IDisposable
             MessageKey = m.Key,
             Mentioned = line.MentionsMe || replyToMe,
         });
-        if (!_settings.NotifyMessages || !OperatingSystem.IsAndroidVersionAtLeast(26)) return;
+        if (!_settings.NotifyMessages || _node is { DoNotDisturb: true } || !OperatingSystem.IsAndroidVersionAtLeast(26)) return;   // Do Not Disturb: nothing is posted
         Notifier.Message(Android.App.Application.Context, KeyOf(chat), chat.Title, line.Who, body, !chat.IsRoom, m.Channel);
     }
 

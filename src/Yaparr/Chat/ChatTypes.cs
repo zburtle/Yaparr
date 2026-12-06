@@ -184,6 +184,11 @@ internal sealed class Wire
 
     public const string Avatar = "av", AvatarGet = "avget", AvatarData = "avdata";
 
+    /// <summary>Signed profile statements (bio and links), see <see cref="StoredProfile"/>.</summary>
+    public StoredProfile[]? Pfs { get; set; }
+
+    public const string Profile = "pf";
+
     public const string Direct = "dm", DirectSync = "dmsync", DmKey = "dmkey", DmKey2 = "dmkey2", DmKey2Taken = "dmkey2ok", Cloud = "cld";
 
     /// <summary>Notes you deleted, passed to your other devices so they are gone from all of them (<c>Have</c> holds the keys, see <see cref="DirectHistory.Key"/>).</summary>

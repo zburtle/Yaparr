@@ -1341,6 +1341,7 @@
                                 </StackPanel>
                             </Border>
                             <local:NetworkCheckView x:Name="NetworkView" />
+                            <local:NetworkHealthView x:Name="HealthView" />
                             <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,10,0,0" />
                             <CheckBox x:Name="RequirePostQuantumItem" Content="Only connect with post-quantum encryption" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
