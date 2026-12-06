@@ -1277,7 +1277,7 @@ public partial class MainView : UserControl
             });
         if (line.Text.Length > 0) AddAction("Copy text", async () => await CopyAsync(line.Text, "Copied"));
         if (_session.CanDelete(chat, line))
-            AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room?", "Delete", () =>
+            AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room? This is best effort: someone who was offline, or whose app keeps what it saw, may still have it.", "Delete", () =>
             {
                 _session?.DeleteMessage(chat, line);
                 return Task.CompletedTask;

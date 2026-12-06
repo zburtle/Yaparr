@@ -109,7 +109,7 @@ public partial class MainWindow
     private async void DeleteMessage_Click(object? sender, RoutedEventArgs e)
     {
         if (MessageList.SelectedItem is not MessageVm { Key: { } key } || SelectedRoom is not { } room) return;
-        var proceed = await Dialogs.ConfirmAsync(this, "Delete message", "Delete this message for everyone in the room? It disappears from every member's history and cannot be brought back.", "Delete", "Keep");
+        var proceed = await Dialogs.ConfirmAsync(this, "Delete message", "Delete this message for everyone in the room? It disappears from the history of every member who is online and honest, and cannot be brought back. This is best effort: someone who was offline, or whose app keeps what it saw, may still have it.", "Delete", "Keep");
         if (!proceed) return;
         try { room.DeleteMessage(key); }
         catch (Exception ex) when (ex is InvalidOperationException) { StatusText.Text = ex.Message; }

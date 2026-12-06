@@ -64,6 +64,9 @@ public sealed record ChatMessage(PeerInfo From, string? Room, string Id, string 
     /// <summary>The author's post-quantum key was known when this arrived and it was not signed with it (room and direct messages).</summary>
     public bool Unverified { get; init; }
 
+    /// <summary>The author has changed the words since this was first sent (see <see cref="ChatRoom.EditMessage"/>): <see cref="Text"/> is the latest version. The old words may still be held by anyone who saw them, so this is a courtesy, not a guarantee.</summary>
+    public bool Edited { get; init; }
+
     /// <summary>
     /// What names this message: the same for every copy of it on every device. A reply points at it with this (see
     /// <see cref="MessageParts.ReplyTo"/>). It comes from who wrote it and the message id, so nobody else can make a message that has it.

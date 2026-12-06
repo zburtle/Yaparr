@@ -286,6 +286,17 @@ public sealed class ChatRoom
     internal readonly long CreatedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     internal long RemovalHandled, KickHandled;
 
+    /// <summary>Someone changed the words of a message (its key, <see cref="ChatMessage.Key"/>), or it arrived with the history: read it again (<see cref="GetHistory"/> returns the new words, marked <see cref="ChatMessage.Edited"/>).</summary>
+    public event Action<string>? MessageEdited;
+    internal void RaiseEdited(string key) => MessageEdited?.Invoke(key);
+
+    /// <summary>
+    /// Changes the words of a message you wrote (by its <see cref="ChatMessage.Key"/>; any of your devices may). The old message stays where it is, so replies and
+    /// reactions stay on it, and the room shows the new words marked as edited. This is best effort: a member who was offline, or who keeps what they saw, may still hold the old
+    /// words, and the app should say so. Only plain words can be changed, not a picture, file or poll. Returns the id of the edit.
+    /// </summary>
+    public Task<string> EditMessage(string messageKey, string newText, string? channelId = null) => Task.FromResult(_node.EditMessage(this, messageKey, newText, channelId));
+
     /// <summary>Deletes a message for everyone in the room (the owner and admins delete any message, everyone else their own).</summary>
     public void DeleteMessage(ChatMessage message) => _node.DeleteMessage(this, message);
 
@@ -553,6 +564,7 @@ public sealed class ChatRoom
     internal void RaiseMessage(ChatMessage m)
     {
         if (m.Parts.Reaction is { } reaction) ReactionsChanged?.Invoke(reaction.Target);
+        else if (m.Parts.Edit is { } edited) MessageEdited?.Invoke(edited);
         else MessageReceived?.Invoke(m);
     }
     internal void RaiseJoined(PeerInfo p) => MemberJoined?.Invoke(p);

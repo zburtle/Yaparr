@@ -173,7 +173,7 @@ public static class HistoryPieces
         var rows = new List<(string, StoredMessage, string?)>();
         foreach (var row in piece.Rooms)
             if (row.M is { } m && m.Ts >= from && m.Ts < to && SignedMessage.Verify(m, who))
-                rows.Add((SignedMessage.Key(m), m with { Pq = null, Unverified = row.U == true }, MessageEnvelope.TryReadReaction(m.Text, out var reaction) ? reaction.Target : MessageEnvelope.IsReactionText(m.Text) ? "" : null));
+                rows.Add((SignedMessage.Key(m), m with { Pq = null, Unverified = row.U == true }, MessageEnvelope.AnnotationTarget(m.Text)));
         return store.AddMany(who, rows);
     }
 }
