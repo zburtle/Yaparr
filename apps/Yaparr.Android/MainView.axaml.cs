@@ -962,6 +962,7 @@ public partial class MainView : UserControl
         if (chat.IsRoom)
         {
             Add("People", PeopleClicked);
+            AddAction("Pinned messages", () => ShowPinnedMessages(chat));
             Add("Rename the room", RenameClicked);
             if (_session != null)
                 AddAction(_session.NotifiesAll(chat) ? "Notify only for mentions and replies" : "Notify for every message", () =>
@@ -1284,6 +1285,7 @@ public partial class MainView : UserControl
                 try { _session.Shelf.Add(shelved); ShowChatNote(chat, "Added to the GIF shelf"); }
                 catch (Exception ex) when (ex is ArgumentException or IOException) { ShowChatNote(chat, ex.Message); }
             });
+        AddPinActions(chat, line);
         if (line.Text.Length > 0) AddAction("Copy text", async () => await CopyAsync(line.Text, "Copied"));
         if (_session.CanDelete(chat, line))
             AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room?", "Delete", () =>

@@ -808,6 +808,7 @@ public sealed partial class ChatNode : IDisposable
         }
         LoadSounds(room);
         LoadGifs(room);
+        LoadPins(room);
         LoadPlaylist(room);
         LoadPqKeys(room);
         LoadRoles(room);
@@ -1616,6 +1617,7 @@ public sealed partial class ChatNode : IDisposable
         SendVoiceStateTo(room, peer);
         SendSoundsTo(room, peer);
         SendGifsTo(room, peer);
+        SendPinsTo(room, peer);
         SendPlaylistTo(room, peer);
         BackfillOwnPq(room);
         SendRolesTo(room, peer);
@@ -1977,6 +1979,12 @@ public sealed partial class ChatNode : IDisposable
                 OnSounds(peer, soundRoom, wire.Snd, ReadPqKeys(wire.PqK));
                 break;
 
+            case Wire.Pin when wire.Room != null && wire.Pn != null
+                               && ResolveRoom(peer, wire.Room) is { } pinRoom && pinRoom.MemberStates.ContainsKey(peer.Id):
+                if (!rate.AdmitPinList()) { Dropped(peer, rate, "sent too many pinned-message lists"); break; }
+                OnPins(peer, pinRoom, wire.Pn, ReadPqKeys(wire.PqK));
+                break;
+
             case Wire.Gif when wire.Room != null && wire.Gf != null
                                && ResolveRoom(peer, wire.Room) is { } gifRoom && gifRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitGifList()) { Dropped(peer, rate, "sent too many GIF lists"); break; }
@@ -2244,6 +2252,7 @@ public sealed partial class ChatNode : IDisposable
                 wire.Dsg = null;
                 wire.Snd = wire.Snd?.Select(s => s with { Pq = null }).ToArray();
                 wire.Gf = wire.Gf?.Select(g => g with { Pq = null }).ToArray();
+                wire.Pn = wire.Pn?.Select(p => p with { Pq = null }).ToArray();
                 wire.Pls = wire.Pls?.Select(p => p with { Pq = null }).ToArray();
                 wire.Avs = wire.Avs?.Select(a => a with { Pq = null }).ToArray();
                 wire.Pfs = wire.Pfs?.Select(a => a with { Pq = null }).ToArray();
@@ -2267,6 +2276,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var r in wire.Dm ?? Array.Empty<DirectRecord>()) yield return r.Pq;
         foreach (var s in wire.Snd ?? Array.Empty<StoredSound>()) yield return s.Pq;
         foreach (var g in wire.Gf ?? Array.Empty<StoredGif>()) yield return g.Pq;
+        foreach (var p in wire.Pn ?? Array.Empty<StoredPin>()) yield return p?.Pq;
         foreach (var p in wire.Pls ?? Array.Empty<StoredPlaylist>()) yield return p.Pq;
         foreach (var a in wire.Avs ?? Array.Empty<StoredAvatar>()) yield return a.Pq;
         foreach (var a in wire.Pfs ?? Array.Empty<StoredProfile>()) yield return a.Pq;
