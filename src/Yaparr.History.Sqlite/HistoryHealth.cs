@@ -67,6 +67,7 @@ public static class HistoryHealth
         try
         {
             db.Open();
+            SearchIndex.Register(db);
             using var cmd = Command(db, $"PRAGMA key = \"x'{Convert.ToHexString(key)}'\"");
             cmd.ExecuteNonQuery();
             return db;

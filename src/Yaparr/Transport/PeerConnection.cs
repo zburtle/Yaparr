@@ -183,6 +183,16 @@ public sealed class PeerConnection : IDisposable
     /// </summary>
     internal bool SendsFastPings { get; private set; }
 
+    // Smoothed from how long confirmations of reliable data take (see ReliableChannel.OnAck); a tenth of the new figure each time, so one slow
+    // one does not swing it. Null until something has been confirmed, and stale for a connection that has been idle since.
+    private double _roundTripMs = double.NaN;
+
+    private void NoteRoundTrip(double ms) =>
+        Volatile.Write(ref _roundTripMs, double.IsNaN(_roundTripMs) ? ms : _roundTripMs * 0.9 + ms * 0.1);
+
+    /// <summary>How long the other end takes to confirm what we send it, in milliseconds, or null when nothing has been confirmed yet.</summary>
+    public double? RoundTripMs => Volatile.Read(ref _roundTripMs) is var v && !double.IsNaN(v) ? v : null;
+
     /// <summary>Sends a ping now, so the other end hears from us even if there is nothing else to say.</summary>
     internal void SendPing()
     {
@@ -594,7 +604,7 @@ public sealed class PeerConnection : IDisposable
             case FrameAck when frame.Length >= 6:
                 if (_channels.TryGetValue(frame[1], out var acked))
                 {
-                    acked.OnAck(BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(2)));
+                    if (acked.OnAck(BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(2)), now) is { } sample) NoteRoundTrip(sample);
                     PumpLocked(now);
                 }
                 break;

@@ -912,6 +912,14 @@ public sealed partial class ChatNode
         }
     }
 
+    // A packet that was missing has come. Counted one way wherever it came from, so that the parts add up to the whole. Call with the group's lock held.
+    private static void NoteRecovered(MediaGroup g, uint seq)
+    {
+        if (!g.Missing.Remove(seq)) return;
+        g.Recovered++;
+        if (g.Asked.ContainsKey(seq)) g.RepairedAfterAsking++; else g.ArrivedLate++;
+    }
+
     // Notes which packets of a one-way stream have arrived, and asks our parent for the ones that did not.
     private void TrackSeq(MediaGroup g, uint seq)
     {
@@ -929,11 +937,7 @@ public sealed partial class ChatNode
                 else g.BigGaps++;
                 g.HighestSeq = seq;
             }
-            else if (g.Missing.Remove(seq))
-            {
-                g.Recovered++;
-                if (g.Asked.ContainsKey(seq)) g.RepairedAfterAsking++; else g.ArrivedLate++;
-            }
+            else NoteRecovered(g, seq);
         }
         if (gap) ScheduleNack(g);
     }
@@ -1535,7 +1539,7 @@ public sealed partial class ChatNode
             packet[0] &= unchecked((byte)~MediaWire.ReplayFlag);
             lock (g.Gate)
             {
-                if (g.Missing.Remove(seq)) g.Recovered++;
+                NoteRecovered(g, seq);
                 if (g.ReplayExpected)
                 {
                     g.ReplayGot.Add(seq);

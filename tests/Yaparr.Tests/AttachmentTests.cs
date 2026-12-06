@@ -210,8 +210,10 @@ public class AttachmentTests
         var chat = await carol.OpenDirectChatAsync(first.AccountId);
         await chat.SendAsync(att.ToText("a gif"));
 
-        // A stranger's picture waits for a click on this device, so the second device has to fetch it by hand.
+        // A stranger's picture waits for a click on this device, so the second device has to fetch it by hand. The message can reach it through
+        // our other device before the stranger's own connection is up, and then there is nobody to fetch from yet.
         var message = await got.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        await TestUtil.WaitFor(() => second.ConnectedPeers.Any(p => p.Id == carol.Id), timeoutMs: 15_000);
         Assert.Equal(AttachmentState.Ready, await second.FetchAttachmentAsync(message, force: true));
 
         // Sent again, the first device now has a holder it trusts (its own other device), so it does not wait for a click.

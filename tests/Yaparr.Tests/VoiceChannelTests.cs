@@ -64,9 +64,10 @@ public class VoiceChannelTests
         Assert.Equal(t.Lounge, vc.ChannelId);
 
         // Everyone in the room sees who is in which channel.
-        await TestUtil.WaitFor(() => t.Ra.VoiceParticipants.Count == 3 && t.Rb.VoiceParticipants.Count == 3 && t.Rc.VoiceParticipants.Count == 3, 20_000);
-        Assert.Equal(t.Lounge, t.Ra.VoiceParticipants.Single(p => p.Peer.Id == t.C.Id).Channel);
-        Assert.Equal(RoomChannels.DefaultVoice, t.Rc.VoiceParticipants.Single(p => p.Peer.Id == t.B.Id).Channel);
+        // Waited for as one thing: the count can be right a moment before every announcement says the right channel.
+        await TestUtil.WaitFor(() => t.Ra.VoiceParticipants.Count == 3 && t.Rb.VoiceParticipants.Count == 3 && t.Rc.VoiceParticipants.Count == 3
+            && t.Ra.VoiceParticipants.Any(p => p.Peer.Id == t.C.Id && p.Channel == t.Lounge)
+            && t.Rc.VoiceParticipants.Any(p => p.Peer.Id == t.B.Id && p.Channel == RoomChannels.DefaultVoice), 20_000);
 
         var heard = await Talk(va, 3, vb, vc);
         Assert.True(Loudest(heard[0]) > 0.1f, "bob is in alice's channel and should hear her");

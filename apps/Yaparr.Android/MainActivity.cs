@@ -130,7 +130,7 @@ public class MainActivity : AvaloniaMainActivity
     }
 
     private const int SaveLocationRequest = 0x736c;
-    private const int MicrophoneRequest = 0x6d69, PickRequest = 0x7069, SaveRequest = 0x7376, PickFileRequest = 0x7066, PickShareRequest = 0x7073, CaptureRequest = 0x6361, NotificationsRequest = 0x6e74;
+    private const int MicrophoneRequest = 0x6d69, PickRequest = 0x7069, SaveRequest = 0x7376, PickFileRequest = 0x7066, PickShareRequest = 0x7073, CaptureRequest = 0x6361, NotificationsRequest = 0x6e74, PickManyRequest = 0x706d, TakePhotoRequest = 0x7470, CameraPermissionRequest = 0x6370;
     private static TaskCompletionSource<(int ResultCode, Intent Data)?>? s_capture;
 
     /// <summary>
@@ -232,27 +232,127 @@ public class MainActivity : AvaloniaMainActivity
         var request = s_pick;
         if (request == null) return;
         if (resultCode != Result.Ok || data?.Data is not { } uri) { request.TrySetResult(null); return; }
+        var limit = s_pickLimit;
+        _ = Task.Run(() => request.TrySetResult(ReadPicked(uri, limit)));
+    }
+
+    // The bytes and shown name of something the person handed over; null if it is too big or cannot be read.
+    private (byte[] Bytes, string Name)? ReadPicked(Android.Net.Uri uri, int limit)
+    {
+        try
+        {
+            string name = "picture";
+            using (var cursor = ContentResolver?.Query(uri, new[] { "_display_name" }, null, null, null))
+                if (cursor != null && cursor.MoveToFirst() && cursor.GetString(0) is { Length: > 0 } shown) name = shown;
+            using var input = ContentResolver?.OpenInputStream(uri);
+            if (input == null) return null;
+            using var ms = new MemoryStream();
+            var buffer = new byte[81920];
+            int n;
+            while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                if (ms.Length + n > limit) return null;
+                ms.Write(buffer, 0, n);
+            }
+            return (ms.ToArray(), name);
+        }
+        catch (Exception ex) when (ex is Java.IO.IOException or IOException or Java.Lang.SecurityException) { return null; }
+    }
+
+    private static TaskCompletionSource<List<(byte[] Bytes, string Name)>>? s_pickMany;
+    private static TaskCompletionSource<(byte[] Bytes, string Name)?>? s_photo;
+    private static string? s_photoPath;
+
+    /// <summary>The system's chooser for pictures, with several allowed at once. Empty if the person backs out; one that is too big or cannot be read is left out.</summary>
+    public Task<List<(byte[] Bytes, string Name)>> PickPicturesAsync()
+    {
+        s_pickMany?.TrySetResult(new());
+        var request = s_pickMany = new TaskCompletionSource<List<(byte[], string)>>();
+        var intent = new Intent(Intent.ActionGetContent).SetType("image/*").AddCategory(Intent.CategoryOpenable).PutExtra(Intent.ExtraAllowMultiple, true);
+        try { StartActivityForResult(intent, PickManyRequest); }
+        catch (ActivityNotFoundException) { request.TrySetResult(new()); }
+        return request.Task;
+    }
+
+    private void FinishPickMany(Result resultCode, Intent? data)
+    {
+        var request = s_pickMany;
+        if (request == null) return;
+        var uris = new List<Android.Net.Uri>();
+        if (resultCode == Result.Ok && data != null)
+        {
+            if (data.ClipData is { } clip)
+                for (int i = 0; i < clip.ItemCount; i++) { if (clip.GetItemAt(i)?.Uri is { } u) uris.Add(u); }
+            else if (data.Data is { } one) uris.Add(one);
+        }
         _ = Task.Run(() =>
         {
-            try
-            {
-                string name = "picture";
-                using (var cursor = ContentResolver?.Query(uri, new[] { "_display_name" }, null, null, null))
-                    if (cursor != null && cursor.MoveToFirst() && cursor.GetString(0) is { Length: > 0 } shown) name = shown;
-                using var input = ContentResolver?.OpenInputStream(uri);
-                if (input == null) { request.TrySetResult(null); return; }
-                using var ms = new MemoryStream();
-                var buffer = new byte[81920];
-                int n;
-                while ((n = input.Read(buffer, 0, buffer.Length)) > 0)
-                {
-                    if (ms.Length + n > s_pickLimit) { request.TrySetResult(null); return; }
-                    ms.Write(buffer, 0, n);
-                }
-                request.TrySetResult((ms.ToArray(), name));
-            }
-            catch (Exception ex) when (ex is Java.IO.IOException or IOException or Java.Lang.SecurityException) { request.TrySetResult(null); }
+            var pictures = new List<(byte[] Bytes, string Name)>();
+            foreach (var uri in uris)
+                if (ReadPicked(uri, 40 * 1024 * 1024) is { } picture) pictures.Add(picture);
+            request.TrySetResult(pictures);
         });
+    }
+
+    /// <summary>
+    /// Opens the phone's camera app to take one photo and returns it; null if the person backs out or there is no camera app. The camera app writes the photo to a file
+    /// only this app hands out (a FileProvider on the cache folder), so Yaparr asks for no camera or storage permission.
+    /// </summary>
+    public async Task<(byte[] Bytes, string Name)?> TakePhotoAsync()
+    {
+        // The app declares the camera permission (for scanning codes), and Android then wants it granted before the camera app can be opened for a photo.
+        if (CheckSelfPermission(Android.Manifest.Permission.Camera) != Permission.Granted)
+        {
+            s_cameraPermission?.TrySetResult(false);
+            var asked = s_cameraPermission = new TaskCompletionSource<bool>();
+            RequestPermissions(new[] { Android.Manifest.Permission.Camera }, CameraPermissionRequest);
+            if (!await asked.Task) return null;
+        }
+        return await OpenCameraAsync();
+    }
+
+    private static TaskCompletionSource<bool>? s_cameraPermission;
+
+    private Task<(byte[] Bytes, string Name)?> OpenCameraAsync()
+    {
+        s_photo?.TrySetResult(null);
+        var request = s_photo = new TaskCompletionSource<(byte[] Bytes, string Name)?>();
+        try
+        {
+            var folder = new Java.IO.File(CacheDir, "photos");
+            folder.Mkdirs();
+            var file = new Java.IO.File(folder, $"photo-{DateTime.Now:yyyyMMdd-HHmmss}.jpg");
+            s_photoPath = file.AbsolutePath;
+            var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(this, PackageName + ".photos", file);
+            var intent = new Intent(Android.Provider.MediaStore.ActionImageCapture)
+                .PutExtra(Android.Provider.MediaStore.ExtraOutput, uri)
+                .AddFlags(ActivityFlags.GrantWriteUriPermission | ActivityFlags.GrantReadUriPermission);
+            StartActivityForResult(intent, TakePhotoRequest);
+        }
+        catch (Exception ex) when (ex is ActivityNotFoundException or Java.Lang.IllegalArgumentException or Java.Lang.SecurityException) { request.TrySetResult(null); }
+        return request.Task;
+    }
+
+    private void FinishPhoto(Result resultCode)
+    {
+        var request = s_photo;
+        var path = s_photoPath;
+        s_photoPath = null;
+        if (request == null) return;
+        if (resultCode != Result.Ok || path == null) { request.TrySetResult(null); TryDelete(path); return; }
+        _ = Task.Run(() =>
+        {
+            try { request.TrySetResult((File.ReadAllBytes(path), System.IO.Path.GetFileName(path))); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { request.TrySetResult(null); }
+            finally { TryDelete(path); }
+        });
+    }
+
+    // The photo is only kept in the app's cache until it is read; the sent picture is a smaller copy (see ImageTools.Prepare).
+    private static void TryDelete(string? path)
+    {
+        try { if (path != null) File.Delete(path); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     private void FinishSave(Result resultCode, Intent? data)
@@ -469,6 +569,7 @@ public class MainActivity : AvaloniaMainActivity
     {
         base.OnRequestPermissionsResult(requestCode, permissions, grantResults);
         if (requestCode == MicrophoneRequest) s_micRequest?.TrySetResult(grantResults.Length > 0 && grantResults[0] == Permission.Granted);
+        if (requestCode == CameraPermissionRequest) s_cameraPermission?.TrySetResult(grantResults.Length > 0 && grantResults[0] == Permission.Granted);
         if (requestCode == NotificationsRequest) s_notifications?.TrySetResult(grantResults.Length > 0 && grantResults[0] == Permission.Granted);
     }
 
@@ -526,6 +627,8 @@ public class MainActivity : AvaloniaMainActivity
     {
         base.OnActivityResult(requestCode, resultCode, data);
         if (requestCode == PickRequest) { FinishPick(resultCode, data); return; }
+        if (requestCode == PickManyRequest) { FinishPickMany(resultCode, data); return; }
+        if (requestCode == TakePhotoRequest) { FinishPhoto(resultCode); return; }
         if (requestCode == SaveRequest) { FinishSave(resultCode, data); return; }
         if (requestCode == SaveLocationRequest) { FinishPickLocation(resultCode, data); return; }
         if (requestCode == PickFileRequest) { FinishPickFile(resultCode, data); return; }

@@ -4,6 +4,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
+using Yaparr.AppCore;
 using Yaparr.Chat;
 
 namespace Yaparr.AndroidApp;
@@ -39,39 +40,91 @@ public sealed class LinkText : TextBlock
         if (change.Property == BodyProperty || change.Property == EmojiImagesProperty || change.Property == FontSizeProperty) Rebuild();
     }
 
+    private readonly HashSet<int> _revealed = new();
+    private string? _revealedFor;
+    private readonly List<(int Start, int Length, int Id)> _spoilers = new();
+
+    private static readonly IBrush HiddenBrush = new SolidColorBrush(Color.FromRgb(0x6B, 0x6B, 0x6B));
+    private static readonly IBrush TintBrush = new SolidColorBrush(Color.FromArgb(0x33, 0x80, 0x80, 0x80));
+    private static readonly IBrush QuoteInk = new SolidColorBrush(Color.FromRgb(0x80, 0x80, 0x80));
+    private static readonly FontFamily Mono = new("monospace");
+
+    // A piece of the words with the look the formatting gave it; a spoiler not yet tapped is a bar the words cannot be read through.
+    private static Run Styled(string text, FormattedRun f, bool hidden, bool underline = false)
+    {
+        var run = new Run(text);
+        if (f.Style.HasFlag(TextStyle.Bold)) run.FontWeight = FontWeight.Bold;
+        if (f.Style.HasFlag(TextStyle.Italic)) run.FontStyle = FontStyle.Italic;
+        var decorations = new TextDecorationCollection();
+        if (f.Style.HasFlag(TextStyle.Strike)) decorations.Add(new TextDecoration { Location = TextDecorationLocation.Strikethrough });
+        if (underline) decorations.Add(new TextDecoration { Location = TextDecorationLocation.Underline });
+        if (decorations.Count > 0) run.TextDecorations = decorations;
+        if (f.IsCode) { run.FontFamily = Mono; run.Background = TintBrush; }
+        if (f.Style.HasFlag(TextStyle.Quote)) { run.Foreground = QuoteInk; run.Background = TintBrush; }
+        if (hidden) { run.Foreground = HiddenBrush; run.Background = HiddenBrush; }
+        else if (f.Spoiler != 0) run.Background = TintBrush;
+        return run;
+    }
+
     private void Rebuild()
     {
         var body = Body ?? "";
-        _links = LinkPreview.LinksIn(body);
+        if (body != _revealedFor) { _revealed.Clear(); _revealedFor = body; }
+        var parsed = MessageFormat.Parse(body);
         var images = EmojiImages is { Count: > 0 } found ? found : null;
-        if (_links.Count == 0 && images == null) { Inlines?.Clear(); Text = body; return; }
+        _spoilers.Clear();
+        if (parsed.Count == 1 && parsed[0].Style == TextStyle.None && images == null && LinkPreview.LinksIn(body).Count == 0)
+        {
+            _links = Array.Empty<LinkPreview.Span>();
+            Inlines?.Clear();
+            Text = body;
+            return;
+        }
         Text = null;
         Inlines ??= new InlineCollection();
         Inlines.Clear();
-        // A custom emoji that has arrived is its picture; one that has not stays as the :name: it was written.
-        void Words(string words)
+        var links = new List<LinkPreview.Span>();
+        int shown = 0; // where in the text as drawn: a picture of an emoji counts as one character
+        foreach (var f in parsed)
         {
-            if (images == null) { Inlines.Add(new Run(words)); return; }
-            foreach (var (piece, name) in CustomEmojiRules.Pieces(words))
+            bool hidden = f.Spoiler != 0 && !_revealed.Contains(f.Spoiler);
+            int start = shown;
+            // A custom emoji that has arrived is its picture; one that has not stays as the :name: it was written.
+            void Words(string words)
             {
-                if (name != null && images.TryGetValue(name, out var picture))
-                    Inlines.Add(new InlineUIContainer(new Image { Source = picture, Height = FontSize * 1.4, Stretch = Stretch.Uniform, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }));
-                else Inlines.Add(new Run(piece));
+                if (images == null || hidden) { Inlines.Add(Styled(words, f, hidden)); shown += words.Length; return; }
+                foreach (var (piece, name) in CustomEmojiRules.Pieces(words))
+                {
+                    if (name != null && images.TryGetValue(name, out var picture))
+                    {
+                        Inlines.Add(new InlineUIContainer(new Image { Source = picture, Height = FontSize * 1.4, Stretch = Stretch.Uniform, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }));
+                        shown += 1;
+                    }
+                    else { Inlines.Add(Styled(piece, f, false)); shown += piece.Length; }
+                }
             }
+            if (f.IsCode || hidden) { Inlines.Add(Styled(f.Text, f, hidden)); shown += f.Text.Length; }
+            else
+            {
+                int at = 0;
+                foreach (var link in LinkPreview.LinksIn(f.Text))
+                {
+                    if (link.Start > at) Words(f.Text[at..link.Start]);
+                    Inlines.Add(Styled(f.Text.Substring(link.Start, link.Length), f, false, underline: true));
+                    links.Add(new LinkPreview.Span(shown, link.Length, link.Url));
+                    shown += link.Length;
+                    at = link.Start + link.Length;
+                }
+                if (at < f.Text.Length) Words(f.Text[at..]);
+            }
+            if (f.Spoiler != 0) _spoilers.Add((start, shown - start, f.Spoiler));
         }
-        int at = 0;
-        foreach (var link in _links)
-        {
-            if (link.Start > at) Words(body[at..link.Start]);
-            Inlines.Add(new Run(body.Substring(link.Start, link.Length)) { TextDecorations = Avalonia.Media.TextDecorations.Underline });
-            at = link.Start + link.Length;
-        }
-        if (at < body.Length) Words(body[at..]);
+        _links = links;
     }
 
     private void OnTapped(object? sender, TappedEventArgs e)
     {
-        if (_links.Count == 0) return;
+        if (_links.Count == 0 && _spoilers.Count == 0) return;
         var hit = TextLayout.HitTestPoint(e.GetPosition(this));
         if (!hit.IsInside) return;
         foreach (var link in _links)
@@ -79,6 +132,12 @@ public sealed class LinkText : TextBlock
             {
                 e.Handled = true;
                 RaiseEvent(new LinkTappedEventArgs(LinkTappedEvent, this, link.Url));
+                return;
+            }
+        foreach (var (start, length, id) in _spoilers)
+            if (hit.TextPosition >= start && hit.TextPosition < start + length)
+            {
+                if (_revealed.Add(id)) { e.Handled = true; Rebuild(); }
                 return;
             }
     }

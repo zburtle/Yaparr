@@ -138,6 +138,9 @@ internal sealed class Wire
     /// <summary>Entries of a room's GIF shelf.</summary>
     public StoredGif[]? Gf { get; set; }
 
+    /// <summary>Entries of a room's pinned messages.</summary>
+    public StoredPin[]? Pn { get; set; }
+
     /// <summary>The owner's statements appointing or removing admins of a room.</summary>
     public StoredRole[]? Rol { get; set; }
 
@@ -184,6 +187,11 @@ internal sealed class Wire
 
     public const string Avatar = "av", AvatarGet = "avget", AvatarData = "avdata";
 
+    /// <summary>Signed profile statements (bio and links), see <see cref="StoredProfile"/>.</summary>
+    public StoredProfile[]? Pfs { get; set; }
+
+    public const string Profile = "pf";
+
     public const string Direct = "dm", DirectSync = "dmsync", DmKey = "dmkey", DmKey2 = "dmkey2", DmKey2Taken = "dmkey2ok", Cloud = "cld";
 
     /// <summary>Notes you deleted, passed to your other devices so they are gone from all of them (<c>Have</c> holds the keys, see <see cref="DirectHistory.Key"/>).</summary>
@@ -198,7 +206,7 @@ internal sealed class Wire
     /// <summary>The watch playlist; a request to the streamer about it; and the answer to a question about their library.</summary>
     public const string Playlist = "plist", PlaylistAsk = "plask", PlaylistAnswer = "plans";
 
-    public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
+    public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Pin = "pin", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
 
     /// <summary>With <see cref="Wire.Back"/>: how many earlier messages are asked for.</summary>
     public int N { get; set; }
@@ -207,6 +215,9 @@ internal sealed class Wire
     public const string Back = "back";
 
     public const string Ack = "ack", Hello = "hi", Join = "join", Leave = "leave", Message = "msg", Introduce = "peers", Sync = "sync", Want = "want", History = "hist", Links = "links", Presence = "pres", Voice = "voice";
+
+    /// <summary>A person is typing: unsigned, never kept, never passed on. In a room <c>Room</c> says which; without it, it is a direct chat with the sender.</summary>
+    public const string Typing = "typ";
 }
 
 internal sealed class WirePeer

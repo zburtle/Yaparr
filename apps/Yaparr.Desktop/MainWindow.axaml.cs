@@ -453,10 +453,12 @@ public partial class MainWindow : Window
         SetUpAppearance();
         SetUpNotifications();
         SetUpLinkPreviews();
+        SetUpTyping();
         SetUpSecurity();
         SetUpTray();
         VoiceView.Attach(_settings, OnVoiceSettingChanged, () => _voice?.InputLevel);
         NetworkView.Attach(() => _node);
+        HealthView.Attach(() => _node, () => _voice, ShowSettings);
         VpnPanel.Attach(_vpn);
         TurnPanel.Attach(() => _node, Path.Combine(_data.Directory, "network.json"));
         SetUpReplies();
@@ -481,6 +483,7 @@ public partial class MainWindow : Window
         _node = new ChatNode(new ChatNodeOptions
         {
             DisplayName = name,
+            TypingIndicators = _settings.TypingIndicators,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -521,6 +524,10 @@ public partial class MainWindow : Window
         _node.BlockChanged += (id, blocked) => UI(() => OnBlockChanged(id, blocked));
         _node.PeerRenamed += p => UI(() => OnPeerRenamed(p));
         _node.AvatarChanged += account => UI(() => OnAvatarChanged(account));
+        _node.ProfileChanged += account => UI(() => OnProfileChanged(account));
+        _node.StatusSeen += _ => UI(() => RefreshPeers());
+        _node.StatusChanged += () => UI(ShowOwnProfile);
+        _node.SettingChanged += (_, _) => UI(ShowOwnProfile);
         AvatarPictures.Source = account => _node?.AvatarOf(new PeerId(account));
         _node.AccountLearned += _ => UI(ClaimOwnMessages);
         _node.SyncedRoomChanged += OnSyncedRoomChanged;
@@ -532,6 +539,7 @@ public partial class MainWindow : Window
         _node.IncomingDirectChat += chat => _ = AddDirect(chat);
 
         ShowOwnName(name);
+        ShowOwnProfile();
         // The id to share is the account's, which is the same on every one of your devices.
         IdText.Text = _node.AccountId.Short;
         ProfileIdText.Text = _node.AccountId.Value;
@@ -774,6 +782,7 @@ public partial class MainWindow : Window
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
         WireReactions(conv, room.GetReactions, (key, emoji, on, channel) => room.SendReactionAsync(key, emoji, on, channel),
             (key, custom, on, channel) => room.SendReactionAsync(key, custom, on, channel));
+        room.TypingChanged += () => UI(() => ShowTyping(conv, room));
         room.VoiceChanged += () => UI(() => RefreshVoice(conv, room));
         room.VoiceTakenOver += _ => UI(() =>
         {
@@ -957,7 +966,7 @@ public partial class MainWindow : Window
         var banned = open.Banned.Where(b => !listed.Contains(b.Account.Value) && !blocked.Contains(b.Account.Value))
             .Select(b => new PeerVm(b.Account.Value, b.Name, false, now, BannedHere: true));
         var people = online.Concat(offline).Concat(banned).Concat(shut)
-            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)) })
+            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)), Status = p.Online ? _node.StatusOf(new PeerId(p.Id)) : null, Profile = _node.ProfileOf(new PeerId(p.Id)) })
             .OrderByDescending(p => p.Online)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -1015,6 +1024,7 @@ public partial class MainWindow : Window
             chat.DeliveryChanged += s => UI(() => conv.ApplyDelivery(s, chat.GetDeliveryDetails(s.MessageId)));
             // Another of your devices read it: nothing here is new any more.
             chat.ReadChanged += () => UI(() => conv.Unread = 0);
+            chat.TypingChanged += () => UI(() => conv.SetTyping(chat.IsTyping ? new[] { chat.DisplayName } : Array.Empty<string>()));
             _directConversations[chat.PeerId] = conv;
         }
 

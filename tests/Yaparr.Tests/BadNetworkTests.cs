@@ -10,7 +10,7 @@ namespace Yaparr.Tests;
 [Trait(TestTraits.Category, TestTraits.Integration)]
 public class BadNetworkTests
 {
-    private static ChatNode Node(string name) => new(new ChatNodeOptions
+    private static ChatNode Node(string name, double unackedSeconds = 1.5) => new(new ChatNodeOptions
     {
         DisplayName = name,
         // Discovery finds nobody: these tests connect by address, through the proxy.
@@ -20,7 +20,7 @@ public class BadNetworkTests
         Network = new PeerNetworkOptions
         {
             HelloInterval = TimeSpan.FromMilliseconds(100),
-            UnackedTimeout = TimeSpan.FromSeconds(1.5),
+            UnackedTimeout = TimeSpan.FromSeconds(unackedSeconds),
         },
     });
 
@@ -29,8 +29,10 @@ public class BadNetworkTests
     [Fact]
     public async Task Messages_arrive_once_and_in_order_over_a_lossy_reordering_duplicating_network()
     {
-        using var alice = Node("alice");
-        using var bob = Node("bob");
+        // The usual wait before a session counts as dead: with a quarter of the packets lost, the short one the dead-path test uses now and then
+        // drops a session that is only slow, and what this test is about is that session getting everything through.
+        using var alice = Node("alice", unackedSeconds: 15);
+        using var bob = Node("bob", unackedSeconds: 15);
         alice.Start(); bob.Start();
         using var proxy = new FlakyProxy(Local(bob)) { Loss = 0.25, Duplicate = 0.2, DelayMs = 5, JitterMs = 60 };
 

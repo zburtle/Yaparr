@@ -321,7 +321,21 @@ public sealed class Chat : Observable
     // The latest message is always what the list shows; what the room is doing to get going is only said while there is no message to show.
     public bool HasSyncText => _syncText.Length > 0 && _preview.Length == 0;
 
-    public bool ShowPreview => _preview.Length > 0 || _syncText.Length == 0;
+    public bool ShowPreview => _typingText.Length == 0 && (_preview.Length > 0 || _syncText.Length == 0);
+
+    private string _typingText = "";
+
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown in place of the last message in the list.</summary>
+    public string TypingText
+    {
+        get => _typingText;
+        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); Raise(nameof(ShowPreview)); }
+    }
+
+    public bool HasTypingText => _typingText.Length > 0;
+
+    /// <summary>Says who is typing now (their names); an empty list clears it.</summary>
+    public void SetTyping(IReadOnlyList<string> names) => TypingText = Yaparr.AppCore.TypingText.For(names);
 
     /// <summary>When the latest message was sent, short, for the list ("14:05", "Yesterday", "Mon", "Nov 3"); empty when there is none.</summary>
     public string LastTimeText => ListTime.Of(LastActivity, DateTimeOffset.Now);

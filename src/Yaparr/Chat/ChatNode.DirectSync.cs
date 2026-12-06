@@ -160,6 +160,18 @@ public sealed partial class ChatNode
         return gone.Count;
     }
 
+    /// <summary>
+    /// Shows the message of a conversation that the history holds under <paramref name="storeKey"/> (<see cref="DirectHistory.Key"/>, what a search finds it by) as a
+    /// caught-up message, and returns the key it goes by on screen (<see cref="ChatMessage.Key"/>, which differs, as it names who sent it). Null when it is not held or not shown (a blocked person's).
+    /// </summary>
+    internal string? ShowHeldDirect(PeerId person, string storeKey)
+    {
+        var r = _directHistory.Find(person.Value, storeKey);
+        if (r == null || MessageEnvelope.IsReactionText(r.Text) || !IsShownDirect(r, person)) return null;
+        ShowDirect(r, catchUp: true);
+        return ChatMessage.KeyOf(r.Mine ? Id : person, r.Id);
+    }
+
     /// <summary>The newest <see cref="InitialHistoryPerChannel"/> messages of a direct chat, oldest first.</summary>
     internal IReadOnlyList<ChatMessage> GetDirectHistory(PeerId person)
     {

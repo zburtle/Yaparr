@@ -465,8 +465,16 @@ public sealed class MessageVm : Observable
     public static MessageVm System(string text) => new(DateTimeOffset.Now, "", text, isSystem: true);
 }
 
-public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false, PersonSecurity Security = PersonSecurity.Unknown)
+public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false, PersonSecurity Security = PersonSecurity.Unknown, UserStatus? Status = null, UserProfile? Profile = null)
 {
+    /// <summary>Their custom status as one line ("🌴 On holiday · Do Not Disturb"), or nothing when they show none.</summary>
+    public string StatusLine => Status == null ? "" : ProfileText.StatusLine(Status);
+    public bool HasStatusLine => StatusLine.Length > 0;
+    public string Bio => Profile?.Bio ?? "";
+    public bool HasBio => Bio.Length > 0;
+    public string LinkLines => Profile == null ? "" : string.Join("\n", Profile.Links);
+    public bool HasLinks => LinkLines.Length > 0;
+
     public bool HasSecurity => Security != PersonSecurity.Unknown;
     public string? SecurityTitle => PersonSecurityText.Title(Security);
     public string? SecurityDetail => PersonSecurityText.Detail(Security);
@@ -783,7 +791,21 @@ public sealed class ConversationVm : Observable
 
     public bool HasSyncText => _syncText.Length > 0;
 
-    public bool ShowSubtitle => _syncText.Length == 0;
+    public bool ShowSubtitle => _syncText.Length == 0 && _typingText.Length == 0;
+
+    private string _typingText = "";
+
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown in place of the subtitle.</summary>
+    public string TypingText
+    {
+        get => _typingText;
+        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); Raise(nameof(ShowSubtitle)); }
+    }
+
+    public bool HasTypingText => _typingText.Length > 0;
+
+    /// <summary>Says who is typing now (their names); an empty list clears it.</summary>
+    public void SetTyping(IReadOnlyList<string> names) => TypingText = Yaparr.AppCore.TypingText.For(names);
 
     /// <summary>The room is working on it, so the list shows a progress bar.</summary>
     public bool IsSyncing
