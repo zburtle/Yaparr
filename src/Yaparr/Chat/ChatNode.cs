@@ -1315,6 +1315,13 @@ public sealed partial class ChatNode : IDisposable
     /// The messages with the words their authors have changed them to (see <see cref="EditTally"/>), marked <see cref="ChatMessage.Edited"/>. One read of the edits for all of them.
     /// A message the edit does not apply to (it is not the author's, or it has an attachment, a file or a poll) is left as it was.
     /// </summary>
+    /// <summary>One message by key with its words as edited, or null when it is not held or not shown (deleted, or from someone blocked or banned).</summary>
+    internal ChatMessage? GetMessage(ChatRoom room, string key)
+    {
+        if (!MessageEnvelope.IsKey(key) || room.History.Find(new[] { key }).FirstOrDefault() is not { } m || !IsShown(room, m)) return null;
+        return WithEdits(room, new[] { ToChatMessage(room, m, catchUp: false) })[0];
+    }
+
     internal IReadOnlyList<ChatMessage> WithEdits(ChatRoom room, IReadOnlyList<ChatMessage> shown)
     {
         if (shown.Count == 0) return shown;

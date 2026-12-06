@@ -113,6 +113,12 @@ public class EditTests
         lock (received) Assert.DoesNotContain(received, r => r.Contains("hello world"));
         await TestUtil.WaitFor(() => { lock (edited) return edited.Contains(key); }, 5_000);
 
+        // One message by key, as edited; none for a message that is not held.
+        var one = t.Rb.GetMessage(key);
+        Assert.True(one is { Edited: true });
+        Assert.Equal("hello world", one!.Body);
+        Assert.Null(t.Rb.GetMessage(new string('d', 32)));
+
         // Edited again: the latest wins.
         await t.Rc.EditMessage(key, "hello, world!");
         await TestUtil.WaitFor(() => Shows(t.Ra, "hello, world!", true) && Shows(t.Rb, "hello, world!", true), 20_000);

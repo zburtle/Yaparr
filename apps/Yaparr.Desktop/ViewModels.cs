@@ -310,7 +310,22 @@ public sealed class MessageVm : Observable
     public bool UsesCloud => Account is { Length: > 0 } a && CloudCheck?.Invoke(a) == true;
 
     public void RaiseCloud() => Raise(nameof(UsesCloud));
-    public string Text { get; }
+    private string _text = "";
+    public string Text { get => _text; private set => _text = value; }
+
+    /// <summary>The author has changed the words since they were first sent: "(edited)" shows next to the time.</summary>
+    public bool IsEdited { get; init; }
+    private bool _edited;
+    public bool ShowEdited => IsEdited || _edited;
+
+    /// <summary>Shows the words an edit changed this message to.</summary>
+    public void ApplyEdit(string text)
+    {
+        Text = text;
+        _edited = true;
+        foreach (var name in new[] { nameof(Text), nameof(HasText), nameof(HasPlainText), nameof(IsBigEmoji), nameof(Preview), nameof(Display), nameof(ShowEdited), nameof(MentionMarks) })
+            Raise(name);
+    }
     public bool IsCatchUp { get; }
     public bool IsSystem { get; }
     public bool IsMine => _isMine;

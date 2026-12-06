@@ -290,6 +290,9 @@ public sealed class ChatRoom
     public event Action<string>? MessageEdited;
     internal void RaiseEdited(string key) => MessageEdited?.Invoke(key);
 
+    /// <summary>One message by its <see cref="ChatMessage.Key"/> with the words as edited, or null when it is not held or not shown.</summary>
+    public ChatMessage? GetMessage(string messageKey) => _node.GetMessage(this, messageKey);
+
     /// <summary>
     /// Changes the words of a message you wrote (by its <see cref="ChatMessage.Key"/>; any of your devices may). The old message stays where it is, so replies and
     /// reactions stay on it, and the room shows the new words marked as edited. This is best effort: a member who was offline, or who keeps what they saw, may still hold the old
