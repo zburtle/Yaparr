@@ -726,7 +726,8 @@
                                     <TextBlock Classes="sys" IsVisible="{Binding ShowDay}" Text="{Binding DayLabel}"
                                                HorizontalAlignment="Center" FontWeight="SemiBold" Margin="0,10,0,6" />
                                     <TextBlock Classes="sys" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
-                                    <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0">
+                                    <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0" Background="Transparent" Cursor="Hand"
+                                                ToolTip.Tip="Show their profile" PointerReleased="SenderCard_PointerReleased">
                                         <Border Classes="avatar" Width="20" Height="20" Background="{Binding SenderAvatar}">
                                             <TextBlock Text="{Binding SenderInitial}" FontSize="11" />
                                         </Border>

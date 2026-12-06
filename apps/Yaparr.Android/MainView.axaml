@@ -608,7 +608,7 @@
                         <TextBlock IsVisible="{Binding ShowDay}" Text="{Binding DayLabel}" HorizontalAlignment="Center" FontSize="13" FontWeight="SemiBold" Margin="0,12,0,8" Foreground="{DynamicResource Muted}" />
                         <Border HorizontalAlignment="{Binding Align}" MaxWidth="320" Padding="12,8" CornerRadius="16" Background="{Binding Fill}" Holding="MessageHeld">
                             <StackPanel Spacing="2">
-                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !Mine}">
+                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !Mine}" Background="Transparent" Tapped="SenderTapped">
                                     <Border Width="20" Height="20" CornerRadius="10" Background="{Binding WhoTint}">
                                         <TextBlock Text="{Binding WhoInitial}" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
@@ -929,6 +929,13 @@
                     <TextBlock Text="Play the call on" FontWeight="SemiBold" FontSize="16" Margin="12,8,12,6" Foreground="{DynamicResource Ink}" />
                     <StackPanel x:Name="RouteList" />
                 </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- The profile card of a person: their picture, name, status, bio and links, from a tap on their name beside a message. -->
+        <Border x:Name="ProfileCardPanel" IsVisible="False" Background="#99000000" PointerPressed="OverlayBackdropPressed">
+            <Border Background="{DynamicResource Surface}" CornerRadius="16" Margin="30" Padding="16" MaxWidth="360" VerticalAlignment="Center">
+                <StackPanel x:Name="ProfileCardBody" Spacing="8" />
             </Border>
         </Border>
 

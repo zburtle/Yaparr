@@ -22,7 +22,9 @@ Everything here is **opt-in**: each of these tells everyone in your rooms more a
 
 - **In the Android app.** **Settings > You** has a **Status and about me** section under your name: an emoji and text for your status, a **Do Not Disturb** check box (it applies at once, on all your devices), a bio and up to three links, with **Save** and **Clear**. A link is checked the same way as on the computer. The list of **People** in a room shows each person's status under their name, and their bio and links under that, and is read again when one changes or arrives (`Session.ProfilesChanged`). The form also follows changes made on another of your devices, unless you are typing in it. The code is `Session.Profile.cs` and the profile part of `MainView.axaml.cs`.
 
-Not built yet: showing a bio next to messages or in a profile card, and a status that clears itself after a time.
+- **The profile card.** Clicking (computer) or tapping (phone) a person's name or picture beside a message opens their card: picture, name, status, bio and links, and **Send a direct message** (not for yourself or someone you blocked). A link asks before it opens in the browser, like a link in a message. Someone who has shared nothing gets a card that says so, and your own card points you to the settings. The card says only what has reached this device: a status shows while they are online, a bio once their statement has arrived. What it shows is decided in one place, `ProfileCard` (AppCore); the screens are `MainWindow.ProfileCard.cs` and the card overlay in the Android `MainView`.
+
+Not built yet: a status that clears itself after a time.
 
 Tests: `tests/Yaparr.Tests/ProfileStatusTests.cs`.
 
