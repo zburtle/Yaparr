@@ -812,6 +812,7 @@
                                             </Border>
                                             <TextBlock Classes="time" Text="Not verified" IsVisible="{Binding Unverified}"
                                                        ToolTip.Tip="It has no post-quantum signature from the author, whose key you know. It may only have passed through an older version." />
+                                            <TextBlock Classes="time" Text="{Binding DisappearingText}" IsVisible="{Binding IsDisappearing}" ToolTip.Tip="{Binding DisappearingTip}" />
                                             <TextBlock Classes="time" Text="(edited)" IsVisible="{Binding ShowEdited}"
                                                        ToolTip.Tip="The author changed this message. Anyone who saw the earlier words may still have them." />
                                             <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" />
@@ -1004,6 +1005,8 @@
                                     Margin="6,4,0,4" IsEnabled="False" Click="Send_Click" />
                             <Button x:Name="PlusButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="+" FontSize="22" Width="36" Height="36" Padding="0,0,0,2" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Add a picture, file, GIF, emoji or poll" AutomationProperties.Name="Add to the message" Click="Plus_Click" />
+                            <Button x:Name="TimerButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="⏱" FontSize="16" Height="36" MinWidth="36" Padding="6,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
+                                    Background="Transparent" IsEnabled="False" ToolTip.Tip="Disappearing messages: off" AutomationProperties.Name="Disappearing messages timer" Click="Timer_Click" />
 <Button x:Name="FormatHelpButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18" Content="Aa" FontSize="13" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
 <Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
 <StackPanel Spacing="6" MinWidth="240">

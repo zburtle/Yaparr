@@ -686,6 +686,7 @@
                                     </Grid>
                                 </Border>
                                 <TextBlock Text="Not verified" IsVisible="{Binding Unverified}" FontSize="10" Opacity="0.8" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
+                                <TextBlock Text="{Binding DisappearingText}" IsVisible="{Binding IsDisappearing}" FontSize="10" Opacity="0.8" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                                 <TextBlock Text="(edited)" IsVisible="{Binding ShowEdited}" FontSize="10" Opacity="0.6" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                                 <TextBlock Text="{Binding Time}" FontSize="10" Opacity="0.6" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                             </StackPanel>
@@ -762,13 +763,14 @@
                 </ScrollViewer>
             </Border>
             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="10">
-                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="4">
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto" ColumnSpacing="4">
                     <Button Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="AttachClicked">
                         <!-- The plus sits low in its line, so it is lifted to line up with the middle of the capitals of GIF beside it. -->
                         <TextBlock Text="+" FontSize="22" Margin="0,-3,0,0" VerticalAlignment="Center" />
                     </Button>
                     <Button Grid.Column="1" Content="GIF" FontSize="13" FontWeight="SemiBold" Padding="8,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="ShelfClicked" />
                     <Button Grid.Column="2" Content="😀" FontSize="20" Padding="8,0" Background="Transparent" Click="EmojiButtonClicked" />
+                    <Button Grid.Column="4" Content="{Binding DisappearButton}" FontSize="14" Padding="8,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="TimerClicked" ToolTip.Tip="Disappearing messages (1 hour, 1 day, 1 week)" AutomationProperties.Name="Disappearing messages timer" />
                     <Button Grid.Column="3" Padding="8,0" Foreground="{DynamicResource Accent}" Content="Aa" FontSize="13" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
 <Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
 <StackPanel Spacing="6" MinWidth="240">
@@ -784,8 +786,8 @@
 </StackPanel>
 </Flyout></Button.Flyout>
 </Button>
-                    <TextBox x:Name="InputBox" Grid.Column="4" PlaceholderText="Message" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" TextChanged="InputChanged" />
-                    <Button Grid.Column="5" Classes="primary" Content="Send" Click="SendClicked" />
+                    <TextBox x:Name="InputBox" Grid.Column="5" PlaceholderText="Message" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" TextChanged="InputChanged" />
+                    <Button Grid.Column="6" Classes="primary" Content="Send" Click="SendClicked" />
                 </Grid>
             </Border>
             </StackPanel>

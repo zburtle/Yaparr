@@ -913,7 +913,7 @@ public sealed partial class Session : IDisposable
         {
             Invite = invite,
             SentHere = _node != null && m.From.Id == _node.Id, Edited = m.Edited,
-            Poll = parts.Poll, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji,
+            Poll = parts.Poll, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && !mine && (m.Room != null && _rooms.Keys.FirstOrDefault(r => r.Name == m.Room) is { } named
                 ? named.Names(m, _node.AccountId)
                 : parts.Mentions.Any(x => x.Account == _node.AccountId)),
@@ -1221,14 +1221,15 @@ public sealed partial class Session : IDisposable
         var preview = await PreviewForAsync(chat, text);
         // The custom emoji the words use go with the message, so everyone sees them whether they are yours or the room's.
         var emoji = CustomEmojiFor(chat, text);
+        var timer = chat.Disappear;
         if (chat.Room is { } room)
         {
             channel = channelId != null && chat.Channels.Any(c => c.Id == channelId) ? channelId : chat.CurrentChannel;
-            id = await room.SendAsync(text, channel == RoomChannels.DefaultText ? null : channel, replyKey, mentions, preview, emoji);
+            id = await room.SendAsync(text, channel == RoomChannels.DefaultText ? null : channel, replyKey, mentions, preview, emoji, timer);
         }
-        else id = await chat.Direct!.SendAsync(text, replyKey, preview, emoji);
+        else id = await chat.Direct!.SendAsync(text, replyKey, preview, emoji, timer);
         chat.Add(new Line(ChatMessage.KeyOf(_node.Id, id), _node.DisplayName, text, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, null))
-            { ReplyKey = replyKey, Mentions = mentions?.ToList() ?? new List<Mention>(), Card = preview, Emoji = emoji.Count == 0 ? null : emoji });
+            { ReplyKey = replyKey, Mentions = mentions?.ToList() ?? new List<Mention>(), Card = preview, Emoji = emoji.Count == 0 ? null : emoji, DisappearAfter = timer });
         Resort(chat);
     }
 

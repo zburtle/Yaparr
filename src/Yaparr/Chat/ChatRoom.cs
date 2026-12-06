@@ -37,6 +37,13 @@ public sealed class ChatRoom
     public event Action? EarlierHistoryReceived;
     internal void RaiseEarlierHistory() => EarlierHistoryReceived?.Invoke();
 
+    /// <summary>
+    /// Messages disappeared because their timer ran out (<see cref="Disappearing"/>): their keys (<see cref="ChatMessage.Key"/>). They are gone from the store, so they are no longer
+    /// handed out; a screen should remove them. A device that is closed when a timer runs out removes them when it next opens the room.
+    /// </summary>
+    public event Action<IReadOnlyList<string>>? MessagesExpired;
+    internal void RaiseExpired(IReadOnlyList<string> keys) => MessagesExpired?.Invoke(keys);
+
     /// <summary>History was taken into the store from the account's kept copy (sync) or messages were removed by it: what is shown should be read again.</summary>
     public event Action? HistoryChanged;
     internal void RaiseHistoryChanged() => HistoryChanged?.Invoke();
@@ -587,8 +594,8 @@ public sealed class ChatRoom
     /// <paramref name="mentions"/> (accounts, up to <see cref="MessageEnvelope.MaxMentions"/>); the words themselves should say
     /// who is named: each <see cref="Mention"/> says whom, and the name as it is written after an @ in the words. Either can be left out. Returns the id of the message.
     /// </summary>
-    public Task<string> SendAsync(string text, string? channelId, string? replyTo, IReadOnlyCollection<Mention>? mentions = null, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null) =>
-        Task.FromResult(_node.SendRoomMessage(this, MessageEnvelope.Wrap(text, replyTo, mentions, preview, emoji), channelId));
+    public Task<string> SendAsync(string text, string? channelId, string? replyTo, IReadOnlyCollection<Mention>? mentions = null, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null, TimeSpan? disappearAfter = null) =>
+        Task.FromResult(_node.SendRoomMessage(this, MessageEnvelope.Wrap(text, replyTo, mentions, preview, emoji, disappearAfter: disappearAfter), channelId));
 
     /// <summary>
     /// Asks the members you are connected to for messages you do not have, by key (<see cref="ChatMessage.Key"/>), for example the
@@ -749,7 +756,7 @@ public sealed class DirectChat
     public Task<string> EditMessage(string messageKey, string newText) => Task.FromResult(_node.EditDirectMessage(PeerId, messageKey, newText));
 
     /// <summary>Sends a message that answers the message with the key <paramref name="replyTo"/> (<see cref="ChatMessage.Key"/>).</summary>
-    public Task<string> SendAsync(string text, string? replyTo, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null) => Task.FromResult(_node.SendDirectMessage(PeerId, MessageEnvelope.Wrap(text, replyTo, null, preview, emoji)));
+    public Task<string> SendAsync(string text, string? replyTo, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null, TimeSpan? disappearAfter = null) => Task.FromResult(_node.SendDirectMessage(PeerId, MessageEnvelope.Wrap(text, replyTo, null, preview, emoji, disappearAfter: disappearAfter)));
 
     /// <summary>Who a message you sent has reached, while it is still being tracked.</summary>
     public IReadOnlyList<DeliveryRecipient> GetDeliveryDetails(string messageId) => _node.GetDeliveryDetails(messageId);

@@ -1088,7 +1088,7 @@ public partial class MainWindow : Window
         var invite = m.Invite;
         var vm = new MessageVm(m.Timestamp, m.From.DisplayName, invite != null ? "" : m.File != null ? m.FileCaption : parts.Body, m.IsCatchUp, isMine: mine, id: m.Id, attachment: m.Attachment)
         {
-            Poll = parts.Poll, Invite = invite, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji,
+            Poll = parts.Poll, Invite = invite, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && NamesMe(m),
             Channel = m.Channel,
         };
@@ -1429,14 +1429,15 @@ public partial class MainWindow : Window
             var preview = await PreviewForAsync(text);
             // The custom emoji the words use go with the message, so everyone sees them whether they are yours or the room's.
             var emoji = CustomEmojiFor(text, conv.IsRoom ? SelectedRoom : null);
-            var id = await conv.Send(MessageEnvelope.Wrap(text, reply?.Key, mentions, preview, emoji));
+            var timer = conv.DisappearFor(conv.IsRoom ? conv.CurrentChannel : null);
+            var id = await conv.Send(MessageEnvelope.Wrap(text, reply?.Key, mentions, preview, emoji, disappearAfter: timer));
             InputBox.Text = "";
             ClearReply();
             _chosenMentions.Clear();
             conv.Add(new MessageVm(DateTimeOffset.Now, _node.DisplayName, text, isMine: true, id: id)
             {
                 Channel = conv.IsRoom ? conv.CurrentChannel : null,
-                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key, Mentions = mentions, Card = preview, Emoji = emoji.Count == 0 ? null : emoji,
+                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key, Mentions = mentions, Card = preview, Emoji = emoji.Count == 0 ? null : emoji, DisappearAfter = timer,
             });
             ScrollToEnd();
         }
@@ -1473,7 +1474,7 @@ public partial class MainWindow : Window
         UpdateInlineScreen();
         UpdateSharerPanel();
         bool has = _selected != null;
-        InputBox.IsEnabled = SendButton.IsEnabled = PlusButton.IsEnabled = has;
+        InputBox.IsEnabled = SendButton.IsEnabled = PlusButton.IsEnabled = TimerButton.IsEnabled = has;
         if (!has) PlusPopup.IsOpen = false;
         MessageList.ItemsSource = _selected?.Messages;
         HeaderText.Text = _selected?.Name ?? "Welcome to Yaparr";

@@ -159,6 +159,21 @@ public class HistorySearchTests : IDisposable
     }
 
     [Theory, MemberData(nameof(Kinds))]
+    public void A_message_that_disappears_is_swept_out_of_the_search_too(string kind)
+    {
+        var (store, search) = Make(kind);
+        using var _ = store as IDisposable;
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        var timed = MessageEnvelope.Wrap("vanishing words", null, null, disappearAfter: TimeSpan.FromHours(1));
+        var soon = SignedMessage.Create(_a, Room, "x", timed, now - 3_600_000 + 1000);
+        Assert.True(store.Add(Room, SignedMessage.Key(soon), soon, null));
+        Assert.Single(Find(search, "vanishing"));
+        Thread.Sleep(1300);
+        new RoomHistory(Room, store, 500, TimeSpan.FromDays(7)).PurgeExpired();
+        Assert.Empty(Find(search, "vanishing"));
+    }
+
+    [Theory, MemberData(nameof(Kinds))]
     public void The_hook_takes_messages_out_of_the_search(string kind)
     {
         var (store, search) = Make(kind);

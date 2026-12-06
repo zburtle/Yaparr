@@ -351,6 +351,22 @@ public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHisto
 
     public IReadOnlyList<StoredMessage> ByAuthors(string roomKey, IReadOnlyCollection<string> authors) => ByList("author", roomKey, authors);
 
+    public IReadOnlyList<(string Key, StoredMessage Message)> WithTimers(string roomKey, long newestTs)
+    {
+        lock (_gate)
+        {
+            using var cmd = _db.CreateCommand();
+            // The timer is in the envelope header as "d": the text is only a pre-filter, the caller reads the header.
+            cmd.CommandText = $"SELECT key, {Columns} FROM messages WHERE room = $r AND target IS NULL AND ts <= $t AND body LIKE '%\"d\":%'";
+            cmd.Parameters.AddWithValue("$r", roomKey);
+            cmd.Parameters.AddWithValue("$t", newestTs);
+            using var r = cmd.ExecuteReader();
+            var list = new List<(string, StoredMessage)>();
+            while (r.Read()) list.Add((r.GetString(0), Read(r, 1)));
+            return list;
+        }
+    }
+
     public IReadOnlyList<(string Key, StoredMessage Message)> Window(string roomKey, long sinceTs, int perChannel, int reactions)
     {
         lock (_gate)
@@ -489,6 +505,10 @@ public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHisto
             return added;
         }
     }
+
+    public IReadOnlyList<DirectRecord> DirectWithTimers(string peer, long newestTs) =>
+        DirectQuery($"SELECT {DirectColumns} FROM direct WHERE peer = $p AND target IS NULL AND ts <= $t AND body LIKE '%\"d\":%'",
+            c => { c.Parameters.AddWithValue("$p", peer); c.Parameters.AddWithValue("$t", newestTs); });
 
     public IReadOnlyList<DirectRecord> DirectNewest(string peer, int count) =>
         DirectQuery($"SELECT {DirectColumns} FROM direct WHERE peer = $p AND target IS NULL ORDER BY ts DESC, key DESC LIMIT $n",

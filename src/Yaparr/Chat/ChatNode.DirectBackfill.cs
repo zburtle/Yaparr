@@ -52,6 +52,7 @@ public sealed partial class ChatNode
         string key = sibling ? partner : peer.AccountId.Value;
         if (!IsValidPeerId(key)) return;
         if (!sibling && IsBlocked(peer.AccountId)) return;
+        PurgeExpiredDirect(new PeerId(key));   // what has expired is not handed on
         var records = _directHistory.Before(key, ts + 1, "", Math.Clamp(count, 1, BackfillMax)).Where(r => r.Sig.Length > 0).ToList();
         if (records.Count == 0) return;
         SendDirectRecords(peer, key, records, sibling);
