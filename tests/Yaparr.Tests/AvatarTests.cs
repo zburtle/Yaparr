@@ -68,7 +68,9 @@ public class AvatarTests
         using var firstId = PeerIdentity.Generate();
         using var secondId = firstId.CreateDevice();
         using var desktop = TestUtil.NewNode(hub, "zach", identity: firstId);
-        using var phone = TestUtil.NewNode(hub, "zach", identity: secondId);
+        // A device is linked with the account's signing key (as the app does before it links one), not one of its own: with two keys, people who had met one device
+        // refused what the other signed as coming from a changed key, and the picture sometimes never reached the friend.
+        using var phone = TestUtil.NewNode(hub, "zach", identity: secondId, accountEntries: desktop.PostQuantumKeyEntries());
         using var friend = TestUtil.NewNode(hub, "bob");
         var rd = await desktop.JoinRoomAsync("lobby");
         var rp = await phone.JoinRoomAsync("lobby");
