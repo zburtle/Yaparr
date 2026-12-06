@@ -22,7 +22,7 @@ Yaparr is a serverless chat, voice and screen sharing library for .NET with a de
 - [Subscriptions](billing.md): a paid plan for Yaparr Cloud, with Polar taking the payments and the provider kept swappable (design).
 - [Email](email.md): the links Yaparr Cloud emails when a person asks (choose or reset a password), and nothing else.
 - [Voice channels](voice.md)
-- [Companion mode](companion-mode.md): controlling a call from the phone while the computer runs the game (design).
+- [Companion mode](companion-mode.md): controlling a call from the phone while the computer runs the game ([what is verified and how to check the rest](companion-mode-verification.md)).
 - [Soundboard](soundboard.md)
 - [Sharing a screen](screen-sharing.md)
 - [Moderation and blocking](moderation.md): blocks, owners, admins, bans, replacing the room secret and channels.
