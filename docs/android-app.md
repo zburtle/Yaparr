@@ -37,7 +37,11 @@ The **+** next to the message box sends a picture or GIF. It opens Android's own
 
 The **GIF** button next to **+** opens the GIF shelf: pictures kept on the phone to send again with a tap (hold one to remove it; **Add a picture** chooses a file, and **Add to my GIF shelf** in the long-press menu of a picture keeps that one). The **This room** tab is the room's shared shelf: any member can add to it, everyone can send from it, and hold a picture for **Add to my shelf** or, for your own pictures (or any, for an admin), a way to remove it. Neither tab has a limit on how many pictures it holds. See [Pictures and GIFs](pictures-and-gifs.md#a-rooms-shelf).
 
-Not there yet: taking a picture with the camera from the app (the chooser can still offer a camera app on some phones), and several pictures at once.
+**Several pictures.** **Image (one or several)** lets you choose more than one picture. Each goes as its own message, in the order chosen; the caption (and the reply, if you are replying) goes with the first. A picture that cannot be sent is skipped and the note at the top says how many went.
+
+**Take a photo.** **Take a photo** opens the phone's camera app and sends the photo you keep. The camera app saves it to a file in Yaparr's cache folder, through a FileProvider only this app hands out, and the file is deleted once it is read; the sent picture is the shrunk copy, like any other. Because the app also uses the camera to scan codes, Android asks once to allow the camera before the camera app opens. A photo that the camera stores sideways with a turn tag is turned the right way up before the tag is dropped (the same goes for pictures from the chooser).
+
+Tried on the emulator: three pictures chosen together (sent in order) and a photo from its camera app. Not tried on a real phone.
 
 ## Replies, mentions and message actions
 
@@ -45,9 +49,9 @@ A date line ("Today", "Yesterday", or the date) is shown above the first message
 
 A long press on a message opens a small window with what can be done with it: **Reply**, **Copy text**, and, for the owner or an admin of the room, **Delete for everyone** (after a question). A reply shows a bar above the message box ("Replying to ...", with a cross to drop it), and the sent message carries a quote of the one it answers, in the chat and for everyone else; a tap on the quote goes to that message, in its channel. A quote whose message is not on the phone says "An earlier message". A picture can be a reply too.
 
-Typing an **@** and the start of a name in a room offers the people there, as buttons above the keyboard; choosing one puts their name in the text and names them in the message, so they are told. A message that names you has a yellow bubble.
+Typing an **@** and the start of a name in a room offers the people there, as buttons above the keyboard; choosing one puts their name in the text and names them in the message, so they are told. A message that names you has a yellow bubble. The owner and the admins of a room are offered **everyone** first: it names all its members, and counts only when it comes from them.
 
-Not there yet: @everyone, and asking the other members for an original message the phone does not have.
+Not there yet: asking the other members for an original message the phone does not have.
 
 ## Reactions
 
@@ -131,7 +135,13 @@ Messages only arrive while the phone is connected, so **Stay connected in the ba
 
 In a voice call, **Soundboard** opens a window with the room's sounds. **Play** sends a sound into the call so everyone in the channel hears it (not while you are deafened, and not before it has finished arriving). **Add a sound** takes an audio file (WAV, MP3 or OGG) with Android's file chooser, keeps the first 20 seconds, makes it as loud as the other sounds so one loud file does not blast everyone, and asks for a name. A sound can be removed by whoever added it, and by the owner or an admin of the room. "Silence everybody's sounds for me" turns the sounds of other people off for you (their voices are not affected) and is kept.
 
-Not there yet: choosing which part of a long file to keep, renaming a sound, previewing a sound before sending it, and muting one person's sounds only.
+**A long file.** A sound is at most 20 seconds. When the chosen file is longer, the phone asks where in it the kept part starts (in seconds, from 0 to the latest start that still leaves 20 seconds) and asks again if the number does not fit.
+
+**Hear it first.** The name window for a new sound has **Play it first (only you hear it)**, which plays the sound on this phone only and asks for the name again with what you typed kept. Each sound in the list also has **Preview**, and **Rename** and **Remove** when you may change it (your own sounds, or any sound if you are an owner or admin).
+
+**One person's sounds.** In a call, tap a name in the voice bar and choose **Silence the sounds they play** (or **Hear the sounds they play again**). Their voice is not affected, the choice is kept in the app's settings and applied whenever you join a call, and a silenced person shows "sounds off" under their name. The Soundboard window's own checkbox still silences everybody's sounds.
+
+Tried on the emulator: a 25-second file (the start prompt, a start that does not fit, a start that does), Play it first, saving, and renaming. Not tried: hearing a preview (the emulator has no audio), silencing another person (needs a second person in the call), and a real phone.
 
 ## Settings
 

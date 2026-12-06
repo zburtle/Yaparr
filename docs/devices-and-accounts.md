@@ -10,6 +10,24 @@ room and in the voice channel is announced again under the new name, so people y
 as well. New messages carry the new name; messages already sent are signed with the name they had and keep it. In the
 Desktop app it is **the pencil that shows when you point at your name above the conversations**, and it is remembered for the next start.
 
+## Profile bio and status
+
+Everything here is **opt-in**: each of these tells everyone in your rooms more about you, so nothing is set or sent until you choose to, and a person who sets nothing sends nothing extra.
+
+- **Bio and links** (`ChatNode.SetProfile`): a bio of at most 280 characters and up to three http or https links (100 characters each), next to your name and picture. They go out as a signed profile statement (`StoredProfile`, wire type `pf`), signed by the device (and, for a linked device, with the account's certificate) and passed from neighbour to neighbour like a profile picture, including to someone who connects later; the newest statement of an account wins, and an empty one takes the profile away. Blocked people's statements are ignored, as are statements with a bad signature, too many or malformed links, or from the far future. `ChatNode.ProfileOf(account)` and the `ProfileChanged` event give what has arrived.
+- **Custom status and Do Not Disturb** (`ChatNode.SetStatus`): text, an emoji and a Do Not Disturb switch. They travel on presence beacons (see Presence in [rooms-and-messages.md](rooms-and-messages.md)). Do Not Disturb silences notifications on all your devices and shows to others as part of your status.
+- **Same on every device.** The bio, links, status and Do Not Disturb are account settings (`setting:profile-bio`, `profile-links`, `status-text`, `status-emoji`, `dnd`), so they sync between linked devices and through Yaparr Cloud like the other settings (see [sync.md](sync.md)); a status set on the phone is on your presence from the computer too. Versions that do not know these names keep them in the account and ignore them.
+
+- **In the computer app.** Point at your name above the conversations and open the header: it shows what you share now, a **Do Not Disturb** check box, and **Edit profile and status…**, which opens one window for the emoji and text of your status, Do Not Disturb, your bio and up to three links (a link typed without `https://` gets it; one that is not a web address is refused before anything is saved; **Clear everything** takes it all away). In the list of people in a room, someone's status shows under their state ("💤 Away · Do Not Disturb"), and pointing at them shows their bio and links too; it updates when their status changes (`ChatNode.StatusSeen`) or their profile arrives (`ProfileChanged`). A status only shows for someone who is online, since it travels on their presence. The wording is in `ProfileText` (AppCore). The window is `ProfileDialog`, the rest `MainWindow.Profile.cs`.
+
+- **In the Android app.** **Settings > You** has a **Status and about me** section under your name: an emoji and text for your status, a **Do Not Disturb** check box (it applies at once, on all your devices), a bio and up to three links, with **Save** and **Clear**. A link is checked the same way as on the computer. The list of **People** in a room shows each person's status under their name, and their bio and links under that, and is read again when one changes or arrives (`Session.ProfilesChanged`). The form also follows changes made on another of your devices, unless you are typing in it. The code is `Session.Profile.cs` and the profile part of `MainView.axaml.cs`.
+
+- **The profile card.** Clicking (computer) or tapping (phone) a person's name or picture beside a message opens their card: picture, name, status, bio and links, and **Send a direct message** (not for yourself or someone you blocked). A link asks before it opens in the browser, like a link in a message. Someone who has shared nothing gets a card that says so, and your own card points you to the settings. The card says only what has reached this device: a status shows while they are online, a bio once their statement has arrived. What it shows is decided in one place, `ProfileCard` (AppCore); the screens are `MainWindow.ProfileCard.cs` and the card overlay in the Android `MainView`.
+
+Not built yet: a status that clears itself after a time.
+
+Tests: `tests/Yaparr.Tests/ProfileStatusTests.cs`.
+
 ## Using several devices
 
 One person can use Yaparr on several devices. Every device has a key of its own, and the first device's key is the

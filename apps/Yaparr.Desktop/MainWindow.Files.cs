@@ -55,12 +55,13 @@ public partial class MainWindow
             StatusText.Text = $"Getting {name} ready…";
             var offer = await _node.ShareFileAsync(path, room, room == null && direct.Value == conv ? direct.Key : null, progress);
             var caption = InputBox.Text?.Trim() ?? "";
-            var id = await conv.Send(offer.ToText(caption));
+            var timer = conv.DisappearFor(conv.IsRoom ? conv.CurrentChannel : null);
+            var id = await conv.Send(offer.ToText(caption, timer));
             InputBox.Text = "";
             StatusText.Text = $"{name} is offered. It is only sent to people who download it, from where it is on this computer.";
             var vm = new MessageVm(DateTimeOffset.Now, _node.DisplayName, caption, isMine: true, id: id)
             {
-                File = offer, Channel = conv.IsRoom ? conv.CurrentChannel : null, Key = ChatMessage.KeyOf(_node.Id, id),
+                File = offer, Channel = conv.IsRoom ? conv.CurrentChannel : null, Key = ChatMessage.KeyOf(_node.Id, id), DisappearAfter = timer,
             };
             conv.Add(vm);
             TrackFile(vm);

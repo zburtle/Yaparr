@@ -38,3 +38,21 @@ on the new path.
 
 The network check (Settings > Network) shows them under "Connected to N people", in "Some connections use the shared server" (only when there are any, with a note that its bandwidth is limited) and "Connections since Yaparr started"; the relay counters of the member relay ("You help others connect") are in the same list. Settings > About > Copy diagnostics has the same figures in one line.
 
+
+## Network health (why can't I hear them?)
+
+`ChatNode.GetNetworkHealth()` gives, for each person you are connected to, how they are reached (`PeerLink`: direct, through a member, through the shared server, not responding), the member carrying the connection (`Via`), whether they say they relay (`RelaysForOthers`), the round trip, the share of packets lost when something measured it, and a plain-language diagnosis from `HealthDiagnoser.Diagnose` (for example "Audio goes through Alex because your router is strict."). A diagnosis has a level (the same `CheckLevel` as the network check) and a suggested fix (`HealthFix`): ask a member to relay, set up or turn on a TURN relay, wait (Yaparr is already retrying or looking for a member), or ask them to check their network. Loss above 5 % and a round trip above 300 ms make a connection a warning.
+
+`ChatNode.GetRoomGraph(roomId)` says who in a room is connected to whom: this device's own connections plus the connections each member reports to us. `RoomGraph.Groups` splits the members by who can reach whom, and `IsSplit` / `Describe()` tell an owner when the room has fallen into groups that cannot reach each other. A link between two other members only shows once one of them has reported it, so a room can look split for a moment after someone joins.
+
+Settings > About > Copy diagnostics also has a "Network health" section with the same diagnoses and any split rooms.
+
+**Settings > Network** in the Desktop app shows it as the Network Health panel (`NetworkHealthView`), under the connection check: a row for each person with the diagnosis and a button for the fix (the TURN buttons open Settings > TURN relay), and for each room a small graph of who is connected to whom, with members cut off from you drawn in orange and a warning when the room has split. It refreshes every few seconds while it is showing.
+
+**Round trip.** `PeerConnection.RoundTripMs` is smoothed from how long the other end takes to confirm reliable data (the confirmations already exist, so nothing new goes on the wire). A segment that had to be sent again is left out, since the confirmation could be for either copy. It is empty until something has been confirmed, and it can read high while a connection is busy sending a lot, because confirmations then queue behind the data.
+
+**Asking a member to relay.** People our rooms know of but that we are not connected to are listed too (they come from the members we are connected to, and from the room's own list), together with the connected members that could carry a connection to them (`PeerHealth.RelayOptions`). `ChatNode.RequestRelayAsync(person, via)` opens a path through a member at once, without the wait of `RelayFallbackDelay`, and says how it ended (`RelayRequestResult`). It is local: no new message is sent. The member still decides, as for any relayed connection: it refuses when its own network cannot relay, and its limits apply. The same request is offered on a connection that runs through the shared server, to move it onto a member. In the apps it is the "Ask <member> to relay" button.
+
+The Android app shows the same list under Settings > Connection check ("People"), with the relay button, and the same room graph for each room.
+
+**Loss without a call.** For someone you are not in a call with, the loss figure is `PeerConnection.LossRate`: the share of the reliable segments we sent lately (roughly the last few hundred) that had to be sent again. It is empty until 30 segments have gone out, it only covers what we send and not what we receive, and a segment the other end was merely slow to confirm counts as well, so a busy or slow line reads as somewhat lossy. A figure from a call (`VoiceSession.Quality`) is used instead when there is one, since it counts the voice packets themselves.

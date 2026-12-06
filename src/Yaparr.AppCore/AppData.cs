@@ -33,6 +33,9 @@ public sealed class AppSettings
     /// <summary>When a message you send has a web link, fetch the page's title, description and picture and send them along as a card under the link. The readers never contact the site.</summary>
     public bool LinkPreviews { get; set; } = true;
 
+    /// <summary>Show when someone is typing, and tell the people you are talking to when you are. Off: you neither send nor see it. On this device only.</summary>
+    public bool TypingIndicators { get; set; } = true;
+
     /// <summary>The computer app: closing the window leaves Yaparr running behind an icon in the notification area (the Exit menu item and the icon's Exit end it).</summary>
     public bool CloseToTray { get; set; } = true;
 
@@ -165,6 +168,9 @@ public sealed class AppSettings
 
     /// <summary>Rooms (by id) whose channels are listed most recently active first instead of in the room's order. Kept the same on every device.</summary>
     public List<string> RecentFirstRooms { get; set; } = new();
+
+    /// <summary>The disappearing-message timer chosen for a channel or a chat, in seconds (see <c>DisappearPrefs</c>); one with no timer has no entry. Kept the same on every device.</summary>
+    public Dictionary<string, int> DisappearTimers { get; set; } = new();
 
     /// <summary>The computer app: a message sound of a room's own (a name in <c>UiSounds.MessageStyles</c>), by room id; a room that is not here uses <see cref="MessageSound"/>.</summary>
     public Dictionary<string, string> RoomSounds { get; set; } = new();

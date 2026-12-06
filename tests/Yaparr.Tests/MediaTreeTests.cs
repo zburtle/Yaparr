@@ -483,7 +483,9 @@ public class VoiceTreeTests
                 nodes.Add(TestUtil.NewNode(hub, "s" + i, media: new MediaOptions
                 {
                     Maintenance = TimeSpan.FromMilliseconds(200), EdgeTimeout = TimeSpan.FromMilliseconds(1200), Announce = TimeSpan.FromSeconds(2),
-                    VoiceThreshold = 5, VoiceRootFanout = 8, Fanout = 2, VoiceRankDelay = TimeSpan.FromSeconds(4),
+                    // Long, so that on a busy machine the second in line does not start the tree before the first has seen everyone; and far longer
+                    // than the new tree may take below, which shows that the next in line does not wait its turn.
+                    VoiceThreshold = 5, VoiceRootFanout = 8, Fanout = 2, VoiceRankDelay = TimeSpan.FromSeconds(15),
                 }));
             // The ones in front of the standby must not be able to start it first: only the root and the next in line can relay.
             var byId = nodes.OrderBy(x => x.Id.Value, StringComparer.Ordinal).ToList();

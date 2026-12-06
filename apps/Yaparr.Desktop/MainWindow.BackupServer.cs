@@ -78,6 +78,7 @@ public partial class MainWindow
         LeaveForAbsentCheck.IsChecked = _settings.LeaveForAbsent;
         GatewayCheck.IsChecked = _settings.GatewayWhenUdpBlocked;
         ApplyChannelLayoutEverywhere();
+        ShowTimer();   // a timer another device chose
     }
 
     // The mailbox of each room on the server (MailboxSync): what was written here is left there, locked, for members who are away, and what others left for this device

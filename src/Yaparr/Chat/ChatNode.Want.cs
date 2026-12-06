@@ -17,6 +17,7 @@ public sealed partial class ChatNode
     /// </summary>
     internal int RequestMessages(ChatRoom room, IEnumerable<string> keys)
     {
+        PurgeExpired(room);
         var asked = keys.Where(MessageEnvelope.IsKey).Select(k => k.ToLowerInvariant()).Distinct().ToList();
         var held = room.History.Held(asked);
         // What is held here but is not on a screen (older than what was read) is shown now, as a caught-up message is.

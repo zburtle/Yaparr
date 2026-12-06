@@ -50,11 +50,17 @@ public partial class MainWindow
         var source = message?.Source;
         // By key, so the message you have just sent (shown before it has come back as a ChatMessage, so it has no source yet) can be deleted too.
         // Owners and admins delete any message; everyone deletes their own.
+        // Only the words of your own plain message in a room or a chat with someone can be changed (not a note).
+        EditMessageItem.IsVisible = (room != null || _selected is { IsRoom: false, IsNotes: false }) && message is { Key: not null, IsSystem: false, IsMine: true, Attachment: null, File: null, Poll: null, Invite: null };
         DeleteMessageItem.IsVisible = room is { Owner: not null } && message is { Key: not null, IsSystem: false } && (room.MyRole >= RoomRole.Admin || message.IsMine);
+        // Anyone in the room can pin a message of a text channel; the pinner, owners and admins can unpin it.
+        var pin = room != null && message is { Key: not null, IsSystem: false } ? PinOf(room, message) : null;
+        PinMessageItem.IsVisible = room != null && source != null && message is { Key: not null, IsSystem: false } && pin == null;
+        UnpinMessageItem.IsVisible = pin != null && CanUnpin(room!, pin);
         // A note in Notes to self is deleted for good on all your devices.
         DeleteNoteItem.IsVisible = SelectedNotes != null && message is { Id: not null, IsSystem: false };
         BanSenderItem.IsVisible = source != null && !message!.IsMine && CanBan(source.From.Account.Value, room?.RoleOf(source.From.Account) ?? RoomRole.Member) && room?.IsBanned(source.From.Account) == false;
-        if (!ReplyItem.IsVisible && !SavePictureItem.IsVisible && !RetryItem.IsVisible && !BlockSenderItem.IsVisible && !DeleteMessageItem.IsVisible && !DeleteNoteItem.IsVisible && !BanSenderItem.IsVisible) e.Cancel = true;
+        if (!ReplyItem.IsVisible && !SavePictureItem.IsVisible && !RetryItem.IsVisible && !BlockSenderItem.IsVisible && !DeleteMessageItem.IsVisible && !EditMessageItem.IsVisible && !PinMessageItem.IsVisible && !UnpinMessageItem.IsVisible && !DeleteNoteItem.IsVisible && !BanSenderItem.IsVisible) e.Cancel = true;
     }
 
     // Everyone blocked, by name where it is known, so that someone met only in a direct chat can be unblocked too.

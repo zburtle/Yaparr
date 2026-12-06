@@ -28,6 +28,7 @@ public sealed partial class ChatNode
     {
         var found = new List<DirectRecord>();
         var person = new PeerId(key);
+        PurgeExpiredDirect(person);
         long ts = long.MaxValue - 1;
         string cursor = "";
         for (int read = 0; read < DirectKeyScanMax; )
@@ -35,7 +36,7 @@ public sealed partial class ChatNode
             var page = _directHistory.Before(key, ts, cursor, 500);
             if (page.Count == 0) break;
             foreach (var r in page)
-                if (!MessageEnvelope.IsReactionText(r.Text) && MessageKeysOf(r, person).Any(wanted.Contains)) found.Add(r);
+                if (MessageEnvelope.AnnotationTarget(r.Text) == null && MessageKeysOf(r, person).Any(wanted.Contains)) found.Add(r);
             read += page.Count;
             var last = page[^1];
             ts = last.Ts;

@@ -147,6 +147,9 @@ public sealed class ChatNodeOptions
 
     public bool SyncHistory { get; init; } = true;
 
+    /// <summary>Whether typing indicators are sent and shown at the start (see <see cref="ChatNode.TypingIndicators"/>, which can be changed later).</summary>
+    public bool TypingIndicators { get; init; } = true;
+
     /// <summary>
     /// How often, while the Yaparr Cloud gateway is carrying the traffic, the node asks whether UDP gets out of the network by itself again (30 s). Two answers in a row let the gateway go,
     /// so it is off within about a minute of the network allowing UDP (a block lifted, or a move to another network that the system did not report).
@@ -452,6 +455,7 @@ public sealed partial class ChatNode : IDisposable
     public ChatNode(ChatNodeOptions? options = null)
     {
         _options = options ?? new ChatNodeOptions();
+        _typingIndicators = _options.TypingIndicators;
         _peerCache = new PeerCache(_options.PeerCachePath);
         _wakeBook = new WakeBook(_options.WakePeersPath);
         _clocks = new ClockOffsets(_options.ClockOffsetsPath);
@@ -467,6 +471,7 @@ public sealed partial class ChatNode : IDisposable
         LoadAccountState();
         LoadOwnDevices();
         LoadAvatars();
+        LoadProfiles();
         foreach (var blocked in _options.BlockedPeers) _blocked[blocked] = 0;
         // Blocks that came with the settings, in case the app's own list does not have them yet.
         lock (_acctGate)
@@ -552,6 +557,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var d in _discoveries)
             foreach (var peerTopic in peerTopics)
                 _ = RunLoopAsync(() => d.AnnounceAsync(peerTopic, _cts.Token), $"peer announce ({d.GetType().Name})");
+        _ = RunLoopAsync(() => { PurgeExpiredDirect(null); return Task.CompletedTask; }, "disappearing messages", null, SweepGap);
         _ = Task.Run(OutboxLoopAsync);
         _ = Task.Run(RedialLoopAsync);
         if (_options.FindOwnDevices) _ = Task.Run(SiblingLoopAsync);
@@ -837,6 +843,7 @@ public sealed partial class ChatNode : IDisposable
         }
         LoadSounds(room);
         LoadGifs(room);
+        LoadPins(room);
         LoadPlaylist(room);
         LoadPqKeys(room);
         LoadRoles(room);
@@ -986,6 +993,7 @@ public sealed partial class ChatNode : IDisposable
         if (channel != RoomChannels.DefaultText && channel != RoomChannels.StartMarker && FindChannel(room, channel) is not { Kind: ChannelKind.Text })
             throw new InvalidOperationException("There is no such text channel in this room.");
         var message = SignedMessage.Create(_identity, room.Key, DisplayName, text, NextTimestamp(), channel);
+        NoteOwnFileOffer(text, message.Ts);
         if (SignMessages) message = message with { Pq = SignPq(SignedMessage.PqPayload(room.Key, message)) };
         room.History.TryAdd(message);
         QueueForMailbox(room, message);
@@ -1015,6 +1023,8 @@ public sealed partial class ChatNode : IDisposable
         public readonly HashSet<PeerId> Targets = new();
         public readonly HashSet<PeerId> Acked = new();
         public DeliveryStatus? Last;
+        public readonly Queue<DeliveryStatus> Unraised = new();
+        public bool Raising;
     }
 
     /// <summary>Who a message was sent to and who has confirmed it, while it is still being tracked (about ten minutes after sending).</summary>
@@ -1042,9 +1052,30 @@ public sealed partial class ChatNode : IDisposable
             status = new DeliveryStatus(o.Id, state, delivered, total);
             if (status == o.Last) return;
             o.Last = status;
+            o.Unraised.Enqueue(status);
+            if (o.Raising) return;
+            o.Raising = true;
         }
-        if (o.Room != null) o.Room.RaiseDelivery(status);
-        else if (o.DirectPeer is { } peer && _directChats.TryGetValue(peer, out var chat)) chat.RaiseDelivery(status);
+        RaiseDeliveries(o);
+    }
+
+    // One thread at a time tells what became of a message, in the order it was worked out. Acknowledgements arrive on several threads, and without this
+    // an older figure could be told after a newer one and stay on show. The listeners are not called under the lock.
+    private void RaiseDeliveries(Outgoing o)
+    {
+        bool done = false;
+        try
+        {
+            while (true)
+            {
+                DeliveryStatus? status;
+                lock (o)
+                    if (!o.Unraised.TryDequeue(out status)) { o.Raising = false; done = true; return; }
+                if (o.Room != null) o.Room.RaiseDelivery(status);
+                else if (o.DirectPeer is { } peer && _directChats.TryGetValue(peer, out var chat)) chat.RaiseDelivery(status);
+            }
+        }
+        finally { if (!done) lock (o) o.Raising = false; }   // a listener threw
     }
 
     private int _networkKickPending;
@@ -1330,7 +1361,24 @@ public sealed partial class ChatNode : IDisposable
     public const int InitialHistoryPerChannel = 100;
 
     private bool IsShown(ChatRoom room, StoredMessage m) =>
-        m.Chan != RoomChannels.StartMarker && !IsBlocked(new PeerId(m.From)) && !IsBannedIn(room, new PeerId(m.From)) && !IsMessageDeleted(room, m);
+        m.Chan != RoomChannels.StartMarker && !IsBlocked(new PeerId(m.From)) && !IsBannedIn(room, new PeerId(m.From)) && !IsMessageDeleted(room, m) && !Disappearing.IsExpired(m);
+
+    private static readonly TimeSpan SweepGap = TimeSpan.FromSeconds(30);
+
+    /// <summary>
+    /// Removes the messages of <paramref name="room"/> whose timer has run out (see <see cref="Disappearing"/>) from the store, with the reactions on them and the pictures only they
+    /// showed, and tells the room so they leave the screen (<see cref="ChatRoom.MessagesExpired"/>). Returns how many messages went.
+    /// </summary>
+    internal int PurgeExpired(ChatRoom room, TimeSpan minGap = default)
+    {
+        var gone = room.History.PurgeExpired(minGap);
+        if (gone.Count == 0) return 0;
+        ReleasePictureFiles(gone.Select(m => Attachment.TryParse(m.Text, out var a, out _) ? a.Hash : null).OfType<string>().Distinct().ToList());
+        ReleaseFileOffers(gone.Select(m => m.Text));
+        room.RaiseExpired(gone.Select(SignedMessage.Key).ToList());
+        room.RaiseHistoryChanged();   // the apps already read the history again when it changes
+        return gone.Count;
+    }
 
     internal ISet<string> WhichAreShown(ChatRoom room, IReadOnlyCollection<string> keys) =>
         room.History.Find(keys).Where(m => IsShown(room, m)).Select(SignedMessage.Key).ToHashSet();
@@ -1342,8 +1390,51 @@ public sealed partial class ChatNode : IDisposable
         return shown;
     }
 
-    internal IReadOnlyList<ChatMessage> GetHistory(ChatRoom room) =>
-        room.History.Newest(InitialHistoryPerChannel).Where(m => IsShown(room, m)).Select(m => Fetching(ToChatMessage(room, m, catchUp: false))).ToList();
+    internal IReadOnlyList<ChatMessage> GetHistory(ChatRoom room)
+    {
+        PurgeExpired(room);
+        return GetHistoryUnpurged(room);
+    }
+
+    private IReadOnlyList<ChatMessage> GetHistoryUnpurged(ChatRoom room) =>
+        WithEdits(room, room.History.Newest(InitialHistoryPerChannel).Where(m => IsShown(room, m)).Select(m => Fetching(ToChatMessage(room, m, catchUp: false))).ToList());
+
+    /// <summary>
+    /// The messages with the words their authors have changed them to (see <see cref="EditTally"/>), marked <see cref="ChatMessage.Edited"/>. One read of the edits for all of them.
+    /// A message the edit does not apply to (it is not the author's, or it has an attachment, a file or a poll) is left as it was.
+    /// </summary>
+    /// <summary>One message by key with its words as edited, or null when it is not held or not shown (deleted, or from someone blocked or banned).</summary>
+    internal ChatMessage? GetMessage(ChatRoom room, string key)
+    {
+        if (!MessageEnvelope.IsKey(key) || room.History.Find(new[] { key }).FirstOrDefault() is not { } m || !IsShown(room, m)) return null;
+        return WithEdits(room, new[] { ToChatMessage(room, m, catchUp: false) })[0];
+    }
+
+    internal IReadOnlyList<ChatMessage> WithEdits(ChatRoom room, IReadOnlyList<ChatMessage> shown)
+    {
+        if (shown.Count == 0) return shown;
+        var authors = shown.ToDictionary(m => m.Key, m => m.From.Id.Value);
+        var found = room.History.ReactionsTo(authors.Keys.ToList()).Where(m => MessageEnvelope.IsEditText(m.Text)).ToList();
+        if (found.Count == 0) return shown;
+        var edits = EditTally.Build(found.Select(m => (SignedMessage.Key(m), m.From, m.Ts, m.Text)),
+            from => IsMyDevice(new PeerId(from)) ? AccountId : AccountOf(new PeerId(from)), key => authors.GetValueOrDefault(key));
+        if (edits.Count == 0) return shown;
+        return shown.Select(m => edits.TryGetValue(m.Key, out var edit) && CanBeEdited(m) ? Edited(m, edit) : m).ToList();
+    }
+
+    // Only the words of a plain message can be replaced; what it carries (a picture, a file, a poll) stays as it was sent.
+    internal static bool CanBeEdited(ChatMessage m) =>
+        m.Attachment == null && m.File == null && m.Parts is { Poll: null, Reaction: null, Edit: null };
+
+    // The new words in the place of the old, with the reply and the names the message had (the edit does not carry them).
+    internal static ChatMessage Edited(ChatMessage m, MessageEdit edit)
+    {
+        var parts = m.Parts;
+        string text;
+        try { text = MessageEnvelope.Wrap(edit.Body, parts.ReplyTo, parts.Mentions, disappearAfter: parts.DisappearAfter); }
+        catch (InvalidOperationException) { return m; }
+        return m with { Text = text, Edited = true };
+    }
 
     /// <summary>
     /// Messages of a channel before the one with the key <paramref name="beforeKey"/>, oldest first, up to <paramref name="count"/> of them (fewer when some are
@@ -1363,14 +1454,14 @@ public sealed partial class ChatNode : IDisposable
             var raw = room.History.Before(chan, ts, key, count);
             foreach (var m in raw)
                 if (IsShown(room, m)) shown.Add(Fetching(ToChatMessage(room, m, catchUp: false)));
-            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(shown, false, AtStart: RoomStartOf(room) != null); }
+            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(WithEdits(room, shown), false, AtStart: RoomStartOf(room) != null); }
             var last = raw[^1];
             ts = last.Ts;
             key = SignedMessage.Key(last);
-            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(shown, true); }
+            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(WithEdits(room, shown), true); }
         }
         shown.Reverse();
-        return new HistoryPage(shown, true);
+        return new HistoryPage(WithEdits(room, shown), true);
     }
 
     /// <summary>
@@ -1386,6 +1477,24 @@ public sealed partial class ChatNode : IDisposable
         return ReactionTally.Build(reactions.Select(m => (SignedMessage.Key(m), m.From, m.Ts, m.Text)),
             // Your own device is yours even when it is a linked one (its id is not the account's, and nothing says so until a certificate is seen).
             from => IsMyDevice(new PeerId(from)) ? AccountId : AccountOf(new PeerId(from)), account => IsBlocked(account) || IsBannedIn(room, account));
+    }
+
+    /// <summary>
+    /// Replaces the words of one of your own messages. It is a new signed message that names the old one (the old one stays in the history, and replies and reactions stay
+    /// on its key); everyone who gets it shows the new words with "(edited)". Anyone who already has the old words may keep them, so this is best effort.
+    /// </summary>
+    internal string EditMessage(ChatRoom room, string key, string newText, string? channel)
+    {
+        if (!MessageEnvelope.IsKey(key)) throw new ArgumentException("That is not the key of a message.", nameof(key));
+        if (string.IsNullOrWhiteSpace(newText)) throw new ArgumentException("A message needs some words. To remove it, delete it.", nameof(newText));
+        var original = room.History.Find(new[] { key }).FirstOrDefault();
+        if (original == null) throw new KeyNotFoundException("That message is not held here, so it cannot be changed.");
+        if (!IsMyDevice(new PeerId(original.From)) && AccountOf(new PeerId(original.From)) != AccountId) throw new InvalidOperationException("You can only change your own messages.");
+        if (!IsShown(room, original)) throw new InvalidOperationException("That message has been deleted.");
+        if (!CanBeEdited(ToChatMessage(room, original, catchUp: false))) throw new InvalidOperationException("Only the words of a plain message can be changed.");
+        var id = SendRoomMessage(room, MessageEnvelope.WrapEdit(key, newText.Trim()), channel ?? (original.Chan is { Length: > 0 } c ? c : null));
+        room.RaiseEdited(key);
+        return id;
     }
 
     private ChatMessage ToChatMessage(ChatRoom room, StoredMessage m, bool catchUp)
@@ -1480,6 +1589,7 @@ public sealed partial class ChatNode : IDisposable
             {
                 _options.Log?.Invoke($"message from {new PeerId(m.From).Short} in '{room.Name}' via {peer?.Id.Short ?? "the mailbox"}{(fresh ? "" : " (catch-up)")}");
                 var shown = ToChatMessage(room, m, catchUp: !fresh);
+                if (!MessageEnvelope.IsEditText(m.Text)) shown = WithEdits(room, new[] { shown })[0];
                 room.RaiseMessage(shown);
                 AutoFetch(shown);
             }
@@ -1520,16 +1630,28 @@ public sealed partial class ChatNode : IDisposable
 
     private TimeSpan PresenceLifetime => _options.PresenceInterval * 3;
 
+    private readonly object _beaconGate = new();
+
+    // The status is read and the time taken together, so a beacon made a moment before a status was set can never carry a later time than the one that announces it.
+    private StoredPresence OwnBeacon(ChatRoom room)
+    {
+        lock (_beaconGate)
+        {
+            var status = MyStatus;
+            return SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, status);
+        }
+    }
+
     private void SendPresence(ChatRoom room)
     {
-        var beacon = SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false);
+        var beacon = OwnBeacon(room);
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Presence, Room = RefTo(room, member), Pres = new[] { beacon } });
     }
 
     private void SendPresenceTo(ChatRoom room, PeerState peer, bool includeCache)
     {
-        var beacons = new List<StoredPresence> { SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false) };
+        var beacons = new List<StoredPresence> { OwnBeacon(room) };
         if (includeCache)
         {
             long cutoff = Environment.TickCount64 - (long)PresenceLifetime.TotalMilliseconds;
@@ -1543,17 +1665,21 @@ public sealed partial class ChatNode : IDisposable
     private void OnPresence(PeerState peer, ChatRoom room, StoredPresence[] beacons)
     {
         bool changed = false;
-        foreach (var b in beacons.Take(64))
+        foreach (var sent in beacons.Take(64))
         {
-            if (!IsValidPeerId(b.From) || b.From == Id.Value || !SignedPresence.Verify(b, room.Key)) continue;
+            bool statusChanged = false;
+            if (!IsValidPeerId(sent.From) || sent.From == Id.Value || !SignedPresence.Verify(sent, room.Key)) continue;
+            var b = SignedPresence.Trusted(sent, room.Key);   // a status nobody signed for is dropped, the person still counts as online
             if (LearnAccount(b)) changed = true;
             var id = new PeerId(b.From);
             lock (room.IndirectGate)
             {
                 if (room.Presence.TryGetValue(id, out var old) && old.Beacon.Ts >= b.Ts) continue;
                 if (room.Presence.Count >= 1000 && !room.Presence.ContainsKey(id)) continue;
+                statusChanged = StatusDiffers(old?.Beacon, b);
                 room.Presence[id] = new PresenceEntry(b, Environment.TickCount64);
             }
+            if (statusChanged) StatusSeen?.Invoke(AccountOf(id));
             NoteMember(room, id, b.Name);
             changed = true;
             Relay(peer, room, b.From, reference => new Wire { Type = Wire.Presence, Room = reference, Pres = new[] { b } });
@@ -1644,6 +1770,7 @@ public sealed partial class ChatNode : IDisposable
         SendVoiceStateTo(room, peer);
         SendSoundsTo(room, peer);
         SendGifsTo(room, peer);
+        SendPinsTo(room, peer);
         SendPlaylistTo(room, peer);
         BackfillOwnPq(room);
         SendRolesTo(room, peer);
@@ -1734,6 +1861,7 @@ public sealed partial class ChatNode : IDisposable
         // Nobody of theirs is connected: a conversation that exists keeps the message until one is; a first message has to wait for a connection.
         if (devices.Count == 0 && !HasDirectConversation(recipient)) throw new InvalidOperationException($"Not connected to {peer.Short}.");
         var wire = NewMessage(text, room: null);
+        NoteOwnFileOffer(text, wire.Ts);
         var proof = DirectProof.Create(_identity, recipient, wire.Id!, wire.Ts, text);
         wire.Pub = proof.Pub;
         wire.Acct = proof.Acct.Length > 0 ? proof.Acct : null;
@@ -1867,6 +1995,7 @@ public sealed partial class ChatNode : IDisposable
                 // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
                 if (first) ResendTo(peer, o => o.DirectPeer == peer.AccountId || o.DirectPeer == peer.Id, o => o.DirectWire!);
                 if (first) SendAvatars(peer);
+                if (first) SendProfiles(peer);
                 foreach (var room in _rooms.Values)
                     if (peer.Declares(RefFrom(room, peer))) OnPeerEntersRoom(peer, room);
                 OfferRekeyTo(peer);
@@ -1876,12 +2005,16 @@ public sealed partial class ChatNode : IDisposable
                 OnAvatarClaims(peer, wire.Avs, ReadPqKeys(wire.PqK));
                 break;
 
+            case Wire.Profile when wire.Pfs != null:
+                OnProfileClaims(peer, wire.Pfs, ReadPqKeys(wire.PqK));
+                break;
+
             case Wire.AvatarGet when wire.AvIds != null:
                 OnAvatarGet(peer, wire.AvIds);
                 break;
 
             case Wire.AvatarData when wire.AvBlobs != null:
-                OnAvatarData(wire.AvBlobs);
+                OnAvatarData(peer, wire.AvBlobs);
                 break;
 
             case Wire.Account when wire.Entries != null:
@@ -2001,6 +2134,12 @@ public sealed partial class ChatNode : IDisposable
                 OnPresence(peer, presRoom, wire.Pres);
                 break;
 
+            case Wire.Typing:
+                if (peer.Name == null) break; // the hello comes first
+                if (!rate.AdmitTyping()) { Dropped(peer, rate, "sent too many typing beacons"); break; }
+                OnTyping(peer, wire);
+                break;
+
             case Wire.Voice when wire.Room != null && wire.Vox != null
                                  && ResolveRoom(peer, wire.Room) is { } voiceRoom && voiceRoom.MemberStates.ContainsKey(peer.Id):
                 OnVoiceState(peer, voiceRoom, wire.Vox, ReadPqKeys(wire.PqK));
@@ -2010,6 +2149,12 @@ public sealed partial class ChatNode : IDisposable
                                  && ResolveRoom(peer, wire.Room) is { } soundRoom && soundRoom.MemberStates.ContainsKey(peer.Id):
                 if (!rate.AdmitSoundList()) { Dropped(peer, rate, "sent too many sound lists"); break; }
                 OnSounds(peer, soundRoom, wire.Snd, ReadPqKeys(wire.PqK));
+                break;
+
+            case Wire.Pin when wire.Room != null && wire.Pn != null
+                               && ResolveRoom(peer, wire.Room) is { } pinRoom && pinRoom.MemberStates.ContainsKey(peer.Id):
+                if (!rate.AdmitPinList()) { Dropped(peer, rate, "sent too many pinned-message lists"); break; }
+                OnPins(peer, pinRoom, wire.Pn, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Gif when wire.Room != null && wire.Gf != null
@@ -2279,8 +2424,10 @@ public sealed partial class ChatNode : IDisposable
                 wire.Dsg = null;
                 wire.Snd = wire.Snd?.Select(s => s with { Pq = null }).ToArray();
                 wire.Gf = wire.Gf?.Select(g => g with { Pq = null }).ToArray();
+                wire.Pn = wire.Pn?.Select(p => p with { Pq = null }).ToArray();
                 wire.Pls = wire.Pls?.Select(p => p with { Pq = null }).ToArray();
                 wire.Avs = wire.Avs?.Select(a => a with { Pq = null }).ToArray();
+                wire.Pfs = wire.Pfs?.Select(a => a with { Pq = null }).ToArray();
                 if (wire.Pl != null) wire.Pl = wire.Pl with { Pq = null };
                 if (wire.Ask != null) wire.Ask = wire.Ask with { Pq = null };
                 wire.Vox = wire.Vox?.Select(v => v with { Pq = null }).ToArray();
@@ -2301,8 +2448,10 @@ public sealed partial class ChatNode : IDisposable
         foreach (var r in wire.Dm ?? Array.Empty<DirectRecord>()) yield return r.Pq;
         foreach (var s in wire.Snd ?? Array.Empty<StoredSound>()) yield return s.Pq;
         foreach (var g in wire.Gf ?? Array.Empty<StoredGif>()) yield return g.Pq;
+        foreach (var p in wire.Pn ?? Array.Empty<StoredPin>()) yield return p?.Pq;
         foreach (var p in wire.Pls ?? Array.Empty<StoredPlaylist>()) yield return p.Pq;
         foreach (var a in wire.Avs ?? Array.Empty<StoredAvatar>()) yield return a.Pq;
+        foreach (var a in wire.Pfs ?? Array.Empty<StoredProfile>()) yield return a.Pq;
         foreach (var v in wire.Vox ?? Array.Empty<StoredVoice>()) yield return v.Pq;
         yield return wire.Pl?.Pq;
         yield return wire.Ask?.Pq;
@@ -2462,6 +2611,7 @@ public sealed partial class ChatNode : IDisposable
     private Task MaintainRoomAsync(ChatRoom room)
     {
         long now = Environment.TickCount64;
+        PurgeExpired(room, SweepGap);
         TopUpConnections(room);
         MaintainRoster(room);
         MaintainVoice(room, now);

@@ -37,6 +37,13 @@ public sealed class ChatRoom
     public event Action? EarlierHistoryReceived;
     internal void RaiseEarlierHistory() => EarlierHistoryReceived?.Invoke();
 
+    /// <summary>
+    /// Messages disappeared because their timer ran out (<see cref="Disappearing"/>): their keys (<see cref="ChatMessage.Key"/>). They are gone from the store, so they are no longer
+    /// handed out; a screen should remove them. A device that is closed when a timer runs out removes them when it next opens the room.
+    /// </summary>
+    public event Action<IReadOnlyList<string>>? MessagesExpired;
+    internal void RaiseExpired(IReadOnlyList<string> keys) => MessagesExpired?.Invoke(keys);
+
     /// <summary>History was taken into the store from the account's kept copy (sync) or messages were removed by it: what is shown should be read again.</summary>
     public event Action? HistoryChanged;
     internal void RaiseHistoryChanged() => HistoryChanged?.Invoke();
@@ -173,6 +180,8 @@ public sealed class ChatRoom
     internal volatile string? HostedServerId;
     internal readonly Dictionary<string, StoredGif> GifEntries = new();
     internal readonly object GifGate = new();
+    internal readonly Dictionary<string, StoredPin> PinEntries = new();
+    internal readonly object PinGate = new();
     internal readonly Dictionary<string, StoredRole> RoleEntries = new();
     internal readonly object RoleGate = new();
     internal readonly Dictionary<string, StoredMod> ModEntries = new();
@@ -187,6 +196,25 @@ public sealed class ChatRoom
     internal int ChannelCacheVersion = -1;
     internal long LastSoundFetchAt;
     internal long LastPresenceAt, LastShuffleAt;
+
+    internal readonly ConcurrentDictionary<PeerId, long> TypingUntil = new();
+
+    /// <summary>Members who are typing now, as far as their direct neighbours of ours have said (see <see cref="ChatNode.TypingIndicators"/>). Empty when the setting is off or the room is too big.</summary>
+    public IReadOnlyCollection<PeerInfo> Typing
+    {
+        get
+        {
+            long now = Environment.TickCount64;
+            return MemberStates.Values.Where(s => TypingUntil.TryGetValue(s.Id, out var until) && until > now).Select(s => s.Info).ToList();
+        }
+    }
+
+    /// <summary>Someone started or stopped typing; read <see cref="Typing"/> again.</summary>
+    public event Action? TypingChanged;
+    internal void RaiseTypingChanged() => TypingChanged?.Invoke();
+
+    /// <summary>Tells the members we are directly connected to that we are typing. Call it as keys are pressed: it sends at most once every few seconds, and nothing when the setting is off or the room has too many members.</summary>
+    public void SendTyping() => _node.SendTypingToRoom(this);
 
     public IReadOnlyCollection<PeerInfo> Members =>
         MemberStates.Values.Select(s => s.Info).Concat(Indirect.Values).ToList();
@@ -354,6 +382,20 @@ public sealed class ChatRoom
     internal readonly long CreatedAtUnixMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     internal long RemovalHandled, KickHandled;
 
+    /// <summary>Someone changed the words of a message (its key, <see cref="ChatMessage.Key"/>), or it arrived with the history: read it again (<see cref="GetHistory"/> returns the new words, marked <see cref="ChatMessage.Edited"/>).</summary>
+    public event Action<string>? MessageEdited;
+    internal void RaiseEdited(string key) => MessageEdited?.Invoke(key);
+
+    /// <summary>One message by its <see cref="ChatMessage.Key"/> with the words as edited, or null when it is not held or not shown.</summary>
+    public ChatMessage? GetMessage(string messageKey) => _node.GetMessage(this, messageKey);
+
+    /// <summary>
+    /// Changes the words of a message you wrote (by its <see cref="ChatMessage.Key"/>; any of your devices may). The old message stays where it is, so replies and
+    /// reactions stay on it, and the room shows the new words marked as edited. This is best effort: a member who was offline, or who keeps what they saw, may still hold the old
+    /// words, and the app should say so. Only plain words can be changed, not a picture, file or poll. Returns the id of the edit.
+    /// </summary>
+    public Task<string> EditMessage(string messageKey, string newText, string? channelId = null) => Task.FromResult(_node.EditMessage(this, messageKey, newText, channelId));
+
     /// <summary>Deletes a message for everyone in the room (the owner and admins delete any message, everyone else their own).</summary>
     public void DeleteMessage(ChatMessage message) => _node.DeleteMessage(this, message);
 
@@ -458,6 +500,25 @@ public sealed class ChatRoom
 
     /// <summary>Starts downloading the shelf's pictures that are not here yet; <see cref="GifsChanged"/> is raised as each arrives. Call it when the shelf is opened.</summary>
     public void RequestGifs() => _node.RequestGifs(this);
+
+    /// <summary>
+    /// The room's pinned messages, newest pin first (<see cref="PinnedMessage"/>): any member can pin a message in a channel (<see cref="PinMessage"/>), up to
+    /// <see cref="PinLimits.PerChannel"/> in a channel. The pin keeps a copy of the message's words, so it still shows when the message is no longer on show.
+    /// </summary>
+    public IReadOnlyList<PinnedMessage> PinnedMessages => _node.GetPins(this, null);
+
+    /// <summary>The pinned messages of one text channel, newest pin first.</summary>
+    public IReadOnlyList<PinnedMessage> GetPinnedMessages(string channelId) => _node.GetPins(this, channelId);
+
+    /// <summary>A message was pinned or unpinned.</summary>
+    public event Action? PinsChanged;
+    internal void RaisePinsChanged() => PinsChanged?.Invoke();
+
+    /// <summary>Pins a message of this room. Any member can. Nothing happens if it is pinned already. Throws <see cref="InvalidOperationException"/>, with a message for the person, when the channel has as many pins as it can hold.</summary>
+    public PinnedMessage PinMessage(ChatMessage message) => _node.PinMessage(this, message);
+
+    /// <summary>Takes a pin down. Whoever pinned the message can; the owner and admins can take down any pin (a signed order, like taking down a picture).</summary>
+    public void UnpinMessage(string pinId) => _node.UnpinMessage(this, pinId);
 
     // ---- the watch playlist (see ChatNode.Playlist) ----
 
@@ -601,8 +662,8 @@ public sealed class ChatRoom
     /// <paramref name="mentions"/> (accounts, up to <see cref="MessageEnvelope.MaxMentions"/>); the words themselves should say
     /// who is named: each <see cref="Mention"/> says whom, and the name as it is written after an @ in the words. Either can be left out. Returns the id of the message.
     /// </summary>
-    public Task<string> SendAsync(string text, string? channelId, string? replyTo, IReadOnlyCollection<Mention>? mentions = null, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null) =>
-        Task.FromResult(_node.SendRoomMessage(this, MessageEnvelope.Wrap(text, replyTo, mentions, preview, emoji), channelId));
+    public Task<string> SendAsync(string text, string? channelId, string? replyTo, IReadOnlyCollection<Mention>? mentions = null, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null, TimeSpan? disappearAfter = null) =>
+        Task.FromResult(_node.SendRoomMessage(this, MessageEnvelope.Wrap(text, replyTo, mentions, preview, emoji, disappearAfter: disappearAfter), channelId));
 
     /// <summary>
     /// Asks the members you are connected to for messages you do not have, by key (<see cref="ChatMessage.Key"/>), for example the
@@ -621,6 +682,7 @@ public sealed class ChatRoom
     internal void RaiseMessage(ChatMessage m)
     {
         if (m.Parts.Reaction is { } reaction) ReactionsChanged?.Invoke(reaction.Target);
+        else if (m.Parts.Edit is { } edited) MessageEdited?.Invoke(edited);
         else MessageReceived?.Invoke(m);
     }
     internal void RaiseJoined(PeerInfo p) => MemberJoined?.Invoke(p);
@@ -679,6 +741,12 @@ public sealed class DirectChat
     /// </summary>
     public int RequestMessages(IEnumerable<string> keys) => _node.RequestDirectMessages(PeerId, keys);
 
+    /// <summary>
+    /// Brings a message this device holds to the screen by the key a search found it under (<see cref="SearchHit.Key"/>; it is not the key a reply names it by) and returns
+    /// the key it goes by on screen, for <see cref="RequestMessages"/> and for finding it in a list. Null when it is not held or is not shown.
+    /// </summary>
+    public string? ShowHeld(string searchKey) => _node.ShowHeldDirect(PeerId, searchKey);
+
     /// <summary>The messages before the one with the id <paramref name="beforeId"/> (<see cref="ChatMessage.Id"/>), oldest first, up to <paramref name="count"/> of them.</summary>
     public HistoryPage GetEarlierHistory(string beforeId, int count = 100) => _node.GetEarlierDirectHistory(PeerId, beforeId, Math.Clamp(count, 1, 500));
 
@@ -699,6 +767,18 @@ public sealed class DirectChat
 
     /// <summary>Another of your devices read this conversation.</summary>
     public event Action? ReadChanged;
+
+    internal long TypingUntil;
+
+    /// <summary>Whether the other person is typing to you now (see <see cref="ChatNode.TypingIndicators"/>).</summary>
+    public bool IsTyping => !IsNotes && Environment.TickCount64 < Volatile.Read(ref TypingUntil);
+
+    /// <summary>The other person started or stopped typing.</summary>
+    public event Action? TypingChanged;
+    internal void RaiseTypingChanged() => TypingChanged?.Invoke();
+
+    /// <summary>Tells the other person's connected devices that you are typing. Sends at most once every few seconds, and nothing when the setting is off.</summary>
+    public void SendTyping() => _node.SendTypingToPerson(PeerId);
 
     public event Action<ChatMessage>? MessageReceived;
     public event Action<DeliveryStatus>? DeliveryChanged;
@@ -730,8 +810,21 @@ public sealed class DirectChat
 
     public Task<string> SendAsync(string text) => Task.FromResult(_node.SendDirectMessage(PeerId, text));
 
+    /// <summary>Someone changed the words of a message (its key on this device, <see cref="ChatMessage.Key"/>): read it again with <see cref="GetMessage"/>.</summary>
+    public event Action<string>? MessageEdited;
+    internal void RaiseEdited(string key) => MessageEdited?.Invoke(key);
+
+    /// <summary>One message by its <see cref="ChatMessage.Key"/> with the words as edited, or null when it is not held.</summary>
+    public ChatMessage? GetMessage(string messageKey) => _node.GetDirectMessage(PeerId, messageKey);
+
+    /// <summary>
+    /// Changes the words of a message you wrote in this chat (by its <see cref="ChatMessage.Key"/>; any of your devices may). Best effort, as in a room: the other person may
+    /// have, and keep, the old words. Only plain words can be changed. Returns the id of the edit.
+    /// </summary>
+    public Task<string> EditMessage(string messageKey, string newText) => Task.FromResult(_node.EditDirectMessage(PeerId, messageKey, newText));
+
     /// <summary>Sends a message that answers the message with the key <paramref name="replyTo"/> (<see cref="ChatMessage.Key"/>).</summary>
-    public Task<string> SendAsync(string text, string? replyTo, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null) => Task.FromResult(_node.SendDirectMessage(PeerId, MessageEnvelope.Wrap(text, replyTo, null, preview, emoji)));
+    public Task<string> SendAsync(string text, string? replyTo, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null, TimeSpan? disappearAfter = null) => Task.FromResult(_node.SendDirectMessage(PeerId, MessageEnvelope.Wrap(text, replyTo, null, preview, emoji, disappearAfter: disappearAfter)));
 
     /// <summary>Who a message you sent has reached, while it is still being tracked.</summary>
     public IReadOnlyList<DeliveryRecipient> GetDeliveryDetails(string messageId) => _node.GetDeliveryDetails(messageId);
@@ -742,6 +835,7 @@ public sealed class DirectChat
     internal void RaiseMessage(ChatMessage m)
     {
         if (m.Parts.Reaction is { } reaction) ReactionsChanged?.Invoke(reaction.Target);
+        else if (m.Parts.Edit is { } edited) _node.AnnounceDirectEdit(PeerId, edited);
         else MessageReceived?.Invoke(m);
     }
     internal void RaiseDelivery(DeliveryStatus s) => DeliveryChanged?.Invoke(s);

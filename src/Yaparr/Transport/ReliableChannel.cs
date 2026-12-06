@@ -57,6 +57,21 @@ internal sealed class ReliableChannel
         }
     }
 
+    // How many segments went out for the first time and how many had to be sent again, for a rough idea of how many are lost on the way. Both are
+    // halved once the first passes AgeAt, so that the figure follows the last few hundred segments and not the whole life of the connection.
+    private const long AgeAt = 400;
+    private long _sentOnce, _sentAgain;
+
+    /// <summary>Segments sent for the first time and segments sent again, over roughly the last few hundred.</summary>
+    public (long Sent, long Resent) Transmissions => (_sentOnce, _sentAgain);
+
+    private void Age()
+    {
+        if (_sentOnce <= AgeAt) return;
+        _sentOnce /= 2;
+        _sentAgain /= 2;
+    }
+
     public void Pump(long now, Action<uint, bool, byte[]> transmit)
     {
         while (_inFlight.Count < Window && _queue.Count > 0)
@@ -64,6 +79,8 @@ internal sealed class ReliableChannel
             var (payload, last) = _queue.Dequeue();
             uint seq = _nextSeq++;
             _inFlight[seq] = new InFlight { Payload = payload, Last = last, SentAt = now, FirstSentAt = now };
+            _sentOnce++;
+            Age();
             transmit(seq, last, payload);
         }
 
@@ -73,16 +90,26 @@ internal sealed class ReliableChannel
             if (now - f.SentAt < rto) continue;
             f.SentAt = now;
             f.Retries++;
+            _sentAgain++;
             transmit(seq, f.Last, f.Payload);
         }
     }
 
     public long OldestUnackedAge(long now) => _inFlight.Count == 0 ? 0 : now - _inFlight.Values.Min(f => f.FirstSentAt);
 
-    public void OnAck(uint next)
+    /// <summary>
+    /// Takes the segments the other end has confirmed off the list. Returns the shortest time one of them took to be confirmed, or
+    /// null when none can say: a segment that was sent again is left out, since the confirmation may be for either copy (Karn's rule).
+    /// </summary>
+    public double? OnAck(uint next, long now)
     {
+        double? sample = null;
         foreach (var seq in _inFlight.Keys.Where(s => (int)(s - next) < 0).ToList())
-            _inFlight.Remove(seq);
+        {
+            if (_inFlight.Remove(seq, out var f) && f.Retries == 0)
+                sample = sample is { } best ? Math.Min(best, now - f.FirstSentAt) : now - f.FirstSentAt;
+        }
+        return sample;
     }
 
     /// <summary>False when the peer broke a limit; the connection should be closed.</summary>

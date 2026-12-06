@@ -12,6 +12,7 @@ public sealed partial class ChatNode
 
     private readonly object _pendingGate = new();
     private readonly Dictionary<string, PendingDirect> _pendingDirect = new();
+    private readonly object _pendingSaveGate = new();
 
     private string? PendingDirectPath => _options.DirectHistoryDirectory is { } dir ? Path.Combine(dir, "pending.json") : null;
 
@@ -36,17 +37,28 @@ public sealed partial class ChatNode
     private void SavePendingDirect()
     {
         if (PendingDirectPath is not { } path) return;
-        try
+        // One save at a time, so that an older list is never written over a newer one.
+        lock (_pendingSaveGate)
         {
-            PendingDirect[] all;
-            lock (_pendingGate) all = _pendingDirect.Values.ToArray();
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(all, Json));
-            File.Move(path + ".tmp", path, overwrite: true);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            _options.Log?.Invoke("could not save the queue of direct messages: " + ex.Message);
+            // Tried a few times: on Windows the file cannot be replaced while something else (a virus scanner, a backup) is reading it.
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    PendingDirect[] all;
+                    lock (_pendingGate) all = _pendingDirect.Values.ToArray();
+                    Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                    File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(all, Json));
+                    File.Move(path + ".tmp", path, overwrite: true);
+                    return;
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    if (attempt < 10) { Thread.Sleep(20 * attempt); continue; }
+                    _options.Log?.Invoke("could not save the queue of direct messages: " + ex.Message);
+                    return;
+                }
+            }
         }
     }
 

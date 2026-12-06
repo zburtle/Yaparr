@@ -10,7 +10,7 @@ namespace Yaparr.Tests;
 [Trait(TestTraits.Category, TestTraits.Integration)]
 public class BadNetworkTests
 {
-    private static ChatNode Node(string name) => new(new ChatNodeOptions
+    private static ChatNode Node(string name, double unackedSeconds = 1.5) => new(new ChatNodeOptions
     {
         DisplayName = name,
         // Discovery finds nobody: these tests connect by address, through the proxy.
@@ -20,7 +20,7 @@ public class BadNetworkTests
         Network = new PeerNetworkOptions
         {
             HelloInterval = TimeSpan.FromMilliseconds(100),
-            UnackedTimeout = TimeSpan.FromSeconds(1.5),
+            UnackedTimeout = TimeSpan.FromSeconds(unackedSeconds),
         },
     });
 
@@ -29,8 +29,10 @@ public class BadNetworkTests
     [Fact]
     public async Task Messages_arrive_once_and_in_order_over_a_lossy_reordering_duplicating_network()
     {
-        using var alice = Node("alice");
-        using var bob = Node("bob");
+        // The usual wait before a session counts as dead: with a quarter of the packets lost, the short one the dead-path test uses now and then
+        // drops a session that is only slow, and what this test is about is that session getting everything through.
+        using var alice = Node("alice", unackedSeconds: 15);
+        using var bob = Node("bob", unackedSeconds: 15);
         alice.Start(); bob.Start();
         using var proxy = new FlakyProxy(Local(bob)) { Loss = 0.25, Duplicate = 0.2, DelayMs = 5, JitterMs = 60 };
 
@@ -49,6 +51,25 @@ public class BadNetworkTests
         Assert.Equal(20, received.Count);
         Assert.Equal(Enumerable.Range(0, 20).Select(i => $"message {i}").OrderBy(x => x), received.OrderBy(x => x));
         Assert.True(proxy.Dropped > 0, "the network should actually have lost packets");
+    }
+
+    [Fact]
+    public async Task The_loss_estimate_is_empty_at_first_and_follows_the_packets_lost_on_the_way()
+    {
+        using var alice = Node("alice", unackedSeconds: 15);
+        using var bob = Node("bob", unackedSeconds: 15);
+        alice.Start(); bob.Start();
+        using var proxy = new FlakyProxy(Local(bob)) { Loss = 0.3, DelayMs = 5 };
+        bob.IncomingDirectChat += c => { };
+        var toBob = await alice.ConnectAsync(proxy.EndPoint, bob.Id).WaitAsync(TimeSpan.FromSeconds(20));
+        var health = () => alice.GetNetworkHealth().Single(h => h.Health.Id == bob.Id).Health;
+        Assert.Null(health().LossRate);
+
+        for (int i = 0; i < 60; i++) await toBob.SendAsync($"message {i}");
+        await TestUtil.WaitFor(() => health().LossRate != null, 40_000);
+        await TestUtil.WaitFor(() => health().LossRate is > 0.1, 40_000);
+        Assert.True(proxy.Dropped > 0);
+        Assert.Equal(CheckLevel.Warning, alice.GetNetworkHealth().Single(h => h.Health.Id == bob.Id).Diagnosis.Level);
     }
 
     [Fact]

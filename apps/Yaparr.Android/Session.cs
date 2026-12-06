@@ -7,8 +7,13 @@ using Yaparr.Identity;
 namespace Yaparr.AndroidApp;
 
 /// <summary>A person of a room, for the list of people.</summary>
-public sealed record Person(string Name, string Id, string Role = "", string Status = "")
+public sealed record Person(string Name, string Id, string Role = "", string Status = "", string Custom = "", string Bio = "", string Links = "")
 {
+    /// <summary>Their custom status as one line ("🌴 On holiday · Do Not Disturb"), their bio and their links, when they have shared them.</summary>
+    public bool HasCustom => Custom.Length > 0;
+    public bool HasBio => Bio.Length > 0;
+    public bool HasLinks => Links.Length > 0;
+
     /// <summary>Whether this person has said they use Yaparr Cloud (a small cloud shows next to their name).</summary>
     public bool UsesCloud => Id is { Length: 64 } && Line.CloudCheck?.Invoke(Id) == true;
 }
@@ -41,6 +46,9 @@ public sealed partial class Session : IDisposable
 
     internal ChatNode? Node => _node;
     private Yaparr.History.Sqlite.SqliteHistoryStore? _historyStore;
+
+    /// <summary>The search of the messages this phone holds; null while the history is not open.</summary>
+    public ISearchableHistory? MessageSearch => _historyStore;
     private Chat? _open;
     private RemoteTalk? _talk;   // the talk button held for the call on another of our devices, and the room it is for
     private Chat? _talkChat;
@@ -193,6 +201,7 @@ public sealed partial class Session : IDisposable
         var node = _node = new ChatNode(new ChatNodeOptions
         {
             DisplayName = name,
+            TypingIndicators = _settings.TypingIndicators,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -223,6 +232,7 @@ public sealed partial class Session : IDisposable
         EmojiPictures.Reader = hash => node.ReadAttachment(hash);
         node.BlockChanged += (id, blocked) => UI(() => OnBlockChanged(id, blocked));
         node.AvatarChanged += account => UI(() => OnAvatarChanged(account));
+        HookProfiles(node);
         AvatarBrushes.Source = account => _node?.AvatarOf(new PeerId(account));
         node.SyncedRoomChanged += OnSyncedRoomChanged;
         // The pins are read before any chat is added, so each lands in its place; later changes (here, or from another device) follow.
@@ -337,6 +347,8 @@ public sealed partial class Session : IDisposable
         _rooms[room] = chat;
         room.MessageReceived += m => UI(() => OnMessage(chat, m));
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        room.MessageEdited += key => UI(() => ApplyEdit(chat, key, room.GetMessage(key)));
+        room.TypingChanged += () => UI(() => chat.SetTyping(room.Typing.Select(p => p.DisplayName).ToList()));
         room.ChannelsChanged += () => UI(() => RefreshChannels(chat, room));
         room.MemberJoined += _ => UI(() => ShowMembers(chat, room));
         room.MemberLeft += _ => UI(() => ShowMembers(chat, room));
@@ -380,6 +392,7 @@ public sealed partial class Session : IDisposable
     private void RefreshChannels(Chat chat, ChatRoom room)
     {
         chat.Prefs = _settings;
+        chat.DisappearChanged = SaveChannelChoices;
         chat.SetChannels(room.Channels);
     }
 
@@ -446,6 +459,7 @@ public sealed partial class Session : IDisposable
         });
         call.Session.SpeakingChanged += (id, speaking) => UI(() => OnSpeaking(id.Value, speaking));
         call.Session.SoundboardsMuted = _settings.SoundboardsMuted;
+        foreach (var silenced in _settings.SoundboardMuted) call.Session.SetSoundboardMute(new PeerId(silenced), true);
         call.Session.SoundboardVolume = Math.Clamp(_settings.SoundboardVolume, 0, 200) / 100f;
         _call = call;
         _callChat = chat;
@@ -494,6 +508,44 @@ public sealed partial class Session : IDisposable
     private bool PlayHere(Chat chat, string id) => _callChat == chat && _call != null && !_call.Session.Deafened && chat.Room is { } room && room.PlaySound(id);
 
     /// <summary>Makes a sound from the first 20 seconds of an audio file (WAV, MP3 or OGG) and adds it to the soundboard. Throws <see cref="ArgumentException"/> with a message for the person.</summary>
+    public Task<SoundDraft> ReadSoundAsync(byte[] file) => Task.Run(() =>
+    {
+        var (samples, rate, channels) = AudioFiles.Decode(file);
+        return new SoundDraft(samples, rate, channels);
+    });
+
+    /// <summary>Adds a sound made from part of a file (see <see cref="ReadSoundAsync"/>) to the soundboard.</summary>
+    public void AddSound(Chat chat, SoundClip clip, string name) => chat.Room?.AddSound(name, clip);
+
+    /// <summary>Plays a sound on this phone only, before or after it is on the soundboard.</summary>
+    public void Preview(SoundClip clip) => VoiceAudio.PlayOnce(clip.ToSamples(), null);
+
+    public bool Preview(Chat chat, SoundInfo sound)
+    {
+        if (chat.Room?.GetSound(sound.Id) is not { } clip) return false;
+        Preview(clip);
+        return true;
+    }
+
+    /// <summary>You can rename a sound you added; an owner or admin can rename any.</summary>
+    public bool CanRenameSound(Chat chat, SoundInfo sound) => IsMine(sound) || chat.Room is { MyRole: >= RoomRole.Admin };
+
+    public void RenameSound(Chat chat, SoundInfo sound, string name) => chat.Room?.RenameSound(sound.Id, name);
+
+    /// <summary>Whether the sounds this person (an account) plays are silenced for you. Their voice is not affected.</summary>
+    public bool IsSoundsSilenced(string account) => _settings.SoundboardMuted.Contains(account);
+
+    /// <summary>Silences, or lets be heard again, the sounds one person plays from the soundboard. It is of the person, so it holds on all their devices and in every room.</summary>
+    public void SetSoundsSilenced(string account, bool silenced)
+    {
+        var list = _settings.SoundboardMuted;
+        if (silenced) { if (!list.Contains(account)) list.Add(account); }
+        else list.Remove(account);
+        _data.SaveSettings(_settings);
+        _call?.Session.SetSoundboardMute(new PeerId(account), silenced);
+        if (_callChat is { } chat) RefreshVoice(chat);
+    }
+
     public async Task AddSoundAsync(Chat chat, byte[] file, string name)
     {
         if (chat.Room is not { } room) return;
@@ -675,7 +727,10 @@ public sealed partial class Session : IDisposable
         var mine = new List<VoiceMember>();
         if (inCall)
             foreach (var p in participants.Where(p => p.Channel == chat.VoiceChannelId))
-                mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.IsSelf) { Muted = p.Muted, Deafened = p.Deafened, Speaking = _speaking.Contains(p.Peer.Id.Value) });
+            {
+                string account = (p.Peer.AccountId ?? p.Peer.Id).Value;
+                mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.IsSelf) { Account = account, Muted = p.Muted, Deafened = p.Deafened, Speaking = _speaking.Contains(p.Peer.Id.Value), SoundsSilenced = !p.IsSelf && IsSoundsSilenced(account) });
+            }
         // Not in the call here, but another of your devices is: the same people are shown, lit up when that device says they are talking (companion mode).
         var other = inCall ? null : room.OtherDeviceCall;
         if (other != null)
@@ -747,8 +802,11 @@ public sealed partial class Session : IDisposable
             if (_node.IsMyDevice(p.Id)) continue;
             bool cloud = _node.UsesCloud(p.Account);
             var link = _node.GetLink(p.Account);
+            var custom = _node.StatusOf(p.Account);
+            var profile = _node.ProfileOf(p.Account);
             people.TryAdd(p.Account.Value, new Person(p.DisplayName, p.Account.Value, RoleText(chat.Room.RoleOf(p.Account)),
-                PeerStatus.Text(link, true, p.IsRelayed, cloud)));
+                PeerStatus.Text(link, true, p.IsRelayed, cloud), custom == null ? "" : ProfileText.StatusLine(custom),
+                profile?.Bio ?? "", profile == null ? "" : string.Join("\n", profile.Links)));
         }
         return people.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
@@ -811,13 +869,13 @@ public sealed partial class Session : IDisposable
         if (!blocked && _settings.BlockedPeers.RemoveAll(b => b.Id == id.Value) > 0) _data.SaveSettings(_settings);
     }
 
-    /// <summary>Whether you can delete this message for everyone: an owner or admin, in a room.</summary>
-    public bool CanDelete(Chat chat, Line line) => chat.Room is { MyRole: >= RoomRole.Admin } && line.Source != null;
+    /// <summary>Whether you can delete this message for everyone: an owner or admin, or the author, in a room that has an owner.</summary>
+    public bool CanDelete(Chat chat, Line line) => chat.Room is { Owner: not null } room && !line.IsMarker && (room.MyRole >= RoomRole.Admin || line.Mine);
 
     /// <summary>Deletes a message for everyone in the room (owners and admins only).</summary>
     public void DeleteMessage(Chat chat, Line line)
     {
-        if (chat.Room is { } room && line.Source != null) room.DeleteMessage(line.Source);
+        if (chat.Room is { } room && !line.IsMarker) room.DeleteMessage(line.Id);
     }
 
     /// <summary>Whether this message is a note in Notes to self, which can be deleted (for good, on all your devices).</summary>
@@ -917,6 +975,8 @@ public sealed partial class Session : IDisposable
         _directs[direct.PeerId.Value] = chat;
         direct.MessageReceived += m => UI(() => OnMessage(chat, m));
         direct.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        direct.MessageEdited += key => UI(() => ApplyEdit(chat, key, direct.GetMessage(key)));
+        direct.TypingChanged += () => UI(() => chat.SetTyping(direct.IsTyping ? new[] { direct.DisplayName } : Array.Empty<string>()));
         direct.EarlierHistoryReceived += () => UI(() => OnEarlierArrived(chat));
         // History taken in from the account's kept copy: what is missing from the window is added (a direct message is never removed by it).
         direct.HistoryChanged += () => UI(() => { foreach (var m in direct.History) { var l = ToLine(m); if (chat.Add(l)) TrackFile(l); } DropDeletedNotes(chat); RefreshReactions(chat); });
@@ -939,6 +999,24 @@ public sealed partial class Session : IDisposable
 
     // ---- messages ----
 
+    // An edit arrived (or was made here): the line shows the new words.
+    private static void ApplyEdit(Chat chat, string key, ChatMessage? edited)
+    {
+        if (edited is { Edited: true } && chat.FindByKey(key) is { } line) line.ApplyEdit(edited.Parts.Body);
+    }
+
+    /// <summary>Whether the words of this message can be changed: it is yours, plain words, in a room or a chat with someone.</summary>
+    public bool CanEdit(Chat chat, Line line) =>
+        line is { Mine: true, HasPoll: false, HasFile: false, Invite: null, IsMarker: false } && line.Attachment == null && !line.Id.StartsWith("marker:", StringComparison.Ordinal)
+        && (chat.Room != null || chat.Direct is { IsNotes: false });
+
+    /// <summary>Changes the words of one of your messages (see <see cref="ChatRoom.EditMessage"/>); everyone sees them with "(edited)".</summary>
+    public async Task EditAsync(Chat chat, Line line, string text)
+    {
+        if (chat.Room is { } room) await room.EditMessage(line.Id, text, line.Channel == RoomChannels.DefaultText ? null : line.Channel);
+        else if (chat.Direct is { } direct) await direct.EditMessage(line.Id, text);
+    }
+
     private Line ToLine(ChatMessage m)
     {
         bool mine = _node != null && _node.IsMyDevice(m.From.Id);
@@ -947,8 +1025,8 @@ public sealed partial class Session : IDisposable
         var line = new Line(m.Key, m.From.DisplayName, invite != null ? "" : m.File != null ? m.FileCaption : m.Attachment != null ? parts.Body : m.Body, m.Timestamp, mine, m.Channel, m)
         {
             Invite = invite,
-            SentHere = _node != null && m.From.Id == _node.Id,
-            Poll = parts.Poll, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji,
+            SentHere = _node != null && m.From.Id == _node.Id, Edited = m.Edited,
+            Poll = parts.Poll, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && !mine && (m.Room != null && _rooms.Keys.FirstOrDefault(r => r.Name == m.Room) is { } named
                 ? named.Names(m, _node.AccountId)
                 : parts.Mentions.Any(x => x.Account == _node.AccountId)),
@@ -1040,7 +1118,7 @@ public sealed partial class Session : IDisposable
             MessageKey = m.Key,
             Mentioned = line.MentionsMe || replyToMe,
         });
-        if (!_settings.NotifyMessages || !OperatingSystem.IsAndroidVersionAtLeast(26)) return;
+        if (!_settings.NotifyMessages || _node is { DoNotDisturb: true } || !OperatingSystem.IsAndroidVersionAtLeast(26)) return;   // Do Not Disturb: nothing is posted
         Notifier.Message(Android.App.Application.Context, KeyOf(chat), chat.Title, line.Who, body, !chat.IsRoom, m.Channel);
     }
 
@@ -1224,7 +1302,8 @@ public sealed partial class Session : IDisposable
         if (_node is not { } node) return;
         var prepared = await Task.Run(() => ImageTools.Prepare(original, fileName));
         var attachment = await node.RelayAttachmentAsync(node.PrepareAttachment(prepared.Bytes, prepared.FileName, prepared.Thumbnail), chat.Room, chat.Direct?.PeerId);
-        var text = attachment.ToText(caption, replyKey);
+        var timer = chat.Disappear;
+        var text = attachment.ToText(caption, replyKey, timer);
         string id;
         string? channel = null;
         if (chat.Room is { } room)
@@ -1233,7 +1312,7 @@ public sealed partial class Session : IDisposable
             id = channel == RoomChannels.DefaultText ? await room.SendAsync(text) : await room.SendAsync(text, channel);
         }
         else id = await chat.Direct!.SendAsync(text);
-        var line = new Line(ChatMessage.KeyOf(node.Id, id), node.DisplayName, caption, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, attachment)) { Attachment = attachment, ReplyKey = replyKey };
+        var line = new Line(ChatMessage.KeyOf(node.Id, id), node.DisplayName, caption, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, attachment)) { Attachment = attachment, ReplyKey = replyKey, DisappearAfter = timer };
         if (chat.Add(line))
         {
             if (!_pictureLines.TryGetValue(attachment.Hash, out var list)) _pictureLines[attachment.Hash] = list = new List<Line>();
@@ -1256,14 +1335,15 @@ public sealed partial class Session : IDisposable
         var preview = await PreviewForAsync(chat, text);
         // The custom emoji the words use go with the message, so everyone sees them whether they are yours or the room's.
         var emoji = CustomEmojiFor(chat, text);
+        var timer = chat.Disappear;
         if (chat.Room is { } room)
         {
             channel = channelId != null && chat.Channels.Any(c => c.Id == channelId) ? channelId : chat.CurrentChannel;
-            id = await room.SendAsync(text, channel == RoomChannels.DefaultText ? null : channel, replyKey, mentions, preview, emoji);
+            id = await room.SendAsync(text, channel == RoomChannels.DefaultText ? null : channel, replyKey, mentions, preview, emoji, timer);
         }
-        else id = await chat.Direct!.SendAsync(text, replyKey, preview, emoji);
+        else id = await chat.Direct!.SendAsync(text, replyKey, preview, emoji, timer);
         chat.Add(new Line(ChatMessage.KeyOf(_node.Id, id), _node.DisplayName, text, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, null))
-            { ReplyKey = replyKey, Mentions = mentions?.ToList() ?? new List<Mention>(), Card = preview, Emoji = emoji.Count == 0 ? null : emoji });
+            { ReplyKey = replyKey, Mentions = mentions?.ToList() ?? new List<Mention>(), Card = preview, Emoji = emoji.Count == 0 ? null : emoji, DisappearAfter = timer });
         Resort(chat);
     }
 
@@ -1489,6 +1569,7 @@ public sealed partial class Session : IDisposable
             _data.SaveSettings(_settings);
             node.MailboxLeaving = _settings.LeaveForAbsent;
             RelayoutAll();
+            foreach (var chat in Chats) chat.TimerChangedElsewhere();
         });
     }
 

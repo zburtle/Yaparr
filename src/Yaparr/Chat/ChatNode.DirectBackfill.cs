@@ -52,6 +52,7 @@ public sealed partial class ChatNode
         string key = sibling ? partner : peer.AccountId.Value;
         if (!IsValidPeerId(key)) return;
         if (!sibling && IsBlocked(peer.AccountId)) return;
+        PurgeExpiredDirect(new PeerId(key));   // what has expired is not handed on
         var records = _directHistory.Before(key, ts + 1, "", Math.Clamp(count, 1, BackfillMax)).Where(r => r.Sig.Length > 0).ToList();
         if (records.Count == 0) return;
         SendDirectRecords(peer, key, records, sibling);
@@ -96,8 +97,8 @@ public sealed partial class ChatNode
             }
             newKeys |= KeepDirectPqKeys(r, keys);
             added++;
-            if (asked.Wanted && !MessageEnvelope.IsReactionText(r.Text) && IsShownDirect(r, person)) ShowDirect(r, catchUp: true);   // shows it, and fetches its picture
-            else if (!MessageEnvelope.IsReactionText(r.Text)) AutoFetch(ToDirectMessage(r, person), trustedOnly: !r.Mine && !IsAcquaintanceAccount(person));
+            if (asked.Wanted && MessageEnvelope.AnnotationTarget(r.Text) == null && IsShownDirect(r, person)) ShowDirect(r, catchUp: true);   // shows it, and fetches its picture
+            else if (MessageEnvelope.AnnotationTarget(r.Text) == null) AutoFetch(ToDirectMessage(r, person), trustedOnly: !r.Mine && !IsAcquaintanceAccount(person));
         }
         if (newKeys) SavePqKeys();
         if (added > 0) GetDirectChat(person).RaiseEarlierHistory();

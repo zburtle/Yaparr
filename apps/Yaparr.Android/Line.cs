@@ -97,15 +97,39 @@ public sealed partial class Line : Observable
     }
 
     /// <summary>A short form of the message for the reply bar and the quote under a reply.</summary>
-    public string Preview => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment != null ? (Text.Length == 0 ? "Picture" : "Picture: " + Text) : Text.Length > 120 ? Text[..120] + "\u2026" : Text;
+    /// <summary>The words without their formatting marks (and with spoilers hidden), for one-line previews.</summary>
+    private string Plain => Yaparr.AppCore.MessageFormat.Plain(Text);
+
+    public string Preview => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment != null ? (Text.Length == 0 ? "Picture" : "Picture: " + Plain) : Plain.Length > 120 ? Plain[..120] + "\u2026" : Plain;
 
 
     public string Id { get; }
     public string Who { get; }
-    public string Text { get; }
+    private string _text = "";
+    public string Text { get => _text; private set => _text = value; }
+
+    /// <summary>The author changed the words after sending them: "(edited)" shows by the time.</summary>
+    public bool Edited { get; init; }
+    private bool _editedNow;
+    public bool ShowEdited => Edited || _editedNow;
+
+    /// <summary>Shows the words an edit changed this message to.</summary>
+    public void ApplyEdit(string text)
+    {
+        Text = text;
+        _editedNow = true;
+        foreach (var name in new[] { nameof(Text), nameof(HasText), nameof(HasPlainText), nameof(IsBigEmoji), nameof(Preview), nameof(PreviewText), nameof(ShowEdited) }) Raise(name);
+    }
     public DateTimeOffset When { get; }
     public string Time { get; }
     public bool Mine { get; }
+
+    /// <summary>The timer this message carries, if any (see <see cref="Disappearing"/>).</summary>
+    public TimeSpan? DisappearAfter { get; init; }
+    public bool IsDisappearing => DisappearAfter != null;
+
+    /// <summary>What the message says about its timer: "disappearing", never "deleted for everyone", since a changed app or a screenshot can keep it.</summary>
+    public string DisappearingText => DisappearAfter is { } span ? "⏱ " + Disappearing.Describe(span) : "";
 
     /// <summary>The text channel of a room message; null for a direct message.</summary>
     public string? Channel { get; }
@@ -193,7 +217,7 @@ public sealed partial class Line : Observable
     private bool _thumbnailTried;
 
     /// <summary>The line for the chat list: the words, or that it is a picture.</summary>
-    public string PreviewText => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment == null ? Text : Text.Length == 0 ? "Picture" : "Picture: " + Text;
+    public string PreviewText => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment == null ? Plain : Text.Length == 0 ? "Picture" : "Picture: " + Plain;
 
     public HorizontalAlignment Align => Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     public IBrush Fill => MentionsMe && !Mine ? Resource("Mention") : Resource(Mine ? "BubbleMine" : "BubbleOther");

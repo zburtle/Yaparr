@@ -86,6 +86,46 @@ public sealed class FileSharingNodeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_file_offered_with_a_timer_is_given_while_it_runs_and_not_after_it_has_run_out()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var a = Node(hub, "a");
+        using var b = Node(hub, "b");
+        using var c = Node(hub, "c");
+        var ra = await a.JoinRoomAsync("Timed");
+        var rb = await b.JoinRoomAsync("Timed");
+        var rc = await c.JoinRoomAsync("Timed");
+        await TestUtil.WaitFor(() => ra.MemberStates.Count == 2 && rb.MemberStates.Count >= 1 && rc.MemberStates.Count >= 1, timeoutMs: 30_000);
+
+        var path = MakeFile("timed.bin", 1_300_000);
+        var offer = await a.ShareFileAsync(path, room: ra);
+        var gotB = new TaskCompletionSource<ChatMessage>();
+        var gotC = new TaskCompletionSource<ChatMessage>();
+        rb.MessageReceived += m => { if (m.File != null) gotB.TrySetResult(m); };
+        rc.MessageReceived += m => { if (m.File != null) gotC.TrySetResult(m); };
+        await ra.SendAsync(offer.ToText("gone in an hour", TimeSpan.FromHours(1)));
+        var forB = await gotB.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var forC = await gotC.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(TimeSpan.FromHours(1), forB.File!.DisappearAfter);
+
+        // While the timer runs the file is given as ever.
+        b.StartFileDownload(forB, Path.Combine(_dir, "b-out", "timed.bin"));
+        await TestUtil.WaitFor(() => b.HasFile(offer.Root), timeoutMs: 30_000);
+
+        // Two hours later the offer has run out: the sender no longer gives the file, and neither does a member who has it.
+        long later = DateTimeOffset.UtcNow.AddHours(2).ToUnixTimeMilliseconds();
+        a.FileClock = () => later;
+        b.FileClock = () => later;
+        c.StartFileDownload(forC, Path.Combine(_dir, "c-out", "timed.bin"));
+        await Task.Delay(4000);
+        Assert.False(c.HasFile(offer.Root));
+        Assert.False(File.Exists(Path.Combine(_dir, "c-out", "timed.bin")));
+        // Nothing is deleted from the people who have it.
+        Assert.True(File.Exists(path));
+        Assert.True(File.Exists(Path.Combine(_dir, "b-out", "timed.bin")));
+    }
+
+    [Fact]
     public async Task A_member_who_finished_the_file_gives_it_to_a_later_one_after_the_sender_has_gone()
     {
         var hub = new InMemoryDiscoveryHub();

@@ -42,6 +42,7 @@ public sealed partial class ChatNode
         // A member may ask every couple of seconds; more are ignored.
         if (!_options.SyncHistory || !MessageEnvelope.IsKey(beforeKey) || !peer.TryStartWanting($"back:{room.Key}:{room.Epoch}")) return;
         if (channel.Length > 0 && channel.Length != 16) return;
+        PurgeExpired(room);   // what has expired is not handed on
         var page = room.History.Before(channel.Length == 0 ? null : channel, ts, beforeKey.ToLowerInvariant(), Math.Clamp(count, 1, BackfillMax));
         if (page.Count == 0) return;
         // The reactions on those messages go with them, so they are not asked for one by one.

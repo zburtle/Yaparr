@@ -297,6 +297,8 @@ public sealed partial class ChatNode
                     catch (OperationCanceledException) { return false; }
                     if (data == null || !SoundClip.TryParse(data, out _)) continue;
                     _blobs.Save(s.Hash, data);
+                    // The sound may have been removed while its file was on the way, and then nothing else would ever delete it.
+                    ReleaseSoundFiles(new[] { s.Hash });
                     room.RaiseSoundsChanged();
                     return true;
                 }

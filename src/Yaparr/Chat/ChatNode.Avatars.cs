@@ -29,7 +29,7 @@ public sealed partial class ChatNode
     private readonly object _avatarGate = new();
     private readonly Dictionary<PeerId, StoredAvatar> _avatarClaims = new();
     private readonly ConcurrentDictionary<string, byte[]> _avatarData = new();
-    private readonly ConcurrentDictionary<string, long> _avatarAsked = new();
+    private readonly ConcurrentDictionary<(string Hash, PeerId Teller), long> _avatarAsked = new();
 
     /// <summary>The picture of a person changed (their account), or arrived.</summary>
     public event Action<PeerId>? AvatarChanged;
@@ -134,11 +134,12 @@ public sealed partial class ChatNode
                 }
             }
             if (isNews) { news.Add(claim); changed.Add(account); }
-            // The picture, when we do not have it (or asked and got nothing): ask the one who told us, not again for a while.
+            // The picture, when we do not have it: ask the one who told us, and not the same one again for a while. Each teller has its own wait,
+            // so that asking one that turns out not to have it does not keep us from asking the next.
             if (claim.Hash.Length > 0 && !_avatarData.ContainsKey(claim.Hash)
-                && (!_avatarAsked.TryGetValue(claim.Hash, out var asked) || Environment.TickCount64 - asked > AvatarAskAgain.TotalMilliseconds))
+                && (!_avatarAsked.TryGetValue((claim.Hash, from.Id), out var asked) || Environment.TickCount64 - asked > AvatarAskAgain.TotalMilliseconds))
             {
-                _avatarAsked[claim.Hash] = Environment.TickCount64;
+                _avatarAsked[(claim.Hash, from.Id)] = Environment.TickCount64;
                 ask.Add(claim.Hash);
             }
         }
@@ -148,10 +149,17 @@ public sealed partial class ChatNode
         if (news.Count > 0)
         {
             SaveAvatars();
-            foreach (var peer in _peers.Values)
-                if (peer.Id != from.Id) Send(peer.Connection, new Wire { Type = Wire.Avatar, Avs = news.ToArray() });
+            // Handed on only once we have the picture, since whoever hears it from us asks us for it. The others follow when theirs arrive.
+            PassOnAvatarClaims(from, news.Where(c => c.Hash.Length == 0 || _avatarData.ContainsKey(c.Hash)).ToArray());
             foreach (var account in changed) AvatarChanged?.Invoke(account);
         }
+    }
+
+    private void PassOnAvatarClaims(PeerState from, StoredAvatar[] claims)
+    {
+        if (claims.Length == 0) return;
+        foreach (var peer in _peers.Values)
+            if (peer.Id != from.Id) Send(peer.Connection, new Wire { Type = Wire.Avatar, Avs = claims });
     }
 
     private void OnAvatarGet(PeerState from, string[] ids)
@@ -162,9 +170,10 @@ public sealed partial class ChatNode
         if (blobs.Count > 0) Send(from.Connection, new Wire { Type = Wire.AvatarData, AvBlobs = blobs.ToArray() });
     }
 
-    private void OnAvatarData(AvatarBlob[] blobs)
+    private void OnAvatarData(PeerState from, AvatarBlob[] blobs)
     {
         var changed = new List<PeerId>();
+        var arrived = new List<StoredAvatar>();
         foreach (var blob in blobs.Take(ClaimsPerMessage))
         {
             if (blob.Data.Length > MaxAvatarBytes * 2) continue;
@@ -177,11 +186,14 @@ public sealed partial class ChatNode
             lock (_avatarGate) owners = _avatarClaims.Where(kv => kv.Value.Hash == blob.Hash).Select(kv => kv.Key).ToList();
             if (owners.Count == 0) continue;
             if (_avatarData.Count >= 2 * MaxAvatarClaims) _avatarData.Clear();
+            if (!_avatarData.ContainsKey(blob.Hash))
+                lock (_avatarGate) arrived.AddRange(_avatarClaims.Values.Where(c => c.Hash == blob.Hash));
             _avatarData[blob.Hash] = data;
             changed.AddRange(owners);
         }
         if (changed.Count == 0) return;
         SaveAvatars();
+        foreach (var batch in arrived.Chunk(ClaimsPerMessage)) PassOnAvatarClaims(from, batch);
         foreach (var account in changed) AvatarChanged?.Invoke(account);
     }
 

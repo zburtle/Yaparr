@@ -54,14 +54,16 @@ public class InProcessEncoderTests
             string app = Path.Combine(root, "app"), named = Path.Combine(root, "named");
             Directory.CreateDirectory(Path.Combine(app, "ffmpeg"));
             Directory.CreateDirectory(named);
-            Assert.Null(FfmpegLibraries.Find(app, explicitFolder: Path.Combine(root, "nothing")));
+            // Where the app keeps what it downloaded: left out, a computer that has it (one with Yaparr installed) would find that instead of nothing.
+            string installed = Path.Combine(root, "installed");
+            Assert.Null(FfmpegLibraries.Find(app, explicitFolder: Path.Combine(root, "nothing"), installDirectory: installed));
 
             string library = OperatingSystem.IsWindows() ? "avcodec-63.dll" : "libavcodec.so.63";
             File.WriteAllText(Path.Combine(app, "ffmpeg", library), "");
-            Assert.Equal(Path.Combine(app, "ffmpeg"), FfmpegLibraries.Find(app, explicitFolder: Path.Combine(root, "nothing")));
+            Assert.Equal(Path.Combine(app, "ffmpeg"), FfmpegLibraries.Find(app, explicitFolder: Path.Combine(root, "nothing"), installDirectory: installed));
 
             File.WriteAllText(Path.Combine(named, library), "");
-            Assert.Equal(named, FfmpegLibraries.Find(app, explicitFolder: named));   // the named folder wins
+            Assert.Equal(named, FfmpegLibraries.Find(app, explicitFolder: named, installDirectory: installed));   // the named folder wins
         }
         finally { try { Directory.Delete(root, recursive: true); } catch (IOException) { } }
     }

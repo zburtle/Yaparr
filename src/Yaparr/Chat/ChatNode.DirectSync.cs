@@ -145,11 +145,43 @@ public sealed partial class ChatNode
         r.Mine ? new PeerInfo(Id, DisplayName, null, false, AccountId) : new PeerInfo(person, r.Name.Length > 0 ? r.Name : person.Short, null, false, person),
         null, r.Id, r.Text, DateTimeOffset.FromUnixTimeMilliseconds(r.Ts)) with { Unverified = StillUnverified(r) };
 
-    private bool IsShownDirect(DirectRecord r, PeerId person) => r.Mine || !IsBlocked(person);
+    private bool IsShownDirect(DirectRecord r, PeerId person) => (r.Mine || !IsBlocked(person)) && !Disappearing.IsExpired(r);
+
+    /// <summary>Removes the expired messages (see <see cref="Disappearing"/>) of one conversation, or of all when <paramref name="person"/> is null (at most every 30 s); the chat tells its screen.</summary>
+    internal int PurgeExpiredDirect(PeerId? person)
+    {
+        var gone = person is { } p
+            ? _directHistory.PurgeExpired(p.Value, r => MessageKeysOf(r, p))
+            : _directHistory.PurgeAllExpired(TimeSpan.FromSeconds(25), r => MessageKeysOf(r, new PeerId(r.Peer)));
+        if (gone.Count == 0) return 0;
+        ReleasePictureFiles(gone.Select(r => Attachment.TryParse(r.Text, out var a, out _) ? a.Hash : null).OfType<string>().Distinct().ToList());
+        ReleaseFileOffers(gone.Select(r => r.Text));
+        foreach (var peer in gone.Select(r => r.Peer).Distinct())
+            if (IsValidPeerId(peer) && _directChats.TryGetValue(new PeerId(peer), out var chat)) chat.RaiseHistoryChanged();
+        return gone.Count;
+    }
+
+    /// <summary>
+    /// Shows the message of a conversation that the history holds under <paramref name="storeKey"/> (<see cref="DirectHistory.Key"/>, what a search finds it by) as a
+    /// caught-up message, and returns the key it goes by on screen (<see cref="ChatMessage.Key"/>, which differs, as it names who sent it). Null when it is not held or not shown (a blocked person's).
+    /// </summary>
+    internal string? ShowHeldDirect(PeerId person, string storeKey)
+    {
+        var r = _directHistory.Find(person.Value, storeKey);
+        if (r == null || MessageEnvelope.AnnotationTarget(r.Text) != null || !IsShownDirect(r, person)) return null;
+        ShowDirect(r, catchUp: true);
+        return ChatMessage.KeyOf(r.Mine ? Id : person, r.Id);
+    }
 
     /// <summary>The newest <see cref="InitialHistoryPerChannel"/> messages of a direct chat, oldest first.</summary>
-    internal IReadOnlyList<ChatMessage> GetDirectHistory(PeerId person) =>
-        _directHistory.Newest(person.Value, InitialHistoryPerChannel).Where(r => IsShownDirect(r, person)).Select(r => FetchingDirect(r, person)).ToList();
+    internal IReadOnlyList<ChatMessage> GetDirectHistory(PeerId person)
+    {
+        PurgeExpiredDirect(person);
+        return GetDirectHistoryUnpurged(person);
+    }
+
+    private IReadOnlyList<ChatMessage> GetDirectHistoryUnpurged(PeerId person) =>
+        WithDirectEdits(person, _directHistory.Newest(person.Value, InitialHistoryPerChannel).Where(r => IsShownDirect(r, person)).Select(r => (r, FetchingDirect(r, person))).ToList());
 
     private ChatMessage FetchingDirect(DirectRecord r, PeerId person)
     {
@@ -161,21 +193,22 @@ public sealed partial class ChatNode
     /// <summary>Messages of a direct chat before the one with this id (<see cref="ChatMessage.Id"/>), oldest first (see <see cref="GetEarlierHistory"/>).</summary>
     internal HistoryPage GetEarlierDirectHistory(PeerId person, string beforeId, int count)
     {
+        PurgeExpiredDirect(person);
         if (_directHistory.FindById(person.Value, beforeId) is not { } at) return new HistoryPage(Array.Empty<ChatMessage>(), false);
         long ts = at.Ts;
         string key = DirectHistory.Key(at);
-        var shown = new List<ChatMessage>();
+        var shown = new List<(DirectRecord Record, ChatMessage Message)>();
         for (int round = 0; round < 20; round++)
         {
             var raw = _directHistory.Before(person.Value, ts, key, count);
-            foreach (var r in raw) if (IsShownDirect(r, person)) shown.Add(FetchingDirect(r, person));
-            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(shown, false); }
+            foreach (var r in raw) if (IsShownDirect(r, person)) shown.Add((r, FetchingDirect(r, person)));
+            if (raw.Count < count) { shown.Reverse(); return new HistoryPage(WithDirectEdits(person, shown), false); }
             ts = raw[^1].Ts;
             key = DirectHistory.Key(raw[^1]);
-            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(shown, true); }
+            if (shown.Count > 0) { shown.Reverse(); return new HistoryPage(WithDirectEdits(person, shown), true); }
         }
         shown.Reverse();
-        return new HistoryPage(shown, true);
+        return new HistoryPage(WithDirectEdits(person, shown), true);
     }
 
     internal string? DirectNameOf(PeerId person) => _directHistory.LastName(person.Value) is { Length: > 0 } name ? name : null;

@@ -339,6 +339,7 @@
                 <MenuItem Header="_Join with invite…" Click="JoinRoom_Click" />
                 <Separator />
                 <MenuItem Header="_Settings…" InputGesture="Ctrl+," Click="Settings_Click" />
+                <MenuItem Header="_Search messages…" InputGesture="Ctrl+Shift+F" Click="Search_Click" />
                 <MenuItem Header="_Notifications…" InputGesture="Ctrl+Shift+N" Click="Notifications_Click" />
                 <MenuItem Header="Go to the first unread m_ention" Click="GoToFirstMention_Click" />
                 <Separator />
@@ -391,6 +392,7 @@
                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             </Grid>
                                             <TextBlock Text="{Binding Subtitle}" IsVisible="{Binding ShowSubtitle}" Classes="muted small" FontSize="13" />
+                                            <TextBlock Text="{Binding TypingText}" IsVisible="{Binding HasTypingText}" Classes="small" Foreground="{DynamicResource Accent}" FontStyle="Italic" />
                                             <TextBlock Text="{Binding SyncText}" IsVisible="{Binding HasSyncText}" Classes="small" Foreground="{DynamicResource Accent}" />
                                             <ProgressBar IsVisible="{Binding IsSyncing}" IsIndeterminate="True" Height="2" MinHeight="2" MinWidth="0" Width="64" HorizontalAlignment="Left" Margin="0,2,0,0" />
                                         </StackPanel>
@@ -525,6 +527,11 @@
                                         PointerReleased="ProfileId_PointerReleased">
                                     <TextBlock x:Name="ProfileIdText" Classes="mono" TextWrapping="Wrap" />
                                 </Border>
+                                <TextBlock Classes="label" Text="STATUS AND ABOUT ME" Margin="0,6,0,0" />
+                                <TextBlock x:Name="ProfileSummaryText" TextWrapping="Wrap" Classes="muted" />
+                                <CheckBox x:Name="DndCheck" Content="Do Not Disturb" Click="Dnd_Click"
+                                          ToolTip.Tip="Silences notifications on all your devices, and tells the people in your rooms" />
+                                <Button Content="Edit profile and status…" Click="EditProfile_Click" HorizontalAlignment="Left" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -609,6 +616,7 @@
                                 <Button Classes="icon" Content="🖥" ToolTip.Tip="{Binding ShareTip}" IsVisible="{Binding CanShare}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreen_Click" />
                                 <Button Classes="icon on" Content="🖥" ToolTip.Tip="Stop sharing" IsVisible="{Binding CanStopSharing}" Click="StopSharing_Click" />
                                 <Button Content="Leave" Foreground="{DynamicResource Bad}" ToolTip.Tip="Leave voice" IsVisible="{Binding CanUseVoiceControls}" Click="LeaveVoice_Click" />
+                                <Button Classes="icon" Content="📌" ToolTip.Tip="Pinned messages in this channel" Click="PinnedMessages_Click" />
                                 <Button Classes="icon" Content="⋯" FontWeight="Bold" ToolTip.Tip="More">
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -718,7 +726,8 @@
                                     <TextBlock Classes="sys" IsVisible="{Binding ShowDay}" Text="{Binding DayLabel}"
                                                HorizontalAlignment="Center" FontWeight="SemiBold" Margin="0,10,0,6" />
                                     <TextBlock Classes="sys" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
-                                    <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0">
+                                    <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0" Background="Transparent" Cursor="Hand"
+                                                ToolTip.Tip="Show their profile" PointerReleased="SenderCard_PointerReleased">
                                         <Border Classes="avatar" Width="20" Height="20" Background="{Binding SenderAvatar}">
                                             <TextBlock Text="{Binding SenderInitial}" FontSize="11" />
                                         </Border>
@@ -804,6 +813,9 @@
                                             </Border>
                                             <TextBlock Classes="time" Text="Not verified" IsVisible="{Binding Unverified}"
                                                        ToolTip.Tip="It has no post-quantum signature from the author, whose key you know. It may only have passed through an older version." />
+                                            <TextBlock Classes="time" Text="{Binding DisappearingText}" IsVisible="{Binding IsDisappearing}" ToolTip.Tip="{Binding DisappearingTip}" />
+                                            <TextBlock Classes="time" Text="(edited)" IsVisible="{Binding ShowEdited}"
+                                                       ToolTip.Tip="The author changed this message. Anyone who saw the earlier words may still have them." />
                                             <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" />
                                         </StackPanel>
                                     </Border>
@@ -856,6 +868,9 @@
                                 <MenuItem x:Name="SavePictureItem" Header="_Save picture as…" Click="SavePicture_Click" />
                                 <MenuItem x:Name="AddToShelfItem" Header="Add to my _GIF shelf" Click="AddToShelf_Click" />
                                 <MenuItem x:Name="RetryItem" Header="_Retry sending" Click="RetryMessage_Click" />
+                                <MenuItem x:Name="EditMessageItem" Header="_Edit" Click="EditMessage_Click" />
+                                <MenuItem x:Name="PinMessageItem" Header="_Pin to channel" Click="PinMessage_Click" />
+                                <MenuItem x:Name="UnpinMessageItem" Header="Un_pin from channel" Click="UnpinMessage_Click" />
                                 <MenuItem x:Name="DeleteMessageItem" Header="_Delete for everyone" Click="DeleteMessage_Click" />
                                 <MenuItem x:Name="DeleteNoteItem" Header="_Delete note" Click="DeleteNote_Click" />
                                 <MenuItem x:Name="BanSenderItem" Header="Ban sender from this _room…" Click="BanSender_Click" />
@@ -991,6 +1006,23 @@
                                     Margin="6,4,0,4" IsEnabled="False" Click="Send_Click" />
                             <Button x:Name="PlusButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="+" FontSize="22" Width="36" Height="36" Padding="0,0,0,2" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Add a picture, file, GIF, emoji or poll" AutomationProperties.Name="Add to the message" Click="Plus_Click" />
+                            <Button x:Name="TimerButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="⏱" FontSize="16" Height="36" MinWidth="36" Padding="6,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
+                                    Background="Transparent" IsEnabled="False" ToolTip.Tip="Disappearing messages: off" AutomationProperties.Name="Disappearing messages timer" Click="Timer_Click" />
+<Button x:Name="FormatHelpButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18" Content="Aa" FontSize="13" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
+<Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
+<StackPanel Spacing="6" MinWidth="240">
+<TextBlock Text="Formatting" FontWeight="SemiBold" />
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="**bold**" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="bold" FontWeight="Bold" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="*italic*" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="italic" FontStyle="Italic" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="~~strike~~" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="strike" TextDecorations="Strikethrough" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="`code`" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="code" FontFamily="monospace" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="||spoiler||" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="hidden until tapped"  TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="&gt; quote" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="a quoted line (start of a line)"  TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="```  on its own line, text, then ```  again" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="a code block"  TextWrapping="Wrap" /></Grid>
+<TextBlock Classes="muted small" Text="The marks go over the wire as typed; apps from before this show them as they are." TextWrapping="Wrap" MaxWidth="320" />
+</StackPanel>
+</Flyout></Button.Flyout>
+</Button>
                             <Grid>
                                 <TextBox x:Name="InputBox" Classes="composer" PlaceholderText="Write a message" IsEnabled="False" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150"
                                          ToolTip.Tip="Enter sends the message; Shift+Enter starts a new line" />
@@ -1052,6 +1084,9 @@
                                     <ToolTip.Tip>
                                         <StackPanel MaxWidth="280" Spacing="3">
                                             <TextBlock Text="{Binding TipTitle}" FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Bio}" IsVisible="{Binding HasBio}" TextWrapping="Wrap" FontStyle="Italic" />
+                                            <TextBlock Text="{Binding LinkLines}" IsVisible="{Binding HasLinks}" TextWrapping="Wrap" Opacity="0.8" />
                                             <TextBlock Text="{Binding TipDetail}" TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding TipSeen}" IsVisible="{Binding HasTipSeen}" Opacity="0.7" />
                                             <TextBlock Text="{Binding SecurityTitle}" IsVisible="{Binding HasSecurity}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0" />
@@ -1074,6 +1109,7 @@
                                             <Path IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="14" Height="14" VerticalAlignment="Center" ToolTip.Tip="Uses Yaparr Cloud" />
                                         </StackPanel>
                                         <TextBlock Classes="state" Classes.online="{Binding Online}" Classes.warn="{Binding Warn}" Text="{Binding StateText}" />
+                                        <TextBlock Classes="muted small" Text="{Binding StatusLine}" IsVisible="{Binding HasStatusLine}" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                 </Grid>
                             </DataTemplate>
@@ -1098,7 +1134,12 @@
             </Border>
         </Grid>
     </Button>
-    <Border x:Name="SyncIcon" HorizontalAlignment="Right" VerticalAlignment="Top" Width="28" Height="32" Margin="0,0,52,0" Background="Transparent" IsVisible="False"
+    <Button x:Name="SearchButton" Classes="ghost" HorizontalAlignment="Right" VerticalAlignment="Top" Width="34" Height="28" Margin="0,2,50,0" Padding="0"
+            BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+            AutomationProperties.Name="Search messages" ToolTip.Tip="Search the messages on this device (Ctrl+Shift+F)" Click="Search_Click">
+        <TextBlock Text="🔍" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+    </Button>
+    <Border x:Name="SyncIcon" HorizontalAlignment="Right" VerticalAlignment="Top" Width="28" Height="32" Margin="0,0,88,0" Background="Transparent" IsVisible="False"
             ToolTip.Tip="Syncing">
         <Path Classes="spinner" Data="M8,1 A7,7 0 1 1 1,8" Stroke="{DynamicResource Accent}" StrokeThickness="2" StrokeLineCap="Round" Width="16" Height="16"
               HorizontalAlignment="Center" VerticalAlignment="Center"><Path.RenderTransform><RotateTransform /></Path.RenderTransform></Path>
@@ -1340,10 +1381,15 @@
                                 </StackPanel>
                             </Border>
                             <local:NetworkCheckView x:Name="NetworkView" />
+                            <local:NetworkHealthView x:Name="HealthView" />
                             <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,10,0,0" />
                             <CheckBox x:Name="RequirePostQuantumItem" Content="Only connect with post-quantum encryption" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
                                        Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." />
+                            <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="TypingItem" Content="Show when people are typing, and let them see when I am" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." />
                             <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,10,0,0" />
                             <CheckBox x:Name="LinkPreviewItem" Content="Show a preview under the links I send" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
@@ -1484,6 +1530,41 @@
                     </ListBox>
                     <TextBlock x:Name="NotificationsEmpty" Classes="muted" TextWrapping="Wrap" TextAlignment="Center" Margin="32" VerticalAlignment="Center" IsVisible="False"
                                Text="Nothing missed. Messages that would notify you while you are elsewhere are listed here." />
+                </Grid>
+            </Grid>
+        </Border>
+    </Border>
+
+    <!-- Search over the window: the messages this device holds, in every room and chat or in one (in:), newest first. A click goes to the message. Escape, the cross or a click outside puts it away. -->
+    <Border x:Name="SearchOverlay" IsVisible="False" Background="#D8000000" Padding="24" Focusable="True"
+            AutomationProperties.Name="Search messages"
+            PointerPressed="SearchOverlay_PointerPressed" KeyDown="SearchOverlay_KeyDown">
+        <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Stretch" Width="560" MaxWidth="600" MaxHeight="720" Padding="0"
+                KeyboardNavigation.TabNavigation="Cycle">
+            <Grid RowDefinitions="Auto,Auto,*">
+                <Grid ColumnDefinitions="*,Auto" Margin="18,12,12,4">
+                    <TextBlock Text="Search messages" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <Button Grid.Column="1" Classes="ghost" Content="✕" AutomationProperties.Name="Close search" ToolTip.Tip="Close (Esc)" Click="CloseSearch_Click" />
+                </Grid>
+                <StackPanel Grid.Row="1" Margin="18,0,18,8" Spacing="4">
+                    <TextBox x:Name="SearchBox" PlaceholderText="Words, from:name, in:room, after:2026-01-31, before:2026-02-28"
+                             TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Search" />
+                    <TextBlock x:Name="SearchStatus" Classes="muted small" TextWrapping="Wrap" Text="Searches the messages this device holds." />
+                </StackPanel>
+                <Grid Grid.Row="2">
+                    <ListBox x:Name="SearchList" Classes="flat" Margin="6,0,6,8" SelectionChanged="SearchList_SelectionChanged" AutomationProperties.Name="Results">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:SearchItem">
+                                <Grid ColumnDefinitions="*,Auto" Margin="4,6">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock local:SnippetText.Parts="{Binding Parts}" Classes="muted" MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="1" Text="{Binding TimeText}" Classes="muted small" Margin="8,2,4,0" VerticalAlignment="Top" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
                 </Grid>
             </Grid>
         </Border>

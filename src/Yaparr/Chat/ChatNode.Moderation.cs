@@ -62,8 +62,10 @@ public sealed partial class ChatNode
     {
         long cutoff = DateTimeOffset.UtcNow.Subtract(_options.MaxHistoryAge).ToUnixTimeMilliseconds();
         long removalCutoff = DateTimeOffset.UtcNow.Subtract(OldRemovalAge).ToUnixTimeMilliseconds();
+        // A pinned message's delete order is kept however old: the pin outlives the message and must not come back when the order is forgotten.
+        var pinned = PinnedMessageKeys(room);
         lock (room.ModGate)
-            foreach (var k in room.ModEntries.Where(kv => (kv.Value.Kind == SignedMod.DeleteMessage && kv.Value.Ts < cutoff)
+            foreach (var k in room.ModEntries.Where(kv => (kv.Value.Kind == SignedMod.DeleteMessage && kv.Value.Ts < cutoff && !pinned.Contains(kv.Value.Target))
                                                           || (kv.Value.Kind is SignedMod.RemoveFromRoom or SignedMod.KickFromVoice && kv.Value.Ts < removalCutoff)).Select(kv => kv.Key).ToList())
                 room.ModEntries.Remove(k);
     }
@@ -122,8 +124,16 @@ public sealed partial class ChatNode
                 signers.Add(acct.Value);
                 continue;
             }
-            if (m.Kind is not (SignedMod.DeleteMessage or SignedMod.DeleteSound or SignedMod.DeleteGif) || SignerRole(m) < RoomRole.Admin) continue;
-            (m.Kind == SignedMod.DeleteMessage ? view.Messages : m.Kind == SignedMod.DeleteGif ? view.Gifs : view.Sounds).Add(m.Target);
+            if (m.Kind == SignedMod.DeletePin && SignerRole(m) < RoomRole.Admin)
+            {
+                // Not an admin's order: it counts for the signer's own pins only (taking down a pin from another of one's devices).
+                var acct = PeerId.FromPublicKey(m.Acct.Length == 0 ? Convert.FromBase64String(m.Pub) : Convert.FromBase64String(m.Acct));
+                if (!view.OwnPinDeletes.TryGetValue(m.Target, out var signers)) view.OwnPinDeletes[m.Target] = signers = new HashSet<string>();
+                signers.Add(acct.Value);
+                continue;
+            }
+            if (m.Kind is not (SignedMod.DeleteMessage or SignedMod.DeleteSound or SignedMod.DeleteGif or SignedMod.DeletePin) || SignerRole(m) < RoomRole.Admin) continue;
+            (m.Kind == SignedMod.DeleteMessage ? view.Messages : m.Kind == SignedMod.DeleteGif ? view.Gifs : m.Kind == SignedMod.DeletePin ? view.Pins : view.Sounds).Add(m.Target);
         }
         foreach (var m in all)
         {
@@ -316,7 +326,8 @@ public sealed partial class ChatNode
             // that someone else sent is dropped at once.
             bool admin = RoleIn(room, guess) >= RoomRole.Admin;
             StoredMod? have;
-            if (!admin && (m.Kind != SignedMod.DeleteMessage || m.Target is null || !NotSomeoneElsesMessage(room, m.Target, guess))) continue;
+            if (!admin && !(m.Kind == SignedMod.DeleteMessage && m.Target is not null && NotSomeoneElsesMessage(room, m.Target, guess))
+                && !(m.Kind == SignedMod.DeletePin && m.Target is not null && NotSomeoneElsesPin(room, m.Target, guess))) continue;
             lock (room.ModGate)
             {
                 if (m.Kind is null || m.Target is null) continue;
@@ -356,6 +367,14 @@ public sealed partial class ChatNode
 
     // False when this message is in our history and someone else sent it (so a member's order to delete it is not worth keeping); true when it is
     // theirs or we have not seen it, which is the case for a message that has not reached us yet.
+    // An order of a member who is no admin to take down a pin: dropped at once when we hold that pin and it was signed by someone else's device.
+    private bool NotSomeoneElsesPin(ChatRoom room, string id, PeerId signer)
+    {
+        StoredPin? pin;
+        lock (room.PinGate) room.PinEntries.TryGetValue(id, out pin);
+        return pin == null || !IsValidPeerId(pin.From) || AuthorOfDevice(pin.From) == signer;
+    }
+
     private bool NotSomeoneElsesMessage(ChatRoom room, string key, PeerId signer)
     {
         foreach (var stored in room.History.Find(new[] { key }))
@@ -412,6 +431,7 @@ public sealed partial class ChatNode
         if (voiceChanged) VoiceRosterChanged(room);
         room.RaiseSoundsChanged();
         room.RaiseGifsChanged();
+        room.RaisePinsChanged();
         room.RaiseModerationChanged();
         ActOnOrdersAboutMe(room, view);
     }

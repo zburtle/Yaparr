@@ -183,6 +183,40 @@ public sealed class PeerConnection : IDisposable
     /// </summary>
     internal bool SendsFastPings { get; private set; }
 
+    // Smoothed from how long confirmations of reliable data take (see ReliableChannel.OnAck); a tenth of the new figure each time, so one slow
+    // one does not swing it. Null until something has been confirmed, and stale for a connection that has been idle since.
+    private double _roundTripMs = double.NaN;
+
+    private void NoteRoundTrip(double ms) =>
+        Volatile.Write(ref _roundTripMs, double.IsNaN(_roundTripMs) ? ms : _roundTripMs * 0.9 + ms * 0.1);
+
+    /// <summary>How long the other end takes to confirm what we send it, in milliseconds, or null when nothing has been confirmed yet.</summary>
+    public double? RoundTripMs => Volatile.Read(ref _roundTripMs) is var v && !double.IsNaN(v) ? v : null;
+
+    /// <summary>The fewest segments sent that <see cref="LossRate"/> is worked out from: with fewer, one resent segment would read as heavy loss.</summary>
+    public const int MinSegmentsForLoss = 30;
+
+    /// <summary>
+    /// The share of the reliable segments we sent lately that had to be sent again (0 to 1), as an estimate of the packets lost on the way, or null
+    /// when too little has been sent to say. A segment the other end was only slow to confirm counts too, so a line that is busy or slow reads as
+    /// somewhat lossy; and it only covers what we send, not what we receive.
+    /// </summary>
+    public double? LossRate
+    {
+        get
+        {
+            long sent = 0, again = 0;
+            lock (_gate)
+                foreach (var ch in _channels.Values)
+                {
+                    var (s, a) = ch.Transmissions;
+                    sent += s;
+                    again += a;
+                }
+            return sent >= MinSegmentsForLoss ? (double)again / (sent + again) : null;
+        }
+    }
+
     /// <summary>Sends a ping now, so the other end hears from us even if there is nothing else to say.</summary>
     internal void SendPing()
     {
@@ -594,7 +628,7 @@ public sealed class PeerConnection : IDisposable
             case FrameAck when frame.Length >= 6:
                 if (_channels.TryGetValue(frame[1], out var acked))
                 {
-                    acked.OnAck(BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(2)));
+                    if (acked.OnAck(BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(2)), now) is { } sample) NoteRoundTrip(sample);
                     PumpLocked(now);
                 }
                 break;

@@ -85,6 +85,14 @@ public sealed class MessageVm : Observable
     public Attachment? Attachment { get; }
     public ChatMessage? Source { get; init; }
 
+    /// <summary>The timer this message carries, if any (see <see cref="Disappearing"/>).</summary>
+    public TimeSpan? DisappearAfter { get; init; }
+    public bool IsDisappearing => DisappearAfter != null;
+
+    /// <summary>What the message shows about its timer. It says "disappearing", never "deleted for everyone": a modified app or a screenshot can keep it.</summary>
+    public string DisappearingText => DisappearAfter is { } span ? "⏱ " + Disappearing.Describe(span) : "";
+    public string DisappearingTip => "Disappearing message: apps that follow the rules remove it " + (DisappearAfter is { } s ? Disappearing.Describe(s).Replace("disappears ", "") : "") + ", but a changed app or a screenshot can keep it.";
+
     /// <summary>What a marker row at the top of the list shows (see <see cref="MarkerRow"/>).</summary>
     public enum MarkerKind { None, Loading, End }
 
@@ -310,7 +318,22 @@ public sealed class MessageVm : Observable
     public bool UsesCloud => Account is { Length: > 0 } a && CloudCheck?.Invoke(a) == true;
 
     public void RaiseCloud() => Raise(nameof(UsesCloud));
-    public string Text { get; }
+    private string _text = "";
+    public string Text { get => _text; private set => _text = value; }
+
+    /// <summary>The author has changed the words since they were first sent: "(edited)" shows next to the time.</summary>
+    public bool IsEdited { get; init; }
+    private bool _edited;
+    public bool ShowEdited => IsEdited || _edited;
+
+    /// <summary>Shows the words an edit changed this message to.</summary>
+    public void ApplyEdit(string text)
+    {
+        Text = text;
+        _edited = true;
+        foreach (var name in new[] { nameof(Text), nameof(HasText), nameof(HasPlainText), nameof(IsBigEmoji), nameof(Preview), nameof(Display), nameof(ShowEdited), nameof(MentionMarks) })
+            Raise(name);
+    }
     public bool IsCatchUp { get; }
     public bool IsSystem { get; }
     public bool IsMine => _isMine;
@@ -457,8 +480,16 @@ public sealed class MessageVm : Observable
     public static MessageVm System(string text) => new(DateTimeOffset.Now, "", text, isSystem: true);
 }
 
-public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false, PersonSecurity Security = PersonSecurity.Unknown)
+public sealed record PeerVm(string Id, string Name, bool Online, DateTimeOffset LastSeen, bool IsRelayed = false, PeerLink Link = PeerLink.Offline, bool Blocked = false, RoomRole Role = RoomRole.Member, bool BannedHere = false, bool KnownCloud = false, PersonSecurity Security = PersonSecurity.Unknown, UserStatus? Status = null, UserProfile? Profile = null)
 {
+    /// <summary>Their custom status as one line ("🌴 On holiday · Do Not Disturb"), or nothing when they show none.</summary>
+    public string StatusLine => Status == null ? "" : ProfileText.StatusLine(Status);
+    public bool HasStatusLine => StatusLine.Length > 0;
+    public string Bio => Profile?.Bio ?? "";
+    public bool HasBio => Bio.Length > 0;
+    public string LinkLines => Profile == null ? "" : string.Join("\n", Profile.Links);
+    public bool HasLinks => LinkLines.Length > 0;
+
     public bool HasSecurity => Security != PersonSecurity.Unknown;
     public string? SecurityTitle => PersonSecurityText.Title(Security);
     public string? SecurityDetail => PersonSecurityText.Detail(Security);
@@ -558,6 +589,21 @@ public sealed class ReactionChipVm : Observable
 
 public sealed class ConversationVm : Observable
 {
+    private readonly Dictionary<string, TimeSpan> _timers = new();
+
+    /// <summary>Where the choice is kept so it outlives the app (the settings): reads the timer of a channel (null for a chat without channels), and saves a change. Null keeps it in memory only.</summary>
+    public Func<string?, TimeSpan?>? TimerLoad { get; set; }
+    public Action<string?, TimeSpan?>? TimerSave { get; set; }
+
+    /// <summary>The timer that goes on what is written in a channel (null for a chat without channels), or null for none. Kept for each channel while the app runs.</summary>
+    public TimeSpan? DisappearFor(string? channel) => TimerLoad != null ? TimerLoad(channel) : _timers.TryGetValue(channel ?? "", out var t) ? t : null;
+
+    public void SetDisappear(string? channel, TimeSpan? timer)
+    {
+        if (timer is { } t) _timers[channel ?? ""] = t; else _timers.Remove(channel ?? "");
+        TimerSave?.Invoke(channel, timer);
+    }
+
     /// <summary>Counts the reactions on the messages with these keys as they stand now (the room's or the direct chat's).</summary>
     public Func<IReadOnlyCollection<string>, ReactionSet>? ReactionSource { get; set; }
 
@@ -765,7 +811,21 @@ public sealed class ConversationVm : Observable
 
     public bool HasSyncText => _syncText.Length > 0;
 
-    public bool ShowSubtitle => _syncText.Length == 0;
+    public bool ShowSubtitle => _syncText.Length == 0 && _typingText.Length == 0;
+
+    private string _typingText = "";
+
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown in place of the subtitle.</summary>
+    public string TypingText
+    {
+        get => _typingText;
+        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); Raise(nameof(ShowSubtitle)); }
+    }
+
+    public bool HasTypingText => _typingText.Length > 0;
+
+    /// <summary>Says who is typing now (their names); an empty list clears it.</summary>
+    public void SetTyping(IReadOnlyList<string> names) => TypingText = Yaparr.AppCore.TypingText.For(names);
 
     /// <summary>The room is working on it, so the list shows a progress bar.</summary>
     public bool IsSyncing
@@ -1014,12 +1074,28 @@ public sealed class ConversationVm : Observable
     public void Reload(IReadOnlyList<MessageVm> current, Func<IReadOnlyCollection<string>, ISet<string>>? stillShown = null)
     {
         var keep = current.Where(m => m.Id != null).Select(m => m.Id!).ToHashSet();
-        var others = Messages.Where(m => m.Id != null && m.Key != null && !keep.Contains(m.Id)).Select(m => m.Key!).ToList();
+        // Every channel is looked at, not only the one on show: a message deleted in another channel must not come back when that channel is opened.
+        var others = AllMessages.Where(m => m.Id != null && m.Key != null && !keep.Contains(m.Id)).Select(m => m.Key!).Distinct().ToList();
         var shown = stillShown != null && others.Count > 0 ? stillShown(others) : new HashSet<string>();
-        for (int i = Messages.Count - 1; i >= 0; i--)
-            if (Messages[i].Id is { } id && !keep.Contains(id) && !(Messages[i].Key is { } key && shown.Contains(key))) { _ids.Remove(id); Messages.RemoveAt(i); }
+        var gone = AllMessages.Where(m => m.Id is { } id && !keep.Contains(id) && !(m.Key is { } key && shown.Contains(key))).ToList();
+        RemoveFromView(gone);
         foreach (var m in current) Add(m);
         for (int i = 0; i < Messages.Count; i++) MarkDays(i);
+    }
+
+    // Takes messages off the screen and out of what each channel keeps, so that going to another channel and back does not bring them back.
+    private void RemoveFromView(IReadOnlyCollection<MessageVm> gone)
+    {
+        if (gone.Count == 0) return;
+        var set = new HashSet<MessageVm>(gone);
+        for (int i = Messages.Count - 1; i >= 0; i--)
+            if (set.Contains(Messages[i])) Messages.RemoveAt(i);
+        foreach (var list in _stored.Values) list.RemoveAll(set.Contains);
+        foreach (var m in gone)
+        {
+            if (m.Id != null) _ids.Remove(m.Id);
+            if (m.Key != null && _byKey.TryGetValue(m.Key, out var held) && ReferenceEquals(held, m)) _byKey.Remove(m.Key);
+        }
     }
 
     // ---- channels ----
@@ -1220,6 +1296,7 @@ public sealed class ConversationVm : Observable
     {
         for (int i = Messages.Count - 1; i >= 0; i--)
             if (Messages[i].Id is { } id && ids.Contains(id)) Messages.RemoveAt(i);
+        foreach (var list in _stored.Values) list.RemoveAll(m => m.Id is { } id && ids.Contains(id));
         for (int i = 0; i < Messages.Count; i++) MarkDays(i);
     }
 

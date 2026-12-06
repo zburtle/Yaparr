@@ -30,7 +30,7 @@ public sealed record Mention(PeerId Account, string Name)
 /// What a message says besides its words: which earlier message it answers, and which people it names.
 /// <see cref="ReplyTo"/> is the <see cref="ChatMessage.Key"/> of that message.
 /// </summary>
-public sealed record MessageParts(string Body, string? ReplyTo, IReadOnlyList<Mention> Mentions, LinkPreview? Preview = null, ReactionEvent? Reaction = null, IReadOnlyList<CustomEmoji>? Emoji = null, Poll? Poll = null)
+public sealed record MessageParts(string Body, string? ReplyTo, IReadOnlyList<Mention> Mentions, LinkPreview? Preview = null, ReactionEvent? Reaction = null, IReadOnlyList<CustomEmoji>? Emoji = null, Poll? Poll = null, string? Edit = null, TimeSpan? DisappearAfter = null)
 {
     public static readonly MessageParts None = new("", null, Array.Empty<Mention>());
 }
@@ -60,8 +60,15 @@ public static class MessageEnvelope
     /// The text to send for <paramref name="body"/> that answers the message with key <paramref name="replyTo"/> and names
     /// <paramref name="mentions"/>. With neither, it is the body unchanged.
     /// </summary>
-    public static string Wrap(string body, string? replyTo, IReadOnlyCollection<Mention>? mentions, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null, Poll? poll = null)
+    public static string Wrap(string body, string? replyTo, IReadOnlyCollection<Mention>? mentions, LinkPreview? preview = null, IReadOnlyCollection<CustomEmoji>? emoji = null, Poll? poll = null, TimeSpan? disappearAfter = null)
     {
+        // The timer is part of the signed text, so nobody can add, remove or change it on someone else's message. Only the offered timers are accepted.
+        int? timer = null;
+        if (disappearAfter is { } span)
+        {
+            if (!Disappearing.IsAllowed(span)) throw new ArgumentException("That is not one of the timers a message can have (1 hour, 1 day or 1 week).", nameof(disappearAfter));
+            timer = (int)span.TotalSeconds;
+        }
         var named = (mentions ?? Array.Empty<Mention>()).Select(m => new Mention(m.Account, CleanName(m.Name))).Where(m => m.Name.Length > 0)
             .GroupBy(m => m.Account).Select(g => g.First()).Take(MaxMentions).ToArray();
         if (replyTo != null && !IsKey(replyTo)) throw new ArgumentException("That is not the key of a message.", nameof(replyTo));
@@ -72,18 +79,18 @@ public static class MessageEnvelope
             .GroupBy(e => e.Name).Select(g => g.First()).Take(CustomEmojiRules.MaxPerMessage).ToArray();
         // A poll is asked in words that a version without polls shows as they are (the question and the numbered answers).
         if (poll != null) body = poll.Words;
-        if (replyTo == null && named.Length == 0 && card == null && used.Length == 0 && poll == null) return body;
+        if (replyTo == null && named.Length == 0 && card == null && used.Length == 0 && poll == null && timer == null) return body;
         // A card that does not fit loses its picture first, then goes; the words and the people they name always come first.
         foreach (var candidate in card == null ? new LinkPreview?[] { null } : new[] { card, card with { Thumbnail = null }, null })
         {
             var header = JsonSerializer.Serialize(new Header
             {
-                R = replyTo, M = named.Length == 0 ? null : named.Select(m => new HeaderMention { A = m.Account.Value, N = m.Name }).ToArray(),
+                R = replyTo, D = timer, M = named.Length == 0 ? null : named.Select(m => new HeaderMention { A = m.Account.Value, N = m.Name }).ToArray(),
                 E = used.Length == 0 ? null : used.Select(e => new HeaderEmoji { N = e.Name, H = e.Hash, S = e.Size, M = e.Mime, W = e.Width, G = e.Height }).ToArray(),
                 L = poll == null ? null : new HeaderPoll { Q = poll.Question, O = poll.Options.ToArray(), M = poll.Multiple ? 1 : null },
                 P = candidate == null ? null : new HeaderPreview { U = candidate.Url, T = candidate.Title, D = candidate.Description.Length == 0 ? null : candidate.Description, I = candidate.Thumbnail is { Length: > 0 } th ? Convert.ToBase64String(th) : null },
             }, Json);
-            if (replyTo == null && named.Length == 0 && candidate == null && used.Length == 0 && poll == null) return body;
+            if (replyTo == null && named.Length == 0 && candidate == null && used.Length == 0 && poll == null && timer == null) return body;
             var text = Marker + header + End + body;
             if (text.Length <= MaxText) return text;
         }
@@ -116,6 +123,46 @@ public static class MessageEnvelope
         } }, Json);
         return Marker + header + End + (on ? "reacted " : "took back ") + (custom != null ? ":" + custom.Name + ":" : standard);
     }
+
+    /// <summary>
+    /// The text to send for replacing the words of the message with key <paramref name="target"/> (<see cref="ChatMessage.Key"/>) by <paramref name="newBody"/>. It is a
+    /// message of its own, signed and passed on like any, that is not shown as one (it is kept like a reaction, filed under its target); it only counts when the account
+    /// that signed it wrote the target (see <see cref="EditTally"/>). A version that does not know edits shows "edited: " and the new words.
+    /// </summary>
+    public static string WrapEdit(string target, string newBody)
+    {
+        if (!IsKey(target)) throw new ArgumentException("That is not the key of a message.", nameof(target));
+        var text = Marker + JsonSerializer.Serialize(new Header { U = new HeaderEdit { T = target.ToLowerInvariant() } }, Json) + End + newBody;
+        if (text.Length > MaxText) throw new InvalidOperationException("That message is too long.");
+        return text;
+    }
+
+    private static readonly string EditStart = Marker + "{\"u\":";
+
+    /// <summary>Whether a message text is an edit (see <see cref="WrapEdit"/>), told cheaply. It is not checked to be a good one.</summary>
+    public static bool IsEditText(string text) => text.StartsWith(EditStart, StringComparison.Ordinal);
+
+    /// <summary>Reads an edit out of a message text: the key of the message it replaces and the new words. False when it is not one.</summary>
+    public static bool TryReadEdit(string text, out string target, out string body)
+    {
+        target = body = "";
+        if (!IsEditText(text)) return false;
+        var parts = Parse(text);
+        if (parts.Edit == null) return false;
+        target = parts.Edit;
+        body = parts.Body;
+        return true;
+    }
+
+    /// <summary>
+    /// What a message is filed under when it is not a message of its own but changes another (a reaction, an edit): the key of the message it is about, or "" when it is
+    /// one of those without a good target. Null for an ordinary message. The history keeps these apart from the messages (see <c>RoomHistory.ReactionsTo</c>), so a
+    /// feature that adds a new kind (a pin, an expiry) only has to be listed here.
+    /// </summary>
+    public static string? AnnotationTarget(string text) =>
+        TryReadReaction(text, out var reaction) ? reaction.Target
+        : TryReadEdit(text, out var edited, out _) ? edited
+        : IsReactionText(text) || IsEditText(text) ? "" : null;
 
     // The header of a reaction starts with its field, so a reaction can be told from any other message without reading it all.
     private static readonly string ReactionStart = Marker + "{\"x\":";
@@ -186,6 +233,7 @@ public static class MessageEnvelope
             var reply = header.R != null && IsKey(header.R) ? header.R.ToLowerInvariant() : null;
             var preview = ReadPreview(header.P);
             var reaction = ReadReaction(header.X);
+            var edit = header.U?.T is { } et && IsKey(et) ? et.ToLowerInvariant() : null;
             var mentions = (header.M ?? Array.Empty<HeaderMention>())
                 .Where(m => m.A != null && IsAccount(m.A) && CleanName(m.N ?? "").Length > 0)
                 .Select(m => new Mention(new PeerId(m.A!.ToLowerInvariant()), CleanName(m.N!)))
@@ -193,7 +241,7 @@ public static class MessageEnvelope
             var body = text[(end + 1)..];
             // A card is for a link that is in the words; a card for some other address is not shown.
             if (preview != null && !body.Contains(preview.Url, StringComparison.Ordinal)) preview = null;
-            return new MessageParts(body, reply, mentions, preview, reaction, ReadEmoji(header.E, body), ReadPoll(header.L));
+            return new MessageParts(body, reply, mentions, preview, reaction, ReadEmoji(header.E, body), ReadPoll(header.L), edit, Disappearing.FromSeconds(header.D));
         }
         catch (JsonException) { return new MessageParts(text, null, Array.Empty<Mention>()); }
     }
@@ -258,6 +306,11 @@ public static class MessageEnvelope
         return clean.Length <= MaxMentionName ? clean : clean[..MaxMentionName];
     }
 
+    private sealed class HeaderEdit
+    {
+        public string? T { get; set; }   // the key of the message it replaces
+    }
+
     private sealed class HeaderStart
     {
         public string? A { get; set; }   // the account's public key (a linked device's start record)
@@ -268,7 +321,9 @@ public static class MessageEnvelope
     {
         public HeaderReaction? X { get; set; }   // first, see ReactionStart
         public HeaderStart? S { get; set; }      // second, see StartHeader (a start record has nothing else)
+        public HeaderEdit? U { get; set; }       // third, see EditStart (an edit has nothing else)
         public string? R { get; set; }
+        public int? D { get; set; }   // seconds after the message's time that it disappears (see Disappearing)
         public HeaderMention[]? M { get; set; }
         public HeaderPreview? P { get; set; }
         public HeaderEmoji[]? E { get; set; }   // custom emoji the words use

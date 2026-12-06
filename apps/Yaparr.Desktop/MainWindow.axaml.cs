@@ -453,10 +453,12 @@ public partial class MainWindow : Window
         SetUpAppearance();
         SetUpNotifications();
         SetUpLinkPreviews();
+        SetUpTyping();
         SetUpSecurity();
         SetUpTray();
         VoiceView.Attach(_settings, OnVoiceSettingChanged, () => _voice?.InputLevel);
         NetworkView.Attach(() => _node);
+        HealthView.Attach(() => _node, () => _voice, ShowSettings);
         VpnPanel.Attach(_vpn);
         TurnPanel.Attach(() => _node, Path.Combine(_data.Directory, "network.json"));
         SetUpReplies();
@@ -481,6 +483,7 @@ public partial class MainWindow : Window
         _node = new ChatNode(new ChatNodeOptions
         {
             DisplayName = name,
+            TypingIndicators = _settings.TypingIndicators,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -522,6 +525,10 @@ public partial class MainWindow : Window
         _node.BlockChanged += (id, blocked) => UI(() => OnBlockChanged(id, blocked));
         _node.PeerRenamed += p => UI(() => OnPeerRenamed(p));
         _node.AvatarChanged += account => UI(() => OnAvatarChanged(account));
+        _node.ProfileChanged += account => UI(() => OnProfileChanged(account));
+        _node.StatusSeen += _ => UI(() => RefreshPeers());
+        _node.StatusChanged += () => UI(ShowOwnProfile);
+        _node.SettingChanged += (_, _) => UI(ShowOwnProfile);
         AvatarPictures.Source = account => _node?.AvatarOf(new PeerId(account));
         _node.AccountLearned += _ => UI(ClaimOwnMessages);
         _node.SyncedRoomChanged += OnSyncedRoomChanged;
@@ -533,6 +540,7 @@ public partial class MainWindow : Window
         _node.IncomingDirectChat += chat => _ = AddDirect(chat);
 
         ShowOwnName(name);
+        ShowOwnProfile();
         // The id to share is the account's, which is the same on every one of your devices.
         IdText.Text = _node.AccountId.Short;
         ProfileIdText.Text = _node.AccountId.Value;
@@ -768,13 +776,20 @@ public partial class MainWindow : Window
         conv = new ConversationVm(title, isRoom: true,
             text => conv.CurrentChannel == RoomChannels.DefaultText ? room.SendAsync(text) : room.SendAsync(text, conv.CurrentChannel),
             room.Retry) { Invite = invite, RoomId = room.RoomId };
+        conv.TimerLoad = channel => DisappearPrefs.Get(_settings, DisappearPrefs.RoomKey(room.RoomId, channel));
+        conv.TimerSave = (channel, timer) => { if (DisappearPrefs.Set(_settings, DisappearPrefs.RoomKey(room.RoomId, channel), timer)) SaveChannelPrefs(); };
         _roomConversations[room] = conv;
         room.DeliveryChanged += s => UI(() => conv.ApplyDelivery(s, room.GetDeliveryDetails(s.MessageId)));
 
         room.MessageReceived += m => UI(() => OnMessage(conv, ToVm(m), announce: !m.IsCatchUp));
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
+        room.MessageEdited += key => UI(() =>
+        {
+            if (conv.FindByKey(key) is { } shown && room.GetMessage(key) is { Edited: true } edited) shown.ApplyEdit(edited.Parts.Body);
+        });
         WireReactions(conv, room.GetReactions, (key, emoji, on, channel) => room.SendReactionAsync(key, emoji, on, channel),
             (key, custom, on, channel) => room.SendReactionAsync(key, custom, on, channel));
+        room.TypingChanged += () => UI(() => ShowTyping(conv, room));
         room.VoiceChanged += () => UI(() => RefreshVoice(conv, room));
         // Another of your devices (the phone) ordered this call: the buttons follow what the session now is, or the call is left the way it is when you leave by hand.
         room.VoiceControlled += (_, command) => UI(() =>
@@ -984,7 +999,7 @@ public partial class MainWindow : Window
         var banned = open.Banned.Where(b => !listed.Contains(b.Account.Value) && !blocked.Contains(b.Account.Value))
             .Select(b => new PeerVm(b.Account.Value, b.Name, false, now, BannedHere: true));
         var people = online.Concat(offline).Concat(banned).Concat(shut)
-            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)) })
+            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)), Status = p.Online ? _node.StatusOf(new PeerId(p.Id)) : null, Profile = _node.ProfileOf(new PeerId(p.Id)) })
             .OrderByDescending(p => p.Online)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
@@ -1039,15 +1054,22 @@ public partial class MainWindow : Window
             }
             var title = chat.IsNotes ? chat.DisplayName : chat.DisplayName + " (direct)";
             conv = new ConversationVm(title, isRoom: false, chat.SendAsync, chat.Retry) { PeerId = chat.PeerId.Value, IsNotes = chat.IsNotes };
+            conv.TimerLoad = _ => DisappearPrefs.Get(_settings, DisappearPrefs.DirectKey(chat.PeerId.Value));
+            conv.TimerSave = (_, timer) => { if (DisappearPrefs.Set(_settings, DisappearPrefs.DirectKey(chat.PeerId.Value), timer)) SaveChannelPrefs(); };
             chat.DeliveryChanged += s => UI(() => conv.ApplyDelivery(s, chat.GetDeliveryDetails(s.MessageId)));
             // Another of your devices read it: nothing here is new any more.
             chat.ReadChanged += () => UI(() => conv.Unread = 0);
+            chat.TypingChanged += () => UI(() => conv.SetTyping(chat.IsTyping ? new[] { chat.DisplayName } : Array.Empty<string>()));
             _directConversations[chat.PeerId] = conv;
         }
 
         var kept = chat.History;
         chat.MessageReceived += m => UI(() => OnMessage(conv, ToVm(m), announce: !m.IsCatchUp));
         chat.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
+        chat.MessageEdited += key => UI(() =>
+        {
+            if (conv.FindByKey(key) is { } shown && chat.GetMessage(key) is { Edited: true } edited) shown.ApplyEdit(edited.Parts.Body);
+        });
         WireReactions(conv, chat.GetReactions, (key, emoji, on, _) => chat.SendReactionAsync(key, emoji, on),
             (key, custom, on, _) => chat.SendReactionAsync(key, custom, on));
         conv.EarlierSource = async (_, _, beforeId) =>
@@ -1097,7 +1119,7 @@ public partial class MainWindow : Window
         var invite = m.Invite;
         var vm = new MessageVm(m.Timestamp, m.From.DisplayName, invite != null ? "" : m.File != null ? m.FileCaption : parts.Body, m.IsCatchUp, isMine: mine, id: m.Id, attachment: m.Attachment)
         {
-            Poll = parts.Poll, Invite = invite, File = m.File, Source = m, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji,
+            Poll = parts.Poll, Invite = invite, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && NamesMe(m),
             Channel = m.Channel,
         };
@@ -1203,13 +1225,14 @@ public partial class MainWindow : Window
                 pictureRoom, pictureRoom == null && pictureDirect.Value == conv ? pictureDirect.Key : null);
             var caption = InputBox.Text?.Trim() ?? "";
             var reply = _replyTo;
-            var id = await conv.Send(attachment.ToText(caption, reply?.Key));
+            var timer = conv.DisappearFor(conv.IsRoom ? conv.CurrentChannel : null);
+            var id = await conv.Send(attachment.ToText(caption, reply?.Key, timer));
             InputBox.Text = "";
             ClearReply();
             var vm = new MessageVm(DateTimeOffset.Now, _node.DisplayName, caption, isMine: true, id: id, attachment: attachment)
             {
                 Channel = conv.IsRoom ? conv.CurrentChannel : null,
-                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key,
+                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key, DisappearAfter = timer,
             };
             vm.SetImage(prepared.Bytes);
             conv.Add(vm);
@@ -1415,6 +1438,22 @@ public partial class MainWindow : Window
         var text = InputBox.Text?.Trim() ?? "";
         if (conv == null || text.Length == 0 || _node == null) return;
 
+        if (_editing is { Key: { } editKey } editing)
+        {
+            var editRoom = SelectedRoom;
+            var editDirect = editRoom == null ? DirectChatFor(conv) : null;
+            if (editRoom == null && editDirect == null) return;
+            try
+            {
+                // Unchanged words are not worth an edit.
+                if (text != editing.Text) { if (editRoom != null) await editRoom.EditMessage(editKey, text, editing.Channel); else await editDirect!.EditMessage(editKey, text); }
+                ClearReply();
+                InputBox.Text = "";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException) { StatusText.Text = ex.Message; }
+            return;
+        }
+
         try
         {
             var reply = _replyTo;
@@ -1422,14 +1461,15 @@ public partial class MainWindow : Window
             var preview = await PreviewForAsync(text);
             // The custom emoji the words use go with the message, so everyone sees them whether they are yours or the room's.
             var emoji = CustomEmojiFor(text, conv.IsRoom ? SelectedRoom : null);
-            var id = await conv.Send(MessageEnvelope.Wrap(text, reply?.Key, mentions, preview, emoji));
+            var timer = conv.DisappearFor(conv.IsRoom ? conv.CurrentChannel : null);
+            var id = await conv.Send(MessageEnvelope.Wrap(text, reply?.Key, mentions, preview, emoji, disappearAfter: timer));
             InputBox.Text = "";
             ClearReply();
             _chosenMentions.Clear();
             conv.Add(new MessageVm(DateTimeOffset.Now, _node.DisplayName, text, isMine: true, id: id)
             {
                 Channel = conv.IsRoom ? conv.CurrentChannel : null,
-                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key, Mentions = mentions, Card = preview, Emoji = emoji.Count == 0 ? null : emoji,
+                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key, Mentions = mentions, Card = preview, Emoji = emoji.Count == 0 ? null : emoji, DisappearAfter = timer,
             });
             ScrollToEnd();
         }
@@ -1466,7 +1506,7 @@ public partial class MainWindow : Window
         UpdateInlineScreen();
         UpdateSharerPanel();
         bool has = _selected != null;
-        InputBox.IsEnabled = SendButton.IsEnabled = PlusButton.IsEnabled = has;
+        InputBox.IsEnabled = SendButton.IsEnabled = PlusButton.IsEnabled = TimerButton.IsEnabled = has;
         if (!has) PlusPopup.IsOpen = false;
         MessageList.ItemsSource = _selected?.Messages;
         HeaderText.Text = _selected?.Name ?? "Welcome to Yaparr";

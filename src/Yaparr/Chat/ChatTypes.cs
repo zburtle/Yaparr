@@ -64,6 +64,9 @@ public sealed record ChatMessage(PeerInfo From, string? Room, string Id, string 
     /// <summary>The author's post-quantum key was known when this arrived and it was not signed with it (room and direct messages).</summary>
     public bool Unverified { get; init; }
 
+    /// <summary>The author has changed the words since this was first sent (see <see cref="ChatRoom.EditMessage"/>): <see cref="Text"/> is the latest version. The old words may still be held by anyone who saw them, so this is a courtesy, not a guarantee.</summary>
+    public bool Edited { get; init; }
+
     /// <summary>
     /// What names this message: the same for every copy of it on every device. A reply points at it with this (see
     /// <see cref="MessageParts.ReplyTo"/>). It comes from who wrote it and the message id, so nobody else can make a message that has it.
@@ -83,7 +86,8 @@ public sealed record ChatMessage(PeerInfo From, string? Room, string Id, string 
     public string FileCaption => Yaparr.Chat.Files.FileOffer.TryParse(Text, out _, out var caption) ? caption : "";
 
     /// <summary>The words, which message this answers and whom it names. <see cref="Text"/> is the same thing as it was sent.</summary>
-    public MessageParts Parts => Attachment != null ? new MessageParts(Text, Attachment.ReplyTo, Array.Empty<Mention>()) : MessageEnvelope.Parse(Text);
+    public MessageParts Parts => Attachment != null ? new MessageParts(Text, Attachment.ReplyTo, Array.Empty<Mention>(), DisappearAfter: Attachment.DisappearAfter)
+        : File != null ? new MessageParts(FileCaption, null, Array.Empty<Mention>(), DisappearAfter: File.DisappearAfter) : MessageEnvelope.Parse(Text);
 
     /// <summary>The words of the message, without the part that says what it answers or whom it names.</summary>
     public string Body => Parts.Body;
@@ -157,6 +161,9 @@ internal sealed class Wire
     /// <summary>Entries of a room's GIF shelf.</summary>
     public StoredGif[]? Gf { get; set; }
 
+    /// <summary>Entries of a room's pinned messages.</summary>
+    public StoredPin[]? Pn { get; set; }
+
     /// <summary>The owner's statements appointing or removing admins of a room.</summary>
     public StoredRole[]? Rol { get; set; }
 
@@ -203,6 +210,11 @@ internal sealed class Wire
 
     public const string Avatar = "av", AvatarGet = "avget", AvatarData = "avdata";
 
+    /// <summary>Signed profile statements (bio and links), see <see cref="StoredProfile"/>.</summary>
+    public StoredProfile[]? Pfs { get; set; }
+
+    public const string Profile = "pf";
+
     public const string Direct = "dm", DirectSync = "dmsync", DmKey = "dmkey", DmKey2 = "dmkey2", DmKey2Taken = "dmkey2ok", Cloud = "cld";
 
     /// <summary>Notes you deleted, passed to your other devices so they are gone from all of them (<c>Have</c> holds the keys, see <see cref="DirectHistory.Key"/>).</summary>
@@ -223,7 +235,7 @@ internal sealed class Wire
     /// <summary>Companion mode, stage 2, between a person's own devices only: an order for the call the other device is in (<c>Room</c>, a number for the order in <c>Id</c>, <c>mute</c>, <c>deafen</c>, <c>leave</c>, <c>ptt</c>, <c>volume</c>, <c>localmute</c>, <c>sound</c> or <c>channel</c> in <c>Text</c>, the value in <c>On</c> and what it is about in <c>Arg</c> and <c>Num</c>), and the answer to it (<c>Id</c> of the order, and <c>ok</c>, <c>off</c> (the person turned this off on that device), <c>nocall</c>, <c>notptt</c> (a hold for a device not set to push-to-talk), <c>nofound</c> (no such person, sound or channel) or <c>unknown</c> in <c>Text</c>). The order <c>ptt</c> holds push-to-talk for that device while <c>On</c> is true, said again every half second, and lets go when it is false or has not been said for 1.5 seconds.</summary>
     public const string VoiceCommand = "vcmd", VoiceAck = "vack";
 
-    public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
+    public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Pin = "pin", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
 
     /// <summary>With <see cref="Wire.Back"/>: how many earlier messages are asked for.</summary>
     public int N { get; set; }
@@ -232,6 +244,9 @@ internal sealed class Wire
     public const string Back = "back";
 
     public const string Ack = "ack", Hello = "hi", Join = "join", Leave = "leave", Message = "msg", Introduce = "peers", Sync = "sync", Want = "want", History = "hist", Links = "links", Presence = "pres", Voice = "voice";
+
+    /// <summary>A person is typing: unsigned, never kept, never passed on. In a room <c>Room</c> says which; without it, it is a direct chat with the sender.</summary>
+    public const string Typing = "typ";
 }
 
 internal sealed class WirePeer

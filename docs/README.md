@@ -14,7 +14,7 @@ Yaparr is a serverless chat, voice and screen sharing library for .NET with a de
 
 ## Features
 
-- [Rooms and messages](rooms-and-messages.md): forwarding, connection limits, presence, catch-up and delivery.
+- [Rooms and messages](rooms-and-messages.md): forwarding, connection limits, presence, catch-up, searching messages and delivery.
 - [Pictures and GIFs](pictures-and-gifs.md)
 - [File sharing](file-sharing.md)
 - [Yaparr Cloud](yaparr-cloud.md): what the optional account does, what it keeps and what the server can see, in plain words.

@@ -33,7 +33,7 @@ public partial class MainView : UserControl
         Messages.TemplateApplied += MessagesTemplateApplied;
         // The box takes several lines (a pasted report, say); Enter still sends, so it is caught before the box turns it into a new line.
         InputBox.AddHandler(KeyDownEvent, InputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, ChatPanel, SettingsPanel, NotificationsPanel };
+        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, ChatPanel, SettingsPanel, NotificationsPanel, SearchPanel };
         NameBox.Text = _settings.DisplayName ?? "";
         ApplyTheme();
         // A phone that has an account but no name (it was made, then closed before the name was typed) only needs the name; there is nothing to go back to.
@@ -131,6 +131,7 @@ public partial class MainView : UserControl
         if (AddPanel.IsVisible) { AddPanel.IsVisible = false; return true; }
         if (SettingsPanel.IsVisible) { SettingsBackClicked(null, new RoutedEventArgs()); return true; }
         if (NotificationsPanel.IsVisible) { NotificationsBackClicked(null, new RoutedEventArgs()); return true; }
+        if (SearchPanel.IsVisible) { SearchBackClicked(null, new RoutedEventArgs()); return true; }
         if (ChatPanel.IsVisible) { BackToList(); return true; }
         if (LinkPanel.IsVisible) { LinkBackClicked(null, new RoutedEventArgs()); return true; }
         if (ServerRestorePanel.IsVisible) { ServerRestoreBackClicked(null, new RoutedEventArgs()); return true; }
@@ -210,6 +211,7 @@ public partial class MainView : UserControl
         On<Action>(h => session.Notifications.Changed += h, h => session.Notifications.Changed -= h, () => Dispatcher.UIThread.Post(RefreshNotificationList));
         RefreshNotificationList();
         On<Action<PeerId>>(h => session.AvatarChanged += h, h => session.AvatarChanged -= h, _ => ShowMyPicture());
+        On<Action>(h => session.ProfilesChanged += h, h => session.ProfilesChanged -= h, OnProfilesChanged);
         On<Action<Chat>>(h => session.SoundsChanged += h, h => session.SoundsChanged -= h, c => { if (SoundPanel.IsVisible && c == _current) ShowSounds(); });
         On<Action<Chat, Line>>(h => session.EarlierLoaded += h, h => session.EarlierLoaded -= h, KeepPlaceAfterEarlier);
         On<Action<Chat>>(h => session.GifsChanged += h, h => session.GifsChanged -= h, async c => { if (ShelfPanel.IsVisible && _shelfShowsRoom && c == _current) await FillShelfAsync(); });
@@ -388,10 +390,11 @@ public partial class MainView : UserControl
         SoundList.Children.Clear();
         var sounds = _session.SoundsOf(chat);
         if (sounds.Count == 0)
-            SoundList.Children.Add(new TextBlock { Text = "No sounds yet. Add one from an audio file (WAV, MP3 or OGG): the first 20 seconds are kept.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+            SoundList.Children.Add(new TextBlock { Text = "No sounds yet. Add one from an audio file (WAV, MP3 or OGG): a sound is up to 20 seconds, and for a longer file you choose where it starts.", TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+        SoundList.Children.Add(new TextBlock { Text = "To silence the sounds one person plays, tap their name in the voice bar. Their voice is not affected.", FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
         foreach (var sound in sounds.OrderBy(s => s.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto"), ColumnSpacing = 6 };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), RowDefinitions = new RowDefinitions("Auto,Auto"), ColumnSpacing = 6, RowSpacing = 2 };
             var text = new StackPanel { VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
             text.Children.Add(new TextBlock { Text = sound.Name, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
             text.Children.Add(new TextBlock { Text = (sound.Available ? "" : "downloading\u2026 ") + $"{(_session.IsMine(sound) ? "You" : sound.OwnerName)} \u00B7 {sound.Duration.TotalSeconds:0.#} s", FontSize = 12, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
@@ -404,20 +407,50 @@ public partial class MainView : UserControl
             };
             Grid.SetColumn(play, 1);
             row.Children.Add(play);
-            if (_session.CanRemoveSound(chat, sound))
+
+            var tools = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6 };
+            Avalonia.Controls.Button Tool(string label, Action click, bool enabled = true, bool danger = false)
             {
-                var remove = new Avalonia.Controls.Button { Content = "Remove", Padding = new Avalonia.Thickness(10, 8), Foreground = Yaparr.AndroidApp.Theme.Brush("Bad") };
-                remove.Click += (_, _) => Ask($"Remove \"{sound.Name}\" from the soundboard for everyone?", "Remove", () =>
+                var button = new Avalonia.Controls.Button { Content = label, FontSize = 13, Padding = new Avalonia.Thickness(10, 6), IsEnabled = enabled, Background = Avalonia.Media.Brushes.Transparent };
+                if (danger) button.Foreground = Yaparr.AndroidApp.Theme.Brush("Bad");
+                button.Click += (_, _) => click();
+                return button;
+            }
+            tools.Children.Add(Tool("Preview", () =>
+            {
+                try { if (!_session.Preview(chat, sound)) chat.Status = "That sound has not finished arriving"; }
+                catch (Exception ex) when (ex is InvalidOperationException or NotSupportedException or IOException) { chat.Status = "Couldn't play the sound: " + ex.Message; }
+            }, sound.Available));
+            if (_session.CanRenameSound(chat, sound))
+                tools.Children.Add(Tool("Rename", () => AskText("A new name for the sound:", sound.Name, name =>
+                {
+                    try { _session?.RenameSound(chat, sound, name); }
+                    catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or KeyNotFoundException) { chat.Status = ex.Message; }
+                }, maxLength: 30)));
+            if (_session.CanRemoveSound(chat, sound))
+                tools.Children.Add(Tool("Remove", () => Ask($"Remove \"{sound.Name}\" from the soundboard for everyone?", "Remove", () =>
                 {
                     try { _session?.RemoveSound(chat, sound); }
                     catch (InvalidOperationException ex) { chat.Status = ex.Message; }
                     return Task.CompletedTask;
-                });
-                Grid.SetColumn(remove, 2);
-                row.Children.Add(remove);
-            }
+                }), danger: true));
+            Grid.SetRow(tools, 1);
+            Grid.SetColumnSpan(tools, 2);
+            row.Children.Add(tools);
             SoundList.Children.Add(row);
         }
+    }
+
+    // A tap on someone in the voice bar: silence the sounds they play from the soundboard (their voice stays), or hear them again.
+    private void VoiceMemberTapped(object? sender, TappedEventArgs e)
+    {
+        if (_session == null || sender is not Control { DataContext: VoiceMember { IsSelf: false } member }) return;
+        // The call is on another of your devices: the person's volume there is what can be changed.
+        if (_current is { CanControlOther: true }) { OpenPersonPanel(member); return; }
+        ActionList.Children.Clear();
+        ActionTitle.Text = member.Name;
+        AddAction(member.SoundsSilenced ? "Hear the sounds they play again" : "Silence the sounds they play", () => _session.SetSoundsSilenced(member.Account, !member.SoundsSilenced));
+        ActionPanel.IsVisible = true;
     }
 
     private void SilenceClicked(object? sender, RoutedEventArgs e) => _session?.SilenceSounds(SilenceCheck.IsChecked == true);
@@ -430,16 +463,48 @@ public partial class MainView : UserControl
         var chat = _current;
         var picked = await activity.PickBytesAsync("audio/*", 30 * 1024 * 1024);
         if (picked is not { } file) return;
+        SoundDraft draft;
+        try { draft = await _session.ReadSoundAsync(file.Bytes); }
+        catch (ArgumentException ex) { chat.Status = ex.Message; return; }
         var name = System.IO.Path.GetFileNameWithoutExtension(file.Name).Trim();
         if (name.Length > 30) name = name[..30];
-        AskText("A name for the sound:", name.Length == 0 ? "Sound" : name, async label =>
+        if (name.Length == 0) name = "Sound";
+        if (draft.Seconds > SoundClip.MaxSeconds) AskSoundStart(chat, draft, name, "0");
+        else NameSound(chat, draft, 0, name);
+    }
+
+    // A file longer than a sound can be: where in it the kept part starts.
+    private void AskSoundStart(Chat chat, SoundDraft draft, string name, string initial)
+    {
+        AskText($"This file is {draft.Seconds:0.#} seconds and a sound is at most {SoundClip.MaxSeconds}. Where should it start, in seconds (0 to {draft.LatestStart:0.#})?", initial, text =>
+        {
+            if (!double.TryParse(text.Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var start) || start < 0 || start > draft.LatestStart)
+            {
+                chat.Status = $"Choose a start between 0 and {draft.LatestStart:0.#} seconds";
+                AskSoundStart(chat, draft, name, text);
+                return;
+            }
+            NameSound(chat, draft, start, name);
+        }, maxLength: 7);
+    }
+
+    // The name, with a way to hear the sound first (only on this phone) before it goes on the soundboard.
+    private void NameSound(Chat chat, SoundDraft draft, double start, string name)
+    {
+        AskText("A name for the sound:", name, label =>
         {
             try
             {
-                await _session!.AddSoundAsync(chat, file.Bytes, label);
+                _session!.AddSound(chat, draft.Clip(start), label);
                 ShowSounds();
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { chat.Status = ex.Message; }
+        }, alternative: "Play it first (only you hear it)", chosen: () =>
+        {
+            var typed = (PromptBox.Text ?? "").Trim();
+            try { _session!.Preview(draft.Clip(start)); }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException or IOException) { chat.Status = "Couldn't play the sound: " + ex.Message; }
+            NameSound(chat, draft, start, typed.Length > 0 ? typed : name);
         });
     }
 
@@ -469,11 +534,13 @@ public partial class MainView : UserControl
         SettingsName.Text = _settings.DisplayName ?? "";
         SettingsNote.Text = "";
         ShowMyPicture();
+        ShowMyProfile();
         AlwaysOnCheck.IsChecked = _settings.VoiceAlwaysOn;
         SensitivitySlider.Value = _settings.VoiceSensitivity;
         VolumeSlider.Value = _settings.VoiceOutputVolume;
         AutoVolumeCheck.IsChecked = _settings.VoiceAutomaticVolume;
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
+        TypingCheck.IsChecked = _settings.TypingIndicators;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;
         NotifyCheck.IsChecked = _settings.NotifyMessages;
         BackgroundCheck.IsChecked = _settings.BackgroundConnection;
@@ -539,6 +606,63 @@ public partial class MainView : UserControl
         ShowMyPicture();
     }
 
+    // ---- your bio, links, status and Do Not Disturb ----
+
+    private void ShowMyProfile()
+    {
+        if (_session == null) return;
+        var profile = _session.MyProfile;
+        var status = _session.MyStatus;
+        StatusEmojiBox.Text = status.Emoji;
+        StatusTextBox.Text = status.Text;
+        DoNotDisturbCheck.IsChecked = status.Dnd;
+        BioBox.Text = profile.Bio;
+        LinkBox1.Text = profile.Links.ElementAtOrDefault(0) ?? "";
+        LinkBox2.Text = profile.Links.ElementAtOrDefault(1) ?? "";
+        LinkBox3.Text = profile.Links.ElementAtOrDefault(2) ?? "";
+    }
+
+    // Someone's profile arrived, or yours changed on another device: the open list of people is read again, and so is the form unless it is being typed in.
+    private void OnProfilesChanged()
+    {
+        if (PeoplePanel.IsVisible && _current != null && _session != null) PeopleList.ItemsSource = _session.PeopleOf(_current);
+        if (_session == null) return;
+        DoNotDisturbCheck.IsChecked = _session.MyStatus.Dnd;
+        if (!BioBox.IsFocused && !StatusTextBox.IsFocused && !StatusEmojiBox.IsFocused && !LinkBox1.IsFocused && !LinkBox2.IsFocused && !LinkBox3.IsFocused) ShowMyProfile();
+    }
+
+    private void SaveProfileClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null) { ProfileNote.Text = "Wait until Yaparr is connected."; return; }
+        var links = ProfileText.ParseLinks(new[] { LinkBox1.Text, LinkBox2.Text, LinkBox3.Text });
+        var bad = links.FirstOrDefault(l => !ChatNode.IsProfileLink(l));
+        if (bad != null) { ProfileNote.Text = $"“{bad}” is not a web address that can be shown (http or https, no spaces)."; return; }
+        try
+        {
+            _session.SetProfileAndStatus(new UserProfile((BioBox.Text ?? "").Trim(), links),
+                new UserStatus((StatusTextBox.Text ?? "").Trim(), (StatusEmojiBox.Text ?? "").Trim(), DoNotDisturbCheck.IsChecked == true));
+            ProfileNote.Text = "Saved. The people in your rooms will see it.";
+        }
+        catch (ArgumentException ex) { ProfileNote.Text = ex.Message; }
+        ShowMyProfile();
+    }
+
+    private void ClearProfileClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null) { ProfileNote.Text = "Wait until Yaparr is connected."; return; }
+        _session.SetProfileAndStatus(new UserProfile("", Array.Empty<string>()), new UserStatus());
+        ProfileNote.Text = "Cleared. Nothing is shared.";
+        ShowMyProfile();
+    }
+
+    private void DoNotDisturbClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null) { DoNotDisturbCheck.IsChecked = false; ProfileNote.Text = "Wait until Yaparr is connected."; return; }
+        bool on = DoNotDisturbCheck.IsChecked == true;
+        _session.SetDoNotDisturb(on);
+        ProfileNote.Text = on ? "Do Not Disturb is on, on all your devices." : "Do Not Disturb is off.";
+    }
+
     private void SaveNameClicked(object? sender, RoutedEventArgs e)
     {
         var name = (SettingsName.Text ?? "").Trim();
@@ -597,6 +721,14 @@ public partial class MainView : UserControl
         _settings.RequirePostQuantum = RequirePostQuantumCheck.IsChecked == true;
         _data.SaveSettings(_settings);
         _session?.SetRequirePostQuantum(_settings.RequirePostQuantum);
+    }
+
+    private void TypingChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _settings.TypingIndicators = TypingCheck.IsChecked == true;
+        _data.SaveSettings(_settings);
+        if (_session?.Node is { } node) node.TypingIndicators = _settings.TypingIndicators;
     }
 
     private void LinkPreviewChanged(object? sender, RoutedEventArgs e)
@@ -770,8 +902,99 @@ public partial class MainView : UserControl
             row.Children.Add(text);
             NetworkList.Children.Add(row);
         }
+        AddPeopleHealth();
         NetworkAgain.IsEnabled = NetworkCopy.IsEnabled = true;
         _checkingNetwork = false;
+    }
+
+    // "Why can't I hear them?": under the check, how each person is reached with a plain-language diagnosis, and a button to ask a member to carry
+    // the connection when one can. The same figures as Settings > Network on the computer; there is no room graph here, only the warning for a split room.
+    private void AddPeopleHealth()
+    {
+        if (_session?.Node is not { } node) return;
+        var health = node.GetNetworkHealth();
+        if (health.Count > 0)
+            NetworkList.Children.Add(new TextBlock { Text = "People", FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Margin = new Avalonia.Thickness(0, 8, 0, 0), Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        foreach (var (h, d) in health.OrderByDescending(x => x.Diagnosis.Level).ThenBy(x => x.Health.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            var color = d.Level switch
+            {
+                CheckLevel.Ok => Avalonia.Media.Brushes.SeaGreen,
+                CheckLevel.Info => Avalonia.Media.Brushes.Gray,
+                CheckLevel.Warning => Avalonia.Media.Brushes.DarkOrange,
+                _ => Avalonia.Media.Brushes.Firebrick,
+            };
+            var glyph = d.Level switch { CheckLevel.Ok => "\u2713", CheckLevel.Info => "\u2022", CheckLevel.Warning => "!", _ => "\u2715" };
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
+            row.Children.Add(new TextBlock { Text = glyph, Foreground = color, FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Width = 18, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Top });
+            var text = new StackPanel();
+            text.Children.Add(new TextBlock { Text = h.Name, FontWeight = Avalonia.Media.FontWeight.SemiBold, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+            var detail = d.Text + (h.RttMs is { } rtt ? $" Round trip {rtt:0} ms." : "");
+            text.Children.Add(new TextBlock { Text = detail, FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+            if (d.Fix == HealthFix.RelayViaMember && h.RelayOptions is { Count: > 0 } options)
+            {
+                var via = options[0];
+                var button = new Avalonia.Controls.Button { Content = $"Ask {via.Name} to relay", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left, Margin = new Avalonia.Thickness(0, 4, 0, 0) };
+                var status = new TextBlock { FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, IsVisible = false, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") };
+                button.Click += async (_, _) =>
+                {
+                    button.IsEnabled = false;
+                    status.IsVisible = true;
+                    status.Text = "Trying\u2026";
+                    try { status.Text = RelayRequestText.Describe(await node.RequestRelayAsync(h.Id, via.Id), via.Name); }
+                    catch (OperationCanceledException) { status.Text = "Cancelled."; }
+                    finally { button.IsEnabled = true; }
+                };
+                text.Children.Add(button);
+                text.Children.Add(status);
+            }
+            Grid.SetColumn(text, 1);
+            row.Children.Add(text);
+            NetworkList.Children.Add(row);
+        }
+        foreach (var room in node.Rooms)
+        {
+            if (node.GetRoomGraph(room.RoomId) is not { Nodes.Count: > 1 } graph) continue;
+            NetworkList.Children.Add(new TextBlock { Text = "Room: " + room.Name, FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Margin = new Avalonia.Thickness(0, 8, 0, 0), Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+            NetworkList.Children.Add(new TextBlock { Text = graph.Describe(), FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = graph.IsSplit ? Avalonia.Media.Brushes.DarkOrange : Yaparr.AndroidApp.Theme.Brush("Muted") });
+            NetworkList.Children.Add(DrawRoomGraph(graph));
+        }
+    }
+
+    // The members on a circle with this device at the top and a line for each connection; members cut off from this device are orange.
+    private static Avalonia.Controls.Canvas DrawRoomGraph(RoomGraph graph)
+    {
+        const double W = 320, H = 220, R = 13;
+        var canvas = new Avalonia.Controls.Canvas { Width = W, Height = H, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left };
+        var order = graph.Nodes.OrderByDescending(n => n.IsSelf).ThenBy(n => n.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        var withUs = graph.Groups.Count > 0 ? graph.Groups[0].Select(n => n.Id).ToHashSet() : new HashSet<PeerId>();
+        var at = new Dictionary<PeerId, Avalonia.Point>();
+        for (int i = 0; i < order.Count; i++)
+        {
+            double angle = -Math.PI / 2 + 2 * Math.PI * i / order.Count;
+            at[order[i].Id] = new Avalonia.Point(W / 2 + (W / 2 - 55) * Math.Cos(angle), H / 2 + (H / 2 - 30) * Math.Sin(angle));
+        }
+        foreach (var e in graph.Edges)
+            if (at.TryGetValue(e.A, out var a) && at.TryGetValue(e.B, out var b))
+                canvas.Children.Add(new Avalonia.Controls.Shapes.Line { StartPoint = a, EndPoint = b, Stroke = Yaparr.AndroidApp.Theme.Brush("Muted"), StrokeThickness = 1.5 });
+        foreach (var n in order)
+        {
+            var p = at[n.Id];
+            var dot = new Avalonia.Controls.Shapes.Ellipse
+            {
+                Width = R * 2, Height = R * 2,
+                Fill = n.IsSelf ? Yaparr.AndroidApp.Theme.Brush("Accent") : withUs.Contains(n.Id) ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.DarkOrange,
+            };
+            Avalonia.Controls.Canvas.SetLeft(dot, p.X - R);
+            Avalonia.Controls.Canvas.SetTop(dot, p.Y - R);
+            canvas.Children.Add(dot);
+            var label = new TextBlock { Text = n.Name, FontSize = 12, MaxWidth = 100, TextTrimming = Avalonia.Media.TextTrimming.CharacterEllipsis, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") };
+            label.Measure(Avalonia.Size.Infinity);
+            Avalonia.Controls.Canvas.SetLeft(label, Math.Clamp(p.X - label.DesiredSize.Width / 2, 0, W - label.DesiredSize.Width));
+            Avalonia.Controls.Canvas.SetTop(label, p.Y + R + 1);
+            canvas.Children.Add(label);
+        }
+        return canvas;
     }
 
     private async void NetworkCopyClicked(object? sender, RoutedEventArgs e)
@@ -953,6 +1176,7 @@ public partial class MainView : UserControl
         if (chat.IsRoom)
         {
             Add("People", PeopleClicked);
+            AddAction("Pinned messages", () => ShowPinnedMessages(chat));
             Add("Rename the room", RenameClicked);
             if (_session != null)
                 AddAction(_session.NotifiesAll(chat) ? "Notify only for mentions and replies" : "Notify for every message", () =>
@@ -1019,10 +1243,9 @@ public partial class MainView : UserControl
     private bool _loadingPerson, _personHooked;
     private Avalonia.Threading.DispatcherTimer? _volumeSend;
 
-    private void VoiceChipPressed(object? sender, PointerPressedEventArgs e)
+    private void OpenPersonPanel(VoiceMember member)
     {
-        if (_current is not { CanControlOther: true } chat || _session == null) return;
-        if ((sender as Control)?.DataContext is not VoiceMember member || member.IsSelf) return;
+        if (_current is not { CanControlOther: true } chat || _session == null || member.IsSelf) return;
         if (!_personHooked)
         {
             _personHooked = true;
@@ -1041,7 +1264,6 @@ public partial class MainView : UserControl
         PersonSilenceCheck.IsChecked = silenced;
         _loadingPerson = false;
         PersonPanel.IsVisible = true;
-        e.Handled = true;
     }
 
     // The slider is followed as it moves, but only said to the other device once it has rested for a moment (a device takes only so many orders).
@@ -1326,6 +1548,7 @@ public partial class MainView : UserControl
 
     private void StartReply(Line line)
     {
+        if (_editing != null) ClearReply();
         _replyTo = line;
         ReplyBarTitle.Text = line.Mine ? "Replying to yourself" : "Replying to " + line.Who;
         ReplyBarText.Text = line.Preview;
@@ -1333,8 +1556,24 @@ public partial class MainView : UserControl
         InputBox.Focus();
     }
 
+    // Editing: the box holds the words of your own message until they are sent or given up.
+    private Line? _editing;
+
+    private void StartEdit(Line line)
+    {
+        ClearReply();
+        _editing = line;
+        ReplyBarTitle.Text = "Editing your message. Anyone who saw the old words may keep them.";
+        ReplyBarText.Text = line.Preview;
+        ReplyBar.IsVisible = true;
+        InputBox.Text = line.Text;
+        InputBox.Focus();
+        InputBox.CaretIndex = InputBox.Text.Length;
+    }
+
     private void ClearReply()
     {
+        if (_editing != null) { _editing = null; InputBox.Text = ""; }
         _replyTo = null;
         ReplyBar.IsVisible = false;
     }
@@ -1356,9 +1595,11 @@ public partial class MainView : UserControl
                 try { _session.Shelf.Add(shelved); ShowChatNote(chat, "Added to the GIF shelf"); }
                 catch (Exception ex) when (ex is ArgumentException or IOException) { ShowChatNote(chat, ex.Message); }
             });
+        if (_session.CanEdit(chat, line)) AddAction("Edit", () => StartEdit(line));
+        AddPinActions(chat, line);
         if (line.Text.Length > 0) AddAction("Copy text", async () => await CopyAsync(line.Text, "Copied"));
         if (_session.CanDelete(chat, line))
-            AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room?", "Delete", () =>
+            AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room? This is best effort: someone who was offline, or whose app keeps what it saw, may still have it.", "Delete", () =>
             {
                 _session?.DeleteMessage(chat, line);
                 return Task.CompletedTask;
@@ -1464,12 +1705,16 @@ public partial class MainView : UserControl
         // After the list has been laid out, which a chat only just opened has not been yet.
         var target = original;
         Dispatcher.UIThread.Post(() => { if (_current == chat && chat.Shown.Contains(target)) Messages.ScrollIntoView(target); }, DispatcherPriority.Background);
+        // A message that has only just been put into the list (one older than what was read) has no size yet, so the first scroll lands short of it: again once it has been laid out.
+        await Task.Delay(150);
+        if (_current == chat && chat.Shown.Contains(target)) Messages.ScrollIntoView(target);
     }
 
     // While an @ and some letters end the text, the people they could mean are offered.
     private void InputChanged(object? sender, TextChangedEventArgs e)
     {
         UpdateEmojiBar();
+        if (!string.IsNullOrEmpty(InputBox.Text)) { _current?.Room?.SendTyping(); _current?.Direct?.SendTyping(); }
         if (_current is not { IsRoom: true } chat || _session == null) { MentionBar.IsVisible = false; return; }
         var text = InputBox.Text ?? "";
         int caret = Math.Min(InputBox.CaretIndex, text.Length);
@@ -1478,6 +1723,9 @@ public partial class MainView : UserControl
         if (start >= caret || text[start] != '@') { MentionBar.IsVisible = false; return; }
         var prefix = text[(start + 1)..caret];
         var people = _session.Mentionable(chat).Where(p => p.Name.StartsWith(prefix, StringComparison.CurrentCultureIgnoreCase)).Take(12).ToList();
+        // Everyone at once, offered first to those who may call everyone: from anyone else the members' apps would not take it.
+        if (chat.Room is { MyRole: >= RoomRole.Admin } && Mention.EveryoneName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            people.Insert(0, new Person(Mention.EveryoneName, Mention.Everyone.Account.Value));
         MentionList.ItemsSource = people;
         MentionBar.IsVisible = people.Count > 0;
     }
@@ -1502,26 +1750,51 @@ public partial class MainView : UserControl
         _named.Where(kv => text.Contains("@" + kv.Value, StringComparison.Ordinal))
             .Select(kv => new Mention(new Yaparr.Identity.PeerId(kv.Key), kv.Value)).ToList();
 
-    // Pick a picture with the system's chooser and send it, with what is typed as its caption (the + button's first choice, see AttachClicked).
+    // Pick pictures (one or several) with the system's chooser and send them, with what is typed as the caption of the first (the + button's "Image", see AttachClicked).
     private async Task SendPictureFromChooserAsync()
     {
         if (_current == null || _session == null || MainActivity.Instance is not { } activity) return;
         var chat = _current;
-        var picked = await activity.PickPictureAsync();
-        if (picked is not { } file) return;
+        var picked = await activity.PickPicturesAsync();
+        await SendPicturesAsync(chat, picked);
+    }
+
+    // Take a photo with the phone's camera app and send it (the + button's "Take a photo").
+    private async Task SendPhotoFromCameraAsync()
+    {
+        if (_current == null || _session == null || MainActivity.Instance is not { } activity) return;
+        var chat = _current;
+        var photo = await activity.TakePhotoAsync();
+        if (photo is not { } file) return;
+        await SendPicturesAsync(chat, new List<(byte[] Bytes, string Name)> { file });
+    }
+
+    // Each picture goes as its own message, in the order chosen. The caption and the reply belong to the first one. One that fails is skipped and counted, so the rest still go.
+    private async Task SendPicturesAsync(Chat chat, List<(byte[] Bytes, string Name)> pictures)
+    {
+        if (_session == null || pictures.Count == 0) return;
         var caption = (InputBox.Text ?? "").Trim();
-        try
+        var reply = _replyTo;
+        int sent = 0;
+        string? lastProblem = null;
+        for (int i = 0; i < pictures.Count; i++)
         {
-            var reply = _replyTo;
-            await _session.SendPictureAsync(chat, file.Bytes, file.Name, caption, reply?.Id);
-            InputBox.Text = "";
-            ClearReply();
-            ScrollToEnd();
+            if (pictures.Count > 1) ShowChatNote(chat, $"Sending picture {i + 1} of {pictures.Count}…");
+            try
+            {
+                await _session.SendPictureAsync(chat, pictures[i].Bytes, pictures[i].Name, i == 0 ? caption : "", i == 0 ? reply?.Id : null);
+                sent++;
+                if (i == 0) { InputBox.Text = ""; ClearReply(); }
+                ScrollToEnd();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                lastProblem = ex.Message;
+                if (pictures.Count == 1) { ShowChatNote(chat, ex.Message); return; }
+            }
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-        {
-            ShowChatNote(chat, ex.Message);
-        }
+        if (pictures.Count > 1)
+            ShowChatNote(chat, sent == pictures.Count ? $"Sent {sent} pictures." : $"Sent {sent} of {pictures.Count} pictures. {lastProblem}");
     }
 
     // ---- the GIF shelf ----
@@ -1797,6 +2070,14 @@ public partial class MainView : UserControl
         if (saved && _current != null) ShowChatNote(_current, "Picture saved");
     }
 
+    // Each press moves this chat's (or channel's) timer on: off, 1 hour, 1 day, 1 week.
+    private void TimerClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current is not { } chat) return;
+        var timer = chat.CycleDisappear();
+        chat.Status = timer is { } t ? $"New messages here disappear after {Disappearing.Name(t)}. A changed app or a screenshot can still keep them." : "New messages here no longer disappear.";
+    }
+
     private async void SendClicked(object? sender, RoutedEventArgs e) => await SendAsync();
 
     private async void InputKeyDown(object? sender, KeyEventArgs e)
@@ -1810,6 +2091,17 @@ public partial class MainView : UserControl
     {
         var text = (InputBox.Text ?? "").Trim();
         if (text.Length == 0 || _current is not { } chat || _session == null) return;
+        if (_editing is { } editing)
+        {
+            try
+            {
+                if (text != editing.Text) await _session.EditAsync(chat, editing, text);
+                ClearReply();
+                InputBox.Text = "";
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException) { chat.Status = "Could not change it: " + ex.Message; }
+            return;
+        }
         var reply = _replyTo;
         var mentions = NamedPeople(text);
         InputBox.Text = "";
@@ -1857,6 +2149,51 @@ public partial class MainView : UserControl
         if (_current == null || _session == null) return;
         PeopleList.ItemsSource = _session.PeopleOf(_current);
         PeoplePanel.IsVisible = true;
+    }
+
+    // A tap on a name beside a message: the person's profile card.
+    private void SenderTapped(object? sender, TappedEventArgs e)
+    {
+        if (_session == null || sender is not Control { DataContext: Line { Account: { Length: 64 } account } line }) return;
+        e.Handled = true;
+        if (_session.CardFor(account, line.Who) is { } card) ShowProfileCard(card);
+    }
+
+    private void ShowProfileCard(ProfileCard card)
+    {
+        var body = ProfileCardBody.Children;
+        body.Clear();
+        var head = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 12 };
+        var picture = AvatarBrushes.For(card.Account);
+        var initial = new TextBlock { Foreground = Avalonia.Media.Brushes.White, FontWeight = Avalonia.Media.FontWeight.SemiBold, FontSize = 20, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        if (picture == null && card.Name.Length > 0) initial.Text = new System.Globalization.StringInfo(card.Name).SubstringByTextElements(0, 1).ToUpperInvariant();
+        head.Children.Add(new Border { Width = 48, Height = 48, CornerRadius = new Avalonia.CornerRadius(24), Background = picture ?? Yaparr.AndroidApp.Theme.TintFor(card.Name), Child = initial });
+        head.Children.Add(new TextBlock { Text = card.IsMe ? card.Name + " (you)" : card.Name, FontSize = 18, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 250, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        body.Add(head);
+        if (card.HasStatus) body.Add(new TextBlock { Text = card.Status, FontSize = 15, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        if (card.HasBio) body.Add(new TextBlock { Text = card.Bio, FontSize = 14, FontStyle = Avalonia.Media.FontStyle.Italic, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        foreach (var link in card.Links)
+        {
+            var url = link;
+            var tap = new TextBlock { Text = url, FontSize = 14, Padding = new Avalonia.Thickness(0, 6), Background = Avalonia.Media.Brushes.Transparent, TextDecorations = Avalonia.Media.TextDecorations.Underline, Foreground = Yaparr.AndroidApp.Theme.Brush("Accent"), TextWrapping = Avalonia.Media.TextWrapping.Wrap };
+            tap.Tapped += (_, _) => { ProfileCardPanel.IsVisible = false; OpenLink(url); };
+            body.Add(tap);
+        }
+        if (card.IsEmpty) body.Add(new TextBlock { Text = card.EmptyText, FontSize = 14, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted") });
+        if (!card.IsMe && _session?.Node?.IsBlocked(new PeerId(card.Account)) == false)
+        {
+            var chat = new Avalonia.Controls.Button { Content = "Send a direct message", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+            chat.Click += async (_, _) =>
+            {
+                ProfileCardPanel.IsVisible = false;
+                if (_session != null) OpenChat(await _session.OpenDirectAsync(new PeerId(card.Account)));
+            };
+            body.Add(chat);
+        }
+        var close = new Avalonia.Controls.Button { Content = "Close", HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center };
+        close.Click += (_, _) => ProfileCardPanel.IsVisible = false;
+        body.Add(close);
+        ProfileCardPanel.IsVisible = true;
     }
 
     private void PeopleCloseClicked(object? sender, RoutedEventArgs e) => PeoplePanel.IsVisible = false;

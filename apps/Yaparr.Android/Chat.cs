@@ -165,6 +165,30 @@ public sealed class Chat : Observable
 
     public string CurrentChannel => _channel;
 
+    private string? TimerKey => Room != null ? DisappearPrefs.RoomKey(Room.RoomId, _channel) : Direct != null ? DisappearPrefs.DirectKey(Direct.PeerId.Value) : null;
+
+    /// <summary>Called after the timer was changed, so the settings can be saved.</summary>
+    public Action? DisappearChanged { get; set; }
+
+    /// <summary>The timer that goes on what is written in the channel on show (for a direct chat, in the chat), or null for none. Kept for each channel while the app runs.</summary>
+    public TimeSpan? Disappear => Prefs != null && TimerKey is { } key ? DisappearPrefs.Get(Prefs, key) : null;
+
+    /// <summary>Moves the timer on to the next choice (off, 1 hour, 1 day, 1 week) and returns it.</summary>
+    public TimeSpan? CycleDisappear()
+    {
+        var next = Disappearing.Next(Disappear);
+        if (Prefs != null && TimerKey is { } key && DisappearPrefs.Set(Prefs, key, next)) DisappearChanged?.Invoke();
+        Raise(nameof(Disappear));
+        Raise(nameof(DisappearButton));
+        return next;
+    }
+
+    /// <summary>Another device changed a timer: the button shows the choice again.</summary>
+    public void TimerChangedElsewhere() { Raise(nameof(Disappear)); Raise(nameof(DisappearButton)); }
+
+    /// <summary>The text of the timer button: a clock, with the length when one is set.</summary>
+    public string DisappearButton => Disappear is { } t ? "⏱ " + Disappearing.Short(t) : "⏱";
+
     public string Title
     {
         get => _title;
@@ -362,7 +386,21 @@ public sealed class Chat : Observable
     // The latest message is always what the list shows; what the room is doing to get going is only said while there is no message to show.
     public bool HasSyncText => _syncText.Length > 0 && _preview.Length == 0;
 
-    public bool ShowPreview => _preview.Length > 0 || _syncText.Length == 0;
+    public bool ShowPreview => _typingText.Length == 0 && (_preview.Length > 0 || _syncText.Length == 0);
+
+    private string _typingText = "";
+
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown in place of the last message in the list.</summary>
+    public string TypingText
+    {
+        get => _typingText;
+        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); Raise(nameof(ShowPreview)); }
+    }
+
+    public bool HasTypingText => _typingText.Length > 0;
+
+    /// <summary>Says who is typing now (their names); an empty list clears it.</summary>
+    public void SetTyping(IReadOnlyList<string> names) => TypingText = Yaparr.AppCore.TypingText.For(names);
 
     /// <summary>When the latest message was sent, short, for the list ("14:05", "Yesterday", "Mon", "Nov 3"); empty when there is none.</summary>
     public string LastTimeText => ListTime.Of(LastActivity, DateTimeOffset.Now);
@@ -511,6 +549,7 @@ public sealed class Chat : Observable
         foreach (var line in _all.Where(Belongs)) Shown.Add(line);
         for (int i = 0; i < Shown.Count; i++) MarkDaysAround(i);
         Raise(nameof(CurrentChannel));
+        Raise(nameof(DisappearButton));
     }
 
     // A date line above the first message of each day, as on the computer: the message at this place and the one after it are looked at again (markers are not messages).

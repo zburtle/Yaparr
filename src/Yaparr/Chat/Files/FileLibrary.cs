@@ -9,6 +9,12 @@ internal sealed class FileScope
     public HashSet<string> Accounts { get; set; } = new();
 
     public bool IsEmpty => Rooms.Count == 0 && Accounts.Count == 0;
+
+    /// <summary>When the last offer of this file that had a timer runs out (unix milliseconds), or 0 when no offer had one (see <see cref="Disappearing"/>).</summary>
+    public long TimedUntil { get; set; }
+
+    /// <summary>An offer of this file without a timer was seen: it is offered for good, whatever other offers say.</summary>
+    public bool Permanent { get; set; }
 }
 
 /// <summary>
@@ -52,6 +58,28 @@ internal sealed class FileLibrary
     public bool InScope(string root, Func<FileScope, bool> test)
     {
         lock (_gate) return _scopes.TryGetValue(root, out var s) && test(s);
+    }
+
+    /// <summary>
+    /// Notes an offer of a file: when it runs out, or null for an offer that has no timer. A file that was only ever offered with timers is not given to anyone once the last of them has
+    /// run out (<see cref="IsExpired"/>); one offer without a timer keeps it on offer, as sharing it again would.
+    /// </summary>
+    public void NoteOffer(string root, long? expiresAt)
+    {
+        lock (_gate)
+        {
+            if (!_scopes.TryGetValue(root, out var scope)) _scopes[root] = scope = new FileScope();
+            bool changed = false;
+            if (expiresAt is not { } until) { changed = !scope.Permanent; scope.Permanent = true; }
+            else if (until > scope.TimedUntil) { scope.TimedUntil = until; changed = true; }
+            if (changed && (_shared.ContainsKey(root) || _downloads.ContainsKey(root))) Save();
+        }
+    }
+
+    /// <summary>Whether every offer of this file had a timer and the last has run out: it is not given to anyone any more.</summary>
+    public bool IsExpired(string root, long nowMs)
+    {
+        lock (_gate) return _scopes.TryGetValue(root, out var s) && !s.Permanent && s.TimedUntil > 0 && s.TimedUntil <= nowMs;
     }
 
     public void AddScope(string root, string? room, string? account)
@@ -118,7 +146,7 @@ internal sealed class FileLibrary
                     var hashes = File.ReadAllBytes(Path.Combine(_directory, "hashes", offer.Root));
                     if (!PieceHashes.Matches(offer, hashes)) continue;
                     _shared[offer.Root] = new SharedFile(e.Path, offer, hashes, _open);
-                    _scopes[offer.Root] = new FileScope { Rooms = new(e.Rooms ?? new()), Accounts = new(e.Accounts ?? new()) };
+                    _scopes[offer.Root] = new FileScope { Rooms = new(e.Rooms ?? new()), Accounts = new(e.Accounts ?? new()), TimedUntil = e.TimedUntil, Permanent = e.Permanent };
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
             }
@@ -127,7 +155,7 @@ internal sealed class FileLibrary
                 var offer = new FileOffer(e.Root ?? "", FileOffer.CleanName(e.Name), e.Size, e.PieceSize);
                 if (!FileOffer.IsRoot(offer.Root) || !FileOffer.IsValid(offer.Size, offer.PieceSize) || string.IsNullOrEmpty(e.Destination)) continue;
                 _downloads[offer.Root] = new DownloadRecord(offer, e.Destination, e.Paused);
-                _scopes[offer.Root] = new FileScope { Rooms = new(e.Rooms ?? new()), Accounts = new(e.Accounts ?? new()) };
+                _scopes[offer.Root] = new FileScope { Rooms = new(e.Rooms ?? new()), Accounts = new(e.Accounts ?? new()), TimedUntil = e.TimedUntil, Permanent = e.Permanent };
             }
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { }
@@ -155,7 +183,7 @@ internal sealed class FileLibrary
         return new EntryDto
         {
             Root = offer.Root, Name = offer.Name, Size = offer.Size, PieceSize = offer.PieceSize, Path = path, Destination = destination, Paused = paused,
-            Rooms = scope?.Rooms.ToList(), Accounts = scope?.Accounts.ToList(),
+            Rooms = scope?.Rooms.ToList(), Accounts = scope?.Accounts.ToList(), TimedUntil = scope?.TimedUntil ?? 0, Permanent = scope?.Permanent ?? false,
         };
     }
 
@@ -176,5 +204,7 @@ internal sealed class FileLibrary
         public bool Paused { get; set; }
         public List<string>? Rooms { get; set; }
         public List<string>? Accounts { get; set; }
+        public long TimedUntil { get; set; }
+        public bool Permanent { get; set; }
     }
 }

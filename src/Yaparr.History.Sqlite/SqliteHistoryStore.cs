@@ -9,9 +9,9 @@ namespace Yaparr.History.Sqlite;
 /// The messages of every room, in one SQLite database that SQLCipher encrypts as a whole (the key comes from <see cref="Yaparr.Identity.HistoryCipher.DatabaseKey"/>),
 /// so the file shows nothing of who said what or when. Everything is kept; nothing is read whole (see <see cref="IChatHistoryStore"/>).
 /// </summary>
-public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore, IDisposable
+public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore, ISearchableHistory, IDisposable
 {
-    private const int Version = 5, Chunk = 400;
+    private const int Version = 6, Chunk = 400;
 
     static SqliteHistoryStore() => SQLitePCL.Batteries_V2.Init();
 
@@ -28,6 +28,7 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         _db.Open();
         try
         {
+            SearchIndex.Register(_db);
             if (key != null)
             {
                 if (key.Length != 32) throw new ArgumentException("The key must be 32 bytes.", nameof(key));
@@ -87,6 +88,8 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
         // Version 5: the same two for direct messages.
         if (Convert.ToInt64(Scalar("SELECT count(*) FROM pragma_table_info('direct') WHERE name = 'pq'")) == 0)
             Exec("ALTER TABLE direct ADD COLUMN pq TEXT NOT NULL DEFAULT ''; ALTER TABLE direct ADD COLUMN unverified INTEGER NOT NULL DEFAULT 0;");
+        // Version 6: the search index (see SearchIndex), made from the messages held and kept up to date by triggers from then on.
+        SearchIndex.Create(_db);
         Exec($"PRAGMA user_version = {Version}");
     }
 
@@ -348,6 +351,22 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
 
     public IReadOnlyList<StoredMessage> ByAuthors(string roomKey, IReadOnlyCollection<string> authors) => ByList("author", roomKey, authors);
 
+    public IReadOnlyList<(string Key, StoredMessage Message)> WithTimers(string roomKey, long newestTs)
+    {
+        lock (_gate)
+        {
+            using var cmd = _db.CreateCommand();
+            // The timer is in the envelope header as "d": the text is only a pre-filter, the caller reads the header.
+            cmd.CommandText = $"SELECT key, {Columns} FROM messages WHERE room = $r AND target IS NULL AND ts <= $t AND body LIKE '%\"d\":%'";
+            cmd.Parameters.AddWithValue("$r", roomKey);
+            cmd.Parameters.AddWithValue("$t", newestTs);
+            using var r = cmd.ExecuteReader();
+            var list = new List<(string, StoredMessage)>();
+            while (r.Read()) list.Add((r.GetString(0), Read(r, 1)));
+            return list;
+        }
+    }
+
     public IReadOnlyList<(string Key, StoredMessage Message)> Window(string roomKey, long sinceTs, int perChannel, int reactions)
     {
         lock (_gate)
@@ -486,6 +505,10 @@ public sealed class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore,
             return added;
         }
     }
+
+    public IReadOnlyList<DirectRecord> DirectWithTimers(string peer, long newestTs) =>
+        DirectQuery($"SELECT {DirectColumns} FROM direct WHERE peer = $p AND target IS NULL AND ts <= $t AND body LIKE '%\"d\":%'",
+            c => { c.Parameters.AddWithValue("$p", peer); c.Parameters.AddWithValue("$t", newestTs); });
 
     public IReadOnlyList<DirectRecord> DirectNewest(string peer, int count) =>
         DirectQuery($"SELECT {DirectColumns} FROM direct WHERE peer = $p AND target IS NULL ORDER BY ts DESC, key DESC LIMIT $n",

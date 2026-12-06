@@ -42,7 +42,7 @@ internal static class ImageTools
         if (!ImageSniffer.TryRead(input, out var info) && !bmp)
             throw new ArgumentException("That file is not a PNG, JPEG, GIF, WebP or BMP picture, or it is too large.");
 
-        using var source = SKBitmap.Decode(input) ?? throw new ArgumentException("That picture could not be read.");
+        using var source = DecodeUpright(input) ?? throw new ArgumentException("That picture could not be read.");
         var thumbnail = Thumbnail(source);
 
         // Animated pictures (a GIF, or an animated WebP) are sent as they are, since re-encoding would lose the animation, so they have to fit already.
@@ -74,6 +74,41 @@ internal static class ImageTools
             return new Prepared(bytes, Path.ChangeExtension(Path.GetFileName(fileName), transparent ? ".png" : ".jpg"), thumbnail);
         }
         finally { scaled?.Dispose(); }
+    }
+
+    /// <summary>
+    /// A picture decoded and turned the right way up: phone cameras store a portrait photo sideways with a tag saying how to turn it, and that tag is dropped
+    /// when the picture is saved again, so the turn has to be made first.
+    /// </summary>
+    internal static SKBitmap? DecodeUpright(byte[] input)
+    {
+        using var codec = SKCodec.Create(new SKMemoryStream(input));
+        if (codec == null) return SKBitmap.Decode(input);
+        var origin = codec.EncodedOrigin;
+        var bitmap = SKBitmap.Decode(codec);
+        if (bitmap == null || origin == SKEncodedOrigin.TopLeft || origin == SKEncodedOrigin.Default) return bitmap;
+        int w = bitmap.Width, h = bitmap.Height;
+        bool swap = origin is SKEncodedOrigin.LeftTop or SKEncodedOrigin.RightTop or SKEncodedOrigin.RightBottom or SKEncodedOrigin.LeftBottom;
+        var matrix = origin switch
+        {
+            SKEncodedOrigin.TopRight => new SKMatrix(-1, 0, w, 0, 1, 0, 0, 0, 1),
+            SKEncodedOrigin.BottomRight => new SKMatrix(-1, 0, w, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.BottomLeft => new SKMatrix(1, 0, 0, 0, -1, h, 0, 0, 1),
+            SKEncodedOrigin.LeftTop => new SKMatrix(0, 1, 0, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightTop => new SKMatrix(0, -1, h, 1, 0, 0, 0, 0, 1),
+            SKEncodedOrigin.RightBottom => new SKMatrix(0, -1, h, -1, 0, w, 0, 0, 1),
+            SKEncodedOrigin.LeftBottom => new SKMatrix(0, 1, 0, -1, 0, w, 0, 0, 1),
+            _ => SKMatrix.Identity,
+        };
+        var turned = new SKBitmap(swap ? h : w, swap ? w : h, bitmap.ColorType, bitmap.AlphaType);
+        using (var canvas = new SKCanvas(turned))
+        {
+            canvas.Clear(SKColors.Transparent);
+            canvas.SetMatrix(matrix);
+            canvas.DrawBitmap(bitmap, 0, 0);
+        }
+        bitmap.Dispose();
+        return turned;
     }
 
     /// <summary>
