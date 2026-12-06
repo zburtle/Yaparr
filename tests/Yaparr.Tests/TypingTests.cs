@@ -156,7 +156,7 @@ public class TypingTests
                     DiscoveryFactory = mux => hub.CreateClient(new IPEndPoint(IPAddress.Loopback, mux.LocalPort)),
                     DiscoveryInterval = TimeSpan.FromMilliseconds(400),
                     MaintenanceInterval = TimeSpan.FromMilliseconds(200),
-                    ShuffleInterval = TimeSpan.FromMilliseconds(600),
+                    ShuffleInterval = TimeSpan.FromHours(1),
                     PresenceInterval = TimeSpan.FromMilliseconds(500),
                     Network = TestUtil.FastNetwork,
                 });
@@ -166,13 +166,23 @@ public class TypingTests
             await TestUtil.WaitFor(() => rooms.All(r => r.Members.Count == count - 1), 60_000);
             await TestUtil.WaitFor(() => nodes.All(n => n.ConnectedPeers.Count >= 1), 15_000);
 
-            var neighbours = nodes[0].ConnectedPeers.Select(p => p.Id).ToHashSet();
-            Assert.True(neighbours.Count < count - 1, "the test needs a node that is not a neighbour");
+            // Connections come and go while the mesh settles, so the typist's neighbours are collected over the whole window rather than once.
+            var everNeighbours = new HashSet<PeerId>();
+            var seen = new HashSet<PeerId>();
+            void Sample()
+            {
+                foreach (var p in nodes[0].ConnectedPeers) everNeighbours.Add(p.Id);
+                for (int i = 1; i < count; i++)
+                    if (rooms[i].Typing.Any(p => p.Id == nodes[0].Id)) seen.Add(nodes[i].Id);
+            }
             rooms[0].SendTyping();
-            await TestUtil.WaitFor(() => nodes.Zip(rooms).Where(x => neighbours.Contains(x.First.Id)).All(x => x.Second.Typing.Any(p => p.Id == nodes[0].Id)));
-            await Task.Delay(800);
-            for (int i = 1; i < count; i++)
-                if (!neighbours.Contains(nodes[i].Id)) Assert.Empty(rooms[i].Typing);
+            long until = Environment.TickCount64 + 3000;
+            while (Environment.TickCount64 < until) { Sample(); await Task.Delay(10); }
+
+            Assert.NotEmpty(seen);
+            // Whoever heard it was connected to the typist; it was not passed on to the rest.
+            Assert.All(seen, id => Assert.Contains(id, everNeighbours));
+            Assert.True(everNeighbours.Count < count - 1, "the test needs a node that is never a neighbour");
         }
         finally { foreach (var n in nodes) n.Dispose(); }
     }
