@@ -7,8 +7,13 @@ using Yaparr.Identity;
 namespace Yaparr.AndroidApp;
 
 /// <summary>A person of a room, for the list of people.</summary>
-public sealed record Person(string Name, string Id, string Role = "", string Status = "")
+public sealed record Person(string Name, string Id, string Role = "", string Status = "", string Custom = "", string Bio = "", string Links = "")
 {
+    /// <summary>Their custom status as one line ("🌴 On holiday · Do Not Disturb"), their bio and their links, when they have shared them.</summary>
+    public bool HasCustom => Custom.Length > 0;
+    public bool HasBio => Bio.Length > 0;
+    public bool HasLinks => Links.Length > 0;
+
     /// <summary>Whether this person has said they use Yaparr Cloud (a small cloud shows next to their name).</summary>
     public bool UsesCloud => Id is { Length: 64 } && Line.CloudCheck?.Invoke(Id) == true;
 }
@@ -224,6 +229,7 @@ public sealed partial class Session : IDisposable
         EmojiPictures.Reader = hash => node.ReadAttachment(hash);
         node.BlockChanged += (id, blocked) => UI(() => OnBlockChanged(id, blocked));
         node.AvatarChanged += account => UI(() => OnAvatarChanged(account));
+        HookProfiles(node);
         AvatarBrushes.Source = account => _node?.AvatarOf(new PeerId(account));
         node.SyncedRoomChanged += OnSyncedRoomChanged;
         // The pins are read before any chat is added, so each lands in its place; later changes (here, or from another device) follow.
@@ -682,8 +688,11 @@ public sealed partial class Session : IDisposable
             if (_node.IsMyDevice(p.Id)) continue;
             bool cloud = _node.UsesCloud(p.Account);
             var link = _node.GetLink(p.Account);
+            var custom = _node.StatusOf(p.Account);
+            var profile = _node.ProfileOf(p.Account);
             people.TryAdd(p.Account.Value, new Person(p.DisplayName, p.Account.Value, RoleText(chat.Room.RoleOf(p.Account)),
-                PeerStatus.Text(link, true, p.IsRelayed, cloud)));
+                PeerStatus.Text(link, true, p.IsRelayed, cloud), custom == null ? "" : ProfileText.StatusLine(custom),
+                profile?.Bio ?? "", profile == null ? "" : string.Join("\n", profile.Links)));
         }
         return people.Values.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }

@@ -332,6 +332,23 @@
                     </Grid>
                     <TextBlock x:Name="SettingsNote" FontSize="12" Foreground="{DynamicResource Accent}" />
 
+                    <TextBlock Text="Status and about me" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="All optional, and shown to everyone in your rooms. The same on your other devices." TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
+                        <TextBox x:Name="StatusEmojiBox" MaxLength="16" PlaceholderText="🙂" />
+                        <TextBox x:Name="StatusTextBox" Grid.Column="1" MaxLength="80" PlaceholderText="What are you up to?" />
+                    </Grid>
+                    <CheckBox x:Name="DoNotDisturbCheck" Content="Do Not Disturb (no notifications on any of your devices)" Click="DoNotDisturbClicked" />
+                    <TextBox x:Name="BioBox" MaxLength="280" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" PlaceholderText="A few words about you" />
+                    <TextBox x:Name="LinkBox1" MaxLength="100" PlaceholderText="Link (https://…)" />
+                    <TextBox x:Name="LinkBox2" MaxLength="100" PlaceholderText="Link (https://…)" />
+                    <TextBox x:Name="LinkBox3" MaxLength="100" PlaceholderText="Link (https://…)" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Classes="primary" Content="Save" Click="SaveProfileClicked" />
+                        <Button Content="Clear" Click="ClearProfileClicked" />
+                    </StackPanel>
+                    <TextBlock x:Name="ProfileNote" FontSize="12" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" />
+
                     <TextBlock Text="Appearance" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
                         <Button x:Name="ThemeSystem" Content="System" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="System" />
@@ -905,9 +922,14 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:Person">
                                 <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="0">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Text="{Binding Name}" Padding="6,10,0,10" FontSize="16" Foreground="{DynamicResource Ink}" />
                                         <Path IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="15" Height="15" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Custom}" IsVisible="{Binding HasCustom}" Padding="6,0,0,0" FontSize="13" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Bio}" IsVisible="{Binding HasBio}" Padding="6,0,0,0" FontSize="12" FontStyle="Italic" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Links}" IsVisible="{Binding HasLinks}" Padding="6,0,0,6" FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource Muted}" />
