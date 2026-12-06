@@ -205,7 +205,7 @@ public sealed partial class ChatNode
     private void NoteFileOffer(ChatMessage message)
     {
         if (_files == null || OfferIn(message) is not { } offer) return;
-        _files.NoteOffer(offer.Root, offer.DisappearAfter is { } timer ? message.Timestamp.ToUnixTimeMilliseconds() + (long)timer.TotalMilliseconds : null);
+        _files.NoteOffer(offer.Root, message.Key, offer.DisappearAfter is { } timer ? message.Timestamp.ToUnixTimeMilliseconds() + (long)timer.TotalMilliseconds : null);
         if (message.Room != null) _files.AddScope(offer.Root, message.Room, null);
         else if (!IsMyDevice(message.From.Id)) _files.AddScope(offer.Root, null, message.From.Account.Value);
     }
@@ -214,10 +214,22 @@ public sealed partial class ChatNode
     internal Func<long> FileClock { get; set; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
     // A message of ours that offers a file: noted when it is sent, so the file stops being given out when its timer runs out even if this room is never opened again.
-    private void NoteOwnFileOffer(string text, long sentAt)
+    private void NoteOwnFileOffer(string text, long sentAt, string messageKey)
     {
         if (_files == null || !FileOffer.TryParse(text, out var offer, out _)) return;
-        _files.NoteOffer(offer.Root, offer.DisappearAfter is { } timer ? sentAt + (long)timer.TotalMilliseconds : null);
+        _files.NoteOffer(offer.Root, messageKey, offer.DisappearAfter is { } timer ? sentAt + (long)timer.TotalMilliseconds : null);
+    }
+
+    /// <summary>
+    /// Messages were deleted (by an admin, or by their author): they offer no file any more. A file that nothing else offers is no longer given to anyone and its record of being shared
+    /// is dropped; the file itself, here or with anyone who downloaded it, stays where it is.
+    /// </summary>
+    private void ForgetFileOffers(IReadOnlyCollection<string> messageKeys)
+    {
+        if (_files is not { } files) return;
+        long now = FileClock();
+        foreach (var root in files.ForgetOffers(messageKeys))
+            if (files.IsExpired(root, now)) files.RemoveShared(root);
     }
 
     /// <summary>

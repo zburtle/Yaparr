@@ -959,7 +959,7 @@ public sealed partial class ChatNode : IDisposable
         if (channel != RoomChannels.DefaultText && channel != RoomChannels.StartMarker && FindChannel(room, channel) is not { Kind: ChannelKind.Text })
             throw new InvalidOperationException("There is no such text channel in this room.");
         var message = SignedMessage.Create(_identity, room.Key, DisplayName, text, NextTimestamp(), channel);
-        NoteOwnFileOffer(text, message.Ts);
+        NoteOwnFileOffer(text, message.Ts, SignedMessage.Key(message));
         if (SignMessages) message = message with { Pq = SignPq(SignedMessage.PqPayload(room.Key, message)) };
         room.History.TryAdd(message);
         QueueForMailbox(room, message);
@@ -1827,7 +1827,7 @@ public sealed partial class ChatNode : IDisposable
         // Nobody of theirs is connected: a conversation that exists keeps the message until one is; a first message has to wait for a connection.
         if (devices.Count == 0 && !HasDirectConversation(recipient)) throw new InvalidOperationException($"Not connected to {peer.Short}.");
         var wire = NewMessage(text, room: null);
-        NoteOwnFileOffer(text, wire.Ts);
+        NoteOwnFileOffer(text, wire.Ts, ChatMessage.KeyOf(Id, wire.Id!));
         var proof = DirectProof.Create(_identity, recipient, wire.Id!, wire.Ts, text);
         wire.Pub = proof.Pub;
         wire.Acct = proof.Acct.Length > 0 ? proof.Acct : null;

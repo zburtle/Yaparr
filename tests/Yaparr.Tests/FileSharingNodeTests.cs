@@ -126,6 +126,41 @@ public sealed class FileSharingNodeTests : IDisposable
     }
 
     [Fact]
+    public async Task Deleting_the_message_that_offered_a_file_stops_it_being_given_even_when_it_had_no_timer()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var a = Node(hub, "a");
+        using var b = Node(hub, "b");
+        using var c = Node(hub, "c");
+        var key = RoomKey.Generate(a.AccountId);   // a room with an owner, so that messages in it can be deleted
+        var ra = await a.JoinRoomAsync(key, "Deleted");
+        var rb = await b.JoinRoomAsync(RoomKey.Parse(key.ToString()), "Deleted");
+        var rc = await c.JoinRoomAsync(RoomKey.Parse(key.ToString()), "Deleted");
+        await TestUtil.WaitFor(() => ra.MemberStates.Count == 2 && rb.MemberStates.Count >= 1 && rc.MemberStates.Count >= 1, timeoutMs: 30_000);
+
+        var path = MakeFile("forever.bin", 1_300_000);
+        var offer = await a.ShareFileAsync(path, room: ra);
+        var gotB = new TaskCompletionSource<ChatMessage>();
+        var gotC = new TaskCompletionSource<ChatMessage>();
+        rb.MessageReceived += m => { if (m.File != null) gotB.TrySetResult(m); };
+        rc.MessageReceived += m => { if (m.File != null) gotC.TrySetResult(m); };
+        await ra.SendAsync(offer.ToText("no timer"));   // an offer that would otherwise stay for good
+        var forB = await gotB.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var forC = await gotC.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        b.StartFileDownload(forB, Path.Combine(_dir, "b-out", "forever.bin"));
+        await TestUtil.WaitFor(() => b.HasFile(offer.Root), timeoutMs: 30_000);
+
+        // The author deletes the message: neither the sender nor the member who has the file gives it any more.
+        ra.DeleteMessage(forB.Key);
+        await TestUtil.WaitFor(() => !a.HasFile(offer.Root) && !b.HasFile(offer.Root), timeoutMs: 30_000);
+        c.StartFileDownload(forC, Path.Combine(_dir, "c-out", "forever.bin"));
+        await Task.Delay(4000);
+        Assert.False(c.HasFile(offer.Root));
+        Assert.True(File.Exists(path));
+        Assert.True(File.Exists(Path.Combine(_dir, "b-out", "forever.bin")));   // what was downloaded is theirs
+    }
+
+    [Fact]
     public async Task A_member_who_finished_the_file_gives_it_to_a_later_one_after_the_sender_has_gone()
     {
         var hub = new InMemoryDiscoveryHub();
