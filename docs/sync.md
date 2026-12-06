@@ -111,3 +111,4 @@ Tests: `tests/Yaparr.Tests/AccountCloudSyncTests.cs` (two real nodes of one acco
 - A device with a clock far wrong in the **future** makes writes that stay newest until real time catches up. The clock does not follow such a device, but the server does not refuse its writes. A check on the server (a clock too far ahead of its own time) is possible later.
 - On the phone it runs while the app is open (the same timers); it does not wake the phone by itself.
 - A room left on one device is a deleted *entry* that stays on the server (a few hundred bytes each, counted against the account's limit).
+- The search index of messages is never synced: each device makes its own from the messages it holds, so a message that arrives from a piece is searchable and one removed by a synced removal stops being found (see [Rooms and messages](rooms-and-messages.md#searching-messages)).
