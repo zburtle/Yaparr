@@ -1,0 +1,105 @@
+# Companion mode (design)
+
+[Documentation](README.md)
+
+**Status:** design only; nothing here is built. Written from reading the code, with no prototype, so the numbers and the unchecked points below are open.
+
+The idea: while the computer runs a game and holds the voice call, the phone (Android) shows who is in the call and who is talking, and controls the call: mute, deafen, leave, push-to-talk, volumes, the soundboard, switching channel. It does this from the same network as the computer or from anywhere else. It also covers the other way of using two devices, the phone as the voice device while the computer runs the game, which already works (below) and only needs to be easier to start.
+
+This was chosen over a game overlay (a window drawn over the game): an overlay does not show over exclusive-fullscreen games, can be raised or lowered by other windows, and the only way past that, hooking the game's graphics, is what anti-cheat watches for. A companion needs none of it.
+
+## What is already there
+
+- **The phone and the computer are siblings.** Devices of one account find each other on the account's topic, connect directly (or by the usual relay and TURN paths, see [Relaying](relaying.md) and [Connecting across networks](connecting-across-networks.md)) and can prove with the account certificate that they are the same person (`ChatNode.IsSibling`). Some wire messages are accepted only from siblings (`Wire.Takeover`, the direct-message copies, account entries).
+- **Voice on the phone already takes over.** Joining voice on one device sends `Wire.Takeover` to the others, which leave (`ChatNode.OnVoiceTakeover`). So "phone for voice, computer for the game" works today, by joining on the phone.
+- **The phone already sees the roster.** The signed voice announcements (`SignedVoice`, `ChatNode.PublishVoiceState`) reach every device in the room, so the phone has `room.VoiceParticipants` with muted and deafened state, and Android already has `InVoiceElsewhere` for a call held by another of your devices (`Session.cs`).
+- **Android can stay connected.** `ConnectionService` is a foreground service of the remote-messaging kind (plus the microphone during a call), run when "Stay connected in the background" is on or a call is going.
+- **The controls exist.** `VoiceSession` has `Muted`, `Deafened`, `PushToTalkHeld`, `SetVolume`, `SetLocalMute`, and the session lives in the library (`ChatRoom.ActiveVoice`), so a command handler can sit beside `OnVoiceTakeover` instead of in the desktop app.
+- **The phone can already watch screen shares** (`ScreenWatch`), which the companion screen can reuse.
+
+## What is missing
+
+1. **A speaking feed.** Who is speaking is worked out from audio on the device in the call, so the phone cannot know it. The computer would send changes to its siblings.
+2. **Commands from the phone** to the device holding the call.
+3. **Hold-to-talk that cannot get stuck.**
+4. **An Android companion screen and quick actions**, and a way to find the call when you are away from home.
+
+## Design
+
+### Two new sibling-only wire messages
+
+Both are accepted only from `IsSibling` peers, in the same style as `Wire.Takeover` (a `case ... when IsSibling(peer)` branch in `ChatNode`), and dropped when this device has no active voice session for the room.
+
+- **`vstate`, computer to phone (live only, nothing replayed).** Sent to siblings that have asked for it (see subscribing below). Carries the room and channel, the speaking set as *changes* (a person's id and a flag, so a quiet call sends nothing), and the device's own mute, deafen and activation mode. The roster itself and everyone's mute state stay on the existing signed voice announcements, so there is one source for those.
+- **`vcmd`, phone to computer.** One message per action, each with a command id so the answer can be matched. Commands: `mute`, `deafen`, `leave`, `ptt` (down or up), `volume` (person, gain), `localmute` (person, flag), `sound` (play a sound by id), `channel` (switch). The device answers with `vack` (the id and whether it was applied) and the state change goes out through the usual `PublishVoiceState`, so the phone also sees the result the way everyone else does.
+
+**Subscribing.** The phone sends `vwatch` for a room when its companion screen opens and `vwatch` off when it closes, and again every 30 s while open. The computer sends `vstate` only to siblings that watched in the last 90 s, so nothing is sent while the phone is in a pocket.
+
+**Capability.** A sibling announces `Cmp` (companion capable) in the hello and in a `caps` message, so the phone shows the remote screen only when the device holding the call can answer, and an older desktop shows "update Yaparr on your computer" and not a dead button. Unknown wire types appear to be ignored by the switch in `ChatNode` and not disconnected; a test should pin that down before the first release carries the messages.
+
+### Hold-to-talk
+
+The hard part, and the reason it has its own rules:
+
+- The phone sends `ptt down`, then **`ptt hold` every 500 ms** while the button is held, then `ptt up`.
+- The computer holds `PushToTalkHeld` true only while the last `ptt` is less than **1.5 s** old, and releases on its own after that. A phone that loses its connection, goes to sleep, crashes or runs out of battery therefore cannot leave the microphone open for more than 1.5 s.
+- `ptt` is also released when the call ends, when the phone's connection is lost (the existing keep-alive and idle limits, see [Relaying](relaying.md)), when the phone sends `vwatch` off, and when the computer's own push-to-talk key is pressed (the local key wins).
+- It only has an effect while the computer's activation mode is push-to-talk; in voice-activity or open-microphone mode the phone's button says so and is disabled. Whether the phone should be able to switch the mode is an open question (below).
+- Every press is audible to the whole call, so a short delay is the cost and not a bug. The target is a press that feels instant on the same network; across the internet it adds a round trip (tens of milliseconds direct, more through a relay). Nothing else in the design needs this speed, so only push-to-talk shows the connection kind and warns when the path is relayed.
+
+### Away from the home network
+
+Siblings meet on the account topic and use the same path selection as every other connection, so a phone on mobile data should reach the computer by hole punching, then by a member relay, then by TURN if one is set up. The phone is itself a sibling of the computer and has no rooms in common requirement ("Finding each other", [Devices and accounts](devices-and-accounts.md)). What changes for companion mode:
+
+- **Show the path.** The companion screen shows how it is connected (direct, through a member, through the TURN server) from `ChatNode.GetConnectionPaths()`, so a laggy remote is explained.
+- **Stay connected.** A phone away from home needs the connection service on. The companion screen offers to turn on "Stay connected in the background" the first time it is used, with the reason.
+- **Reconnect.** When the phone changes network, the existing handshake and standby paths apply; the screen shows "reconnecting" and disables the buttons until the sibling is back, and a command sent into a gap is not queued (a mute that arrives ten seconds late is worse than one that was refused).
+- **If the computer is unreachable** the screen says so, and offers to join the call from the phone itself (`Takeover`), which is the fallback that always works.
+
+### Phone as the voice device
+
+Already works: join voice on the phone and the computer leaves. What to add is small:
+
+- **A "Move voice to this phone" button** on the companion screen, shown when another of your devices holds the call, instead of finding the room's voice channel and joining it again.
+- **A "Move back to my computer" request** is *not* proposed: the computer can only join with its own audio devices and settings, and a remote join with no one at the computer is surprising. The phone's menu says to join from the computer.
+
+### Android screens
+
+- **Remote screen**, shown when `InVoiceElsewhere` is true and the device holding the call is companion capable: the people in the channel with a ring on who is speaking and icons for muted and deafened; large **Mute**, **Deafen** and **Leave** buttons; **Hold to talk** (when the computer is in push-to-talk mode); a per-person sheet for volume and local mute; the soundboard; and the channel list to switch.
+- **Ongoing notification** with **Mute** and **Deafen** actions while a call is held elsewhere or here (the existing foreground notification gets two actions), so the phone can control the call with the screen off. A quick-settings tile for mute is possible after that.
+- **Screen shares** in the room listed under the people, with the existing Watch.
+
+### Computer side
+
+The desktop app needs almost nothing: the library handles `vcmd` and sets `Muted`, `Deafened`, `PushToTalkHeld` and the rest on `ChatRoom.ActiveVoice`, and the apps already react to those changing. A small "controlled from <phone>" line in the voice bar shows that a command came from a device of the account. Settings has one switch, **Let my other devices control my calls**, on by default for linked devices and always off for anything that is not a sibling.
+
+## Security
+
+- Siblings already hold the account key, so a command channel between them gives a device nothing it could not already do (any linked device can join the call itself). The messages are carried inside the existing authenticated, encrypted connection; there is no extra key.
+- Accepted only from `IsSibling` peers whose certificate was checked, only for the session that is active, rate limited like the other wire messages (`rate.Admit…`), and with sizes bounded (a person's id, a sound id, one number).
+- `sound` plays only sounds the room already has, by the existing id; `channel` is limited to channels the person may join; `leave` and `mute` change nothing the person cannot change on the computer.
+- A lost phone is the same problem as any lost linked device (see the limit in [Devices and accounts](devices-and-accounts.md)); the switch above lets someone turn remote control off on the computer.
+- The speaking feed leaks nothing the phone could not hear in the call, and it goes only to your own devices.
+
+## Stages
+
+1. **Mirror (small).** `vwatch`, `vstate`, the `Cmp` capability, the speaking feed, and the remote screen with people, rings, muted and deafened. Includes the test that unknown wire types are ignored. Delivers the "second screen" use on its own.
+2. **Controls (small to medium).** `vcmd` and `vack` for mute, deafen and leave; the remote screen's buttons; the ongoing notification's Mute and Deafen actions; the switch on the computer.
+3. **Hold-to-talk (medium).** The heartbeat and the 1.5 s release rule on the computer, the button, the path indicator, and tests for the release cases (phone vanishes, call ends, local key pressed, network change).
+4. **The rest (medium).** Volume and local mute, the soundboard, channel switching, "Move voice to this phone", and a quick-settings tile.
+
+Each stage can ship alone. Stage 1 on its own is a useful, safe release; stage 3 carries the most risk and the most tests.
+
+## Tests
+
+- Library: the sibling-only checks (a message from a peer of another account, or from a sibling with no active session, does nothing); rate limits; `vwatch` expiry stops `vstate`; the 1.5 s release; every release case for `ptt`; command ids matched to acks; an unknown wire type does not break an older node. These can be run on loopback like the existing voice and takeover tests.
+- Across networks: not covered by loopback tests; it needs a real phone on mobile data against a computer behind a typical home router, and the same with a relay and with TURN, with the round trip for a mute and for a push-to-talk press written down for each path.
+- Android: the notification actions with the screen off, and the connection service staying up through doze with a call held elsewhere (to be tried on real devices; not checked here).
+
+## Open questions
+
+- **Can the phone change the computer's activation mode** (push-to-talk, voice activity, open)? Easier to use if so; riskier, because an open microphone could be left on from a pocket. A middle way: allow switching *to* push-to-talk but not away from it.
+- **Is the battery cost of the connection service acceptable** as the default when a call is held elsewhere, or should it be asked each time?
+- **Should the companion also work for a call the phone itself is in,** showing the same controls on a second phone or a watch? Out of scope for now.
+- **iOS:** there is no iOS app, so this is Android only.
+- **Games with a second voice program** (the computer in a call somewhere else): the companion controls only Yaparr's call.
