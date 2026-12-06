@@ -414,6 +414,9 @@ public sealed partial class ChatNode
             room.History.RemoveForGood(view.Messages);   // taken down by a moderator: removed for good, on every device of the account too
             ReleasePictureFiles(pictures);
         }
+        // What a moderator took down, or an author deleted of their own, no longer offers a file (the own deletes only count for the author's own messages, which IsMessageDeleted checks).
+        if (view.Messages.Count > 0 || view.OwnDeletes.Count > 0)
+            ForgetFileOffers(view.Messages.Concat(room.History.Find(view.OwnDeletes.Keys.ToList()).Where(m => IsMessageDeleted(room, m)).Select(SignedMessage.Key)).Distinct().ToList());
 
         // Sounds an admin took down no longer need their files.
         if (view.Sounds.Count > 0)
