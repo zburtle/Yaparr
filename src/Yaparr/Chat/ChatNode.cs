@@ -1515,16 +1515,28 @@ public sealed partial class ChatNode : IDisposable
 
     private TimeSpan PresenceLifetime => _options.PresenceInterval * 3;
 
+    private readonly object _beaconGate = new();
+
+    // The status is read and the time taken together, so a beacon made a moment before a status was set can never carry a later time than the one that announces it.
+    private StoredPresence OwnBeacon(ChatRoom room)
+    {
+        lock (_beaconGate)
+        {
+            var status = MyStatus;
+            return SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, status);
+        }
+    }
+
     private void SendPresence(ChatRoom room)
     {
-        var beacon = SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, MyStatus);
+        var beacon = OwnBeacon(room);
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Presence, Room = RefTo(room, member), Pres = new[] { beacon } });
     }
 
     private void SendPresenceTo(ChatRoom room, PeerState peer, bool includeCache)
     {
-        var beacons = new List<StoredPresence> { SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, MyStatus) };
+        var beacons = new List<StoredPresence> { OwnBeacon(room) };
         if (includeCache)
         {
             long cutoff = Environment.TickCount64 - (long)PresenceLifetime.TotalMilliseconds;
@@ -1540,6 +1552,7 @@ public sealed partial class ChatNode : IDisposable
         bool changed = false;
         foreach (var sent in beacons.Take(64))
         {
+            bool statusChanged = false;
             if (!IsValidPeerId(sent.From) || sent.From == Id.Value || !SignedPresence.Verify(sent, room.Key)) continue;
             var b = SignedPresence.Trusted(sent, room.Key);   // a status nobody signed for is dropped, the person still counts as online
             if (LearnAccount(b)) changed = true;
@@ -1548,8 +1561,10 @@ public sealed partial class ChatNode : IDisposable
             {
                 if (room.Presence.TryGetValue(id, out var old) && old.Beacon.Ts >= b.Ts) continue;
                 if (room.Presence.Count >= 1000 && !room.Presence.ContainsKey(id)) continue;
+                statusChanged = StatusDiffers(old?.Beacon, b);
                 room.Presence[id] = new PresenceEntry(b, Environment.TickCount64);
             }
+            if (statusChanged) StatusSeen?.Invoke(AccountOf(id));
             NoteMember(room, id, b.Name);
             changed = true;
             Relay(peer, room, b.From, reference => new Wire { Type = Wire.Presence, Room = reference, Pres = new[] { b } });

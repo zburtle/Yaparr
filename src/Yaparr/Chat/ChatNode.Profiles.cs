@@ -22,6 +22,9 @@ public sealed partial class ChatNode
     /// <summary>The longest bio, in characters; the most links, and the longest one.</summary>
     public const int MaxBio = 280, MaxProfileLinks = 3, MaxProfileLink = 100;
 
+    /// <summary>The longest custom status text, and the longest emoji, in characters.</summary>
+    public const int MaxStatusText = SignedPresence.MaxStatus, MaxStatusEmoji = SignedPresence.MaxEmoji;
+
     private const string BioSetting = "profile-bio", LinksSetting = "profile-links", StatusTextSetting = "status-text", StatusEmojiSetting = "status-emoji", DndSetting = "dnd";
     private const int MaxProfileClaims = 1000;
 
@@ -30,6 +33,12 @@ public sealed partial class ChatNode
 
     /// <summary>The profile of a person (an account) changed, or arrived.</summary>
     public event Action<PeerId>? ProfileChanged;
+
+    /// <summary>Someone else's custom status or Do Not Disturb changed, appeared or went away on their presence: their account.</summary>
+    public event Action<PeerId>? StatusSeen;
+
+    private static bool StatusDiffers(StoredPresence? old, StoredPresence now) =>
+        (old?.Status, old?.Emoji, old?.Dnd == true) != (now.Status, now.Emoji, now.Dnd == true);
 
     /// <summary>Your custom status changed, here or on another of your devices.</summary>
     public event Action? StatusChanged;

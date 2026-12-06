@@ -18,7 +18,9 @@ Everything here is **opt-in**: each of these tells everyone in your rooms more a
 - **Custom status and Do Not Disturb** (`ChatNode.SetStatus`): text, an emoji and a Do Not Disturb switch. They travel on presence beacons (see Presence in [rooms-and-messages.md](rooms-and-messages.md)). Do Not Disturb silences notifications on all your devices and shows to others as part of your status.
 - **Same on every device.** The bio, links, status and Do Not Disturb are account settings (`setting:profile-bio`, `profile-links`, `status-text`, `status-emoji`, `dnd`), so they sync between linked devices and through Yaparr Cloud like the other settings (see [sync.md](sync.md)); a status set on the phone is on your presence from the computer too. Versions that do not know these names keep them in the account and ignore them.
 
-Not built yet: screens for editing the bio and status and for showing them next to names in the apps (the library and the notification silencing are done), and a status that clears itself after a time.
+- **In the computer app.** Point at your name above the conversations and open the header: it shows what you share now, a **Do Not Disturb** check box, and **Edit profile and status…**, which opens one window for the emoji and text of your status, Do Not Disturb, your bio and up to three links (a link typed without `https://` gets it; one that is not a web address is refused before anything is saved; **Clear everything** takes it all away). In the list of people in a room, someone's status shows under their state ("💤 Away · Do Not Disturb"), and pointing at them shows their bio and links too; it updates when their status changes (`ChatNode.StatusSeen`) or their profile arrives (`ProfileChanged`). A status only shows for someone who is online, since it travels on their presence. The wording is in `ProfileText` (AppCore). The window is `ProfileDialog`, the rest `MainWindow.Profile.cs`.
+
+Not built yet: the same screens in the Android app, showing a bio next to messages or in a profile card, and a status that clears itself after a time.
 
 Tests: `tests/Yaparr.Tests/ProfileStatusTests.cs`.
 
