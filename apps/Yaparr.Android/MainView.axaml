@@ -243,7 +243,7 @@
                         <Grid ColumnDefinitions="*,Auto" Margin="4,6">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="{Binding Snippet}" FontSize="13" MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
+                                <TextBlock local:SnippetText.Parts="{Binding Parts}" FontSize="13" MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                             <TextBlock Grid.Column="1" Text="{Binding TimeText}" FontSize="12" Margin="8,2,0,0" VerticalAlignment="Top" Foreground="{DynamicResource Muted}" />
                         </Grid>

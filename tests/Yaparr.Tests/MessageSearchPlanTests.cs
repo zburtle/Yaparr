@@ -52,7 +52,19 @@ public class MessageSearchPlanTests
         Assert.Equal("Book club · #plans", row.Where);
         Assert.Equal("Bea", row.Sender);
         Assert.Equal("…a cup of tea…", row.Snippet);
+        Assert.Equal(new[] { ("…a ", false), ("cup", true), (" of tea…", false) }, row.Parts.Select(p => (p.Text, p.Match)));
+        Assert.Equal(row.Snippet, string.Concat(row.Parts.Select(p => p.Text)));
         Assert.Equal("Ann", MessageSearchPlan.Rows(new[] { hit with { Scope = "d:abc", Channel = null } }, Places, now).Single().Where);
         Assert.Equal("A room", MessageSearchPlan.Rows(new[] { hit with { Scope = "gone", Channel = null } }, Places, now).Single().Where);
+    }
+
+    [Fact]
+    public void Parts_tell_matches_apart_and_ignore_marks_with_no_partner()
+    {
+        var (s, e) = (SearchHit.MatchStart, SearchHit.MatchEnd);
+        Assert.Equal(new[] { ("tea", true), (" and ", false), ("tea", true) }, MessageSearchPlan.Parts($"{s}tea{e} and {s}tea{e}").Select(p => (p.Text, p.Match)));
+        Assert.Equal(new[] { ("plain", false) }, MessageSearchPlan.Parts("plain").Select(p => (p.Text, p.Match)));
+        Assert.Equal(new[] { ("a b", false) }, MessageSearchPlan.Parts($"a {e}b{s}").Select(p => (p.Text, p.Match)).Take(1));
+        Assert.Empty(MessageSearchPlan.Parts(""));
     }
 }

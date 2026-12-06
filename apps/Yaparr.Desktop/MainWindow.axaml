@@ -1518,7 +1518,7 @@
                                 <Grid ColumnDefinitions="*,Auto" Margin="4,6">
                                     <StackPanel Spacing="2">
                                         <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                        <TextBlock Text="{Binding Snippet}" Classes="muted" MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock local:SnippetText.Parts="{Binding Parts}" Classes="muted" MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" />
                                     </StackPanel>
                                     <TextBlock Grid.Column="1" Text="{Binding TimeText}" Classes="muted small" Margin="8,2,4,0" VerticalAlignment="Top" />
                                 </Grid>

@@ -14,12 +14,14 @@ public sealed class SearchRowView
         Hit = row.Hit;
         Heading = row.Sender.Length > 0 ? $"{row.Where} · {row.Sender}" : row.Where;
         Snippet = row.Snippet;
+        Parts = row.Parts;
         TimeText = row.TimeText;
     }
 
     public SearchHit Hit { get; }
     public string Heading { get; }
     public string Snippet { get; }
+    public IReadOnlyList<SnippetPart> Parts { get; }
     public string TimeText { get; }
 }
 
