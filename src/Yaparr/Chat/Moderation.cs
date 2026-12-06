@@ -19,7 +19,7 @@ public sealed record StoredMod(string Pub, string Acct, string Cert, string Kind
 
 internal static class SignedMod
 {
-    public const string Ban = "ban", Unban = "unban", DeleteMessage = "delmsg", DeleteSound = "delsound", DeleteGif = "delgif", RenameSound = "rensound",
+    public const string Ban = "ban", Unban = "unban", DeleteMessage = "delmsg", DeleteSound = "delsound", DeleteGif = "delgif", DeletePin = "delpin", RenameSound = "rensound",
         RemoveFromRoom = "remove", KickFromVoice = "kickvoice";
     private const int MaxLabel = 64;
     private static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(5);
@@ -58,7 +58,7 @@ internal static class SignedMod
     {
         Ban or Unban or RemoveFromRoom or KickFromVoice => IsHex(target, 64),
         DeleteMessage => IsHex(target, 32),
-        DeleteSound or DeleteGif or RenameSound => IsHex(target, 16),
+        DeleteSound or DeleteGif or DeletePin or RenameSound => IsHex(target, 16),
         _ => false,
     };
 
@@ -93,6 +93,9 @@ internal sealed class ModView
     /// </summary>
     public readonly Dictionary<string, HashSet<string>> OwnDeletes = new();
     public readonly HashSet<string> Sounds = new();
+
+    /// <summary>Pins (by pin id) an owner or admin took down.</summary>
+    public readonly HashSet<string> Pins = new();
 
     /// <summary>The name an owner or admin gave a sound that was not theirs, by sound id, and when (the sound's own owner can rename it again later).</summary>
     public readonly Dictionary<string, (string Name, long Ts)> SoundNames = new();

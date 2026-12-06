@@ -122,8 +122,8 @@ public sealed partial class ChatNode
                 signers.Add(acct.Value);
                 continue;
             }
-            if (m.Kind is not (SignedMod.DeleteMessage or SignedMod.DeleteSound or SignedMod.DeleteGif) || SignerRole(m) < RoomRole.Admin) continue;
-            (m.Kind == SignedMod.DeleteMessage ? view.Messages : m.Kind == SignedMod.DeleteGif ? view.Gifs : view.Sounds).Add(m.Target);
+            if (m.Kind is not (SignedMod.DeleteMessage or SignedMod.DeleteSound or SignedMod.DeleteGif or SignedMod.DeletePin) || SignerRole(m) < RoomRole.Admin) continue;
+            (m.Kind == SignedMod.DeleteMessage ? view.Messages : m.Kind == SignedMod.DeleteGif ? view.Gifs : m.Kind == SignedMod.DeletePin ? view.Pins : view.Sounds).Add(m.Target);
         }
         foreach (var m in all)
         {
@@ -412,6 +412,7 @@ public sealed partial class ChatNode
         if (voiceChanged) VoiceRosterChanged(room);
         room.RaiseSoundsChanged();
         room.RaiseGifsChanged();
+        room.RaisePinsChanged();
         room.RaiseModerationChanged();
         ActOnOrdersAboutMe(room, view);
     }

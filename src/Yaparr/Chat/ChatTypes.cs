@@ -138,6 +138,9 @@ internal sealed class Wire
     /// <summary>Entries of a room's GIF shelf.</summary>
     public StoredGif[]? Gf { get; set; }
 
+    /// <summary>Entries of a room's pinned messages.</summary>
+    public StoredPin[]? Pn { get; set; }
+
     /// <summary>The owner's statements appointing or removing admins of a room.</summary>
     public StoredRole[]? Rol { get; set; }
 
@@ -198,7 +201,7 @@ internal sealed class Wire
     /// <summary>The watch playlist; a request to the streamer about it; and the answer to a question about their library.</summary>
     public const string Playlist = "plist", PlaylistAsk = "plask", PlaylistAnswer = "plans";
 
-    public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
+    public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Pin = "pin", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
 
     /// <summary>With <see cref="Wire.Back"/>: how many earlier messages are asked for.</summary>
     public int N { get; set; }

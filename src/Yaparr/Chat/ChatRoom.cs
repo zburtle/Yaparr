@@ -173,6 +173,8 @@ public sealed class ChatRoom
     internal volatile string? HostedServerId;
     internal readonly Dictionary<string, StoredGif> GifEntries = new();
     internal readonly object GifGate = new();
+    internal readonly Dictionary<string, StoredPin> PinEntries = new();
+    internal readonly object PinGate = new();
     internal readonly Dictionary<string, StoredRole> RoleEntries = new();
     internal readonly object RoleGate = new();
     internal readonly Dictionary<string, StoredMod> ModEntries = new();
@@ -390,6 +392,25 @@ public sealed class ChatRoom
 
     /// <summary>Starts downloading the shelf's pictures that are not here yet; <see cref="GifsChanged"/> is raised as each arrives. Call it when the shelf is opened.</summary>
     public void RequestGifs() => _node.RequestGifs(this);
+
+    /// <summary>
+    /// The room's pinned messages, newest pin first (<see cref="PinnedMessage"/>): any member can pin a message in a channel (<see cref="PinMessage"/>), up to
+    /// <see cref="PinLimits.PerChannel"/> in a channel. The pin keeps a copy of the message's words, so it still shows when the message is no longer on show.
+    /// </summary>
+    public IReadOnlyList<PinnedMessage> PinnedMessages => _node.GetPins(this, null);
+
+    /// <summary>The pinned messages of one text channel, newest pin first.</summary>
+    public IReadOnlyList<PinnedMessage> GetPinnedMessages(string channelId) => _node.GetPins(this, channelId);
+
+    /// <summary>A message was pinned or unpinned.</summary>
+    public event Action? PinsChanged;
+    internal void RaisePinsChanged() => PinsChanged?.Invoke();
+
+    /// <summary>Pins a message of this room. Any member can. Nothing happens if it is pinned already. Throws <see cref="InvalidOperationException"/>, with a message for the person, when the channel has as many pins as it can hold.</summary>
+    public PinnedMessage PinMessage(ChatMessage message) => _node.PinMessage(this, message);
+
+    /// <summary>Takes a pin down. Whoever pinned the message can; the owner and admins can take down any pin (a signed order, like taking down a picture).</summary>
+    public void UnpinMessage(string pinId) => _node.UnpinMessage(this, pinId);
 
     // ---- the watch playlist (see ChatNode.Playlist) ----
 
