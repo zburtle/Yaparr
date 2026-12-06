@@ -7,13 +7,13 @@ Companion mode (see [companion-mode.md](companion-mode.md)) was built in four st
 | Part | How | Result |
 | --- | --- | --- |
 | Library (`src/Yaparr`, `src/Yaparr.AppCore`) | 42 companion tests: `dotnet test tests/Yaparr.Tests --filter "FullyQualifiedName~Companion"` (`CompanionFeedTests`, `CompanionTextTests`, `CompanionControlTests`, `CompanionTalkTests`, `CompanionMixTests`) | Pass |
-| Rest of the test suite | Full run | 6 failures, the same 6 on the commit before this work (`5a327a2`), so unrelated: environmental or flaky |
+| Rest of the test suite | Full run on the branch merged with master (2026-12-06) | 2073 of 2073 pass. (The first run, on the older base, had 6 unrelated failures.) |
 | Desktop app (`apps/Yaparr.Desktop`) | Builds with the library; the handlers were written against the library's events | Compiled, not tried by hand with a real phone |
-| Android app (`apps/Yaparr.Android`) | Hand review only | **Never compiled, never run** |
+| Android app (`apps/Yaparr.Android`) | Debug and clean Release builds (2026-12-06), both started on an API 36 emulator without a crash; the Mute tile is registered in the package. Pull request CI builds it too | Compiles and starts. The controls were not tried (they need a computer in a call) |
 
 ## What was not checked
 
-- **Android compile.** Every Android file changed in stages 1 to 4 (`Session.cs`, `Chat.cs`, `VoiceChannelVm.cs`, `MainView.axaml(.cs)`, `ConnectionService.cs`, `MainActivity.cs`, `AppHost.cs`, `MuteTileService.cs`). Likeliest trouble: an axaml property or event name, a `Slider` value-changed hook, `DispatcherTimer` use for the 300 ms volume pause, and the `[Service]`/`[IntentFilter]` attributes on the tile.
+- **Android compile (done 2026-12-06: it compiles, in Debug and Release).** Every Android file changed in stages 1 to 4 (`Session.cs`, `Chat.cs`, `VoiceChannelVm.cs`, `MainView.axaml(.cs)`, `ConnectionService.cs`, `MainActivity.cs`, `AppHost.cs`, `MuteTileService.cs`). Likeliest trouble: an axaml property or event name, a `Slider` value-changed hook, `DispatcherTimer` use for the 300 ms volume pause, and the `[Service]`/`[IntentFilter]` attributes on the tile.
 - **Behaviour on real devices:** the round trip across networks (mobile data against a computer behind a home router, then with a relay and with TURN), hold-to-talk release when the phone sleeps or loses its connection, notification buttons with the screen off, the connection service through doze, and the tile.
 - **Desktop with a real phone:** the computer following a volume, channel switch or leave sent from the phone.
 
