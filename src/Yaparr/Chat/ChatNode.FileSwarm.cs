@@ -205,13 +205,38 @@ public sealed partial class ChatNode
     private void NoteFileOffer(ChatMessage message)
     {
         if (_files == null || OfferIn(message) is not { } offer) return;
+        _files.NoteOffer(offer.Root, offer.DisappearAfter is { } timer ? message.Timestamp.ToUnixTimeMilliseconds() + (long)timer.TotalMilliseconds : null);
         if (message.Room != null) _files.AddScope(offer.Root, message.Room, null);
         else if (!IsMyDevice(message.From.Id)) _files.AddScope(offer.Root, null, message.From.Account.Value);
+    }
+
+    /// <summary>The time (unix milliseconds) offers of files are judged against; a test moves it.</summary>
+    internal Func<long> FileClock { get; set; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
+    // A message of ours that offers a file: noted when it is sent, so the file stops being given out when its timer runs out even if this room is never opened again.
+    private void NoteOwnFileOffer(string text, long sentAt)
+    {
+        if (_files == null || !FileOffer.TryParse(text, out var offer, out _)) return;
+        _files.NoteOffer(offer.Root, offer.DisappearAfter is { } timer ? sentAt + (long)timer.TotalMilliseconds : null);
+    }
+
+    /// <summary>
+    /// After messages ran out (see <see cref="Disappearing"/>): the files they offered that nothing offers any more are no longer on offer from this device. What was downloaded, or
+    /// shared from where it is, stays where it is: only the offer goes.
+    /// </summary>
+    private void ReleaseFileOffers(IEnumerable<string> texts)
+    {
+        if (_files is not { } files) return;
+        long now = FileClock();
+        foreach (var text in texts)
+            if (FileOffer.TryParse(text, out var offer, out _) && files.IsExpired(offer.Root, now)) files.RemoveShared(offer.Root);
     }
 
     private bool MayServeFile(PeerId peer, string root)
     {
         if (_files is not { } files || !_peers.TryGetValue(peer, out var state) || IsBlocked(peer)) return false;
+        // A file whose offers all had timers is not given to anyone once the last has run out, not even to our own devices.
+        if (files.IsExpired(root, FileClock())) return false;
         if (IsSibling(state)) return true;
         return files.InScope(root, scope =>
             scope.Accounts.Contains(state.AccountId.Value) || scope.Accounts.Contains(state.Id.Value)
