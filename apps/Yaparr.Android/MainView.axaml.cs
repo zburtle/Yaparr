@@ -1436,26 +1436,51 @@ public partial class MainView : UserControl
         _named.Where(kv => text.Contains("@" + kv.Value, StringComparison.Ordinal))
             .Select(kv => new Mention(new Yaparr.Identity.PeerId(kv.Key), kv.Value)).ToList();
 
-    // Pick a picture with the system's chooser and send it, with what is typed as its caption (the + button's first choice, see AttachClicked).
+    // Pick pictures (one or several) with the system's chooser and send them, with what is typed as the caption of the first (the + button's "Image", see AttachClicked).
     private async Task SendPictureFromChooserAsync()
     {
         if (_current == null || _session == null || MainActivity.Instance is not { } activity) return;
         var chat = _current;
-        var picked = await activity.PickPictureAsync();
-        if (picked is not { } file) return;
+        var picked = await activity.PickPicturesAsync();
+        await SendPicturesAsync(chat, picked);
+    }
+
+    // Take a photo with the phone's camera app and send it (the + button's "Take a photo").
+    private async Task SendPhotoFromCameraAsync()
+    {
+        if (_current == null || _session == null || MainActivity.Instance is not { } activity) return;
+        var chat = _current;
+        var photo = await activity.TakePhotoAsync();
+        if (photo is not { } file) return;
+        await SendPicturesAsync(chat, new List<(byte[] Bytes, string Name)> { file });
+    }
+
+    // Each picture goes as its own message, in the order chosen. The caption and the reply belong to the first one. One that fails is skipped and counted, so the rest still go.
+    private async Task SendPicturesAsync(Chat chat, List<(byte[] Bytes, string Name)> pictures)
+    {
+        if (_session == null || pictures.Count == 0) return;
         var caption = (InputBox.Text ?? "").Trim();
-        try
+        var reply = _replyTo;
+        int sent = 0;
+        string? lastProblem = null;
+        for (int i = 0; i < pictures.Count; i++)
         {
-            var reply = _replyTo;
-            await _session.SendPictureAsync(chat, file.Bytes, file.Name, caption, reply?.Id);
-            InputBox.Text = "";
-            ClearReply();
-            ScrollToEnd();
+            if (pictures.Count > 1) ShowChatNote(chat, $"Sending picture {i + 1} of {pictures.Count}…");
+            try
+            {
+                await _session.SendPictureAsync(chat, pictures[i].Bytes, pictures[i].Name, i == 0 ? caption : "", i == 0 ? reply?.Id : null);
+                sent++;
+                if (i == 0) { InputBox.Text = ""; ClearReply(); }
+                ScrollToEnd();
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                lastProblem = ex.Message;
+                if (pictures.Count == 1) { ShowChatNote(chat, ex.Message); return; }
+            }
         }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-        {
-            ShowChatNote(chat, ex.Message);
-        }
+        if (pictures.Count > 1)
+            ShowChatNote(chat, sent == pictures.Count ? $"Sent {sent} pictures." : $"Sent {sent} of {pictures.Count} pictures. {lastProblem}");
     }
 
     // ---- the GIF shelf ----

@@ -37,7 +37,11 @@ The **+** next to the message box sends a picture or GIF. It opens Android's own
 
 The **GIF** button next to **+** opens the GIF shelf: pictures kept on the phone to send again with a tap (hold one to remove it; **Add a picture** chooses a file, and **Add to my GIF shelf** in the long-press menu of a picture keeps that one). The **This room** tab is the room's shared shelf: any member can add to it, everyone can send from it, and hold a picture for **Add to my shelf** or, for your own pictures (or any, for an admin), a way to remove it. Neither tab has a limit on how many pictures it holds. See [Pictures and GIFs](pictures-and-gifs.md#a-rooms-shelf).
 
-Not there yet: taking a picture with the camera from the app (the chooser can still offer a camera app on some phones), and several pictures at once.
+**Several pictures.** **Image (one or several)** lets you choose more than one picture. Each goes as its own message, in the order chosen; the caption (and the reply, if you are replying) goes with the first. A picture that cannot be sent is skipped and the note at the top says how many went.
+
+**Take a photo.** **Take a photo** opens the phone's camera app and sends the photo you keep. The camera app saves it to a file in Yaparr's cache folder, through a FileProvider only this app hands out, and the file is deleted once it is read; the sent picture is the shrunk copy, like any other. Because the app also uses the camera to scan codes, Android asks once to allow the camera before the camera app opens. A photo that the camera stores sideways with a turn tag is turned the right way up before the tag is dropped (the same goes for pictures from the chooser).
+
+Tried on the emulator: three pictures chosen together (sent in order) and a photo from its camera app. Not tried on a real phone.
 
 ## Replies, mentions and message actions
 
