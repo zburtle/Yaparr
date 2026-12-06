@@ -1001,6 +1001,21 @@
                                     Margin="6,4,0,4" IsEnabled="False" Click="Send_Click" />
                             <Button x:Name="PlusButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="+" FontSize="22" Width="36" Height="36" Padding="0,0,0,2" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Add a picture, file, GIF, emoji or poll" AutomationProperties.Name="Add to the message" Click="Plus_Click" />
+<Button x:Name="FormatHelpButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18" Content="Aa" FontSize="13" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
+<Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
+<StackPanel Spacing="6" MinWidth="240">
+<TextBlock Text="Formatting" FontWeight="SemiBold" />
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="**bold**" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="bold" FontWeight="Bold" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="*italic*" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="italic" FontStyle="Italic" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="~~strike~~" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="strike" TextDecorations="Strikethrough" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="`code`" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="code" FontFamily="monospace" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="||spoiler||" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="hidden until tapped"  TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="&gt; quote" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="a quoted line (start of a line)"  TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="```  on its own line, text, then ```  again" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="a code block"  TextWrapping="Wrap" /></Grid>
+<TextBlock Classes="muted small" Text="The marks go over the wire as typed; apps from before this show them as they are." TextWrapping="Wrap" MaxWidth="320" />
+</StackPanel>
+</Flyout></Button.Flyout>
+</Button>
                             <Grid>
                                 <TextBox x:Name="InputBox" Classes="composer" PlaceholderText="Write a message" IsEnabled="False" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="150"
                                          ToolTip.Tip="Enter sends the message; Shift+Enter starts a new line" />
