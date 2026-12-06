@@ -33,6 +33,13 @@ signed presence beacons: every `PresenceInterval` (30 s) each member signs "I'm 
 pass it on, and a member who leaves sends a signed "gone". A member counts as online for three intervals after their
 last beacon (so a crash takes up to 90 s to show), and beacons from non-members are rejected.
 
+**Custom status and Do Not Disturb (opt-in).** A person who sets a status (up to 80 characters of text, and an emoji) or turns on Do Not Disturb
+(`ChatNode.SetStatus`) has them carried on their presence beacons, so they cost no server and reach members you are only connected to through someone else.
+Nothing is added to a beacon of someone who sets none. The status is covered by a second signature (`StoredPresence.Sig2`); the first one is the one older
+versions check, so they still see the person online, just without the status. A beacon whose status does not match its second signature is treated as having no status
+(`SignedPresence.Trusted`). `ChatNode.StatusOf(account)` gives what a person shows. Do Not Disturb silences notifications on all the person's devices (the desktop app
+plays no sound, flashes and shows no pop-up; the phone posts nothing); messages still count as unread. See [devices-and-accounts.md](devices-and-accounts.md#profile-bio-and-status).
+
 ## Catch-up
 
 Group messages are signed by their author (ECDSA, bound to the room) and kept for good: in memory, or persisted with

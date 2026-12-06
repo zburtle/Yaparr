@@ -136,6 +136,8 @@ public partial class MainWindow
     private void Announce(ConversationVm conv, MessageVm message)
     {
         var room = RoomFor(conv);
+        // Do Not Disturb (set on any of your devices) silences everything: no sound, no flash, no pop-up. Messages still count as unread and are listed.
+        if (_node is { DoNotDisturb: true }) return;
         if (message.Highlight) _sounds.Mentioned();
         else if (_settings.NotifyOnlyMentions && !conv.IsDirect) return;
         else _sounds.Message(room != null && _settings.RoomSounds.TryGetValue(room.RoomId, out var style) ? style : null);
