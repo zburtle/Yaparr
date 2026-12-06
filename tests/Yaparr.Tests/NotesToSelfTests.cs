@@ -52,6 +52,23 @@ public class NotesToSelfTests : IDisposable
     }
 
     [Fact]
+    public async Task A_held_message_found_by_a_search_is_shown_under_the_key_the_screen_knows_it_by()
+    {
+        var node = Node("alice", _firstId);
+        await node.NotesChat.SendAsync("buy milk");
+        var note = Assert.Single(node.NotesChat.History);
+        var seen = new List<ChatMessage>();
+        node.NotesChat.MessageReceived += seen.Add;
+
+        // The search's key names the direction and the conversation; the screen's names who sent it.
+        var searchKey = DirectHistory.KeyFor(node.AccountId.Value, note.Id, mine: true);
+        Assert.NotEqual(note.Key, searchKey);
+        Assert.Equal(note.Key, node.NotesChat.ShowHeld(searchKey));
+        Assert.Equal(note.Key, Assert.Single(seen).Key);
+        Assert.Null(node.NotesChat.ShowHeld("0123456789abcdef"));
+    }
+
+    [Fact]
     public async Task A_note_is_kept_as_your_own_and_does_not_make_the_chat_appear_twice()
     {
         var node = Node("alice", _firstId);

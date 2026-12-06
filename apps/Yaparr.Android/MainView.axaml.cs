@@ -33,7 +33,7 @@ public partial class MainView : UserControl
         Messages.TemplateApplied += MessagesTemplateApplied;
         // The box takes several lines (a pasted report, say); Enter still sends, so it is caught before the box turns it into a new line.
         InputBox.AddHandler(KeyDownEvent, InputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, ChatPanel, SettingsPanel, NotificationsPanel };
+        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, ChatPanel, SettingsPanel, NotificationsPanel, SearchPanel };
         NameBox.Text = _settings.DisplayName ?? "";
         ApplyTheme();
         // A phone that has an account but no name (it was made, then closed before the name was typed) only needs the name; there is nothing to go back to.
@@ -131,6 +131,7 @@ public partial class MainView : UserControl
         if (AddPanel.IsVisible) { AddPanel.IsVisible = false; return true; }
         if (SettingsPanel.IsVisible) { SettingsBackClicked(null, new RoutedEventArgs()); return true; }
         if (NotificationsPanel.IsVisible) { NotificationsBackClicked(null, new RoutedEventArgs()); return true; }
+        if (SearchPanel.IsVisible) { SearchBackClicked(null, new RoutedEventArgs()); return true; }
         if (ChatPanel.IsVisible) { BackToList(); return true; }
         if (LinkPanel.IsVisible) { LinkBackClicked(null, new RoutedEventArgs()); return true; }
         if (ServerRestorePanel.IsVisible) { ServerRestoreBackClicked(null, new RoutedEventArgs()); return true; }
@@ -1383,6 +1384,9 @@ public partial class MainView : UserControl
         // After the list has been laid out, which a chat only just opened has not been yet.
         var target = original;
         Dispatcher.UIThread.Post(() => { if (_current == chat && chat.Shown.Contains(target)) Messages.ScrollIntoView(target); }, DispatcherPriority.Background);
+        // A message that has only just been put into the list (one older than what was read) has no size yet, so the first scroll lands short of it: again once it has been laid out.
+        await Task.Delay(150);
+        if (_current == chat && chat.Shown.Contains(target)) Messages.ScrollIntoView(target);
     }
 
     // While an @ and some letters end the text, the people they could mean are offered.

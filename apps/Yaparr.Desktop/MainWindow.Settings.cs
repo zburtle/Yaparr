@@ -169,6 +169,12 @@ public partial class MainWindow
             if (NotificationsOverlay.IsVisible) CloseNotificationList(); else ShowNotificationList();
             return;
         }
+        if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.F)
+        {
+            e.Handled = true;
+            if (SearchOverlay.IsVisible) CloseSearch(); else ShowSearch();
+            return;
+        }
         if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.K)
         {
             e.Handled = true;

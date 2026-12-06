@@ -29,6 +29,7 @@ public partial class MainWindow
         TopBarTitle.IsVisible = true;
         Title = "";
         NotificationsButton.Margin = new Thickness(0, 2, CaptionButtonsWidth + 4, 0);
-        SyncIcon.Margin = new Thickness(0, 0, CaptionButtonsWidth + 44, 0);
+        SearchButton.Margin = new Thickness(0, 2, CaptionButtonsWidth + 40, 0);
+        SyncIcon.Margin = new Thickness(0, 0, CaptionButtonsWidth + 80, 0);
     }
 }
