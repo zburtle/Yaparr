@@ -36,7 +36,8 @@ public sealed partial class Session
         if (_node is not { } node) return;
         if (!node.FileSharingAvailable) throw new InvalidOperationException("Sharing files is not available right now.");
         var offer = await node.ShareFileAsync(address, chat.Room, chat.Direct?.PeerId, progress, name: name);
-        var text = offer.ToText(caption);
+        var timer = chat.Disappear;
+        var text = offer.ToText(caption, timer);
         string id;
         string? channel = null;
         if (chat.Room is { } room)
@@ -45,7 +46,7 @@ public sealed partial class Session
             id = channel == RoomChannels.DefaultText ? await room.SendAsync(text) : await room.SendAsync(text, channel);
         }
         else id = await chat.Direct!.SendAsync(text);
-        var line = new Line(ChatMessage.KeyOf(node.Id, id), node.DisplayName, caption, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, null)) { FileOffered = offer };
+        var line = new Line(ChatMessage.KeyOf(node.Id, id), node.DisplayName, caption, DateTimeOffset.Now, mine: true, channel, OwnMessage(chat, id, text, channel, null)) { FileOffered = offer, DisappearAfter = timer };
         if (chat.Add(line)) TrackFile(line);
         Resort(chat);
     }

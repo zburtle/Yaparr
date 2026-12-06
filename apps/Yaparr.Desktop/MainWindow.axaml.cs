@@ -1194,13 +1194,14 @@ public partial class MainWindow : Window
                 pictureRoom, pictureRoom == null && pictureDirect.Value == conv ? pictureDirect.Key : null);
             var caption = InputBox.Text?.Trim() ?? "";
             var reply = _replyTo;
-            var id = await conv.Send(attachment.ToText(caption, reply?.Key));
+            var timer = conv.DisappearFor(conv.IsRoom ? conv.CurrentChannel : null);
+            var id = await conv.Send(attachment.ToText(caption, reply?.Key, timer));
             InputBox.Text = "";
             ClearReply();
             var vm = new MessageVm(DateTimeOffset.Now, _node.DisplayName, caption, isMine: true, id: id, attachment: attachment)
             {
                 Channel = conv.IsRoom ? conv.CurrentChannel : null,
-                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key,
+                Key = ChatMessage.KeyOf(_node.Id, id), ReplyKey = reply?.Key, DisappearAfter = timer,
             };
             vm.SetImage(prepared.Bytes);
             conv.Add(vm);

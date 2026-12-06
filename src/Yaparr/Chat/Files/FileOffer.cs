@@ -9,7 +9,7 @@ namespace Yaparr.Chat.Files;
 /// A file offered in a message: its name, size, the size of its pieces, and the <see cref="Root"/> that fixes the content of every piece (see <c>docs/file-sharing.md</c>). Nothing is
 /// sent until someone asks for the file. The offer travels behind a marker in the text of the message, so the message's signature covers it.
 /// </summary>
-public sealed record FileOffer(string Root, string Name, long Size, int PieceSize)
+public sealed record FileOffer(string Root, string Name, long Size, int PieceSize, TimeSpan? DisappearAfter = null)
 {
     public const int MinPieceSize = 256 * 1024;
     public const int MaxPieceSize = 16 * 1024 * 1024;
@@ -44,9 +44,10 @@ public sealed record FileOffer(string Root, string Name, long Size, int PieceSiz
     public static bool IsRoot(string? text) => text is { Length: 64 } && text.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 
     /// <summary>The message text that carries this offer, with an optional caption.</summary>
-    public string ToText(string caption = "")
+    public string ToText(string caption = "", TimeSpan? disappearAfter = null)
     {
-        var dto = new Dto { H = Root, N = Name, S = Size, P = PieceSize, C = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim() is { Length: > 1000 } longCaption ? longCaption[..1000] : caption.Trim() };
+        if (disappearAfter is { } span && !Disappearing.IsAllowed(span)) throw new ArgumentException("That is not one of the timers a message can have (1 hour, 1 day or 1 week).", nameof(disappearAfter));
+        var dto = new Dto { H = Root, N = Name, S = Size, P = PieceSize, D = disappearAfter is { } timer ? (int)timer.TotalSeconds : null, C = string.IsNullOrWhiteSpace(caption) ? null : caption.Trim() is { Length: > 1000 } longCaption ? longCaption[..1000] : caption.Trim() };
         return Marker + JsonSerializer.Serialize(dto, Json);
     }
 
@@ -60,7 +61,7 @@ public sealed record FileOffer(string Root, string Name, long Size, int PieceSiz
         {
             var dto = JsonSerializer.Deserialize<Dto>(text.AsSpan(Marker.Length), Json);
             if (dto?.H is not { } root || !IsRoot(root.ToLowerInvariant()) || !IsValid(dto.S, dto.P)) return false;
-            offer = new FileOffer(root.ToLowerInvariant(), CleanName(dto.N), dto.S, dto.P);
+            offer = new FileOffer(root.ToLowerInvariant(), CleanName(dto.N), dto.S, dto.P, Disappearing.FromSeconds(dto.D));
             caption = dto.C ?? "";
             return true;
         }
@@ -84,6 +85,7 @@ public sealed record FileOffer(string Root, string Name, long Size, int PieceSiz
         public string? N { get; set; }
         public long S { get; set; }
         public int P { get; set; }
+        public int? D { get; set; }   // seconds after the message's time that it disappears (see Disappearing)
         public string? C { get; set; }
     }
 }
