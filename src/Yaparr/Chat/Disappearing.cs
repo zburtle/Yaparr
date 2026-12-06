@@ -40,7 +40,7 @@ public static class Disappearing
         return MessageEnvelope.Parse(text).DisappearAfter;
     }
 
-    internal static TimeSpan? FromSeconds(int? seconds) =>
+    public static TimeSpan? FromSeconds(int? seconds) =>
         seconds is { } s && Timers.FirstOrDefault(t => (int)t.TotalSeconds == s) is { } t && t != default ? t : null;
 
     // The header is JSON in the first part of the text; this tells cheaply that a message may carry a timer before the header is read.
