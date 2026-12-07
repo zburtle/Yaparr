@@ -33,8 +33,8 @@
                                                 <Path IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="13" Height="13" VerticalAlignment="Center" ToolTip.Tip="Uses Yaparr Cloud" />
                                                 <TextBlock Text="{Binding Status}" Classes="muted small" VerticalAlignment="Center" />
                                                 <TextBlock Text="{Binding Where}" Classes="muted small where" VerticalAlignment="Center" />
-                                                <Button Content="🔊" Classes="ghost" IsVisible="{Binding CanSetVolume}" Padding="4,0" FontSize="11"
-                                                        VerticalAlignment="Center" ToolTip.Tip="{Binding VolumeText, StringFormat='Volume {0}'}">
+                                                <Button Classes="ghost" IsVisible="{Binding CanSetVolume}" Padding="4,0" FontSize="11"
+                                                        VerticalAlignment="Center" ToolTip.Tip="{Binding VolumeText, StringFormat='Volume {0}'}"><Path Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" Width="14" Height="14" Stroke="{DynamicResource Muted}"/>
                                                     <Button.Flyout>
                                                         <Flyout Placement="BottomEdgeAlignedLeft">
                                                             <StackPanel Width="220" Spacing="6">
@@ -49,8 +49,8 @@
                                                         </Flyout>
                                                     </Button.Flyout>
                                                 </Button>
-                                                <Button Content="{Binding SoundboardGlyph}" IsVisible="{Binding CanMuteSoundboard}" Click="SoundboardMute_Click"
-                                                        ToolTip.Tip="{Binding SoundboardTip}" Classes="ghost" Padding="4,0" FontSize="11" VerticalAlignment="Center" />
+                                                <Button IsVisible="{Binding CanMuteSoundboard}" Click="SoundboardMute_Click"
+                                                        ToolTip.Tip="{Binding SoundboardTip}" Classes="ghost" Padding="4,0" FontSize="11" VerticalAlignment="Center"><Panel><Path Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" Width="14" Height="14" Stroke="{DynamicResource Muted}"/><Path Classes="ic" Data="M2.5,2.5 L13.5,13.5" Width="14" Height="14" IsVisible="{Binding SoundboardMuted}" Stroke="{DynamicResource Muted}"/></Panel></Button>
                                             </StackPanel>
                                             <!-- Someone who is sharing a screen has the button to watch it on their row, at the right of the volume and soundboard buttons. -->
                                             <Button Grid.Column="1" Content="{Binding WatchText}" IsVisible="{Binding CanWatchShare}" Classes="primary" Padding="10,2" FontSize="12"
@@ -606,17 +606,17 @@
                             </ToggleButton>
                             <StackPanel x:Name="VoiceBar" Grid.Column="1" x:DataType="local:ConversationVm" Orientation="Horizontal" Spacing="6"
                                         Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsRoom}">
-                                <Button Content="🔊 Join voice" Classes="primary" IsVisible="{Binding CanJoinVoice}" Click="JoinVoice_Click" />
+                                <Button Classes="primary" IsVisible="{Binding CanJoinVoice}" Click="JoinVoice_Click"><StackPanel Orientation="Horizontal" Spacing="8"><Path Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" /><TextBlock Text="Join voice" VerticalAlignment="Center" /></StackPanel></Button>
                                 <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding PushToTalkHint}" IsVisible="{Binding HasPushToTalkHint}" />
-                                <Button Classes="icon" Classes.on="{Binding Muted}" Content="{Binding MuteGlyph}" ToolTip.Tip="{Binding MuteTip}"
-                                        IsVisible="{Binding CanUseVoiceControls}" Click="MuteVoice_Click" />
+                                <Button Classes="icon" Classes.on="{Binding Muted}" ToolTip.Tip="{Binding MuteTip}"
+                                        IsVisible="{Binding CanUseVoiceControls}" Click="MuteVoice_Click"><Panel><Path Classes="ic" Data="M8,1.5 A2.2,2.2 0 0 0 5.8,3.7 V8 A2.2,2.2 0 0 0 10.2,8 V3.7 A2.2,2.2 0 0 0 8,1.5 M3.5,7.5 A4.5,4.5 0 0 0 12.5,7.5 M8,12 V14.5" /><Path Classes="ic" Data="M2.5,2.5 L13.5,13.5" IsVisible="{Binding Muted}"/></Panel></Button>
                                 <Button Classes="icon" Classes.on="{Binding Deafened}" ToolTip.Tip="{Binding DeafenTip}"
-                                        IsVisible="{Binding CanUseVoiceControls}" Click="DeafenVoice_Click"><Path Data="M2,10 V8 A6,6 0 0 1 14,8 V10 M2,9 H4 V13 H2 Z M14,9 H12 V13 H14 Z" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
-                                <Button Classes="icon" ToolTip.Tip="Soundboard" IsVisible="{Binding CanUseVoiceControls}" Click="Soundboard_Click"><Path Data="M3,2 V14 M8,2 V14 M13,2 V14 M1.5,10 H4.5 M6.5,5 H9.5 M11.5,9 H14.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
-                                <Button Classes="icon" ToolTip.Tip="{Binding ShareTip}" IsVisible="{Binding CanShare}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreen_Click"><Path Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
-                                <Button Classes="icon on" ToolTip.Tip="Stop sharing" IsVisible="{Binding CanStopSharing}" Click="StopSharing_Click"><Path Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" Stroke="White" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
+                                        IsVisible="{Binding CanUseVoiceControls}" Click="DeafenVoice_Click"><Path Classes="ic" Data="M2,10 V8 A6,6 0 0 1 14,8 V10 M2,9 H4 V13 H2 Z M14,9 H12 V13 H14 Z" /></Button>
+                                <Button Classes="icon" ToolTip.Tip="Soundboard" IsVisible="{Binding CanUseVoiceControls}" Click="Soundboard_Click"><Path Classes="ic" Data="M3,2 V14 M8,2 V14 M13,2 V14 M1.5,10 H4.5 M6.5,5 H9.5 M11.5,9 H14.5" /></Button>
+                                <Button Classes="icon" ToolTip.Tip="{Binding ShareTip}" IsVisible="{Binding CanShare}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreen_Click"><Path Classes="ic" Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" /></Button>
+                                <Button Classes="icon on" ToolTip.Tip="Stop sharing" IsVisible="{Binding CanStopSharing}" Click="StopSharing_Click"><Path Classes="ic" Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" /></Button>
                                 <Button Content="Leave" Foreground="{DynamicResource Bad}" ToolTip.Tip="Leave voice" IsVisible="{Binding CanUseVoiceControls}" Click="LeaveVoice_Click" />
-                                <Button Classes="icon" ToolTip.Tip="Pinned messages in this channel" Click="PinnedMessages_Click"><Path Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
+                                <Button Classes="icon" ToolTip.Tip="Pinned messages in this channel" Click="PinnedMessages_Click"><Path Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" /></Button>
                                 <Button Classes="icon" Content="⋯" FontWeight="Bold" ToolTip.Tip="More">
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -1008,7 +1008,7 @@
                                     Margin="6,4,0,4" IsEnabled="False" Click="Send_Click" />
                             <Button x:Name="PlusButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="+" FontSize="22" Width="36" Height="36" Padding="0,0,0,2" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Add a picture, file, GIF, emoji or poll" AutomationProperties.Name="Add to the message" Click="Plus_Click" />
-                            <Button x:Name="TimerButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="⏱" FontSize="16" Height="36" MinWidth="36" Padding="6,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
+                            <Button x:Name="TimerButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" FontSize="16" Height="36" MinWidth="36" Padding="6,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Disappearing messages: off" AutomationProperties.Name="Disappearing messages timer" Click="Timer_Click" />
 <Button x:Name="FormatHelpButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18" Content="Aa" FontSize="13" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
 <Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
