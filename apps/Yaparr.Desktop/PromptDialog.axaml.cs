@@ -19,9 +19,11 @@ public partial class PromptDialog : Window
         Opened += (_, _) => { Input.Focus(); Input.SelectAll(); };
     }
 
-    public static async Task<string?> AskAsync(Window? owner, string prompt, string initial = "", bool secret = false)
+    /// <summary>Asks for one line of text. The title is the heading of the card ("Yaparr" if none is given).</summary>
+    public static async Task<string?> AskAsync(Window? owner, string prompt, string initial = "", bool secret = false, string? title = null)
     {
         var dialog = new PromptDialog(prompt, initial, secret);
+        if (title != null) dialog.Title = title;
         if (owner is { IsVisible: true })
             return await dialog.ShowCardAsync<string?>(owner);
 

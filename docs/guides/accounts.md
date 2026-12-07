@@ -10,12 +10,12 @@ To bring it back, choose **Restore a backup** on the first screen of a device wi
 
 ## Starting on a new device
 
-When you open Yaparr for the first time it asks whether you already have an account:
+When you open Yaparr for the first time it asks how you want to start. Each choice is a button that says what it does:
 
+- **Start fresh**: make a new account. You can link your other devices to it later.
 - **Link this device**: join the account of a device you still use. Your name, rooms and blocks carry over, and people see you as one person.
 - **Restore a backup**: bring back an account from a backup file, for a new or reinstalled device.
 - **Restore from Yaparr Cloud**: the same, from the account you keep in sync on [Yaparr Cloud](yaparr-cloud.md). You need its address, your account there and your Sync key.
-- **Start fresh**: make a new account.
 
 ## Logging out
 

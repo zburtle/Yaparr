@@ -65,6 +65,8 @@ public partial class MainWindow : Window
         // A key held while this window loses the focus would never be seen coming up.
         Deactivated += (_, _) => { if (_voice != null && _pushToTalkHook == null) _voice.PushToTalkHeld = false; };
         RoomList.ItemsSource = _roomItems;
+        _roomItems.CollectionChanged += (_, _) => NoRoomsHint.IsVisible = _roomItems.Count == 0 && _node != null;
+        MessageList.PropertyChanged += (_, e) => { if (e.Property == ItemsControl.ItemCountProperty) UpdateChatEmptyHint(); };
         ChatList.ItemsSource = _chatItems;
         _conversations.CollectionChanged += SyncConversationLists;
         WirePinning();
@@ -72,6 +74,13 @@ public partial class MainWindow : Window
         ToolTip.SetTip(PeersIcon, "Starting…");
         ToolTip.SetTip(NetworkIcon, "Checking the network…");
         ToolTip.SetTip(VpnIcon, "VPN: off");
+        // The icons only say what they mean in their tooltips, so a click on one goes to where it is explained and changed.
+        foreach (var (icon, section) in new[] { (PeersIcon, "network"), (NetworkIcon, "network"), (VpnIcon, "vpn"), (InfoIcon, "about") })
+        {
+            icon.Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+            icon.Background = Avalonia.Media.Brushes.Transparent;   // clickable all over, not only on the lines of the drawing
+            icon.PointerReleased += (_, e) => { if (e.InitialPressMouseButton == Avalonia.Input.MouseButton.Left) ShowSettings(section); };
+        }
 
         // The bar under the window shows only the latest alert, and clears itself after a while.
         var alertTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(15) };
@@ -478,7 +487,7 @@ public partial class MainWindow : Window
         if (_restarting) return;
 
         var name = Arg("--name") ?? _settings.DisplayName
-                   ?? await PromptDialog.AskAsync(this, "Choose a display name (others will see it next to your messages):", Environment.UserName);
+                   ?? await PromptDialog.AskAsync(this, "The name others see next to your messages. You can change it later in your profile.", Environment.UserName, title: "Choose your name");
         if (string.IsNullOrWhiteSpace(name)) { Close(); return; }
         _settings.DisplayName = name;
         _data.SaveSettings(_settings);
@@ -575,6 +584,7 @@ public partial class MainWindow : Window
         // The room that ends up on show is the one being looked at.
         _selected?.Opened();
         MarkShownRead(_selected);
+        NoRoomsHint.IsVisible = _roomItems.Count == 0;
         HideSplash();
         if (!_settings.ConnectionGuideShown) await ShowConnectionGuideAsync();
         _linksReady = true;
@@ -683,7 +693,7 @@ public partial class MainWindow : Window
 
     private async void CreateRoom_Click(object? sender, RoutedEventArgs e)
     {
-        var label = await PromptDialog.AskAsync(this, "A name for the new room (only you see it):", "Room");
+        var label = await PromptDialog.AskAsync(this, "A name for the room. Only you see this name; you can change it later.", "Room", title: "New room");
         if (string.IsNullOrWhiteSpace(label)) return;
         // The invite names you as the owner, which is how everyone in the room knows who may appoint admins.
         if (_node == null) return;
@@ -788,7 +798,7 @@ public partial class MainWindow : Window
             _data.SaveSettings(_settings);
         }
         var conv = AddRoom(room, PrivatePrefix + label, invite: key.ToString());
-        if (persist) conv.Add(MessageVm.System("Share the invite with the people you want in this room: copy the room key in the room details, or use Copy link. Anyone who has it can join."));
+        if (persist) conv.Add(MessageVm.System("Share the invite with the people you want in this room: Copy invite, in the People panel or under ⋯ at the top, puts it on the clipboard. Anyone who has it can join."));
         if (persist && key.Owner != null && key.Owner == _node.AccountId)
             conv.Add(MessageVm.System("You own this room, and that cannot be handed over or taken back. If a computer or phone you use Yaparr on is lost or stolen, whoever has it can act as you here, including appointing admins. If that happens, make a new room."));
     }
@@ -993,6 +1003,7 @@ public partial class MainWindow : Window
         {
             PeopleList.ItemsSource = null;
             PeopleCount.Text = "";
+            PeopleEmpty.IsVisible = false;
             RefreshMembers();
             return;
         }
@@ -1032,6 +1043,8 @@ public partial class MainWindow : Window
 
         PeopleList.ItemsSource = people;
         PeopleCount.Text = $"{people.Count(p => p.Online)} online";
+        PeopleEmpty.IsVisible = people.Count == 0;
+        PeopleInviteButton.IsVisible = _selected?.Invite != null;
         RefreshMembers();
     }
 
@@ -1540,6 +1553,7 @@ public partial class MainWindow : Window
         HeaderText.Text = _selected?.Name ?? "Welcome to Yaparr";
         HeaderSubtitle.Text = _selected?.Subtitle ?? "Serverless chat between friends";
         EmptyPanel.IsVisible = !has;
+        UpdateChatEmptyHint();
         ShipPanel.IsVisible = !has && FitzgeraldShip.IsHerDay(DateTime.Now);
         DetailsPanel.DataContext = _selected;
         VoicePanel.DataContext = _selected;
@@ -1581,6 +1595,17 @@ public partial class MainWindow : Window
         StatusText.Text = await Dialogs.CopyAsync(this, id)
             ? "Their peer ID was copied to the clipboard."
             : "Couldn't copy: another program is using the clipboard. Try again.";
+    }
+
+    // A chat or channel with no messages yet says what it is for, instead of a blank page.
+    private void UpdateChatEmptyHint()
+    {
+        var text = _selected is not { } chat || MessageList.ItemCount > 0 ? null
+            : chat.IsRoom ? (chat.ShowChannels ? $"No messages in #{chat.CurrentChannelName} yet." : "No messages here yet.")
+            : chat.IsNotes ? "Notes to self are only for you, and are kept on all your devices. Use them for links, reminders, or anything to move between computers."
+            : $"No messages with {chat.Name} yet. Say hello.";
+        ChatEmptyHint.Text = text;
+        ChatEmptyHint.IsVisible = text != null;
     }
 
     private async void CopyInvite_Click(object? sender, RoutedEventArgs e)

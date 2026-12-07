@@ -116,7 +116,9 @@ public partial class MainWindow
 
     private void SettingsTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (SettingsTree.SelectedItem is not TreeViewItem { Tag: string key }) return;
+        if (SettingsTree.SelectedItem is not TreeViewItem { Tag: string key } item) return;
+        // The focus goes with the selection: left on the section the settings opened on, that one stayed shaded as if it were picked too.
+        if (SettingsTree.IsKeyboardFocusWithin && !item.IsFocused) item.Focus();
         if (key is "network" or "vpn" or "turn") NetworkNode.IsExpanded = true;
         SelectInPicker(key);
         ShowSettingsSection(key);

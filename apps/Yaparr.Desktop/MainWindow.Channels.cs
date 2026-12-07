@@ -53,6 +53,7 @@ public partial class MainWindow
         // The words stay out of the way of the November 10th ship while she sails along the box.
         InputBox.PlaceholderText = InputShip.IsVisible ? "" : ComposerPlaceholder();
         ShowTimer();
+        UpdateChatEmptyHint();   // it names the channel
     }
 
     // The timer button shows the choice for the channel (or chat) that is open: a clock, with its length when one is set.
