@@ -1,4 +1,4 @@
-using Yaparr.Chat;
+﻿using Yaparr.Chat;
 
 namespace Yaparr.Desktop;
 
@@ -48,6 +48,34 @@ public partial class MainWindow
         if (_settings.RoomChannels.TryGetValue(room.RoomId, out var have) && have == channel) return;
         _settings.RoomChannels[room.RoomId] = channel;
         _channelChoiceDirty = true;
+    }
+
+    // The room or chat on show is remembered, to open it again at the next start. Not while the app is still putting the start back together,
+    // when each room it brings back is opened in turn.
+    private bool _conversationRestored;
+
+    private string? KeyOf(ConversationVm conv)
+    {
+        if (RoomFor(conv) is { } room) return "room:" + room.RoomId;
+        var direct = _directConversations.FirstOrDefault(kv => kv.Value == conv);
+        return direct.Value != null ? "chat:" + direct.Key.Value : null;
+    }
+
+    private void RememberConversation(ConversationVm? conv)
+    {
+        if (!_conversationRestored || conv == null || KeyOf(conv) is not { } key || key == _settings.LastConversation) return;
+        _settings.LastConversation = key;
+        _channelChoiceDirty = true;
+    }
+
+    // Opens what was open last time, when it is still there; otherwise what the start opened stays.
+    private void RestoreConversation()
+    {
+        _conversationRestored = true;
+        if (_settings.LastConversation is not { } key) return;
+        var conv = _roomConversations.FirstOrDefault(kv => "room:" + kv.Key.RoomId == key).Value
+            ?? _directConversations.FirstOrDefault(kv => "chat:" + kv.Key.Value == key).Value;
+        if (conv != null && conv != _selected) SelectConversation(conv);
     }
 
     private void RestoreChannel(ConversationVm conv, ChatRoom room)
