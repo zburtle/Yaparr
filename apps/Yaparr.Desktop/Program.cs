@@ -1,4 +1,5 @@
 using Avalonia;
+using Velopack;
 
 namespace Yaparr.Desktop;
 
@@ -16,9 +17,25 @@ internal static class Program
     /// <summary>True when this copy was started after an update that was not installed.</summary>
     public static bool UpdateFailed { get; private set; }
 
+    /// <summary>
+    /// True when this copy was installed by Velopack's installer on Windows: the app is in <c>current</c> and Velopack's <c>Update.exe</c> is in
+    /// the folder above (docs/installer-and-updates.md). False for a copy installed from the MSI and for one run from a build.
+    /// </summary>
+    public static bool IsVelopackInstall { get; } = OperatingSystem.IsWindows() && IsVelopackLayout(AppContext.BaseDirectory);
+
+    internal static bool IsVelopackLayout(string appDirectory)
+    {
+        var dir = new DirectoryInfo(Path.TrimEndingDirectorySeparator(appDirectory));
+        return dir.Name.Equals("current", StringComparison.OrdinalIgnoreCase) && dir.Parent is { } root && File.Exists(Path.Combine(root.FullName, "Update.exe"));
+    }
+
     [STAThread]
     public static void Main(string[] args)
     {
+        // First of all, as Velopack asks: when its installer or updater starts the app to run a step of an install, update or uninstall, this does
+        // that step and ends the process. Only in a copy Velopack installed: elsewhere it would do nothing but write a log of its own to
+        // %LocalAppData%elopack on every start. Not on Linux, where the .deb and the Flatpak are updated by their own package managers.
+        if (IsVelopackInstall) VelopackApp.Build().Run();
         CrashLog.Install();
         // A copy that is already running (possibly hidden in the notification area) takes the link, or is just brought to the front, and this one has
         // nothing more to do. A copy started by the other one's restart does not look: the old one is still closing.

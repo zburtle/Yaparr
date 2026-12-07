@@ -66,7 +66,12 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer-windows
-          path: artifacts/*.msi
+          # The MSI, and the same app as a Velopack release (installer/build.ps1).
+          path: |
+            artifacts/*.msi
+            artifacts/*-setup.exe
+            artifacts/*-full.nupkg
+            artifacts/releases.win.json
           if-no-files-found: error
 
   deb:
@@ -218,7 +223,7 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           VERSION: ${{ needs.version.outputs.version }}
-        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*.msi installers/*.deb
+        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*.msi installers/*-setup.exe installers/*-full.nupkg installers/releases.win.json installers/*.deb
 
       # Tags the built commit, writes the release notes and uploads installers/* (see .github/release/desktop.json). If
       # master has moved on since the build, semantic-release refuses and the next run releases everything.

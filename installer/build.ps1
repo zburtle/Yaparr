@@ -41,5 +41,23 @@ try {
     if ($LASTEXITCODE) { throw 'wix build failed' }
 
     Write-Host ("Created {0} ({1:N1} MB)" -f $msi, ((Get-Item $msi).Length / 1MB))
+
+    # The same app as a Velopack release, which updates itself in place (docs/installer-and-updates.md): an installer that needs no clicks, the full
+    # package an installed copy updates from, and Velopack's list of the release's packages. The id is not "Yaparr": Velopack's uninstall deletes
+    # %LocalAppData%\<id> whole, and %LocalAppData%\Yaparr holds the person's chats and identity. Only the Start menu gets a shortcut, as with the
+    # MSI. No delta packages yet: every update is the full package, checked against the signed manifest like the MSI.
+    $arch = $Runtime -replace '^win-',''
+    $velopack = Join-Path $out 'velopack'
+    if (Test-Path $velopack) { Remove-Item $velopack -Recurse -Force }
+    dotnet vpk pack --packId Yaparr.Desktop --packVersion $Version --packDir $publish --mainExe Yaparr.Desktop.exe --runtime $Runtime `
+        --packTitle Yaparr --packAuthors Yaparr --icon (Join-Path $root 'assets\logo\yaparr.ico') --shortcuts StartMenuRoot --delta None --outputDir $velopack
+    if ($LASTEXITCODE) { throw 'vpk pack failed' }
+    # Named like the MSI. The package and the list keep Velopack's names, which the list refers to.
+    $setup = Join-Path $out "Yaparr-$Version-$arch-setup.exe"
+    Move-Item (Join-Path $velopack 'Yaparr.Desktop-win-Setup.exe') $setup
+    $package = Join-Path $out "Yaparr.Desktop-$Version-full.nupkg"
+    Move-Item (Join-Path $velopack "Yaparr.Desktop-$Version-full.nupkg") $package
+    Move-Item (Join-Path $velopack 'releases.win.json') (Join-Path $out 'releases.win.json')
+    foreach ($file in $setup, $package) { Write-Host ("Created {0} ({1:N1} MB)" -f $file, ((Get-Item $file).Length / 1MB)) }
 }
 finally { Pop-Location }

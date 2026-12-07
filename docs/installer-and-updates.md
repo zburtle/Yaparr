@@ -6,6 +6,18 @@
 
 `.\installer\build.ps1` publishes the desktop app self-contained (no .NET install needed on the target machine) and wraps it in `artifacts\Yaparr-<version>-x64.msi` (about 48 MB) using WiX 5, which is restored as a local dotnet tool. The MSI installs per user to `%LOCALAPPDATA%\Programs\Yaparr` by default with a Start menu shortcut and needs no administrator rights. It is a single file: double-clicking opens a wizard (welcome, install folder, progress, finish with a "Launch Yaparr" checkbox), and `msiexec /i Yaparr-1.0.0-x64.msi /qn` installs it silently. Installing a newer version upgrades in place and uninstalling leaves your chats and identity in `%LOCALAPPDATA%\Yaparr`. Pass `-Version` to set the version; the default is the `Version` in `apps/Yaparr.Desktop/Yaparr.Desktop.csproj`, and releases pass the version worked out from the tag (see [Releases](development.md#releases)). The installer is unsigned, so Windows SmartScreen will warn on first run, and Windows Firewall will ask to allow the app (allow private networks for LAN discovery; allow public for internet peers).
 
+### Velopack (being introduced)
+
+The same build script also makes the app into a [Velopack](https://velopack.io) release, which is how the Windows app will update in place: the update is downloaded and unpacked while the app runs, and a restart of a second or two applies it, with no installer window. `vpk` (Velopack's packing tool) is restored as a local dotnet tool, pinned like WiX. Each release carries:
+
+- `Yaparr-<version>-x64-setup.exe`, Velopack's installer. It installs per user to `%LOCALAPPDATA%\Yaparr.Desktop` (the app itself in `current`, Velopack's `Update.exe` beside it) with a Start menu shortcut, without a wizard; `--silent` installs without any window.
+- `Yaparr.Desktop-<version>-full.nupkg`, the whole app, which an installed copy updates from.
+- `releases.win.json`, Velopack's list of the release's packages.
+
+All three are in the signed manifest (below). The package id is `Yaparr.Desktop` and not `Yaparr` on purpose: Velopack's uninstall deletes `%LOCALAPPDATA%\<id>` whole, and `%LOCALAPPDATA%\Yaparr` holds your chats and identity. The app calls Velopack at start (`VelopackApp`, the first thing in `Program.Main`) only when Velopack installed it, recognised by `Update.exe` in the folder above the app's: the installer and the updater start the app to run their steps, and elsewhere the call would only write a log of Velopack's own on every start.
+
+For now nothing changes for anyone: the MSI is still what the website offers and what the app updates to. Updating from Velopack's package, and moving MSI installs over to it, come next.
+
 ## Flatpak
 
 Each release also has a Flatpak bundle for 64-bit Intel/AMD and for ARM (`yaparr_<version>_amd64.flatpak` and `yaparr_<version>_arm64.flatpak`). Install one with `flatpak install --user yaparr_<version>_amd64.flatpak` and start it from the menu or with `flatpak run com.yaparr.Yaparr`. The app id is `com.yaparr.Yaparr`.
@@ -28,7 +40,7 @@ The desktop app updates itself from this repository's releases, and the download
 
 ### Signed updates
 
-Each desktop release carries `update-manifest.json`: the version, and the name, size and SHA-256 of every MSI and `.deb`, signed with ECDSA P-256 and with ML-DSA-65 (`UpdateSignature`). The public key is built into the app. The app installs an update only if both signatures are good, the manifest is for the version being offered and it lists the installer. The checksum GitHub publishes for a file is not used. The MSI and `.deb` themselves are still unsigned, so this protects updates made by the app, not a download made by hand.
+Each desktop release carries `update-manifest.json`: the version, and the name, size and SHA-256 of every MSI, Velopack file and `.deb`, signed with ECDSA P-256 and with ML-DSA-65 (`UpdateSignature`). The public key is built into the app. The app installs an update only if both signatures are good, the manifest is for the version being offered and it lists the installer. The checksum GitHub publishes for a file is not used. The MSI and `.deb` themselves are still unsigned, so this protects updates made by the app, not a download made by hand.
 
 **What it protects against.** The private key is a secret of the `release` environment of this repository, and the release workflow signs with it. Someone who can only change a release's files (a leaked token that can edit releases, say) cannot make the app install them. Someone who controls the repository still can: they can merge code, or change a workflow, so that their build is signed or the key is read.
 
