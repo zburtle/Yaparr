@@ -10,9 +10,12 @@ using Yaparr.Updates;
 
 namespace Yaparr.Desktop;
 
-public sealed record UpdateInfo(Version Version, string Tag, string Notes, string Name, string DownloadUrl, string? Sha256, long Size = 0, int? SecurityLevel = null);
+/// <param name="FeedUrl">For a Velopack install: where the release's <c>releases.win.json</c> is, which Velopack reads the package's details from.</param>
+/// <param name="FeedSha256">Its checksum from the signed manifest.</param>
+public sealed record UpdateInfo(Version Version, string Tag, string Notes, string Name, string DownloadUrl, string? Sha256, long Size = 0, int? SecurityLevel = null,
+    string? FeedUrl = null, string? FeedSha256 = null);
 
-public static class Updater
+public static partial class Updater
 {
     private static readonly HttpClient Http = CreateClient();
 
@@ -44,8 +47,17 @@ public static class Updater
     /// <summary>True when running inside a Flatpak sandbox, which updates the app itself and cannot install a package.</summary>
     public static bool IsFlatpak => OperatingSystem.IsLinux() && File.Exists("/.flatpak-info");
 
+    /// <summary>True when Velopack installed this copy: it updates from the release's Velopack package rather than the MSI (docs/installer-and-updates.md).</summary>
+    public static bool IsVelopack => Program.IsVelopackInstall;
+
+    /// <summary>The id the Windows app is packed with (installer/build.ps1).</summary>
+    public const string VelopackPackageId = "Yaparr.Desktop";
+
+    /// <summary>Velopack's list of a release's packages, as published with it.</summary>
+    public const string VelopackFeedName = "releases.win.json";
+
     private static string? InstallerExtension =>
-        OperatingSystem.IsWindows() ? ".msi" : OperatingSystem.IsLinux() ? ".deb" : null;
+        OperatingSystem.IsWindows() ? (IsVelopack ? "-full.nupkg" : ".msi") : OperatingSystem.IsLinux() ? ".deb" : null;
 
     /// <summary>Debian architecture name of this process, as used in the .deb file name.</summary>
     private static string DebArchitecture => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "amd64";
@@ -54,6 +66,7 @@ public static class Updater
     public static bool IsInstaller(string name)
     {
         if (InstallerExtension is not { } ext || !name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) return false;
+        if (IsVelopack) return name.StartsWith(VelopackPackageId + "-", StringComparison.OrdinalIgnoreCase);
         return ext != ".deb" || name.EndsWith($"_{DebArchitecture}.deb", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -99,8 +112,24 @@ public static class Updater
             var notes = root.TryGetProperty("body", out var body) ? body.GetString() ?? "" : "";
             Log?.Invoke($"update: {tag} is available ({name}, {(sha == null ? "not signed" : "signed, checksum " + sha[..12] + "...")})");
             long size = asset.TryGetProperty("size", out var sizeElement) && sizeElement.TryGetInt64(out var bytes) ? bytes : 0;
-            return new UpdateInfo(version, tag!, notes, name, url, sha, size, level);
+            if (!IsVelopack) return new UpdateInfo(version, tag!, notes, name, url, sha, size, level);
+            // Velopack reads the package's details from the release's list of its packages, which is signed in the manifest too.
+            var feed = FindAsset(assets, VelopackFeedName);
+            var feedSha = signed == null ? null : UpdateSignature.Sha256For(signed, UpdateSignature.ReleaseKey, version.ToString(3), VelopackFeedName);
+            if (feed == null || !UpdateVerifier.IsTrustedDownload(feed, repo))
+            {
+                Log?.Invoke($"update: {tag} has no {VelopackFeedName} from {repo}, so it cannot be installed here");
+                return null;
+            }
+            return new UpdateInfo(version, tag!, notes, name, url, sha, size, level, feed, feedSha);
         }
+        return null;
+    }
+
+    private static string? FindAsset(JsonElement assets, string name)
+    {
+        foreach (var asset in assets.EnumerateArray())
+            if (asset.GetProperty("name").GetString() == name) return asset.GetProperty("browser_download_url").GetString();
         return null;
     }
 
@@ -131,23 +160,34 @@ public static class Updater
         if (Repository is not { } repo || !UpdateVerifier.IsTrustedDownload(update.DownloadUrl, repo))
             throw new InvalidDataException("The download address is not one of this project's releases.");
 
+        if (IsVelopack && (update.FeedUrl is not { } feedUrl || update.FeedSha256 is not { } feedSha || !UpdateVerifier.IsTrustedDownload(feedUrl, repo)))
+            throw new InvalidDataException("This update does not carry a valid Yaparr signature, so it was not installed.");
+
         // In the user's own folder, closed to other users: the package is installed as root on Linux, and a shared
         // folder such as /tmp would let another user swap it after it was checked.
-        var dir = Path.Combine(AppData.DefaultDirectory, "update");
+        var dir = UpdateDirectory;
         AppData.CreatePrivateDirectory(dir);
         foreach (var old in Directory.EnumerateFiles(dir)) { try { File.Delete(old); } catch (IOException) { } }
-        var path = Path.Combine(dir, Path.GetFileName(update.Name));
+        if (IsVelopack) await DownloadFileAsync(update.FeedUrl!, VelopackFeedName, update.FeedSha256!, 0, dir, null, ct);
+        return await DownloadFileAsync(update.DownloadUrl, update.Name, expected, update.Size, dir, progress, ct);
+    }
+
+    private static string UpdateDirectory => Path.Combine(AppData.DefaultDirectory, "update");
+
+    private static async Task<string> DownloadFileAsync(string url, string name, string expected, long size, string dir, IProgress<double>? progress, CancellationToken ct)
+    {
+        var path = Path.Combine(dir, Path.GetFileName(name));
         // It only gets its real name once it has been checked, so what is called an installer here has always passed.
         var partial = path + ".part";
 
         try
         {
-            using (var response = await Http.GetAsync(update.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, ct))
+            using (var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct))
             {
                 response.EnsureSuccessStatusCode();
                 await using var source = await response.Content.ReadAsStreamAsync(ct);
                 await using var target = File.Create(partial);
-                long total = response.Content.Headers.ContentLength ?? update.Size, done = 0, reported = 0;
+                long total = response.Content.Headers.ContentLength ?? size, done = 0, reported = 0;
                 var buffer = new byte[81920];
                 int read;
                 while ((read = await source.ReadAsync(buffer, ct)) > 0)
@@ -165,10 +205,10 @@ public static class Updater
         catch (Exception ex)
         {
             try { File.Delete(partial); } catch (IOException) { }
-            if (ex is not OperationCanceledException) Log?.Invoke($"update: could not download {update.Name}: {ex.Message}");
+            if (ex is not OperationCanceledException) Log?.Invoke($"update: could not download {name}: {ex.Message}");
             throw;
         }
-        Log?.Invoke($"update: downloaded {update.Name} ({new FileInfo(path).Length / 1024} KB) and its checksum matched");
+        Log?.Invoke($"update: downloaded {name} ({new FileInfo(path).Length / 1024} KB) and its checksum matched");
         return path;
     }
 

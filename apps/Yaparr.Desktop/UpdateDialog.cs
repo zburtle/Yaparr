@@ -10,8 +10,9 @@ namespace Yaparr.Desktop;
 /// <summary>Says an update is available and lists what is in it in short lines under plain headings. The list scrolls when it is long.</summary>
 public static class UpdateDialog
 {
-    /// <summary>True when the person chose to update now.</summary>
-    public static async Task<bool> AskAsync(Window owner, Version version, Version current, string notes)
+    /// <summary>True when the person chose to update now (or, with other words given, to do what <paramref name="yes"/> says).</summary>
+    public static async Task<bool> AskAsync(Window owner, Version version, Version current, string notes, string title = "Update available",
+        string question = "Update now?", string yes = "Update now")
     {
         bool update = false;
         var list = new StackPanel { Spacing = 4 };
@@ -33,7 +34,7 @@ public static class UpdateDialog
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
         var dialog = new Window
         {
-            Title = "Update available",
+            Title = title,
             Width = 480,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
@@ -42,7 +43,7 @@ public static class UpdateDialog
         };
         var body = new StackPanel { Margin = new Thickness(16), Spacing = 12 };
         body.Children.Add(new TextBlock { Text = $"Yaparr {version} is available", FontSize = 16, FontWeight = FontWeight.SemiBold });
-        body.Children.Add(new TextBlock { Text = $"You have {current}. Update now?", Opacity = 0.8 });
+        body.Children.Add(new TextBlock { Text = $"You have {current}. {question}", Opacity = 0.8 });
         if (list.Children.Count > 0)
         {
             body.Children.Add(new TextBlock { Text = "What's in it", FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 4, 0, -4) });
@@ -56,7 +57,7 @@ public static class UpdateDialog
         body.Children.Add(buttons);
         dialog.Content = body;
 
-        foreach (var (label, result) in new[] { ("Update now", true), ("Later", false) })
+        foreach (var (label, result) in new[] { (yes, true), ("Later", false) })
         {
             var button = new Button { Content = label, MinWidth = 90, HorizontalContentAlignment = HorizontalAlignment.Center };
             button.Click += (_, _) => { update = result; dialog.Close(); };
