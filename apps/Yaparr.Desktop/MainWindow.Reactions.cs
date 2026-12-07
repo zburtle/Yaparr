@@ -240,7 +240,7 @@ public partial class MainWindow
         ReactionPopup.Closed += (_, _) => { _reactingTo = null; _pickingForComposer = false; DetachCustomRoom(); };
     }
 
-    private static string GroupIcon(string group) => group switch
+    internal static string GroupIcon(string group) => group switch
     {
         "Smileys & Emotion" => "\U0001F600",
         "People & Body" => "\U0001F44B",
