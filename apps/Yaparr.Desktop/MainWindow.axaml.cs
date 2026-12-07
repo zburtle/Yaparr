@@ -387,6 +387,13 @@ public partial class MainWindow : Window
 
             if (update.SecurityLevel is { } level) NoteSecurityLevel(level);
 
+            // Velopack installs get the update ready in the background and say so, instead of asking first (MainWindow.UpdateReady.cs).
+            if (Updater.IsVelopack)
+            {
+                await GetUpdateReadyAsync(update, manual);
+                return;
+            }
+
             var answer = await UpdateDialog.AskAsync(this, update.Version, Updater.CurrentVersion, update.Notes);
             if (!answer) return;
 

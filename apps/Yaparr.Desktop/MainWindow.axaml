@@ -385,6 +385,15 @@
             </Grid>
         </Border>
 
+        <!-- A new version is downloaded and ready (a copy installed by Velopack): it is applied by restarting, or the next time Yaparr starts. -->
+        <Border x:Name="UpdateReadyBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Accent}" IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock x:Name="UpdateReadyText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="What's new" VerticalAlignment="Center" Click="UpdateNotes_Click" />
+                <Button Grid.Column="2" Content="Restart now" Classes="primary" VerticalAlignment="Center" Click="RestartToUpdate_Click" />
+            </Grid>
+        </Border>
+
         <!-- Latest alert only (copied, exported, update problems…); hidden when there is none. -->
         <Border x:Name="AlertBar" DockPanel.Dock="Bottom" Margin="16,2,16,6" IsVisible="False">
             <TextBlock x:Name="StatusText" Classes="muted small" TextTrimming="CharacterEllipsis" />
