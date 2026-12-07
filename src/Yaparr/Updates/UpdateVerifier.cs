@@ -73,6 +73,57 @@ public static class UpdateVerifier
 
     public static string WindowsUpdateRunnerScript { get; } = WindowsRunnerScript.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
+    /// <summary>
+    /// What runs, detached, when a copy installed from the MSI updates by moving to Velopack (docs/installer-and-updates.md). It waits until the app's
+    /// process is gone (a minute at most), so that the new copy does not hand over to the old one. It checks the installer's checksum again just before
+    /// running it, runs it quietly (<c>--silent</c>), and makes sure the new copy is running: Velopack's installer starts it, and if no copy from the new
+    /// folder is seen within fifteen seconds this starts it (once, so there are never two). When anything fails, the old copy is started again and told
+    /// that the update did not install, and it is still there: the MSI is only removed by the new copy, once it runs. What it does is written to
+    /// <c>move-runner.log</c> beside the installer. Parameters: the old process id, the installer, its SHA-256, the old app, the folder Velopack installs
+    /// into, and how long to wait for the new copy. (<c>--silent</c> is in the script and not a parameter: PowerShell takes an argument that starts with
+    /// "--" as the end of the parameters, so it would not arrive.)
+    /// </summary>
+    private const string MoveRunnerScript = """
+        param([int]$WaitFor, [string]$Setup, [string]$Sha256, [string]$App, [string]$NewRoot, [int]$NewCopySeconds = 15)
+        $log = Join-Path (Split-Path -Parent $Setup) 'move-runner.log'
+        function Note([string]$text) { try { Add-Content -LiteralPath $log -Value ((Get-Date).ToString('s') + ' ' + $text) } catch { } }
+        $deadline = (Get-Date).AddSeconds(60)
+        while ((Get-Process -Id $WaitFor -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        $failed = $true
+        if (Get-Process -Id $WaitFor -ErrorAction SilentlyContinue) { Note 'Yaparr did not close within a minute' }
+        else {
+          try {
+            # .NET, not Get-FileHash: a PowerShell 7 PSModulePath can hide that cmdlet from Windows PowerShell.
+            $stream = [System.IO.File]::OpenRead($Setup)
+            try { $hash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($stream)).Replace('-', '') } finally { $stream.Dispose() }
+            if ($hash -eq $Sha256) {
+              $p = Start-Process -FilePath $Setup -ArgumentList '--silent' -Wait -PassThru
+              $failed = ($p.ExitCode -ne 0)
+              Note ('the installer ended with ' + $p.ExitCode)
+            } else { Note ('the installer does not match its checksum: ' + $hash) }
+          } catch { $failed = $true; Note ('could not run the installer: ' + $_) }
+        }
+        if ($failed) {
+          $env:YAPARR_UPDATE_FAILED = '1'
+          $env:YAPARR_RESTARTED = '1'
+          Start-Process -FilePath $App
+          exit 1
+        }
+        $root = [System.IO.Path]::GetFullPath($NewRoot).TrimEnd('\') + '\'
+        $deadline = (Get-Date).AddSeconds($NewCopySeconds)
+        do {
+          $running = Get-Process -Name 'Yaparr.Desktop' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) }
+          if ($running) { Note 'the new copy is running'; exit 0 }
+          Start-Sleep -Milliseconds 250
+        } while ((Get-Date) -lt $deadline)
+        $launcher = Join-Path $root 'Yaparr.Desktop.exe'
+        if (-not (Test-Path -LiteralPath $launcher)) { $launcher = Join-Path $root 'current\Yaparr.Desktop.exe' }
+        Note ('starting the new copy: ' + $launcher)
+        try { Start-Process -FilePath $launcher } catch { Note ('could not start the new copy: ' + $_) }
+        """;
+
+    public static string WindowsMoveRunnerScript { get; } = MoveRunnerScript.Replace("\r\n", "\n").Replace("\n", "\r\n");
+
     /// <summary>The arguments for msiexec for a quiet update: a progress bar and no pages to click through, and no restart of the computer.</summary>
     public static string WindowsInstallerArguments(string package) => $"/passive /norestart /i \"{package}\"";
 
