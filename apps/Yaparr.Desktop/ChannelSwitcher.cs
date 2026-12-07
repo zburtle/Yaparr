@@ -29,7 +29,7 @@ public static class ChannelSwitcher
     {
         Item? result = null;
         var box = new TextBox { PlaceholderText = "Go to a channel…" };
-        var list = new ListBox { Height = 300 };
+        var list = new ListBox { MaxHeight = 320 };
         var shown = new List<Item>();
         // A row is the channel's mark (# or a speaker, drawn as an icon) and then its name, its room and the news.
         list.ItemTemplate = new FuncDataTemplate<Item>((item, _) =>
@@ -47,12 +47,26 @@ public static class ChannelSwitcher
         var dialog = new Window
         {
             Title = "Go to a channel",
-            Width = 480,
+            Width = 520,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
             ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            // A palette over the app, not a window of its own: no title bar or buttons, rounded, on a clear background.
+            WindowDecorations = WindowDecorations.None,
+            Background = Avalonia.Media.Brushes.Transparent,
+            TransparencyLevelHint = new[] { WindowTransparencyLevel.Transparent },
+            WindowStartupLocation = WindowStartupLocation.Manual,
         };
+        // High and centred over the app, where a palette belongs.
+        dialog.Opened += (_, _) =>
+        {
+            var scale = owner.RenderScaling;
+            var x = owner.Position.X + (int)((owner.Bounds.Width * scale - dialog.Bounds.Width * scale) / 2);
+            var y = owner.Position.Y + (int)(owner.Bounds.Height * scale * 0.14);
+            dialog.Position = new PixelPoint(x, y);
+        };
+        // Clicking anywhere else puts it away.
+        dialog.Deactivated += (_, _) => dialog.Close();
 
         void Refill()
         {
@@ -82,11 +96,21 @@ public static class ChannelSwitcher
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
         // On the app's own surface rather than the system's black and grey.
-        dialog.Bind(Window.BackgroundProperty, dialog.GetResourceObservable("Surface"));
         list.Background = Avalonia.Media.Brushes.Transparent;
         dialog.Opened += (_, _) => box.Focus();
         Refill();
-        dialog.Content = new StackPanel { Margin = new Thickness(16), Spacing = 10, Children = { box, list } };
+        var panel = new Border
+        {
+            Margin = new Thickness(24),
+            Padding = new Thickness(12),
+            CornerRadius = new CornerRadius(14),
+            BorderThickness = new Thickness(1),
+            Child = new StackPanel { Spacing = 10, Children = { box, list } },
+        };
+        panel.Bind(Border.BackgroundProperty, panel.GetResourceObservable("SurfaceRaised"));
+        panel.Bind(Border.BorderBrushProperty, panel.GetResourceObservable("Line"));
+        panel.Bind(Border.BoxShadowProperty, panel.GetResourceObservable("ElevationHigh"));
+        dialog.Content = panel;
         await dialog.ShowDialog(owner);
         return result;
     }
