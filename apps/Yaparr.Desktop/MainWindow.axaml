@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="using:Yaparr.Desktop"
         xmlns:core="using:Yaparr.AppCore"
@@ -170,17 +170,17 @@
         </Style>
 
         <Style Selector="Border.bubble">
-            <Setter Property="Padding" Value="12,8,12,6" />
-            <Setter Property="MaxWidth" Value="560" />
+            <Setter Property="Padding" Value="14,9,14,7" />
+            <Setter Property="MaxWidth" Value="580" />
         </Style>
         <Style Selector="Border.bubble.other">
             <Setter Property="Background" Value="{DynamicResource BubbleOther}" />
-            <Setter Property="CornerRadius" Value="16,16,16,4" />
+            <Setter Property="CornerRadius" Value="18,18,18,6" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
         <Style Selector="Border.bubble.mine">
             <Setter Property="Background" Value="{DynamicResource BubbleMine}" />
-            <Setter Property="CornerRadius" Value="16,16,4,16" />
+            <Setter Property="CornerRadius" Value="18,18,6,18" />
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
         <Style Selector="Border.bubble.missed">
@@ -257,8 +257,8 @@
             <Setter Property="FontSize" Value="40" />
         </Style>
         <Style Selector="TextBlock.time">
-            <Setter Property="FontSize" Value="11" />
-            <Setter Property="Opacity" Value="0.65" />
+            <Setter Property="FontSize" Value="10.5" />
+            <Setter Property="Opacity" Value="0.5" />
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
         <Style Selector="TextBlock.sys">
@@ -721,10 +721,10 @@
                                 <!-- Not a message: the loader, or the end, as the first row of the list. -->
                                 <Path IsVisible="{Binding IsLoadingMarker}" Classes="spinner" Data="M 12,2 A 10,10 0 1 1 2,12" Stroke="{DynamicResource Accent}"
                                       StrokeThickness="2.5" StrokeLineCap="Round" Width="24" Height="24" Margin="0,14" HorizontalAlignment="Center"><Path.RenderTransform><RotateTransform /></Path.RenderTransform></Path>
-                                <TextBlock Classes="sys" IsVisible="{Binding IsEndMarker}" Text="End Of Messages" HorizontalAlignment="Center" Margin="0,14" />
+                                <TextBlock Classes="sys" IsVisible="{Binding IsEndMarker}" Text="Start of the conversation" HorizontalAlignment="Center" Margin="0,14" />
                                 <StackPanel Spacing="2" IsVisible="{Binding !IsMarker}">
                                     <TextBlock Classes="sys" IsVisible="{Binding ShowDay}" Text="{Binding DayLabel}"
-                                               HorizontalAlignment="Center" FontWeight="SemiBold" Margin="0,10,0,6" />
+                                               HorizontalAlignment="Center" FontWeight="Medium" Margin="0,14,0,8" />
                                     <TextBlock Classes="sys" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
                                     <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0" Background="Transparent" Cursor="Hand"
                                                 ToolTip.Tip="Show their profile" PointerReleased="SenderCard_PointerReleased">

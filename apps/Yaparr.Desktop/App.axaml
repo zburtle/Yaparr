@@ -4,11 +4,28 @@
              RequestedThemeVariant="Default">
     <Application.Resources>
         <ResourceDictionary>
+            <!-- Design tokens: one scale for corners, type and space, so the windows stop inventing their own. Use these in new markup. -->
+            <CornerRadius x:Key="RadiusSm">6</CornerRadius>
+            <CornerRadius x:Key="RadiusMd">10</CornerRadius>
+            <CornerRadius x:Key="RadiusLg">14</CornerRadius>
+            <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+            <x:Double x:Key="FontCaption">11</x:Double>
+            <x:Double x:Key="FontSmall">12</x:Double>
+            <x:Double x:Key="FontBody">14</x:Double>
+            <x:Double x:Key="FontTitle">16</x:Double>
+            <x:Double x:Key="FontHeading">20</x:Double>
+            <Thickness x:Key="SpaceXs">4</Thickness>
+            <Thickness x:Key="SpaceSm">8</Thickness>
+            <Thickness x:Key="SpaceMd">12</Thickness>
+            <Thickness x:Key="SpaceLg">16</Thickness>
+            <BoxShadows x:Key="ElevationLow">0 1 2 0 #14000000</BoxShadows>
+            <BoxShadows x:Key="ElevationHigh">0 8 24 0 #33000000</BoxShadows>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="AppBg" Color="#F2F3F8" />
+                    <SolidColorBrush x:Key="AppBg" Color="#ECEEF5" />
                     <SolidColorBrush x:Key="Surface" Color="#FFFFFF" />
-                    <SolidColorBrush x:Key="Line" Color="#E6E8F0" />
+                    <SolidColorBrush x:Key="Line" Color="#E3E6EF" />
+                    <SolidColorBrush x:Key="SurfaceRaised" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="Muted" Color="#6B7280" />
                     <SolidColorBrush x:Key="Ink" Color="#161821" />
                     <SolidColorBrush x:Key="BubbleOther" Color="#EEF0F7" />
@@ -22,14 +39,15 @@
                     <SolidColorBrush x:Key="Bad" Color="#D93B3B" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="AppBg" Color="#101116" />
-                    <SolidColorBrush x:Key="Surface" Color="#1A1B22" />
-                    <SolidColorBrush x:Key="Line" Color="#292B36" />
+                    <SolidColorBrush x:Key="AppBg" Color="#0D0E13" />
+                    <SolidColorBrush x:Key="Surface" Color="#16171E" />
+                    <SolidColorBrush x:Key="Line" Color="#252732" />
+                    <SolidColorBrush x:Key="SurfaceRaised" Color="#1E2029" />
                     <SolidColorBrush x:Key="Muted" Color="#9AA0AE" />
                     <SolidColorBrush x:Key="Ink" Color="#ECEEF4" />
-                    <SolidColorBrush x:Key="BubbleOther" Color="#262833" />
+                    <SolidColorBrush x:Key="BubbleOther" Color="#232530" />
                     <SolidColorBrush x:Key="BubbleMine" Color="#5870F0" />
-                    <SolidColorBrush x:Key="Hover" Color="#21232C" />
+                    <SolidColorBrush x:Key="Hover" Color="#1D1F28" />
                     <SolidColorBrush x:Key="Selected" Color="#262B45" />
                     <SolidColorBrush x:Key="Accent" Color="#6E85F5" />
                     <SolidColorBrush x:Key="AccentHover" Color="#8196F8" />
@@ -46,8 +64,9 @@
 
         <!-- Buttons: rounded, with an accent style for the main action. -->
         <Style Selector="Button">
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Background" Value="{DynamicResource Hover}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
         </Style>
@@ -80,7 +99,20 @@
         </Style>
 
         <Style Selector="TextBox">
-            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
+        </Style>
+        <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
+            <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
+        </Style>
+        <!-- Buttons dip a touch when pressed. -->
+        <Style Selector="Button">
+            <Setter Property="RenderTransform" Value="scale(1)" />
+            <Setter Property="Transitions">
+                <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.08" /></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button:pressed">
+            <Setter Property="RenderTransform" Value="scale(0.97)" />
         </Style>
         <Style Selector="Menu">
             <Setter Property="Background" Value="Transparent" />
@@ -91,7 +123,8 @@
             <Setter Property="Background" Value="{DynamicResource Surface}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
+            <Setter Property="BoxShadow" Value="{DynamicResource ElevationLow}" />
         </Style>
         <Style Selector="TextBlock.muted">
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />

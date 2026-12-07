@@ -468,7 +468,7 @@ public sealed class MessageVm : Observable
         DeliveryState.Delivered => "Delivered",
         DeliveryState.PartlyDelivered => $"Delivered to {d.Delivered} of {d.Total} · right-click to retry",
         DeliveryState.NotDelivered => "Not delivered · right-click to retry",
-        DeliveryState.Queued => "Nobody online yet; it will be handed over when someone connects",
+        DeliveryState.Queued => "Waiting for someone to come online",
         _ => "",
     };
     public bool HasStatus => Status.Length > 0;
