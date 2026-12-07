@@ -55,7 +55,7 @@ public partial class MainWindow
         {
             // The emoji in its own colour font, so it shows in full colour next to the muted words.
             ProfileSummaryText.Inlines ??= new Avalonia.Controls.Documents.InlineCollection();
-            ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(emoji) { FontFamily = EmojiFont, FontSize = 13 });
+            ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(emoji) { FontFamily = EmojiFont, FontSize = 15.6 });
             ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(summary[emoji.Length..]));
         }
         else ProfileSummaryText.Text = summary;

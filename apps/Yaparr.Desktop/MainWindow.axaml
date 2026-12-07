@@ -514,12 +514,12 @@
                         <!-- Your picture, name and status: a click anywhere on it opens your profile, where all of them are changed. -->
                         <Button x:Name="ProfileButton" Classes="profilehead" Click="EditProfile_Click" ToolTip.Tip="Your profile: picture, name, status and peer ID">
                             <Grid ColumnDefinitions="Auto,*">
-                                <Border x:Name="ProfileAvatar" Classes="avatar" Width="40" Height="40" Background="{DynamicResource Accent}">
-                                    <TextBlock x:Name="ProfileInitial" FontSize="16" />
+                                <Border x:Name="ProfileAvatar" Classes="avatar" Width="48" Height="48" Background="{DynamicResource Accent}">
+                                    <TextBlock x:Name="ProfileInitial" FontSize="19" />
                                 </Border>
-                                <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="NameText" FontWeight="SemiBold" FontSize="15" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="ProfileSummaryText" Classes="muted small" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Grid.Column="1" Margin="12,0,6,0" VerticalAlignment="Center">
+                                    <TextBlock x:Name="NameText" FontWeight="SemiBold" FontSize="18" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="ProfileSummaryText" Classes="muted" FontSize="14.4" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Grid>
                         </Button>
