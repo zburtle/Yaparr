@@ -40,22 +40,22 @@ public partial class MainWindow
         StatusText.Text = said;
     }
 
-    // Under your name at the top left: what you share now (it may have been changed on another of your devices).
+    // Under your name at the top left: your status as it is now (it may have been changed on another of your devices).
     private void ShowOwnProfile()
     {
         if (_node == null) return;
         var status = _node.MyStatus;
-        var profile = _node.MyProfile;
-        // Under your name: what you share, or a nudge when there is nothing yet.
-        var empty = ProfileText.StatusLine(status).Length == 0 && profile.Bio.Length == 0 && profile.Links.Count == 0;
-        var summary = empty ? "Set a status" : ProfileText.Summary(status, profile);
+        // Under your name: your status only (your bio and links are in your profile), or a nudge when there is none.
+        var line = ProfileText.StatusLine(status);
+        var empty = line.Length == 0;
+        var summary = empty ? "Set a status" : line;
         var emoji = status.Emoji.Trim();
         ProfileSummaryText.Inlines?.Clear();
         if (!empty && emoji.Length > 0 && summary.StartsWith(emoji, StringComparison.Ordinal))
         {
             // The emoji in its own colour font, so it shows in full colour next to the muted words.
             ProfileSummaryText.Inlines ??= new Avalonia.Controls.Documents.InlineCollection();
-            ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(emoji) { FontFamily = EmojiFont, FontSize = 13 });
+            ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(emoji) { FontFamily = EmojiFont, FontSize = 15.6 });
             ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(summary[emoji.Length..]));
         }
         else ProfileSummaryText.Text = summary;
