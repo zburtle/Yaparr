@@ -364,7 +364,19 @@ public partial class MainWindow : Window
         };
         if (ShouldCheckForUpdateAtStart(_settings.CheckForUpdates, available)) _ = CheckForUpdateAsync();
         else _log.Write(available ? "not looking for a new version at start (turned off in the settings)" : "not looking for a new version at start (this build does not update itself)");
+        if (!available) return;
+        // Yaparr is often left open for days (in the tray), so it looks again now and then, under the same setting as the check at start.
+        _updateTimer.Tick += (_, _) =>
+        {
+            if (_settings.CheckForUpdates && !_restarting) _ = CheckForUpdateAsync();
+        };
+        _updateTimer.Start();
     }
+
+    private readonly DispatcherTimer _updateTimer = new() { Interval = UpdateCheckInterval };
+    internal static readonly TimeSpan UpdateCheckInterval = TimeSpan.FromHours(6);
+    // A copy that asks before it updates (the MSI, a .deb) asks once a run about a version, not every few hours.
+    private Version? _offeredUpdate;
 
     private async Task CheckForUpdateAsync(bool manual = false)
     {
@@ -378,7 +390,14 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var update = await Updater.CheckAsync(_cts.Token);
+            // A quiet check that cannot reach GitHub (offline, say) is only logged: nothing was being updated, and it looks again later.
+            UpdateInfo? update;
+            try { update = await Updater.CheckAsync(_cts.Token); }
+            catch (Exception ex) when (!manual && ex is not OperationCanceledException)
+            {
+                _log.Write("could not look for a new version: " + ex.Message);
+                return;
+            }
             if (update is null)
             {
                 if (manual) StatusText.Text = $"Yaparr {Updater.CurrentVersion} is up to date.";
@@ -394,6 +413,8 @@ public partial class MainWindow : Window
                 return;
             }
 
+            if (!manual && _offeredUpdate == update.Version) return;
+            _offeredUpdate = update.Version;
             var answer = await UpdateDialog.AskAsync(this, update.Version, Updater.CurrentVersion, update.Notes);
             if (!answer) return;
 

@@ -358,6 +358,12 @@ public static partial class Updater
         return false;
     }
 
+    /// <summary>True if the version that ran last is older than this one: the first start after an update. Not on the very first run.</summary>
+    internal static bool WasUpdated(string? lastRun, Version current) => TryParse(lastRun, out var last) && last < current;
+
+    /// <summary>The release's page, with what changed in it.</summary>
+    public static string ReleasePage(Version version) => $"https://github.com/{ProjectRepository ?? "zburtle/Yaparr"}/releases/tag/v{version.ToString(3)}";
+
     private static bool TryParse(string? text, out Version version)
     {
         version = new Version(0, 0, 0);

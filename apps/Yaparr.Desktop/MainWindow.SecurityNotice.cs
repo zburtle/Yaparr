@@ -49,12 +49,19 @@ public partial class MainWindow
         ShowSecurityNotice();
     }
 
+    // While an update is ready and its bar is showing, that bar says it has the fix, so this one steps aside; if that bar is hidden, this one comes back
+    // and restarts into the update rather than looking for it again.
     private void ShowSecurityNotice()
     {
-        SecurityBar.IsVisible = SecurityUpdates.Behind(_settings.SecurityLevelSeen);
+        SecurityBar.IsVisible = SecurityUpdates.Behind(_settings.SecurityLevelSeen) && !(_readyUpdate != null && UpdateReadyBar.IsVisible);
         SecurityText.Text = Updater.IsFlatpak ? SecurityUpdateNotice.FlatpakText : SecurityUpdateNotice.Text;
         SecurityUpdateButton.IsVisible = !Updater.IsFlatpak && Updater.Repository is not null;
+        SecurityUpdateButton.Content = _readyUpdate != null ? "Restart now" : "Update";
     }
 
-    private void SecurityUpdate_Click(object? sender, RoutedEventArgs e) => _ = CheckForUpdateAsync(manual: true);
+    private void SecurityUpdate_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_readyUpdate != null) _ = RestartToUpdateAsync();
+        else _ = CheckForUpdateAsync(manual: true);
+    }
 }

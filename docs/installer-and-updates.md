@@ -20,12 +20,16 @@ All three are in the signed manifest (below). The package id is `Yaparr.Desktop`
 
 A copy Velopack installed updates from the release's Velopack package (`Updater.Velopack.cs`, `MainWindow.UpdateReady.cs`):
 
-1. The check at start (or **Help → Check for updates…**) finds the release as for the MSI, and takes its `-full.nupkg` and `releases.win.json`, both of which must be in the signed manifest.
+1. The check at start, and again every six hours while Yaparr is open (or **Help → Check for updates…**), finds the release as for the MSI, and takes its `-full.nupkg` and `releases.win.json`, both of which must be in the signed manifest.
 2. Both are downloaded to the private `update` folder and checked against the manifest. The list must describe exactly that package, with the same SHA-256, or nothing is handed over.
 3. Velopack is pointed at that folder (`SimpleFileSource`) and gets the update ready. The copy it keeps in its `packages` folder is checked against the manifest again.
 4. A bar says the new version is ready. **Restart now** closes Yaparr the usual way; Velopack's `Update.exe` waits for it to end, swaps `current` and starts the new version, with no window. Left alone, Velopack applies the update the next time Yaparr starts.
 
-The check at start does all of this in the background, without asking first; turning off **Look for a new version when Yaparr starts** turns that off. From the Help menu the download is shown, and Yaparr asks to restart when it is ready.
+The checks do all of this in the background, without asking first; turning off **Look for new versions when Yaparr starts and every few hours** turns them off. While it downloads, the line at the bottom of the window says so, and says so if the download failed (the next check tries again); a check that cannot reach GitHub is only written to the log. From the Help menu the download is shown, and Yaparr asks to restart when it is ready.
+
+The ready bar's ✕ hides it until Yaparr starts again (or a newer version is ready); the Help menu is then marked with a dot and its item reads **Restart to update to …**. If the release has a security fix, the ready bar says so and the security notice steps aside; with the ready bar hidden the notice comes back, and its button restarts into the update. A copy that asks before it updates (the MSI, a .deb) asks once a run about a version, not at every check.
+
+The first start of a newer version, however it was installed, says **Yaparr was updated to …** in the same bar, with **What's new** opening the release's page (the settings keep the version that ran last).
 
 When Velopack installs or updates the app it starts it to finish: Yaparr then registers `yaparr://` links for the current user (pointing at Velopack's launcher in the install folder, which starts whatever version is current), as the MSI did. Before an uninstall it takes them away again, but only if they still start this install.
 

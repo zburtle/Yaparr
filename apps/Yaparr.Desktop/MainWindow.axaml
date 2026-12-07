@@ -362,9 +362,9 @@
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
-            <MenuItem Header="_Help">
+            <MenuItem x:Name="HelpMenu" Header="_Help">
                 <MenuItem Header="_Connection guide…" Click="ConnectionGuide_Click" />
-                <MenuItem Header="Check for _updates…" Click="CheckUpdates_Click" />
+                <MenuItem x:Name="CheckUpdatesItem" Header="Check for _updates…" Click="CheckUpdates_Click" />
                 <MenuItem Header="_Report a problem…" Click="ReportProblem_Click" />
                 <Separator />
                 <MenuItem Header="_About Yaparr" Click="About_Click" />
@@ -385,12 +385,15 @@
             </Grid>
         </Border>
 
-        <!-- A new version is downloaded and ready (a copy installed by Velopack): it is applied by restarting, or the next time Yaparr starts. -->
+        <!-- A new version is downloaded and ready (a copy installed by Velopack): it is applied by restarting, or the next time Yaparr starts. Also, once,
+             after an update: which version this is now, with a link to what changed. The cross hides it until the next start (MainWindow.UpdateReady.cs). -->
         <Border x:Name="UpdateReadyBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Accent}" IsVisible="False">
-            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                 <TextBlock x:Name="UpdateReadyText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="What's new" VerticalAlignment="Center" Click="UpdateNotes_Click" />
-                <Button Grid.Column="2" Content="Restart now" Classes="primary" VerticalAlignment="Center" Click="RestartToUpdate_Click" />
+                <Button x:Name="RestartToUpdateButton" Grid.Column="2" Content="Restart now" Classes="primary" VerticalAlignment="Center" Click="RestartToUpdate_Click" />
+                <Button Grid.Column="3" Classes="ghost" VerticalAlignment="Center" AutomationProperties.Name="Hide" ToolTip.Tip="Hide until Yaparr starts again"
+                        Click="HideUpdateBar_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
             </Grid>
         </Border>
 
@@ -1482,7 +1485,7 @@
                         <StackPanel x:Name="SectionAbout" Spacing="10" IsVisible="False">
                             <TextBlock Text="About" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock x:Name="AboutText" TextWrapping="Wrap" />
-                            <CheckBox x:Name="UpdateCheckItem" Content="Look for a new version when Yaparr starts"
+                            <CheckBox x:Name="UpdateCheckItem" Content="Look for new versions when Yaparr starts and every few hours"
                                       ToolTip.Tip="This contacts GitHub, which sees the address Yaparr connects from. Help, then Check for updates, still works." />
                             <Button Content="Copy diagnostics" Click="CopyDiagnostics_Click" />
                             <Button Content="Copy sharing diagnostics" Click="CopySharingDiagnostics_Click" ToolTip.Tip="For a problem with sharing a screen or watching one: how this computer shares, what the last share did and the log lines about it" />
