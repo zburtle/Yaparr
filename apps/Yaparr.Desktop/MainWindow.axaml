@@ -1012,7 +1012,11 @@
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Disappearing messages: off" AutomationProperties.Name="Disappearing messages timer" Click="Timer_Click" />
 <Button x:Name="FormatHelpButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18" Content="Aa" FontSize="13" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
 <Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
-<StackPanel Spacing="6" MinWidth="240">
+<StackPanel Spacing="8" Width="380">
+<StackPanel.Styles>
+<!-- Each row is a pair: the marks as typed, then what they make. The second of the pair goes in the second column. -->
+<Style Selector="Grid > TextBlock:nth-child(2)"><Setter Property="Grid.Column" Value="1" /></Style>
+</StackPanel.Styles>
 <TextBlock Text="Formatting" FontWeight="SemiBold" />
 <Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="**bold**" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="bold" FontWeight="Bold" TextWrapping="Wrap" /></Grid>
 <Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="*italic*" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="italic" FontStyle="Italic" TextWrapping="Wrap" /></Grid>
