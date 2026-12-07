@@ -1,6 +1,9 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
+using Avalonia.Layout;
+using Avalonia.Media;
 using Yaparr.Chat;
 
 namespace Yaparr.Desktop;
@@ -28,6 +31,19 @@ public static class ChannelSwitcher
         var box = new TextBox { PlaceholderText = "Go to a channel…" };
         var list = new ListBox { Height = 300 };
         var shown = new List<Item>();
+        // A row is the channel's mark (# or a speaker, drawn as an icon) and then its name, its room and the news.
+        list.ItemTemplate = new FuncDataTemplate<Item>((item, _) =>
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            if (item?.Channel is { IsText: false })
+            {
+                var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5"), Classes = { "ic" }, Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center };
+                row.Children.Add(icon);
+            }
+            else row.Children.Add(new TextBlock { Text = "#", VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(new TextBlock { Text = item?.Text ?? "", VerticalAlignment = VerticalAlignment.Center });
+            return row;
+        });
         var dialog = new Window
         {
             Title = "Go to a channel",
@@ -41,7 +57,7 @@ public static class ChannelSwitcher
         void Refill()
         {
             shown = Matches(all, box.Text);
-            list.ItemsSource = shown.Select(i => i.Text).ToList();
+            list.ItemsSource = shown;
             if (shown.Count > 0) list.SelectedIndex = 0;
         }
         void Pick()
@@ -65,6 +81,9 @@ public static class ChannelSwitcher
                 e.Handled = true;
             }
         }, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        // On the app's own surface rather than the system's black and grey.
+        dialog.Bind(Window.BackgroundProperty, dialog.GetResourceObservable("Surface"));
+        list.Background = Avalonia.Media.Brushes.Transparent;
         dialog.Opened += (_, _) => box.Focus();
         Refill();
         dialog.Content = new StackPanel { Margin = new Thickness(16), Spacing = 10, Children = { box, list } };

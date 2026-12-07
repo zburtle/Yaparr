@@ -5,6 +5,8 @@
     <Application.Resources>
         <ResourceDictionary>
             <!-- Design tokens: one scale for corners, type and space, so the windows stop inventing their own. Use these in new markup. -->
+            <!-- The system's blue (selected rows, focus) becomes the app's own accent. -->
+            <Color x:Key="SystemAccentColor">#4F6BED</Color>
             <CornerRadius x:Key="RadiusSm">6</CornerRadius>
             <CornerRadius x:Key="RadiusMd">10</CornerRadius>
             <CornerRadius x:Key="RadiusLg">14</CornerRadius>
