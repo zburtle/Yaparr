@@ -43,7 +43,18 @@ public partial class MainWindow
         var profile = _node.MyProfile;
         // Under your name: what you share, or a nudge when there is nothing yet.
         var empty = ProfileText.StatusLine(status).Length == 0 && profile.Bio.Length == 0 && profile.Links.Count == 0;
-        ProfileSummaryText.Text = empty ? "Set a status" : ProfileText.Summary(status, profile);
+        var summary = empty ? "Set a status" : ProfileText.Summary(status, profile);
+        var emoji = status.Emoji.Trim();
+        ProfileSummaryText.Inlines?.Clear();
+        if (!empty && emoji.Length > 0 && summary.StartsWith(emoji, StringComparison.Ordinal))
+        {
+            // The emoji in its own colour font, so it shows in full colour next to the muted words.
+            ProfileSummaryText.Inlines ??= new Avalonia.Controls.Documents.InlineCollection();
+            ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(emoji) { FontFamily = EmojiFont, FontSize = 13 });
+            ProfileSummaryText.Inlines.Add(new Avalonia.Controls.Documents.Run(summary[emoji.Length..]));
+        }
+        else ProfileSummaryText.Text = summary;
+        Avalonia.Controls.ToolTip.SetTip(ProfileSummaryText, summary);
         DndCheck.IsChecked = status.Dnd;
     }
 

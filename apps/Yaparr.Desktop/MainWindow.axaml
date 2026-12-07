@@ -514,7 +514,7 @@
                                             <Path Data="M1,11 V8 L8,1 L11,4 L4,11 Z M6,3 L9,6" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Button>
                                     </Grid>
-                                    <TextBlock x:Name="ProfileSummaryText" Classes="muted small" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding $self.Text}" />
+                                    <TextBlock x:Name="ProfileSummaryText" Classes="muted small" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Classes="chevron" />
                             </Grid>
