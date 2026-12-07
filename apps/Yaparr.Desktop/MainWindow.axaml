@@ -610,13 +610,13 @@
                                 <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding PushToTalkHint}" IsVisible="{Binding HasPushToTalkHint}" />
                                 <Button Classes="icon" Classes.on="{Binding Muted}" Content="{Binding MuteGlyph}" ToolTip.Tip="{Binding MuteTip}"
                                         IsVisible="{Binding CanUseVoiceControls}" Click="MuteVoice_Click" />
-                                <Button Classes="icon" Classes.on="{Binding Deafened}" Content="🎧" ToolTip.Tip="{Binding DeafenTip}"
-                                        IsVisible="{Binding CanUseVoiceControls}" Click="DeafenVoice_Click" />
-                                <Button Classes="icon" Content="🎛" ToolTip.Tip="Soundboard" IsVisible="{Binding CanUseVoiceControls}" Click="Soundboard_Click" />
-                                <Button Classes="icon" Content="🖥" ToolTip.Tip="{Binding ShareTip}" IsVisible="{Binding CanShare}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreen_Click" />
-                                <Button Classes="icon on" Content="🖥" ToolTip.Tip="Stop sharing" IsVisible="{Binding CanStopSharing}" Click="StopSharing_Click" />
+                                <Button Classes="icon" Classes.on="{Binding Deafened}" ToolTip.Tip="{Binding DeafenTip}"
+                                        IsVisible="{Binding CanUseVoiceControls}" Click="DeafenVoice_Click"><Path Data="M2,10 V8 A6,6 0 0 1 14,8 V10 M2,9 H4 V13 H2 Z M14,9 H12 V13 H14 Z" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
+                                <Button Classes="icon" ToolTip.Tip="Soundboard" IsVisible="{Binding CanUseVoiceControls}" Click="Soundboard_Click"><Path Data="M3,2 V14 M8,2 V14 M13,2 V14 M1.5,10 H4.5 M6.5,5 H9.5 M11.5,9 H14.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
+                                <Button Classes="icon" ToolTip.Tip="{Binding ShareTip}" IsVisible="{Binding CanShare}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreen_Click"><Path Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
+                                <Button Classes="icon on" ToolTip.Tip="Stop sharing" IsVisible="{Binding CanStopSharing}" Click="StopSharing_Click"><Path Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" Stroke="White" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
                                 <Button Content="Leave" Foreground="{DynamicResource Bad}" ToolTip.Tip="Leave voice" IsVisible="{Binding CanUseVoiceControls}" Click="LeaveVoice_Click" />
-                                <Button Classes="icon" Content="📌" ToolTip.Tip="Pinned messages in this channel" Click="PinnedMessages_Click" />
+                                <Button Classes="icon" ToolTip.Tip="Pinned messages in this channel" Click="PinnedMessages_Click"><Path Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.6" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" /></Button>
                                 <Button Classes="icon" Content="⋯" FontWeight="Bold" ToolTip.Tip="More">
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
