@@ -420,8 +420,8 @@
                                         <ItemsControl ItemsSource="{Binding TextChannels}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="local:ChannelVm">
-                                                    <Button Content="{Binding Label}" Classes="ghost" Classes.primary="{Binding Highlight}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" BorderThickness="0"
-                                                            HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested" />
+                                                    <Button Classes="ghost" Classes.primary="{Binding Highlight}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" BorderThickness="0"
+                                                            HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" Width="12" Height="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" Width="14" Height="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
@@ -436,8 +436,8 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="local:ChannelVm">
                                                     <StackPanel>
-                                                        <Button Content="{Binding Label}" Classes="ghost" Classes.primary="{Binding Highlight}" HorizontalAlignment="Stretch" BorderThickness="0"
-                                                                HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested" />
+                                                        <Button Classes="ghost" Classes.primary="{Binding Highlight}" HorizontalAlignment="Stretch" BorderThickness="0"
+                                                                HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" Width="12" Height="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" Width="14" Height="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
                                                         <ItemsControl Classes="undervoice" ItemsSource="{Binding Members}" IsVisible="{Binding HasMembers}" Margin="22,2,0,2">
                                                             <ItemsControl.ItemTemplate>
                                                                 <StaticResource ResourceKey="VoiceMemberRow" />
@@ -459,8 +459,8 @@
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate x:DataType="local:ChannelVm">
                                                                     <StackPanel>
-                                                                        <Button Content="{Binding Label}" Classes="ghost" Classes.primary="{Binding Highlight}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" BorderThickness="0"
-                                                                                HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested" />
+                                                                        <Button Classes="ghost" Classes.primary="{Binding Highlight}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" BorderThickness="0"
+                                                                                HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" Width="12" Height="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" Width="14" Height="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
                                                                         <ItemsControl Classes="undervoice" ItemsSource="{Binding Members}" IsVisible="{Binding HasMembers}" Margin="22,2,0,2">
                                                                             <ItemsControl.ItemTemplate>
                                                                                 <StaticResource ResourceKey="VoiceMemberRow" />
