@@ -1589,5 +1589,16 @@
             PointerReleased="PictureOverlay_PointerReleased" KeyDown="PictureOverlay_KeyDown">
         <Border x:Name="PictureHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Border>
+
+    <!-- The loading screen: covers the window while it starts (profile, rooms, history), so nobody sees the layout fill in. Fades away when the rooms are back (HideSplash). -->
+    <Border x:Name="Splash" Background="{DynamicResource AppBg}" IsHitTestVisible="True">
+        <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
+            <Image Source="avares://Yaparr.Desktop/Assets/yaparr.png" Width="88" Height="88" HorizontalAlignment="Center" />
+            <TextBlock Text="Yaparr" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <Path Classes="spinner" Data="M 12,2 A 10,10 0 1 1 2,12" Stroke="{DynamicResource Accent}" StrokeThickness="2.5" StrokeLineCap="Round"
+                  Width="24" Height="24" Margin="0,6,0,0" HorizontalAlignment="Center"><Path.RenderTransform><RotateTransform /></Path.RenderTransform></Path>
+        </StackPanel>
+    </Border>
     </Grid>
 </Window>

@@ -94,6 +94,7 @@ public partial class MainWindow : Window
             _started = true;
             try { await StartAsync(); }
             catch (Exception ex) when (ex is not OutOfMemoryException) { await StartupFailedAsync(ex); }
+            finally { HideSplash(); }
         };
         Closing += (_, e) =>
         {
@@ -565,6 +566,7 @@ public partial class MainWindow : Window
         // The room that ends up on show is the one being looked at.
         _selected?.Opened();
         MarkShownRead(_selected);
+        HideSplash();
         if (!_settings.ConnectionGuideShown) await ShowConnectionGuideAsync();
         _linksReady = true;
         await HandleWaitingLinksAsync();
@@ -588,6 +590,22 @@ public partial class MainWindow : Window
     }
 
     private static void UI(Action action) => Dispatcher.UIThread.Post(action);
+
+    private bool _splashGone;
+
+    // The loading screen goes once the window has its rooms: it fades, then stops taking the pointer. A second call does nothing.
+    private void HideSplash()
+    {
+        if (_splashGone) return;
+        _splashGone = true;
+        Splash.IsHitTestVisible = false;
+        // A frame for the list to lay itself out under the cover, then the fade.
+        Dispatcher.UIThread.Post(() =>
+        {
+            Splash.Opacity = 0;
+            DispatcherTimer.RunOnce(() => Splash.IsVisible = false, TimeSpan.FromMilliseconds(260));
+        }, DispatcherPriority.Background);
+    }
 
     private void UpdateStatus()
     {
