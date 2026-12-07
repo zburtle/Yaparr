@@ -74,8 +74,8 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                 <Button x:Name="DockButton" Classes="ghost" Content="Pop out" Click="Dock_Click" />
                 <Button x:Name="SettingsButton" Classes="ghost" Click="Settings_Click"
-                        AutomationProperties.Name="Soundboard settings" ToolTip.Tip="Add, rename or remove sounds: the soundboard section of this room's settings"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M8,5.5 A2.5,2.5 0 1 0 8,10.5 A2.5,2.5 0 1 0 8,5.5 M8,1.5 V3 M8,13 V14.5 M1.5,8 H3 M13,8 H14.5 M3.4,3.4 L4.5,4.5 M11.5,11.5 L12.6,12.6 M12.6,3.4 L11.5,4.5 M4.5,11.5 L3.4,12.6" Width="14" Height="14" Stroke="{DynamicResource Muted}" /><TextBlock Text="Settings" VerticalAlignment="Center" /></StackPanel></Button>
-                <Button x:Name="CloseButton" Classes="ghost" AutomationProperties.Name="Close the soundboard" ToolTip.Tip="Close (Esc)" Click="Close_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="12" Height="12" Stroke="{DynamicResource Muted}" /></Button>
+                        AutomationProperties.Name="Soundboard settings" ToolTip.Tip="Add, rename or remove sounds: the soundboard section of this room's settings"><StackPanel Orientation="Horizontal" Spacing="6"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M8,5.5 A2.5,2.5 0 1 0 8,10.5 A2.5,2.5 0 1 0 8,5.5 M8,1.5 V3 M8,13 V14.5 M1.5,8 H3 M13,8 H14.5 M3.4,3.4 L4.5,4.5 M11.5,11.5 L12.6,12.6 M12.6,3.4 L11.5,4.5 M4.5,11.5 L3.4,12.6" MaxWidth="14" MaxHeight="14" Stroke="{DynamicResource Muted}" /><TextBlock Text="Settings" VerticalAlignment="Center" /></StackPanel></Button>
+                <Button x:Name="CloseButton" Classes="ghost" AutomationProperties.Name="Close the soundboard" ToolTip.Tip="Close (Esc)" Click="Close_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
             </StackPanel>
         </Grid>
 

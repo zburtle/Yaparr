@@ -37,7 +37,7 @@ public static class ChannelSwitcher
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (item?.Channel is { IsText: false })
             {
-                var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5"), Classes = { "ic" }, Width = 14, Height = 14, VerticalAlignment = VerticalAlignment.Center };
+                var icon = new Avalonia.Controls.Shapes.Path { Data = Geometry.Parse("M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5"), Classes = { "ic" }, MaxWidth = 14, MaxHeight = 14 };
                 row.Children.Add(icon);
             }
             else row.Children.Add(new TextBlock { Text = "#", VerticalAlignment = VerticalAlignment.Center });
