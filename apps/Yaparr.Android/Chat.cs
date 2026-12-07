@@ -28,14 +28,14 @@ public sealed class ChannelChip : Observable
     public bool Unread
     {
         get => _unread;
-        set { if (_unread == value) return; _unread = value; Raise(); Raise(nameof(Label)); }
+        set { if (_unread == value) return; _unread = value; Raise(); Raise(nameof(Label)); Raise(nameof(ListLabel)); }
     }
 
     /// <summary>Kept at the front of the room's channels (your choice, the same on all your devices).</summary>
     public bool Pinned
     {
         get => _pinned;
-        set { if (_pinned == value) return; _pinned = value; Raise(); Raise(nameof(Label)); Raise(nameof(PinText)); Raise(nameof(Notes)); }
+        set { if (_pinned == value) return; _pinned = value; Raise(); Raise(nameof(Label)); Raise(nameof(ListLabel)); Raise(nameof(PinText)); Raise(nameof(PinFade)); Raise(nameof(Notes)); }
     }
 
     /// <summary>The category the admins put the channel in; empty for none.</summary>
@@ -45,7 +45,7 @@ public sealed class ChannelChip : Observable
     public bool Muted
     {
         get => _muted;
-        set { if (_muted == value) return; _muted = value; Raise(); Raise(nameof(Fade)); Raise(nameof(MuteText)); Raise(nameof(Notes)); }
+        set { if (_muted == value) return; _muted = value; Raise(); Raise(nameof(Fade)); Raise(nameof(MuteText)); Raise(nameof(MuteIcon)); Raise(nameof(MuteFade)); Raise(nameof(Notes)); }
     }
 
     /// <summary>The name, with a dot after it when something in the channel has not been read, and a pin before it when it is pinned.</summary>
@@ -53,6 +53,15 @@ public sealed class ChannelChip : Observable
 
     /// <summary>A muted channel is dimmed unless it is the one on show.</summary>
     public double Fade => _muted && !_selected ? 0.55 : 1;
+
+    /// <summary>The pin and the bell beside a channel in the list of channels are full when on and faint when off.</summary>
+    /// <summary>The name for the list of channels, where the pin is a button of its own and is not repeated in front of the name.</summary>
+    public string ListLabel => _unread ? "# " + Name + " •" : "# " + Name;
+
+    public string MuteIcon => _muted ? "🔕" : "🔔";
+
+    public double PinFade => _pinned ? 1 : 0.35;
+    public double MuteFade => _muted ? 1 : 0.35;
 
     public string PinText => _pinned ? "Unpin" : "Pin";
     public string MuteText => _muted ? "Unmute" : "Mute";

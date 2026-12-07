@@ -1028,14 +1028,12 @@
                                     <Button Content="{Binding Label}" Background="Transparent" FontWeight="SemiBold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,12,6,6" Click="ChannelCategoryClicked" />
                                 </DataTemplate>
                                 <DataTemplate DataType="local:ChannelChip" x:DataType="local:ChannelChip">
-                                    <StackPanel Spacing="4" Margin="0,0,0,10">
-                                        <Button Content="{Binding Label}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,10" Click="ChannelRowClicked" />
-                                        <StackPanel Orientation="Horizontal" Spacing="6">
-                                            <Button Content="{Binding PinText}" Padding="12,4" Click="ChannelPinClicked" />
-                                            <Button Content="{Binding MuteText}" Padding="12,4" Click="ChannelMuteClicked" />
-                                            <TextBlock Text="{Binding Notes}" FontSize="12" Opacity="0.6" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
-                                        </StackPanel>
-                                    </StackPanel>
+                                    <!-- One line for each channel: its name (opens it), then a pin and a bell to keep it up front or quiet it (a crossed bell when it is quiet); faint when off. -->
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="0,0,0,6">
+                                        <Button Content="{Binding ListLabel}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,10" Click="ChannelRowClicked" />
+                                        <Button Grid.Column="1" Content="&#x1F4CC;" FontSize="16" MinWidth="44" Padding="0,8" HorizontalContentAlignment="Center" Opacity="{Binding PinFade}" Click="ChannelPinClicked" AutomationProperties.Name="{Binding PinText}" ToolTip.Tip="{Binding PinText}" />
+                                        <Button Grid.Column="2" Content="{Binding MuteIcon}" FontSize="16" MinWidth="44" Padding="0,8" HorizontalContentAlignment="Center" Opacity="{Binding MuteFade}" Click="ChannelMuteClicked" AutomationProperties.Name="{Binding MuteText}" ToolTip.Tip="{Binding MuteText}" />
+                                    </Grid>
                                 </DataTemplate>
                             </ItemsControl.DataTemplates>
                         </ItemsControl>
