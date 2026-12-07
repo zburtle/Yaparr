@@ -83,7 +83,7 @@ public static class PollDialog
                 new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { create, cancel } },
             },
         };
-        await dialog.ShowDialog(owner);
+        await dialog.ShowCardAsync(owner);
         return result;
     }
 }

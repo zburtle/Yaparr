@@ -67,6 +67,6 @@ internal static class LinkQrDialog
         };
         timer.Start();
         dialog.Closed += (_, _) => timer.Stop();
-        await dialog.ShowDialog(owner);
+        await dialog.ShowCardAsync(owner);
     }
 }

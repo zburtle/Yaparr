@@ -341,7 +341,7 @@ public partial class MainWindow
             ServerUrlBox.Text = ReleaseConfig.Current.BackupServerToOffer(_server.Url);
             ShowServerState();
         });
-        await window.ShowDialog(this);
+        await window.ShowCardAsync(this);
     }
 
     // What the server says about the subscription: when it covers the account again (or asks for nothing) the pause after a 402 ends at once; when it has ended, the settings say so.
@@ -460,7 +460,7 @@ public partial class MainWindow
                 buttons,
             },
         };
-        await dialog.ShowDialog(this);
+        await dialog.ShowCardAsync(this);
         return saved;
     }
 

@@ -23,7 +23,7 @@ public partial class PromptDialog : Window
     {
         var dialog = new PromptDialog(prompt, initial, secret);
         if (owner is { IsVisible: true })
-            return await dialog.ShowDialog<string?>(owner);
+            return await dialog.ShowCardAsync<string?>(owner);
 
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var done = new TaskCompletionSource<string?>();

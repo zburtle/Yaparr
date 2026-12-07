@@ -160,7 +160,7 @@ public partial class ShareDialog
                 await PickAsync(item);
             },
             playLabel: "Choose this");
-        await window.ShowDialog(this);
+        await window.ShowCardAsync(this);
     }
 
     // ---- how to play it ----

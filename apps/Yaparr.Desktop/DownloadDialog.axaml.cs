@@ -23,7 +23,7 @@ public partial class DownloadDialog : Window
     {
         var dialog = new DownloadDialog { Title = title };
         dialog.Opened += async (_, _) => await dialog.DownloadAsync(message, work);
-        var path = await dialog.ShowDialog<string?>(owner);
+        var path = await dialog.ShowCardAsync<string?>(owner);
         return (path, dialog.Error);
     }
 

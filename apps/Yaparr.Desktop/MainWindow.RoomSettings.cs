@@ -203,7 +203,7 @@ public partial class MainWindow
     {
         if (_roomSettingsRoom is not { } room) return;
         var dialog = new AddSoundDialog(() => _settings.VoiceOutput);
-        if (!await dialog.ShowDialog<bool>(this) || dialog.NewSound == null || dialog.SoundName == null) return;
+        if (!await dialog.ShowCardAsync<bool>(this) || dialog.NewSound == null || dialog.SoundName == null) return;
         try
         {
             room.AddSound(dialog.SoundName, dialog.NewSound);
