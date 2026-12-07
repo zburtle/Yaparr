@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -51,7 +51,8 @@ public partial class ShareDialog
         bool film = FilmCard.IsChecked == true;
         ScreenPanel.IsVisible = !film;
         FilmPanel.IsVisible = film;
-        HeadIcon.Text = film ? "🎬" : "🖥";
+        HeadFilm.IsVisible = film;
+        HeadScreen.IsVisible = !film;
         HeadSub.Text = film ? "Play a film or an episode from your Jellyfin server." : "Everyone in the room can watch.";
         Note.Text = film ? "It is played from your server, so your upload speed is what the room gets." : "Higher quality needs a faster upload.";
         LearnMore.IsVisible = !film;

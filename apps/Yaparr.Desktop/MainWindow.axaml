@@ -542,7 +542,7 @@
                         <StackPanel>
                             <Grid ColumnDefinitions="*,Auto,Auto" Margin="18,4,8,4">
                                 <TextBlock Text="ROOMS" Classes="muted small" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Join a room with an invite" Click="JoinRoom_Click" Content="🔗" />
+                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Join a room with an invite" Click="JoinRoom_Click"><Path Classes="ic" Data="M6.5,9.5 L9.5,6.5 M7,4.5 L8,3.5 A2.5,2.5 0 0 1 11.5,7 L10.5,8 M9,11.5 L8,12.5 A2.5,2.5 0 0 1 4.5,9 L5.5,8" Width="16" Height="16" Stroke="{DynamicResource Muted}" /></Button>
                                 <Button Grid.Column="2" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New room" Click="CreateRoom_Click">
                                     <Button.Content><Path Data="M0,6 H12 M6,0 V12" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" StrokeLineCap="Round" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" /></Button.Content>
                                 </Button>
@@ -673,7 +673,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="local:ShareVm">
                                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
-                                                    <TextBlock Text="🖥" VerticalAlignment="Center" />
+                                                    <Path Classes="ic" Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" Width="16" Height="16" Stroke="{DynamicResource Muted}" VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
                                                     <Button Content="{Binding ButtonText}" IsVisible="{Binding CanWatch}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}"
                                                             ToolTip.Tip="{Binding Reason, Source={x:Static core:ScreenGate.Instance}}" Click="WatchScreen_Click" />
@@ -896,8 +896,8 @@
                     <StackPanel Grid.Row="2">
                     <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="12" Background="{DynamicResource BubbleOther}">
                         <DockPanel>
-                            <Button DockPanel.Dock="Right" Content="✕" Padding="8,2" Background="Transparent" VerticalAlignment="Center"
-                                    ToolTip.Tip="Cancel the reply (Esc)" Click="CancelReply_Click" />
+                            <Button DockPanel.Dock="Right" Padding="8,2" Background="Transparent" VerticalAlignment="Center"
+                                    ToolTip.Tip="Cancel the reply (Esc)" Click="CancelReply_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="12" Height="12" Stroke="{DynamicResource Muted}" /></Button>
                             <StackPanel>
                                 <TextBlock x:Name="ReplyBarTitle" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                 <TextBlock x:Name="ReplyBarText" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
@@ -1058,10 +1058,10 @@
                     <local:SharePreviewView x:Name="SharePreview" DockPanel.Dock="Bottom" Margin="12,6,12,0" />
                     <!-- Connection state as icons; colour says how it is going and the details are in each one's tooltip. -->
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="16" Margin="16,6,12,12">
-                        <TextBlock x:Name="PeersIcon" FontSize="15" Text="👥 0" Foreground="{DynamicResource Muted}" />
-                        <TextBlock x:Name="NetworkIcon" FontSize="15" Text="🌐" Foreground="{DynamicResource Muted}" />
-                        <TextBlock x:Name="VpnIcon" FontSize="15" Text="🔒" Foreground="{DynamicResource Muted}" />
-                        <TextBlock x:Name="InfoIcon" FontSize="15" Text="ⓘ" Foreground="{DynamicResource Muted}" />
+                        <ContentControl x:Name="PeersIcon" Foreground="{DynamicResource Muted}"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M5.5,7 A2.3,2.3 0 1 0 5.5,2.4 A2.3,2.3 0 1 0 5.5,7 M1.5,13.5 V12.5 A3,3 0 0 1 4.5,9.5 H6.5 A3,3 0 0 1 9.5,12.5 V13.5 M11,3 A2.1,2.1 0 0 1 11,7.2 M12,9.7 A3,3 0 0 1 14.5,12.5 V13.5" Width="18" Height="18" Stroke="{Binding $parent[ContentControl].Foreground}" /><TextBlock x:Name="PeersCount" FontSize="14" Text="0" Foreground="{Binding $parent[ContentControl].Foreground}" VerticalAlignment="Center" /></StackPanel></ContentControl>
+                        <ContentControl x:Name="NetworkIcon" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M8,1.5 A6.5,6.5 0 1 0 8,14.5 A6.5,6.5 0 1 0 8,1.5 M1.5,8 H14.5 M8,1.5 Q4.5,8 8,14.5 M8,1.5 Q11.5,8 8,14.5" Width="18" Height="18" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
+                        <ContentControl x:Name="VpnIcon" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M4,7 H12 V14 H4 Z M5.5,7 V5 A2.5,2.5 0 0 1 10.5,5 V7" Width="18" Height="18" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
+                        <ContentControl x:Name="InfoIcon" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M8,1.5 A6.5,6.5 0 1 0 8,14.5 A6.5,6.5 0 1 0 8,1.5 M8,7 V11 M8,4.8 V5" Width="18" Height="18" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
                     </StackPanel>
                     <!-- The people, and under them (when the room has a playlist) the playlist, about half of what there is. -->
                     <Grid x:Name="PeopleGrid" RowDefinitions="*,0">
@@ -1159,8 +1159,8 @@
                     <TextBlock Text="Room settings" FontSize="17" FontWeight="SemiBold" />
                     <TextBlock x:Name="RoomSettingsName" Classes="muted small" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
-                <Button Grid.Column="1" Classes="ghost" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,8,12,0"
-                        AutomationProperties.Name="Close room settings" ToolTip.Tip="Close (Esc)" Click="CloseRoomSettings_Click" />
+                <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,8,12,0"
+                        AutomationProperties.Name="Close room settings" ToolTip.Tip="Close (Esc)" Click="CloseRoomSettings_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="12" Height="12" Stroke="{DynamicResource Muted}" /></Button>
                 <ListBox x:Name="RoomSettingsList" Grid.Row="1" Classes="flat" Margin="8,0,0,8" AutomationProperties.Name="Room settings sections"
                          SelectionChanged="RoomSettingsList_SelectionChanged">
                     <ListBoxItem Content="Name" Tag="name" />
@@ -1230,7 +1230,7 @@
                                                 <TextBlock Text="{Binding Caption}" Classes="muted small" TextTrimming="CharacterEllipsis" />
                                             </StackPanel>
                                             <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                                <Button Classes="ghost" Content="▶ Preview" IsEnabled="{Binding Available}" ToolTip.Tip="Only you hear it" Click="RoomSoundPreview_Click" />
+                                                <Button Classes="ghost" IsEnabled="{Binding Available}" ToolTip.Tip="Only you hear it" Click="RoomSoundPreview_Click"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M5,3 L12.5,8 L5,13 Z" Width="12" Height="12" Stroke="{DynamicResource Muted}" /><TextBlock Text="Preview" VerticalAlignment="Center" /></StackPanel></Button>
                                                 <Button Classes="ghost" Content="Rename…" IsVisible="{Binding CanRename}" Click="RoomSoundRename_Click" />
                                                 <Button Classes="ghost" Content="Delete" Foreground="{DynamicResource Bad}" IsVisible="{Binding CanDelete}" Click="RoomSoundDelete_Click" />
                                             </StackPanel>
@@ -1252,8 +1252,8 @@
                 KeyboardNavigation.TabNavigation="Cycle">
             <Grid x:Name="SettingsGrid" RowDefinitions="Auto,Auto,*" ColumnDefinitions="200,*">
                 <TextBlock Text="Settings" FontSize="17" FontWeight="SemiBold" Margin="18,14,0,10" VerticalAlignment="Center" />
-                <Button Grid.Column="1" Classes="ghost" Content="✕" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,8,12,0"
-                        AutomationProperties.Name="Close settings" ToolTip.Tip="Close (Esc)" Click="CloseSettings_Click" />
+                <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,8,12,0"
+                        AutomationProperties.Name="Close settings" ToolTip.Tip="Close (Esc)" Click="CloseSettings_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="12" Height="12" Stroke="{DynamicResource Muted}" /></Button>
                 <!-- In a narrow window the list of sections is this drop-down instead. -->
                 <ComboBox x:Name="SettingsPicker" Grid.Row="1" Grid.ColumnSpan="2" IsVisible="False" HorizontalAlignment="Stretch" Margin="18,0,18,10"
                           AutomationProperties.Name="Settings section" SelectionChanged="SettingsPicker_SelectionChanged">
@@ -1506,7 +1506,7 @@
                     <TextBlock Text="Notifications" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <Button x:Name="NotificationsMarkAll" Grid.Column="1" Classes="ghost" Margin="0,0,8,0" Content="Mark all seen" Click="NotificationsMarkAll_Click" />
                     <Button x:Name="NotificationsClear" Grid.Column="2" Classes="ghost" Margin="0,0,8,0" Content="Clear" Click="NotificationsClear_Click" />
-                    <Button Grid.Column="3" Classes="ghost" Content="✕" AutomationProperties.Name="Close notifications" ToolTip.Tip="Close (Esc)" Click="CloseNotifications_Click" />
+                    <Button Grid.Column="3" Classes="ghost" AutomationProperties.Name="Close notifications" ToolTip.Tip="Close (Esc)" Click="CloseNotifications_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="12" Height="12" Stroke="{DynamicResource Muted}" /></Button>
                 </Grid>
                 <Grid Grid.Row="1">
                     <ListBox x:Name="NotificationList" Classes="flat" Margin="6,0,6,8" SelectionChanged="NotificationList_SelectionChanged" AutomationProperties.Name="Notifications">
@@ -1524,8 +1524,8 @@
                                         </StackPanel>
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Text="{Binding TimeText}" Classes="muted small" Margin="8,2,4,0" VerticalAlignment="Top" />
-                                    <Button Grid.Column="3" Classes="ghost" Content="✕" FontSize="10" Width="26" Height="26" Padding="0" VerticalAlignment="Top"
-                                            Tag="{Binding Id}" AutomationProperties.Name="Remove" ToolTip.Tip="Remove from the list" Click="NotificationRemove_Click" />
+                                    <Button Grid.Column="3" Classes="ghost" FontSize="10" Width="26" Height="26" Padding="0" VerticalAlignment="Top"
+                                            Tag="{Binding Id}" AutomationProperties.Name="Remove" ToolTip.Tip="Remove from the list" Click="NotificationRemove_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="12" Height="12" Stroke="{DynamicResource Muted}" /></Button>
                                 </Grid>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -1546,7 +1546,7 @@
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid ColumnDefinitions="*,Auto" Margin="18,12,12,4">
                     <TextBlock Text="Search messages" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <Button Grid.Column="1" Classes="ghost" Content="✕" AutomationProperties.Name="Close search" ToolTip.Tip="Close (Esc)" Click="CloseSearch_Click" />
+                    <Button Grid.Column="1" Classes="ghost" AutomationProperties.Name="Close search" ToolTip.Tip="Close (Esc)" Click="CloseSearch_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="12" Height="12" Stroke="{DynamicResource Muted}" /></Button>
                 </Grid>
                 <StackPanel Grid.Row="1" Margin="18,0,18,8" Spacing="4">
                     <TextBox x:Name="SearchBox" PlaceholderText="Words, from:name, in:room, after:2026-01-31, before:2026-02-28"
