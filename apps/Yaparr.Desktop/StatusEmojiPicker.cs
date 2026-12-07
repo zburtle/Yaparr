@@ -41,9 +41,16 @@ public sealed class StatusEmojiPicker : Button
 
     public StatusEmojiPicker()
     {
-        // The colour emoji fonts draw the glyph high in its line: it is pushed down a little so it sits in the middle of the button (measured).
-        _face = new TextBlock { FontFamily = MainWindow.EmojiFont, FontSize = 18, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+        // The colour emoji fonts draw the glyph taller than an ordinary line and high in it: a line half again as tall as the font keeps the whole glyph
+        // inside the text (at every display scale), the button does not clip what still spills, and a nudge down puts it in the middle (measured).
+        _face = new TextBlock
+        {
+            FontFamily = MainWindow.EmojiFont, FontSize = 18, LineHeight = 27, TextAlignment = TextAlignment.Center,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = false,
+            RenderTransform = new TranslateTransform(0, 2),
+        };
         Content = _face;
+        ClipToBounds = false;
         Width = 56;
         HorizontalContentAlignment = HorizontalAlignment.Center;
         VerticalContentAlignment = VerticalAlignment.Center;
