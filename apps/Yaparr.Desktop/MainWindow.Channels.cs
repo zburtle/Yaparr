@@ -110,7 +110,15 @@ public partial class MainWindow
 
     private void ToggleChannels_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: ConversationVm conv }) conv.ChannelsOpen = !conv.ChannelsOpen;
+        if (sender is not Button { DataContext: ConversationVm conv }) return;
+        if (conv.ChannelsOpen) conv.ChannelsOpen = false;
+        else OpenOnly(conv);
+    }
+
+    // One room has its channels unfolded at a time: unfolding one, or opening it, folds the one that was.
+    private void OpenOnly(ConversationVm conv)
+    {
+        foreach (var other in _roomConversations.Values) other.ChannelsOpen = other == conv;
     }
 
     private void Channel_ContextRequested(object? sender, ContextRequestedEventArgs e)

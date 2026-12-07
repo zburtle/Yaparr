@@ -1111,9 +1111,9 @@ public sealed class ConversationVm : Observable
     public ObservableCollection<ChannelVm> TextChannels { get; } = new();
     public ObservableCollection<ChannelVm> VoiceChannels { get; } = new();
 
-    private bool _channelsOpen = true;
+    private bool _channelsOpen;
 
-    /// <summary>Whether the room's channels are unfolded under it.</summary>
+    /// <summary>Whether the room's channels are unfolded under it. Only one room is unfolded at a time: the window folds the others (see OpenOnly).</summary>
     public bool ChannelsOpen
     {
         get => _channelsOpen;
