@@ -93,7 +93,9 @@ public static class UpdateVerifier
         if (Get-Process -Id $WaitFor -ErrorAction SilentlyContinue) { Note 'Yaparr did not close within a minute' }
         else {
           try {
-            $hash = (Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash
+            # .NET, not Get-FileHash: a PowerShell 7 PSModulePath can hide that cmdlet from Windows PowerShell.
+            $stream = [System.IO.File]::OpenRead($Setup)
+            try { $hash = [System.BitConverter]::ToString([System.Security.Cryptography.SHA256]::Create().ComputeHash($stream)).Replace('-', '') } finally { $stream.Dispose() }
             if ($hash -eq $Sha256) {
               $p = Start-Process -FilePath $Setup -ArgumentList '--silent' -Wait -PassThru
               $failed = ($p.ExitCode -ne 0)

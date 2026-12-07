@@ -289,6 +289,7 @@ public static partial class Updater
             var script = Path.Combine(Path.GetDirectoryName(setup)!, "move-runner.ps1");
             File.WriteAllText(script, UpdateVerifier.WindowsMoveRunnerScript, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
+            psi.Environment.Remove("PSModulePath"); // one from PowerShell 7 stops Windows PowerShell finding its own cmdlets
             foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-WaitFor", Environment.ProcessId.ToString(),
                                         "-Setup", setup, "-Sha256", sha256, "-App", exe, "-NewRoot", VelopackDefaultRoot })
                 psi.ArgumentList.Add(arg);
@@ -315,6 +316,7 @@ public static partial class Updater
             var script = Path.Combine(dir, "update-runner.ps1");
             File.WriteAllText(script, UpdateVerifier.WindowsUpdateRunnerScript, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
+            psi.Environment.Remove("PSModulePath"); // one from PowerShell 7 stops Windows PowerShell finding its own cmdlets
             foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-App", exe, "-Installer", "msiexec.exe",
                                         "-InstallerArguments", UpdateVerifier.WindowsInstallerArguments(package) })
                 psi.ArgumentList.Add(arg);
