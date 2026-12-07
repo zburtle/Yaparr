@@ -70,8 +70,8 @@ public static class DialogCard
         {
             Data = Geometry.Parse("M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5"),
             Classes = { "ic" },
-            Width = 12,
-            Height = 12,
+            MaxWidth = 12,
+            MaxHeight = 12,
         };
         cross.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, cross.GetResourceObservable("Muted"));
         var close = new Button { Classes = { "ghost" }, Content = cross, Padding = new Thickness(6), Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
