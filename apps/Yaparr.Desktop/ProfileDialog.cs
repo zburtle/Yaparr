@@ -96,10 +96,8 @@ public static class ProfileDialog
         top.Children.Add(who);
 
         // Status and Do Not Disturb.
-        var emoji = Box(status.Emoji, ChatNode.MaxStatusEmoji, "🙂");
-        emoji.Width = 56;
-        emoji.HorizontalContentAlignment = HorizontalAlignment.Center;
-        emoji.FontFamily = MainWindow.EmojiFont;
+        // The emoji is picked, not typed: a button with the emoji on it opens the picker.
+        var emoji = new StatusEmojiPicker { Emoji = status.Emoji.Trim() };
         var text = Box(status.Text, ChatNode.MaxStatusText, "What are you up to?");
         text.Margin = new Thickness(6, 0, 0, 0);
         var statusRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") };
@@ -172,14 +170,14 @@ public static class ProfileDialog
             var bad = typed.FirstOrDefault(l => !ChatNode.IsProfileLink(l));
             if (bad != null) { Fail($"“{bad}” is not a web address that can be shown (http or https, no spaces)."); return; }
             var answer = new Result(newName, pictureChanged, picture,
-                new UserProfile((bio.Text ?? "").Trim(), typed), new UserStatus((text.Text ?? "").Trim(), (emoji.Text ?? "").Trim(), dnd.IsChecked == true));
+                new UserProfile((bio.Text ?? "").Trim(), typed), new UserStatus((text.Text ?? "").Trim(), emoji.Emoji, dnd.IsChecked == true));
             if (apply(answer) is { } problem) { Fail(problem); return; }
             saved = true;
             dialog.Close();
         };
         clear.Click += (_, _) =>
         {
-            emoji.Text = "";
+            emoji.Emoji = "";
             text.Text = "";
             bio.Text = "";
             foreach (var l in links) l.Text = "";
