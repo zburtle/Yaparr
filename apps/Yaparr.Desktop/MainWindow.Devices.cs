@@ -17,14 +17,16 @@ public partial class MainWindow
     private async Task OfferLinkAsync()
     {
         // Anything but the three ways of bringing an account back makes a new one, so "Learn more" opens the guide and asks again instead of ending the question.
+        // A new account is what most people want, so it comes first; each choice says what it does on its own button.
         string? start;
-        while ((start = await Dialogs.ChoiceAsync(this, "Welcome to Yaparr",
-            "Do you already have a Yaparr account?\n\n" +
-            "Link this device: join an account you use on another device.\n" +
-            "Restore a backup: bring an account back from a backup file.\n" +
-            "Restore from Yaparr Cloud: bring it back from your account there.\n" +
-            "Start fresh: make a new account.",
-            "Link this device", "Restore a backup", "Restore from Yaparr Cloud", "Start fresh", "Learn more")) == "Learn more")
+        while ((start = await Dialogs.CardChoiceAsync(this, "Welcome to Yaparr", "How do you want to start?",
+            [
+                ("Start fresh", "Make a new account. You can link your other devices to it later."),
+                ("Link this device", "Use an account you already have on another computer or phone."),
+                ("Restore a backup", "Bring an account back from a backup file."),
+                ("Restore from Yaparr Cloud", "Bring an account back from Yaparr Cloud."),
+            ],
+            "Learn more")) == "Learn more")
             await OpenGuideAsync("accounts");
         if (start == "Restore a backup") { await RestoreBackupAsync(); return; }
         if (start == "Restore from Yaparr Cloud") { await RestoreFromServerAsync(); return; }

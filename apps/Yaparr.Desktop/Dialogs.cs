@@ -20,6 +20,62 @@ public static class Dialogs
     private static double WidthFor(string[] buttons) =>
         Math.Clamp(buttons.Sum(b => Math.Max(80, b.Length * 8 + 32)) + (buttons.Length - 1) * 8 + 32 + 16, 440, 620);
 
+    /// <summary>
+    /// Choices that each need a line of explanation: one wide button per choice, its name over what it does, the first one marked as the usual
+    /// choice. Under them, smaller buttons (like "Learn more"). The label of what was picked, or null when it was closed.
+    /// </summary>
+    public static async Task<string?> CardChoiceAsync(Window owner, string title, string text, IReadOnlyList<(string Label, string Detail)> choices, params string[] extras)
+    {
+        string? result = null;
+        var list = new StackPanel { Spacing = 8 };
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+        };
+        foreach (var (label, detail) in choices)
+        {
+            var button = new Button
+            {
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Padding = new Thickness(14, 10),
+                Content = new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock { Text = label, FontWeight = Avalonia.Media.FontWeight.SemiBold },
+                        new TextBlock { Text = detail, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Opacity = 0.8, FontSize = 13 },
+                    },
+                },
+            };
+            Avalonia.Automation.AutomationProperties.SetName(button, $"{label}: {detail}");
+            if (list.Children.Count == 0) button.Classes.Add("primary");
+            button.Click += (_, _) => { result = label; dialog.Close(); };
+            list.Children.Add(button);
+        }
+        var more = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8 };
+        foreach (var label in extras)
+        {
+            var button = new Button { Content = label, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+            button.Click += (_, _) => { result = label; dialog.Close(); };
+            more.Children.Add(button);
+        }
+        dialog.Content = new StackPanel
+        {
+            Margin = new Thickness(16),
+            Spacing = 14,
+            Children = { new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap }, list, more },
+        };
+        await dialog.ShowCardAsync(owner);
+        return result;
+    }
+
     /// <summary>A list to pick one from: the index of the choice, or null when it was cancelled. A double click picks too.</summary>
     public static async Task<int?> PickAsync(Window owner, string title, string text, IReadOnlyList<string> options, string accept)
     {
