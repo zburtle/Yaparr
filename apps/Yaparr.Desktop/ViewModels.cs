@@ -811,7 +811,9 @@ public sealed class ConversationVm : Observable
 
     public bool HasSyncText => _syncText.Length > 0;
 
-    public bool ShowSubtitle => _syncText.Length == 0 && _typingText.Length == 0;
+    // In the list a direct chat shows no line under its name: it sits under DIRECT CHATS, so "Direct chat" says nothing new (the header above the
+    // messages still says it). Who is typing, or syncing, still shows there.
+    public bool ShowSubtitle => IsRoom && _syncText.Length == 0 && _typingText.Length == 0;
 
     private string _typingText = "";
 
