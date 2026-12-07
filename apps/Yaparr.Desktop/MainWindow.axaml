@@ -1019,7 +1019,6 @@
 <Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="||spoiler||" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="hidden until tapped"  TextWrapping="Wrap" /></Grid>
 <Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="&gt; quote" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="a quoted line (start of a line)"  TextWrapping="Wrap" /></Grid>
 <Grid ColumnDefinitions="*,*" ColumnSpacing="14"><TextBlock Text="```  on its own line, text, then ```  again" FontFamily="Cascadia Mono, Consolas, Menlo, monospace" TextWrapping="Wrap" /><TextBlock Text="a code block"  TextWrapping="Wrap" /></Grid>
-<TextBlock Classes="muted small" Text="The marks go over the wire as typed; apps from before this show them as they are." TextWrapping="Wrap" MaxWidth="320" />
 </StackPanel>
 </Flyout></Button.Flyout>
 </Button>
