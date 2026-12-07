@@ -114,6 +114,12 @@
         <Style Selector="Button:pressed">
             <Setter Property="RenderTransform" Value="scale(0.97)" />
         </Style>
+        <!-- Menus and pop-ups sit on the raised layer, with a soft shadow. -->
+        <Style Selector="MenuFlyoutPresenter, ContextMenu">
+            <Setter Property="Background" Value="{DynamicResource SurfaceRaised}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
+        </Style>
         <Style Selector="Menu">
             <Setter Property="Background" Value="Transparent" />
         </Style>
