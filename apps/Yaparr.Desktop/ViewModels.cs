@@ -806,20 +806,18 @@ public sealed class ConversationVm : Observable
     public string SyncText
     {
         get => _syncText;
-        private set { if (_syncText == value) return; _syncText = value; Raise(); Raise(nameof(HasSyncText)); Raise(nameof(ShowSubtitle)); }
+        private set { if (_syncText == value) return; _syncText = value; Raise(); Raise(nameof(HasSyncText)); }
     }
 
     public bool HasSyncText => _syncText.Length > 0;
 
-    public bool ShowSubtitle => _syncText.Length == 0 && _typingText.Length == 0;
-
     private string _typingText = "";
 
-    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown in place of the subtitle.</summary>
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown under the name in the list.</summary>
     public string TypingText
     {
         get => _typingText;
-        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); Raise(nameof(ShowSubtitle)); }
+        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); }
     }
 
     public bool HasTypingText => _typingText.Length > 0;
