@@ -39,6 +39,19 @@
                     <SolidColorBrush x:Key="Good" Color="#2E9E5B" />
                     <SolidColorBrush x:Key="Warn" Color="#E38B00" />
                     <SolidColorBrush x:Key="Bad" Color="#D93B3B" />
+                    <!-- Buttons darken (or lighten) a shade under the pointer and when pressed, instead of Fluent's grey that read as a flash. -->
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#E9EBF4" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#E1E4EF" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#E3E6EF" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#E3E6EF" />
+                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#161821" />
+                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#161821" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#E9EBF4" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#E1E4EF" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#E3E6EF" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#E3E6EF" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#161821" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#161821" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="AppBg" Color="#0D0E13" />
@@ -56,6 +69,19 @@
                     <SolidColorBrush x:Key="Good" Color="#46C27A" />
                     <SolidColorBrush x:Key="Warn" Color="#F2A93B" />
                     <SolidColorBrush x:Key="Bad" Color="#F0605F" />
+                    <!-- Buttons darken (or lighten) a shade under the pointer and when pressed, instead of Fluent's grey that read as a flash. -->
+                    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#252733" />
+                    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#2C2F3D" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#252732" />
+                    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#252732" />
+                    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#ECEEF4" />
+                    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#ECEEF4" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPointerOver" Color="#252733" />
+                    <SolidColorBrush x:Key="ToggleButtonBackgroundPressed" Color="#2C2F3D" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPointerOver" Color="#252732" />
+                    <SolidColorBrush x:Key="ToggleButtonBorderBrushPressed" Color="#252732" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundPointerOver" Color="#ECEEF4" />
+                    <SolidColorBrush x:Key="ToggleButtonForegroundPressed" Color="#ECEEF4" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
