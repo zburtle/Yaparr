@@ -514,7 +514,7 @@
                                             <Path Data="M1,11 V8 L8,1 L11,4 L4,11 Z M6,3 L9,6" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.2" StrokeLineCap="Round" StrokeJoin="Round" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Button>
                                     </Grid>
-                                    <TextBlock x:Name="IdText" Classes="muted small" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="ProfileSummaryText" Classes="muted small" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                                 <TextBlock Grid.Column="2" Classes="chevron" />
                             </Grid>
@@ -527,8 +527,6 @@
                                         PointerReleased="ProfileId_PointerReleased">
                                     <TextBlock x:Name="ProfileIdText" Classes="mono" TextWrapping="Wrap" />
                                 </Border>
-                                <TextBlock Classes="label" Text="STATUS AND ABOUT ME" Margin="0,6,0,0" />
-                                <TextBlock x:Name="ProfileSummaryText" TextWrapping="Wrap" Classes="muted" />
                                 <CheckBox x:Name="DndCheck" Content="Do Not Disturb" Click="Dnd_Click"
                                           ToolTip.Tip="Silences notifications on all your devices, and tells the people in your rooms" />
                                 <Button Content="Edit profile and status…" Click="EditProfile_Click" HorizontalAlignment="Left" />
