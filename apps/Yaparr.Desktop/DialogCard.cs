@@ -12,6 +12,10 @@ namespace Yaparr.Desktop;
 public static class DialogCard
 {
     private const double Margin = 24;
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Window, object> Locked = new();
+
+    /// <summary>For a dialog that cannot be closed until something is done (it cancels its own Closing): no close button on the card, and Escape does nothing.</summary>
+    public static void CannotBeClosed(Window dialog) => Locked.TryAdd(dialog, new object());
 
     public static Task ShowCardAsync(this Window dialog, Window owner)
     {
@@ -71,6 +75,7 @@ public static class DialogCard
         };
         cross.Bind(Avalonia.Controls.Shapes.Shape.StrokeProperty, cross.GetResourceObservable("Muted"));
         var close = new Button { Classes = { "ghost" }, Content = cross, Padding = new Thickness(6), Background = Brushes.Transparent, BorderThickness = new Thickness(0), VerticalAlignment = VerticalAlignment.Center };
+        close.IsVisible = !Locked.TryGetValue(dialog, out _);
         ToolTip.SetTip(close, "Close");
         Avalonia.Automation.AutomationProperties.SetName(close, "Close");
         close.Click += (_, _) => dialog.Close();
@@ -96,6 +101,6 @@ public static class DialogCard
         EaseIn(dialog, card);
 
         // Escape closes it, unless something inside already used the key.
-        dialog.KeyDown += (_, e) => { if (!e.Handled && e.Key == Key.Escape) { dialog.Close(); e.Handled = true; } };
+        dialog.KeyDown += (_, e) => { if (!e.Handled && e.Key == Key.Escape && !Locked.TryGetValue(dialog, out _)) { dialog.Close(); e.Handled = true; } };
     }
 }

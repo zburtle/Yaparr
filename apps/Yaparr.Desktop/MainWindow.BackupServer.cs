@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -435,6 +435,7 @@ public partial class MainWindow
             done.Click += (_, _) => { saved = true; dialog.Close(); };
             buttons.Children.Add(done);
             dialog.Closing += (_, e) => { if (!saved) e.Cancel = true; };
+            DialogCard.CannotBeClosed(dialog);
         }
         else
         {
