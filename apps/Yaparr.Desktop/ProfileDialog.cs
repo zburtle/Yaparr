@@ -78,7 +78,7 @@ public static class ProfileDialog
         };
         cancel.Click += (_, _) => dialog.Close();
         dialog.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) { dialog.Close(); e.Handled = true; } };
-        await dialog.ShowDialog(owner);
+        await dialog.ShowCardAsync(owner);
         return result;
     }
 

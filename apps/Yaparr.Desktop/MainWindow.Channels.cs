@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Yaparr.Chat;
@@ -59,7 +59,11 @@ public partial class MainWindow
     private void ShowTimer()
     {
         var timer = _selected?.DisappearFor(_selected.IsRoom ? _selected.CurrentChannel : null);
-        TimerButton.Content = timer == null ? "⏱" : "⏱ " + Disappearing.Short(timer.Value);
+        // A clock line-icon, with the length beside it when one is set.
+        var row = new StackPanel { Orientation = Avalonia.Layout.Orientation.Horizontal, Spacing = 6, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
+        row.Children.Add(new Avalonia.Controls.Shapes.Path { Classes = { "ic" }, Data = Avalonia.Media.Geometry.Parse("M8,1.8 A6.2,6.2 0 1 0 8,14.2 A6.2,6.2 0 1 0 8,1.8 M8,4.8 V8 L10.2,9.6") });
+        if (timer != null) row.Children.Add(new TextBlock { Text = Disappearing.Short(timer.Value), FontSize = 12, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center });
+        TimerButton.Content = row;
         ToolTip.SetTip(TimerButton, timer == null
             ? "Disappearing messages: off. Click to make what you write here disappear after 1 hour, 1 day or 1 week."
             : $"What you write here disappears after {Disappearing.Name(timer)} (click to change). Apps that follow the rules remove it; a changed app or a screenshot can keep it.");

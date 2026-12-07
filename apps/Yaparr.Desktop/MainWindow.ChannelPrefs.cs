@@ -1,4 +1,4 @@
-using Avalonia.Controls;
+﻿using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Yaparr.AppCore;
@@ -186,7 +186,7 @@ public partial class MainWindow
             {
                 string where = c.Category.Length > 0 ? conv.Title + " / " + c.Category : conv.Title;
                 string notes = string.Join(", ", new[] { c.Pinned ? "pinned" : null, c.Muted ? "muted" : null }.OfType<string>());
-                items.Add(new ChannelSwitcher.Item(conv, room, c, where, (c.IsText ? "# " : "\U0001F50A ") + c.Name, notes, c.IsText && !c.Muted ? c.Unread : 0,
+                items.Add(new ChannelSwitcher.Item(conv, room, c, where, c.Name, notes, c.IsText && !c.Muted ? c.Unread : 0,
                     c.IsText ? conv.ChannelLastActivity(c.Id) : 0, conv == _selected));
             }
         }

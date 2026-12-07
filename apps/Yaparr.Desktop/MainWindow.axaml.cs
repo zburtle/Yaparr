@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
@@ -615,7 +615,7 @@ public partial class MainWindow : Window
         GatewayBanner.BorderBrush = StatusBrush(gateway == Yaparr.Vpn.VpnState.Connected ? "Good" : "Warn");
 
         // Green when it is working, orange when it is not yet or only partly, grey when there is nothing to say.
-        PeersIcon.Text = $"\U0001F465 {peers}";
+        PeersCount.Text = peers.ToString();
         PeersIcon.Foreground = StatusBrush(peers > 0 ? "Good" : "Warn");
         ToolTip.SetTip(PeersIcon, peers == 0
             ? "No peers connected. Looking for peers; the first search can take a while."

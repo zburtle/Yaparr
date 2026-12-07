@@ -1,4 +1,4 @@
-<Window xmlns="https://github.com/avaloniaui"
+﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Yaparr.Desktop"
         x:Class="Yaparr.Desktop.AddSoundDialog"
@@ -19,7 +19,7 @@
         <TextBlock x:Name="InfoText" Classes="muted small" TextWrapping="Wrap" Margin="0,4,0,0"
                    Text="Up to 20 seconds. Everyone in the room can use it." />
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0">
-            <Button x:Name="PreviewButton" Content="▶ Preview" IsEnabled="False" Click="Preview_Click" />
+            <Button x:Name="PreviewButton" IsEnabled="False" Click="Preview_Click"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M5,3 L12.5,8 L5,13 Z" Width="12" Height="12" Stroke="{DynamicResource Muted}" /><TextBlock Text="Preview" VerticalAlignment="Center" /></StackPanel></Button>
             <Button x:Name="AddButton" Content="Add" Classes="primary" MinWidth="80" HorizontalContentAlignment="Center" IsDefault="True" IsEnabled="False" Click="Add_Click" />
             <Button Content="Cancel" IsCancel="True" MinWidth="70" HorizontalContentAlignment="Center" Click="Cancel_Click" />
         </StackPanel>

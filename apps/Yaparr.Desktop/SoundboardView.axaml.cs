@@ -1,4 +1,4 @@
-using System.Collections.ObjectModel;
+﻿using System.Collections.ObjectModel;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -206,7 +206,7 @@ public partial class SoundboardView : UserControl
     {
         set
         {
-            DockButton.Content = value ? "⧉ Pop out" : "Show in the app";
+            DockButton.Content = value ? "Pop out" : "Show in the app";
             ToolTip.SetTip(DockButton, value ? "Move the soundboard to a window of its own" : "Put the soundboard back over the app");
             CloseButton.IsVisible = value;
         }

@@ -468,7 +468,7 @@ public sealed class MessageVm : Observable
         DeliveryState.Delivered => "Delivered",
         DeliveryState.PartlyDelivered => $"Delivered to {d.Delivered} of {d.Total} · right-click to retry",
         DeliveryState.NotDelivered => "Not delivered · right-click to retry",
-        DeliveryState.Queued => "Nobody online yet; it will be handed over when someone connects",
+        DeliveryState.Queued => "Waiting for someone to come online",
         _ => "",
     };
     public bool HasStatus => Status.Length > 0;
@@ -1587,14 +1587,14 @@ public sealed class ChannelVm : Observable
     public string Name
     {
         get => _name;
-        set { if (_name == value) return; _name = value; Raise(); Raise(nameof(Label)); }
+        set { if (_name == value) return; _name = value; Raise(); Raise(nameof(Label)); Raise(nameof(NameText)); }
     }
 
     /// <summary>Messages waiting in a text channel you are not looking at.</summary>
     public int Unread
     {
         get => _unread;
-        set { if (_unread == value) return; _unread = value; Raise(); Raise(nameof(Label)); }
+        set { if (_unread == value) return; _unread = value; Raise(); Raise(nameof(Label)); Raise(nameof(NameText)); }
     }
 
     /// <summary>How many of those the room's own count holds: a muted channel adds to its own count but not to the room's, except for a message that names you.</summary>
@@ -1604,14 +1604,14 @@ public sealed class ChannelVm : Observable
     public bool Pinned
     {
         get => _pinned;
-        set { if (_pinned == value) return; _pinned = value; Raise(); Raise(nameof(Label)); }
+        set { if (_pinned == value) return; _pinned = value; Raise(); Raise(nameof(Label)); Raise(nameof(NameText)); }
     }
 
     /// <summary>No notifications and no count in the room for this channel (your choice).</summary>
     public bool Muted
     {
         get => _muted;
-        set { if (_muted == value) return; _muted = value; Raise(); Raise(nameof(Label)); Raise(nameof(Fade)); }
+        set { if (_muted == value) return; _muted = value; Raise(); Raise(nameof(Label)); Raise(nameof(NameText)); Raise(nameof(Fade)); }
     }
 
     /// <summary>The name of the category the admins put the channel in; empty for none.</summary>
@@ -1628,7 +1628,7 @@ public sealed class ChannelVm : Observable
     public int People
     {
         get => _people;
-        set { if (_people == value) return; _people = value; Raise(); Raise(nameof(Label)); }
+        set { if (_people == value) return; _people = value; Raise(); Raise(nameof(Label)); Raise(nameof(NameText)); }
     }
 
     /// <summary>The text channel on show.</summary>
@@ -1646,6 +1646,10 @@ public sealed class ChannelVm : Observable
     }
 
     public bool Highlight => _selected || _mine;
+
+    /// <summary>The name with its count, without the marks <see cref="Label"/> puts before it: the room list draws those as icons.</summary>
+    public string NameText => _name
+        + (IsText ? (_unread > 0 ? (_muted ? "  •" : $"  ({_unread})") : "") : (_people > 0 ? $"  ({_people})" : ""));
 
     public string Label => (_pinned ? "\U0001F4CC " : "") + (IsText ? "# " : "\U0001F50A ") + _name
         + (IsText ? (_unread > 0 ? (_muted ? "  \u2022" : $"  ({_unread})") : "") : (_people > 0 ? $"  ({_people})" : ""));

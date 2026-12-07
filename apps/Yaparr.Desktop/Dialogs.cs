@@ -53,7 +53,7 @@ public static class Dialogs
         cancel.Click += (_, _) => dialog.Close();
         list.DoubleTapped += (_, _) => Pick();
         dialog.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) { dialog.Close(); e.Handled = true; } };
-        await dialog.ShowDialog(owner);
+        await dialog.ShowCardAsync(owner);
         return result;
     }
 
@@ -84,7 +84,7 @@ public static class Dialogs
             if (panel.Children.Count == 0) button.Classes.Add("primary");
             panel.Children.Add(button);
         }
-        await dialog.ShowDialog(owner);
+        await dialog.ShowCardAsync(owner);
         return result;
     }
 

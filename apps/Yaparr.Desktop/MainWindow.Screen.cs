@@ -138,7 +138,7 @@ public partial class MainWindow
         // With a Jellyfin server signed in, a film or an episode from it can be shared too (it needs the libraries that can read a film's sound).
         if (_jellyfin.SignedIn && AacDecoder.IsAvailable && Uri.TryCreate(_jellyfin.Url, UriKind.Absolute, out var jellyfin))
             dialog.OfferFilm(new JellyfinOffer(() => new JellyfinClient(jellyfin, JellyfinDeviceId(), _jellyfin.Token, _jellyfin.UserId), _jellyfin.ServerName, _node.MeasuredUploadBytesPerSecond ?? 0));
-        if (!await dialog.ShowDialog<bool>(this)) return;
+        if (!await dialog.ShowCardAsync<bool>(this)) return;
         if (dialog.Film is { } film) { await StartFilmAsync(conv, room, film); return; }
         if (dialog.Result == null) return;
         var options = dialog.Result;
@@ -559,7 +559,7 @@ public partial class MainWindow
     private async Task ChangeSharedAsync(ScreenSharer sharer, ConversationVm conv)
     {
         var dialog = new ShareDialog(sharer.Options);
-        if (!await dialog.ShowDialog<bool>(this) || dialog.Result == null || _sharer != sharer) return;
+        if (!await dialog.ShowCardAsync<bool>(this) || dialog.Result == null || _sharer != sharer) return;
         var next = dialog.Result;
         if (ScreenCapture.UsesPortal || dialog.PortalWindow)
         {

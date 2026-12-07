@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -341,7 +341,7 @@ public partial class MainWindow
             ServerUrlBox.Text = ReleaseConfig.Current.BackupServerToOffer(_server.Url);
             ShowServerState();
         });
-        await window.ShowDialog(this);
+        await window.ShowCardAsync(this);
     }
 
     // What the server says about the subscription: when it covers the account again (or asks for nothing) the pause after a 402 ends at once; when it has ended, the settings say so.
@@ -435,6 +435,7 @@ public partial class MainWindow
             done.Click += (_, _) => { saved = true; dialog.Close(); };
             buttons.Children.Add(done);
             dialog.Closing += (_, e) => { if (!saved) e.Cancel = true; };
+            DialogCard.CannotBeClosed(dialog);
         }
         else
         {
@@ -460,7 +461,7 @@ public partial class MainWindow
                 buttons,
             },
         };
-        await dialog.ShowDialog(this);
+        await dialog.ShowCardAsync(this);
         return saved;
     }
 

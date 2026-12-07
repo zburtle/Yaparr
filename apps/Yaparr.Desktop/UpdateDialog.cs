@@ -63,7 +63,7 @@ public static class UpdateDialog
             if (result) button.Classes.Add("primary");
             buttons.Children.Add(button);
         }
-        await dialog.ShowDialog(owner);
+        await dialog.ShowCardAsync(owner);
         return update;
     }
 }

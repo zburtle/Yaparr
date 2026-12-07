@@ -24,7 +24,7 @@ public partial class ServerLoginDialog : Window
         dialog.Opened += (_, _) => (string.IsNullOrEmpty(dialog.UrlBox.Text) ? dialog.UrlBox : dialog.CodeBox).Focus();
         dialog.Closed += (_, _) => dialog._waiting?.Cancel();
         if (owner is { IsVisible: true })
-            return await dialog.ShowDialog<ServerRestoreLogin?>(owner);
+            return await dialog.ShowCardAsync<ServerRestoreLogin?>(owner);
 
         dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
         var done = new TaskCompletionSource<ServerRestoreLogin?>();
