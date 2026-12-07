@@ -331,6 +331,7 @@ public partial class MainWindow
     private void OnVoiceSettingChanged(bool devicesChanged)
     {
         _data.SaveSettings(_settings);
+        if (_node != null) _node.AllowRemoteVoiceControl = _settings.AllowRemoteVoiceControl;
         if (_voice == null) return;
 
         ApplyVoiceSettings(_voice);

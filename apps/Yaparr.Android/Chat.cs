@@ -223,7 +223,7 @@ public sealed class Chat : Observable
     public bool InVoice
     {
         get => _inVoice;
-        set { if (_inVoice == value) return; _inVoice = value; Raise(); Raise(nameof(CanJoinVoice)); Raise(nameof(CanShareScreen)); Raise(nameof(ShowShareHint)); }
+        set { if (_inVoice == value) return; _inVoice = value; Raise(); Raise(nameof(CanJoinVoice)); Raise(nameof(CanShareScreen)); Raise(nameof(ShowShareHint)); Raise(nameof(CanSoundboard)); }
     }
 
     public bool Muted
@@ -275,6 +275,65 @@ public sealed class Chat : Observable
 
     public bool HasVoiceMembers => VoiceMembers.Count > 0;
 
+    private string _otherCallText = "";
+
+    /// <summary>What to say above the people when the call is on another of your devices (empty when it is not).</summary>
+    public string OtherCallText
+    {
+        get => _otherCallText;
+        set { if (_otherCallText == value) return; _otherCallText = value; Raise(); Raise(nameof(HasOtherCallText)); }
+    }
+
+    public bool HasOtherCallText => _otherCallText.Length > 0;
+
+    private bool _canControlOther;
+
+    /// <summary>Another of your devices is in this room's call and takes orders, so the buttons for mute, deafen and leave on it are shown.</summary>
+    public bool CanControlOther
+    {
+        get => _canControlOther;
+        set { if (_canControlOther == value) return; _canControlOther = value; Raise(); Raise(nameof(CanSoundboard)); }
+    }
+
+    /// <summary>The soundboard can be used: in this phone's call, or in the one on your other device (which plays it there).</summary>
+    public bool CanSoundboard => _inVoice || _canControlOther;
+
+    /// <summary>The voice channel the call on your other device is in (empty when there is none), for moving the call to this phone.</summary>
+    public string OtherCallChannel { get; set; } = "";
+
+    private bool _canTalkOther, _talkingOther;
+    private string _talkHint = "";
+
+    /// <summary>The other device is set to push-to-talk, so holding the talk button there is heard.</summary>
+    public bool CanTalkOther
+    {
+        get => _canTalkOther;
+        set { if (_canTalkOther == value) return; _canTalkOther = value; Raise(); Raise(nameof(TalkOpacity)); }
+    }
+
+    /// <summary>The talk button is held down now.</summary>
+    public bool TalkingOther
+    {
+        get => _talkingOther;
+        set { if (_talkingOther == value) return; _talkingOther = value; Raise(); Raise(nameof(TalkLabel)); Raise(nameof(TalkFill)); Raise(nameof(TalkInk)); }
+    }
+
+    /// <summary>Why the talk button does nothing, or that the connection may make it late (empty: nothing to say).</summary>
+    public string TalkHint
+    {
+        get => _talkHint;
+        set { if (_talkHint == value) return; _talkHint = value; Raise(); Raise(nameof(HasTalkHint)); }
+    }
+
+    public bool HasTalkHint => _talkHint.Length > 0;
+    public string TalkLabel => _talkingOther ? "Talking…" : "Hold to talk";
+    public double TalkOpacity => _canTalkOther ? 1 : 0.45;
+    public Avalonia.Media.IBrush TalkFill => _talkingOther ? Theme.Brush("Accent") : Theme.Brush("BubbleOther");
+    public Avalonia.Media.IBrush TalkInk => _talkingOther ? Avalonia.Media.Brushes.White : Theme.Brush("Ink");
+
+    /// <summary>What the notification last showed of the call on the other device (device, muted, deafened, controllable), to tell when it must be made again.</summary>
+    public string OtherCallKey { get; set; } = "";
+
     /// <summary>The screens shared in the voice channel this phone is in.</summary>
     public ObservableCollection<ShareItem> Shares { get; } = new();
 
@@ -304,6 +363,7 @@ public sealed class Chat : Observable
                 VoiceChannels[i].Name = channels[i].Name;
                 VoiceChannels[i].MembersText = channels[i].MembersText;
                 VoiceChannels[i].InCall = channels[i].InCall;
+                VoiceChannels[i].CanSwitchThere = channels[i].CanSwitchThere;
             }
         }
         else

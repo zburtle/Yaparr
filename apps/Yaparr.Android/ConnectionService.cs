@@ -21,6 +21,8 @@ public class ConnectionService : Service
     private const int NotificationId = 4102;
     private const string ActionLeave = "org.yaparr.android.LEAVE_CALL";
     private const string ActionTurnOff = "org.yaparr.android.STOP_BACKGROUND";
+    private const string ActionMute = "org.yaparr.android.MUTE_CALL";
+    private const string ActionDeafen = "org.yaparr.android.DEAFEN_CALL";
 
     private static ConnectionService? s_running;
 
@@ -71,7 +73,9 @@ public class ConnectionService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        if (intent?.Action == ActionLeave) { AppHost.Session?.LeaveVoice(); }
+        if (intent?.Action == ActionLeave) { AppHost.Session?.LeaveFromNotification(); }
+        else if (intent?.Action == ActionMute) { AppHost.Session?.MuteFromNotification(); }
+        else if (intent?.Action == ActionDeafen) { AppHost.Session?.DeafenFromNotification(); }
         else if (intent?.Action == ActionTurnOff)
         {
             AppHost.Settings.BackgroundConnection = false;
@@ -138,8 +142,11 @@ public class ConnectionService : Service
 
         var session = AppHost.Session;
         var call = session?.VoiceChat;
-        string title = call != null ? "In a call" : "Yaparr is connected";
-        string text = call != null ? call.Title : session?.ConnectionText is { Length: > 0 } t ? t : "Waiting for people…";
+        // The call is on another of your devices and can be ordered from here: the same buttons work on it.
+        var other = call == null ? session?.OtherCallChat : null;
+        var shown = call ?? other;
+        string title = call != null ? "In a call" : other != null ? "In a call on your other device" : "Yaparr is connected";
+        string text = shown != null ? shown.Title : session?.ConnectionText is { Length: > 0 } t ? t : "Waiting for people…";
 
         var open = PendingIntent.GetActivity(this, 0, new Intent(this, typeof(MainActivity)).SetFlags(ActivityFlags.SingleTop), PendingIntentFlags.Immutable)!;
         var icon = Icon.CreateWithResource(this, ApplicationInfo!.Icon)!;
@@ -150,10 +157,15 @@ public class ConnectionService : Service
             .SetContentIntent(open)
             .SetOngoing(true)
             .SetVisibility(NotificationVisibility.Secret);
-        if (call != null)
+        if (shown != null)
         {
+            // Mute and deafen say what they will do now, so they follow the state; Android shows three buttons at most.
+            var mute = PendingIntent.GetService(this, 4, new Intent(this, typeof(ConnectionService)).SetAction(ActionMute), PendingIntentFlags.Immutable)!;
+            builder.AddAction(new Notification.Action.Builder(icon, shown.Muted ? "Unmute" : "Mute", mute).Build());
+            var deafen = PendingIntent.GetService(this, 5, new Intent(this, typeof(ConnectionService)).SetAction(ActionDeafen), PendingIntentFlags.Immutable)!;
+            builder.AddAction(new Notification.Action.Builder(icon, shown.Deafened ? "Undeafen" : "Deafen", deafen).Build());
             var leave = PendingIntent.GetService(this, 2, new Intent(this, typeof(ConnectionService)).SetAction(ActionLeave), PendingIntentFlags.Immutable)!;
-            builder.AddAction(new Notification.Action.Builder(icon, "Leave call", leave).Build());
+            builder.AddAction(new Notification.Action.Builder(icon, call != null ? "Leave call" : "Leave there", leave).Build());
         }
         else
         {

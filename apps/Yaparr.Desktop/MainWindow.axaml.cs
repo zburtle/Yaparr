@@ -507,6 +507,7 @@ public partial class MainWindow : Window
             Vpn = _vpn.LoadConfigIfEnabled(),
             Log = _log.Write,
         });
+        _node.AllowRemoteVoiceControl = _settings.AllowRemoteVoiceControl;
         _node.NetworkStatusChanged += _ => UI(UpdateStatus);
         _node.GatewayStateChanged += _ => UI(UpdateStatus);
         // A network that does not let UDP out: signed in to Yaparr Cloud, messages go through its gateway (if the person allows it).
@@ -790,6 +791,32 @@ public partial class MainWindow : Window
             (key, custom, on, channel) => room.SendReactionAsync(key, custom, on, channel));
         room.TypingChanged += () => UI(() => ShowTyping(conv, room));
         room.VoiceChanged += () => UI(() => RefreshVoice(conv, room));
+        // Another of your devices (the phone) ordered this call: the buttons follow what the session now is, or the call is left the way it is when you leave by hand.
+        room.VoiceControlled += (_, command) => UI(() =>
+        {
+            if (_voiceConv != conv) return;
+            switch (command)
+            {
+                case CallCommand.Mute when _voice != null: conv.Muted = _voice.Muted; break;
+                case CallCommand.Deafen when _voice != null: conv.Deafened = _voice.Deafened; break;
+                case CallCommand.Leave:
+                    LeaveVoiceCore();
+                    StatusText.Text = "You left voice from another of your devices.";
+                    break;
+            }
+        });
+        // Another of your devices set how loud someone is for this call: the slider follows, which also keeps it for that person (see OnPersonVolumeEdited).
+        room.VoiceMixChanged += person => UI(() =>
+        {
+            if (_voiceConv != conv || _voice == null) return;
+            if (conv.VoiceMembers.FirstOrDefault(m => m.Id == person.Value) is { } member)
+                member.Volume = Math.Round(_voice.GetVolume(person) * 100);
+        });
+        // Another of your devices asked for this call to move to another voice channel: it is joined the way a click would.
+        room.VoiceSwitchRequested += (_, channel) => UI(() =>
+        {
+            if (_voiceConv == conv) JoinVoiceIn(conv, room, channel);
+        });
         room.VoiceTakenOver += _ => UI(() =>
         {
             if (_voiceConv == conv) LeaveVoiceCore();

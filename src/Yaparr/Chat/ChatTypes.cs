@@ -127,6 +127,25 @@ internal sealed class Wire
     /// <summary>Where to ask for the sender's phone to be woken (a wake address), in a hello or when it changes; empty says there is none. Absent from older versions.</summary>
     public string? Wake { get; set; }
 
+    /// <summary>In a hello: this device can show a call it holds to another device of the same account (companion mode, <c>docs/companion-mode.md</c>). Absent from older versions.</summary>
+    public bool? Cmp { get; set; }
+
+    /// <summary>In a hello: this device takes orders for its call from another device of the same account (<see cref="Wire.VoiceCommand"/>). Absent from older versions.</summary>
+    public bool? Ctl { get; set; }
+
+    /// <summary>With <see cref="Wire.VoiceCommand"/>: what the order is about (a person's device id, a sound's id or a voice channel's id), and a number for it (a volume in percent).</summary>
+    public string? Arg { get; set; }
+    public int? Num { get; set; }
+
+    /// <summary>In a <see cref="Wire.VoiceFeed"/>: how the device in the call has set people apart from the default, as <c>device id|percent|m</c> (<c>m</c> when silenced for itself), at most 64.</summary>
+    public string[]? Mix { get; set; }
+
+    /// <summary>In a <see cref="Wire.VoiceFeed"/>: the device in the call is set to push-to-talk, so a hold ordered from another device would be heard.</summary>
+    public bool? Ptt { get; set; }
+
+    /// <summary>With <see cref="Wire.VoiceWatch"/>: true to start watching the call, false to stop. With <see cref="Wire.VoiceCommand"/>: the value to set.</summary>
+    public bool? On { get; set; }
+
     /// <summary>True when the sender is signed in to a Yaparr Cloud server (in a hello and in a <c>cld</c> message); said about itself, not a proof.</summary>
     public bool? Cld { get; set; }
 
@@ -209,6 +228,12 @@ internal sealed class Wire
 
     /// <summary>The watch playlist; a request to the streamer about it; and the answer to a question about their library.</summary>
     public const string Playlist = "plist", PlaylistAsk = "plask", PlaylistAnswer = "plans";
+
+    /// <summary>Companion mode, between a person's own devices only: a request to watch the call the other device is in (<c>Room</c>, <c>On</c>), and the call as it is shown to a watcher (<c>Room</c>, the voice channel in <c>Text</c>, empty once the call has ended, and who is speaking, as device ids, in <c>Have</c>).</summary>
+    public const string VoiceWatch = "vwatch", VoiceFeed = "vfeed";
+
+    /// <summary>Companion mode, stage 2, between a person's own devices only: an order for the call the other device is in (<c>Room</c>, a number for the order in <c>Id</c>, <c>mute</c>, <c>deafen</c>, <c>leave</c>, <c>ptt</c>, <c>volume</c>, <c>localmute</c>, <c>sound</c> or <c>channel</c> in <c>Text</c>, the value in <c>On</c> and what it is about in <c>Arg</c> and <c>Num</c>), and the answer to it (<c>Id</c> of the order, and <c>ok</c>, <c>off</c> (the person turned this off on that device), <c>nocall</c>, <c>notptt</c> (a hold for a device not set to push-to-talk), <c>nofound</c> (no such person, sound or channel) or <c>unknown</c> in <c>Text</c>). The order <c>ptt</c> holds push-to-talk for that device while <c>On</c> is true, said again every half second, and lets go when it is false or has not been said for 1.5 seconds.</summary>
+    public const string VoiceCommand = "vcmd", VoiceAck = "vack";
 
     public const string Caps = "caps", Rename = "name", Account = "acct", Media = "media", Sound = "snd", Gif = "gif", Pin = "pin", Play = "play", Roles = "roles", Moderate = "mod", Channels = "chan", Rekey = "rekey", Takeover = "takeover", Speed = "speed", View = "view";
 

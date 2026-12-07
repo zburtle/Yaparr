@@ -50,6 +50,9 @@ public sealed partial class Session : IDisposable
     /// <summary>The search of the messages this phone holds; null while the history is not open.</summary>
     public ISearchableHistory? MessageSearch => _historyStore;
     private Chat? _open;
+    private RemoteTalk? _talk;   // the talk button held for the call on another of our devices, and the room it is for
+    private Chat? _talkChat;
+    private ChatRoom? _watching;   // the room whose call on another device of ours we are asking to see who is speaking in
     private bool _channelChoiceDirty;
 
     public Session(AppData data, AppSettings settings)
@@ -354,6 +357,7 @@ public sealed partial class Session : IDisposable
         // History taken in from the account's kept copy (or messages it removed): the window is read again.
         room.HistoryChanged += () => UI(() => Reload(chat, room));
         room.VoiceChanged += () => UI(() => RefreshVoice(chat));
+        room.OtherDeviceCallChanged += () => UI(() => RefreshVoice(chat));
         room.MediaGroupsChanged += () => UI(() => RefreshShares(chat));
         room.SoundsChanged += () => UI(() => SoundsChanged?.Invoke(chat));
         room.GifsChanged += () => UI(() => GifsChanged?.Invoke(chat));
@@ -494,7 +498,14 @@ public sealed partial class Session : IDisposable
     public bool CanRemoveSound(Chat chat, SoundInfo sound) => IsMine(sound) || chat.Room is { MyRole: >= RoomRole.Admin };
 
     /// <summary>Plays the sound into the voice channel, for everyone in it. False if you are not in voice, are deafened, or the sound has not finished arriving.</summary>
-    public bool PlaySound(Chat chat, string id) => _callChat == chat && _call != null && !_call.Session.Deafened && chat.Room is { } room && room.PlaySound(id);
+    public bool PlaySound(Chat chat, string id)
+    {
+        // The call is on another of your devices: the sound is played there.
+        if (_callChat != chat && chat.CanControlOther && chat.Room is { } other) { _ = ReportAsync(other.PlaySoundOnOtherDeviceAsync(id)); return true; }
+        return PlayHere(chat, id);
+    }
+
+    private bool PlayHere(Chat chat, string id) => _callChat == chat && _call != null && !_call.Session.Deafened && chat.Room is { } room && room.PlaySound(id);
 
     /// <summary>Makes a sound from the first 20 seconds of an audio file (WAV, MP3 or OGG) and adds it to the soundboard. Throws <see cref="ArgumentException"/> with a message for the person.</summary>
     public Task<SoundDraft> ReadSoundAsync(byte[] file) => Task.Run(() =>
@@ -603,6 +614,7 @@ public sealed partial class Session : IDisposable
         _call.Session.Muted = !_call.Session.Muted;
         _callChat.Muted = _call.Session.Muted;
         RefreshVoice(_callChat);
+        CallChanged?.Invoke();
     }
 
     public void ToggleDeafen()
@@ -611,7 +623,81 @@ public sealed partial class Session : IDisposable
         _call.Session.Deafened = !_call.Session.Deafened;
         _callChat.Deafened = _call.Session.Deafened;
         RefreshVoice(_callChat);
+        CallChanged?.Invoke();
     }
+
+    // ---- the call on another of your devices (companion mode) ----
+
+    /// <summary>The room whose call another of your devices holds and can be ordered from here (this phone is not in a call), or null.</summary>
+    public Chat? OtherCallChat => _call == null ? Chats.FirstOrDefault(c => c.CanControlOther) : null;
+
+    /// <summary>
+    /// Mutes or unmutes, deafens or undeafens (each the other way round from how it is), or takes out of voice, the call another of your devices holds in this room. The state
+    /// shown follows when the other device's own announcement arrives; a refusal or no answer is said at once.
+    /// </summary>
+    public void ControlOtherCall(Chat chat, CallCommand command)
+    {
+        if (chat.Room is not { } room || _callChat == chat) return;
+        bool value = command switch { CallCommand.Mute => !chat.Muted, CallCommand.Deafen => !chat.Deafened, _ => true };
+        _ = ReportAsync(room.ControlOtherDeviceCallAsync(command, value));
+    }
+
+    // Says at once, in a message, when an order for the call on your other device did not go through.
+    private async Task ReportAsync(Task<CallControlResult> order)
+    {
+        CallControlResult result;
+        try { result = await order.ConfigureAwait(false); }
+        catch (Exception ex) when (ex is InvalidOperationException or ObjectDisposedException) { result = CallControlResult.Unreachable; }
+        if (result != CallControlResult.Done) UI(() => Notice?.Invoke(CompanionText.Of(result)));
+    }
+
+    /// <summary>How loud a person is made on your other device, and whether it has silenced them (100 and no when they are as received).</summary>
+    public (int Percent, bool Silenced) OtherMixOf(Chat chat, string person) =>
+        chat.Room is { } room && room.OtherDeviceMix.TryGetValue(new PeerId(person), out var mix) ? (mix.Percent, mix.Silenced) : (100, false);
+
+    public void SetOtherVolume(Chat chat, string person, int percent) { if (chat.Room is { } room && _callChat != chat) _ = ReportAsync(room.SetOtherDeviceVolumeAsync(new PeerId(person), percent)); }
+
+    public void SilenceOnOther(Chat chat, string person, bool silenced) { if (chat.Room is { } room && _callChat != chat) _ = ReportAsync(room.MuteOnOtherDeviceAsync(new PeerId(person), silenced)); }
+
+    public void SwitchOtherChannel(Chat chat, string channel) { if (chat.Room is { } room && _callChat != chat) _ = ReportAsync(room.SwitchOtherDeviceChannelAsync(channel)); }
+
+    /// <summary>The talk button went down: holds push-to-talk on the call another of your devices holds in this room, until <see cref="StopRemoteTalk"/>.</summary>
+    public void StartRemoteTalk(Chat chat)
+    {
+        StopRemoteTalk();
+        if (chat.Room is not { } room || _callChat == chat || !chat.CanTalkOther) return;
+        var talk = room.HoldToTalkOnOtherDevice();
+        _talk = talk;
+        _talkChat = chat;
+        chat.TalkingOther = true;
+        talk.Ended += why => UI(() =>
+        {
+            // Refused, or the other device stopped answering: the button lets go, and the person is told why.
+            if (!ReferenceEquals(_talk, talk)) return;
+            StopRemoteTalk();
+            Notice?.Invoke(CompanionText.Of(why));
+        });
+    }
+
+    /// <summary>The talk button came up (or the screen went away, or the other device's call ended): lets go of the microphone there.</summary>
+    public void StopRemoteTalk()
+    {
+        var talk = _talk;
+        var chat = _talkChat;
+        _talk = null;
+        _talkChat = null;
+        if (chat != null) chat.TalkingOther = false;
+        talk?.Dispose();
+    }
+
+    // The notification's buttons: for the call on this phone, or else for the one on your other device.
+    /// <summary>Whether there is a call to mute (here or on another device) and whether its microphone is muted, for the quick-settings tile.</summary>
+    public (bool InCall, bool Muted) MuteTileState() =>
+        _call != null ? (true, _call.Session.Muted) : OtherCallChat is { } chat ? (true, chat.Muted) : (false, false);
+
+    public void MuteFromNotification() { if (_call != null) ToggleMute(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Mute); }
+    public void DeafenFromNotification() { if (_call != null) ToggleDeafen(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Deafen); }
+    public void LeaveFromNotification() { if (_call != null) LeaveVoice(); else if (OtherCallChat is { } chat) ControlOtherCall(chat, CallCommand.Leave); }
 
     /// <summary>Where the sound can go now, and which of those it goes to.</summary>
     public IReadOnlyList<(AudioRoute Route, string Label, bool Selected)> VoiceRoutes() =>
@@ -645,11 +731,37 @@ public sealed partial class Session : IDisposable
                 string account = (p.Peer.AccountId ?? p.Peer.Id).Value;
                 mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.IsSelf) { Account = account, Muted = p.Muted, Deafened = p.Deafened, Speaking = _speaking.Contains(p.Peer.Id.Value), SoundsSilenced = !p.IsSelf && IsSoundsSilenced(account) });
             }
+        // Not in the call here, but another of your devices is: the same people are shown, lit up when that device says they are talking (companion mode).
+        var other = inCall ? null : room.OtherDeviceCall;
+        if (other != null)
+        {
+            var talking = room.OtherDeviceSpeaking.Select(p => p.Value).ToHashSet();
+            foreach (var p in participants.Where(p => p.Channel == other.Channel))
+                mine.Add(new VoiceMember(p.Peer.Id.Value, p.Peer.DisplayName, p.Peer.Id == other.Device) { Muted = p.Muted, Deafened = p.Deafened, Speaking = talking.Contains(p.Peer.Id.Value) });
+        }
+        chat.OtherCallText = Yaparr.AppCore.CompanionText.Of(other);
+        chat.OtherCallChannel = other?.Channel ?? "";
+        // The other device's buttons show its state; this phone's own are not in use then (and are gone as soon as this phone is in the call itself).
+        if (inCall) { chat.CanControlOther = false; chat.CanTalkOther = false; chat.TalkHint = ""; }
+        else
+        {
+            var theirs = other == null ? null : participants.FirstOrDefault(p => p.Peer.Id == other.Device);
+            chat.Muted = theirs?.Muted ?? false;
+            chat.Deafened = theirs?.Deafened ?? false;
+            bool before = chat.CanControlOther;
+            chat.CanControlOther = other is { CanControl: true };
+            chat.CanTalkOther = other is { CanControl: true, PushToTalk: true };
+            chat.TalkHint = Yaparr.AppCore.CompanionText.TalkHint(other);
+            if (!chat.CanTalkOther && _talkChat == chat) StopRemoteTalk();
+            // The notification names the call and its state, so it is made again when they change.
+            string key = other == null ? "" : other.Device.Value + "|" + chat.Muted + "|" + chat.Deafened + "|" + chat.CanControlOther;
+            if (key != chat.OtherCallKey) { chat.OtherCallKey = key; CallChanged?.Invoke(); }
+        }
         var channels = new List<VoiceChannelVm>();
         foreach (var c in room.Channels.Where(c => c.Kind == ChannelKind.Voice).OrderBy(c => c.Order))
         {
             var names = participants.Where(p => p.Channel == c.Id).Select(p => p.IsSelf ? "You" : p.Peer.DisplayName).ToList();
-            channels.Add(new VoiceChannelVm(c.Id, c.Name) { MembersText = names.Count == 0 ? "No one" : string.Join(", ", names), InCall = inCall && chat.VoiceChannelId == c.Id });
+            channels.Add(new VoiceChannelVm(c.Id, c.Name) { MembersText = names.Count == 0 ? "No one" : string.Join(", ", names), InCall = inCall && chat.VoiceChannelId == c.Id, CanSwitchThere = other is { CanControl: true } && c.Id != other.Channel });
         }
         chat.SetVoice(channels, mine);
         // Another of your devices is in the call and this one is not: this phone can still share its screen into it.
@@ -815,7 +927,7 @@ public sealed partial class Session : IDisposable
         {
             _directs.Remove(direct.PeerId.Value);
         }
-        if (_open == chat) _open = null;
+        if (_open == chat) { _open = null; RefreshWatch(); }
         Notifications.RemoveChat(KeyOf(chat));
         Chats.Remove(chat);
     }
@@ -1341,6 +1453,7 @@ public sealed partial class Session : IDisposable
     public void Open(Chat chat)
     {
         _open = chat;
+        RefreshWatch();
         MarkRead(chat);
         Notifications.MarkChatRead(KeyOf(chat));
         if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.Clear(Android.App.Application.Context, KeyOf(chat));
@@ -1349,7 +1462,24 @@ public sealed partial class Session : IDisposable
     public void Close()
     {
         _open = null;
+        StopRemoteTalk();
+        RefreshWatch();
         Save();
+    }
+
+    /// <summary>
+    /// Asks for who is speaking in the call another of your devices is in, but only while the room is open and the app is in front: it is for showing on the screen
+    /// and costs nothing when no one looks. Call when the room on show or the app's being in front changes.
+    /// </summary>
+    public void RefreshWatch()
+    {
+        // A button held on a screen that goes away is let go of.
+        if (!AppHost.InForeground) StopRemoteTalk();
+        var wanted = AppHost.InForeground ? _open?.Room : null;
+        if (ReferenceEquals(wanted, _watching)) return;
+        _watching?.WatchOtherDeviceCall(false);
+        _watching = wanted;
+        wanted?.WatchOtherDeviceCall(true);
     }
 
     /// <summary>Shows another text channel of the open room.</summary>

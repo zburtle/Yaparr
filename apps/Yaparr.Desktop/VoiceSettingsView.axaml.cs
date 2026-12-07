@@ -45,6 +45,7 @@ public partial class VoiceSettingsView : UserControl
         LevelSpeakersBox.IsCheckedChanged += (_, _) => Commit();
         AutomaticVolumeBox.IsCheckedChanged += (_, _) => Commit();
         AlwaysBox.IsCheckedChanged += (_, _) => Commit();
+        RemoteControlBox.IsCheckedChanged += (_, _) => Commit();
         PushToTalkBox.IsCheckedChanged += (_, _) => PushToTalkToggled();
         PushToTalkSoundBox.IsCheckedChanged += (_, _) => Commit();
         KeyDown += OnKeyDown;
@@ -121,6 +122,7 @@ public partial class VoiceSettingsView : UserControl
             Fill(OutputBox, VoiceAudio.OutputNames(), _settings.VoiceOutput);
             OutputVolumeBox.Value = _settings.VoiceOutputVolume;
             AlwaysBox.IsChecked = _settings.VoiceAlwaysOn;
+            RemoteControlBox.IsChecked = _settings.AllowRemoteVoiceControl;
             PushToTalkBox.IsChecked = _settings.VoicePushToTalk;
             _pushToTalkKey = _settings.VoicePushToTalkKey;
             PushToTalkSoundBox.IsChecked = _settings.VoicePushToTalkSound;
@@ -154,6 +156,7 @@ public partial class VoiceSettingsView : UserControl
         _settings.VoiceOutput = Chosen(OutputBox);
         _settings.VoiceOutputVolume = (int)OutputVolumeBox.Value;
         _settings.VoiceAlwaysOn = AlwaysBox.IsChecked == true;
+        _settings.AllowRemoteVoiceControl = RemoteControlBox.IsChecked == true;
         _settings.VoicePushToTalkSound = PushToTalkSoundBox.IsChecked == true;
         _settings.VoiceEchoCancellation = EchoBox.IsChecked == true;
         _settings.VoiceClickSuppression = ClickBox.IsChecked == true;

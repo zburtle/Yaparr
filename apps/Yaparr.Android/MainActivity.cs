@@ -601,6 +601,7 @@ public class MainActivity : AvaloniaMainActivity
     {
         base.OnResume();
         AppHost.InForeground = true;
+        AppHost.Session?.RefreshWatch();
         Resumed?.Invoke();
         if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.ClearAll(this);
         try
@@ -618,6 +619,7 @@ public class MainActivity : AvaloniaMainActivity
     protected override void OnPause()
     {
         AppHost.InForeground = false;
+        AppHost.Session?.RefreshWatch();
         try { if (_multicast is { IsHeld: true }) _multicast.Release(); }
         catch (Java.Lang.RuntimeException) { }
         base.OnPause();

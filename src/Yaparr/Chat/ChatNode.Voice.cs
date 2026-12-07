@@ -32,9 +32,11 @@ public sealed partial class ChatNode
         room.ActiveVoice?.Dispose();
         var session = new VoiceSession(this, room, channel);
         room.ActiveVoice = session;
+        session.SpeakingChanged += (_, _) => PublishCallFeed(room);
         room.SelfMuted = room.SelfDeafened = false;
         PublishVoiceState(room, active: true, muted: false, deafened: false);
         TellDevicesYouJoinedVoice(room);
+        PublishCallFeed(room);
         session.RosterChanged(ActiveVoiceOthers(room));
         FetchMissingSounds(room);
         return session;
@@ -64,6 +66,7 @@ public sealed partial class ChatNode
         room.ActiveVoice = null;
         LeaveVoiceGroups(room);
         PublishVoiceState(room, active: false, muted: false, deafened: false, channel: session.ChannelId);
+        PublishCallFeed(room, ended: true);
     }
 
     internal void PublishVoiceState(ChatRoom room, bool active, bool muted, bool deafened, bool raise = true, string? channel = null)
@@ -122,12 +125,14 @@ public sealed partial class ChatNode
     private void VoiceRosterChanged(ChatRoom room)
     {
         room.RaiseVoiceChanged();
+        RefreshOtherDeviceCall(room);
         room.ActiveVoice?.RosterChanged(ActiveVoiceOthers(room));
     }
 
     private void MaintainVoice(ChatRoom room, long now)
     {
         MaintainVoiceTree(room, now);
+        MaintainCompanion(room, now);
         // In a call everyone pings the others every couple of seconds, so that a person who drops is noticed in a few seconds; a connection
         // otherwise pings once in ten, and a muted person who says nothing sends nothing else.
         if (room.ActiveVoice != null)

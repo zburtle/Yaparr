@@ -56,7 +56,11 @@ internal static class AppHost
         if (s_session is { } existing) return existing;
         var session = s_session = new Session(Data, Settings);
         // A call keeps the service on (and a call that ends may end it).
-        session.CallChanged += () => { if (OperatingSystem.IsAndroidVersionAtLeast(26)) ConnectionService.Refresh(Android.App.Application.Context); };
+        session.CallChanged += () =>
+        {
+            if (OperatingSystem.IsAndroidVersionAtLeast(26)) ConnectionService.Refresh(Android.App.Application.Context);
+            MuteTileService.Refresh(Android.App.Application.Context);
+        };
         return session;
     }
 
