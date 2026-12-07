@@ -538,6 +538,11 @@
                             </Grid>
                             <ListBox x:Name="RoomList" Classes="flat" ItemTemplate="{StaticResource ConversationTemplate}"
                                      SelectionChanged="ConversationList_SelectionChanged">
+                            <!-- A plain panel, not the virtualizing one: the list sits inside the sidebar's own scroller and its rows change height as channels open,
+                                 which left the virtualizing panel guessing and drawing blank space above the rows. There are only ever a few dozen rows. -->
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBox.ContextMenu>
                                 <ContextMenu Opening="ConversationMenu_Opening">
                                     <MenuItem Tag="pin" Header="_Pin to top" Click="TogglePin_Click" />
@@ -559,6 +564,9 @@
                             </Grid>
                             <ListBox x:Name="ChatList" Classes="flat" ItemTemplate="{StaticResource ConversationTemplate}"
                                      SelectionChanged="ConversationList_SelectionChanged">
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate><StackPanel /></ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
                             <ListBox.ContextMenu>
                                 <ContextMenu Opening="ConversationMenu_Opening">
                                     <MenuItem Tag="pin" Header="_Pin to top" Click="TogglePin_Click" />

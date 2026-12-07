@@ -67,6 +67,10 @@ public sealed class AppSettings
     /// <summary>The text channel that was on show in each room (by the room's id), which comes back the next time.</summary>
     public Dictionary<string, string> RoomChannels { get; set; } = new();
 
+    /// <summary>The room or chat that was open when the app was last used, which opens again at the next start: "room:" and the room's id, or
+    /// "chat:" and the other person's account id. Kept by each device on its own.</summary>
+    public string? LastConversation { get; set; }
+
     /// <summary>Names of the microphone and speakers to use; empty means the system default.</summary>
     public string? VoiceInput { get; set; }
     public string? VoiceOutput { get; set; }

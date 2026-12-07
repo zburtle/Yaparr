@@ -548,7 +548,7 @@ public partial class MainWindow : Window
         StartLinks();
         UpdateStatus();
         RefreshPeers();
-        foreach (var stored in _node.StoredDirectChats) _ = AddDirect(stored);
+        var directs = _node.StoredDirectChats.Select(AddDirect).ToList();
 
         // Opening each room as it comes back is not reading it: what was unread when the app was closed stays unread.
         _restoringRooms = true;
@@ -561,6 +561,10 @@ public partial class MainWindow : Window
             }
         }
         finally { _restoringRooms = false; }
+        // The chats load beside the rooms; the one that was open last time may be among them, so they get a moment to arrive (not long: the
+        // window is waiting behind the loading screen).
+        await Task.WhenAny(Task.WhenAll(directs), Task.Delay(3000));
+        RestoreConversation();
         // The room that ends up on show is the one being looked at.
         _selected?.Opened();
         MarkShownRead(_selected);
@@ -1516,6 +1520,7 @@ public partial class MainWindow : Window
             finally { _selecting = false; }
         }
         _selected = picked;
+        RememberConversation(picked);
         MarkNotificationsRead(picked);
         ResetComposerExtras();
         UpdateInlineScreen();
