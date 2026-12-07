@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Yaparr.Identity;
 
 namespace Yaparr.Chat;
@@ -75,6 +75,8 @@ public sealed partial class ChatNode
         if (!_typingIndicators || IsBlocked(peer.Id)) return;
         if (wire.Room != null)
         {
+            // Not from our own other devices: you typing on your phone is not someone in the room typing.
+            if (IsSibling(peer) || IsMyDevice(peer.Id)) return;
             if (ResolveRoom(peer, wire.Room) is not { } room || !room.MemberStates.ContainsKey(peer.Id) || IsBannedIn(room, peer.Id) || !TypingAllowed(room)) return;
             bool wasTyping = room.Typing.Any(p => p.Id == peer.Id);
             long until = Environment.TickCount64 + (long)TypingLifetime.TotalMilliseconds;

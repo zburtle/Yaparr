@@ -167,10 +167,15 @@ public partial class MainWindow
     private void ShowRoomSounds()
     {
         if (_roomSettingsRoom is not { } room || _node == null) return;
-        var me = _node.Id;
+        var node = _node;
         bool admin = room.MyRole >= RoomRole.Admin;
         var sounds = room.Sounds;
-        RoomSoundList.ItemsSource = sounds.Select(s => new SoundVm(s, s.Owner == me) { CanDelete = s.Owner == me || admin, CanRename = s.Owner == me || admin }).ToList();
+        // Yours from any of your devices, not only this one.
+        RoomSoundList.ItemsSource = sounds.Select(s =>
+        {
+            bool mine = node.IsMyDevice(s.Owner);
+            return new SoundVm(s, mine) { CanDelete = mine || admin, CanRename = mine || admin };
+        }).ToList();
         RoomSoundCount.Text = sounds.Count == 0 ? "No sounds yet." : sounds.Count == 1 ? "1 sound" : sounds.Count + " sounds";
     }
 

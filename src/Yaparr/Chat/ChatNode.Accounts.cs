@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using Yaparr.Identity;
 using Yaparr.Transport;
 
@@ -43,6 +43,14 @@ public sealed partial class ChatNode
         return true;
     }
 
+    /// <summary>What a linked device puts in its own room statements (GIFs, emoji, sounds) so that others know whose they are: the account's key and certificate,
+    /// base64; nulls on an account's first device, which is its own proof.</summary>
+    internal (string? Acct, string? Cert) OwnAccountProof() =>
+        LinkedDeviceKey is { } key && LinkedDeviceCertificate is { } cert ? (Convert.ToBase64String(key), Convert.ToBase64String(cert)) : (null, null);
+
+    /// <summary>Whether two devices (by id) are the same person's: the same device, or both known to belong to one account.</summary>
+    private bool SameOwner(string a, string b) => a == b || IsValidPeerId(a) && IsValidPeerId(b) && AuthorOfDevice(a) == AuthorOfDevice(b);
+
     /// <summary>The account key of this device, when it is a linked one (it then proves itself in what it sends, see <see cref="MessageEnvelope.WrapReaction"/>).</summary>
     internal byte[]? LinkedDeviceKey => _identity.DeviceCertificate != null ? _identity.AccountPublicKey : null;
 
@@ -52,17 +60,23 @@ public sealed partial class ChatNode
     /// Learns that a device belongs to a person from a message of the device that carries the person's certificate for it, so a reaction from a
     /// linked device that is no longer (or was never) connected still counts as that person's.
     /// </summary>
-    internal void LearnAccount(StoredMessage message, ReactionEvent reaction)
+    internal void LearnAccount(StoredMessage message, ReactionEvent reaction) => LearnAccount(message.Pub, message.From, reaction.Account, reaction.Certificate);
+
+    /// <summary>
+    /// Learns that a device belongs to a person from something the device signed (its key <paramref name="pub"/> and id <paramref name="from"/>) that carries the
+    /// person's key and certificate for it. Nothing is learned when they are missing or the certificate does not hold.
+    /// </summary>
+    internal void LearnAccount(string? pub64, string? from, string? account64, string? certificate64)
     {
-        if (reaction.Account == null || reaction.Certificate == null) return;
+        if (pub64 == null || from == null || account64 == null || certificate64 == null) return;
         try
         {
-            var pub = Convert.FromBase64String(message.Pub);
-            var accountKey = Convert.FromBase64String(reaction.Account);
-            if (!PeerIdentity.VerifyDevice(accountKey, pub, Convert.FromBase64String(reaction.Certificate))) return;
+            var pub = Convert.FromBase64String(pub64);
+            var accountKey = Convert.FromBase64String(account64);
+            if (!PeerIdentity.VerifyDevice(accountKey, pub, Convert.FromBase64String(certificate64))) return;
             var device = PeerId.FromPublicKey(pub);
             var account = PeerId.FromPublicKey(accountKey);
-            if (device.Value != message.From || device == account) return;
+            if (device.Value != from || device == account) return;
             if (_accounts.TryGetValue(device, out var known) && known == account) return;
             _accounts[device] = account;
             RememberOwnDevices(account);

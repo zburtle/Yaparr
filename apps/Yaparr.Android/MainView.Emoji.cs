@@ -100,7 +100,7 @@ public partial class MainView
             {
                 if (shared.Name == null || room.GetGif(shared.Id) is not { } bytes || EmojiPictures.FromBytes(bytes) is not { } image) continue;
                 var id = shared.Id;
-                if (_session.IsThisDevice(shared.Owner)) ReactGrid.Children.Add(EmojiTile(shared.Name, image, "Remove from the room's emoji", () => RemoveRoomEmoji(room, id, false)));
+                if (_session.IsMyDevice(shared.Owner)) ReactGrid.Children.Add(EmojiTile(shared.Name, image, "Remove from the room's emoji", () => RemoveRoomEmoji(room, id, false)));
                 else if (room.MyRole >= RoomRole.Admin) ReactGrid.Children.Add(EmojiTile(shared.Name, image, "Take down for everyone", () => RemoveRoomEmoji(room, id, true)));
                 else ReactGrid.Children.Add(EmojiTile(shared.Name, image, null, null));
                 count++;

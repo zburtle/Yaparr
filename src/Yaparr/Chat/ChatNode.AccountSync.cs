@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Yaparr.Identity;
 
 namespace Yaparr.Chat;
@@ -159,6 +159,9 @@ public sealed partial class ChatNode
     private void NoteBlockChanged(PeerId person, bool blocked) => Stamp(BlockPrefix + person.Value, "1", deleted: !blocked);
 
     private bool IsSibling(PeerState peer) => peer.Id != Id && peer.AccountId == AccountId;
+
+    // A device of yours, by its connection's certificate or by what has been learned of it (a presence beacon, the list kept between runs).
+    private bool IsOwnDevice(PeerState peer) => IsSibling(peer) || IsMyDevice(peer.Id);
 
     private void SendToSiblings(IReadOnlyList<AccountEntry> entries)
     {

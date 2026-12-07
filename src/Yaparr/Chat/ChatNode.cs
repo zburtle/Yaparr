@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using System.Text.Json;
@@ -1000,7 +1000,8 @@ public sealed partial class ChatNode : IDisposable
         _options.Log?.Invoke($"sending a message in '{room.Name}' to {room.MemberStates.Count} member(s)");
         var members = room.MemberStates.Values.ToList();
         var outgoing = new Outgoing(message.Id) { Room = room, Signed = message, SentAt = Environment.TickCount64 };
-        foreach (var member in members) outgoing.Targets.Add(member.Id);
+        // Your own other devices get it too, but they are not who it is delivered to: a room where only your phone is on has nobody to deliver to yet.
+        foreach (var member in members) if (!IsOwnDevice(member)) outgoing.Targets.Add(member.Id);
         _outbox[message.Id] = outgoing;
         foreach (var member in members)
             Send(member.Connection, new Wire { Type = Wire.Message, Room = RefTo(room, member), Msgs = new[] { message } });
@@ -1338,6 +1339,8 @@ public sealed partial class ChatNode : IDisposable
         {
             if (!_outbox.TryGetValue(id, out var o)) continue;
             if (room != null ? o.Room != room : o.DirectPeer != peer.AccountId && o.DirectPeer != peer.Id) continue;
+            // Another of your devices confirming a room message is not the message reaching someone.
+            if (room != null && IsOwnDevice(peer)) continue;
             lock (o) { o.Targets.Add(peer.Id); o.Acked.Add(peer.Id); }
             if (o.Queued) ForgetPendingDirect(o.Id);
             PublishDelivery(o);

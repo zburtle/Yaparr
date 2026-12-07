@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
 using Concentus;
@@ -223,8 +223,12 @@ public static class SoundLimits
 public sealed record SoundInfo(string Id, string Name, PeerId Owner, string OwnerName, string Hash, int Size, TimeSpan Duration, bool Available);
 
 /// <summary>A signed statement by a room member that a sound is on the room's soundboard (or has been removed from it).</summary>
+/// <remarks>From a linked device, <c>Acct</c> and <c>Cert</c> are its account's key and the account's certificate for the device (not under the signature: the
+/// certificate proves itself), so that another device of the same person may rename or remove the sound.</remarks>
 public sealed record StoredSound(string From, string Pub, string Id, string Name, string OwnerName, string Hash, int Size, int Ms, long Ts, bool Deleted, string Sig,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Acct = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Cert = null);
 
 /// <summary>A signed statement that someone played a sound.</summary>
 public sealed record StoredPlay(string From, string Pub, string Id, string Sound, string Hash, long Ts, string Sig,

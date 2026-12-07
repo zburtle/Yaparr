@@ -132,7 +132,7 @@ public partial class MainWindow
             foreach (var shared in room.Emoji)
             {
                 if (shared.Name == null || room.GetGif(shared.Id) is not { } bytes || EmojiPictures.FromBytes(bytes) is not { } image) continue;
-                var mine = _node != null && shared.Owner == _node.Id;
+                var mine = _node != null && _node.IsMyDevice(shared.Owner);
                 if (mine) EmojiGrid.Children.Add(CustomButton(shared.Name, image, "Remove from the room's emoji", () => RemoveRoomEmoji(room, shared.Id, false), shared));
                 else if (room.MyRole >= RoomRole.Admin) EmojiGrid.Children.Add(CustomButton(shared.Name, image, "Take down for everyone", () => RemoveRoomEmoji(room, shared.Id, true), shared));
                 else EmojiGrid.Children.Add(CustomButton(shared.Name, image, null, null, shared));
