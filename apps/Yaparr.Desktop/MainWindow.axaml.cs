@@ -542,7 +542,6 @@ public partial class MainWindow : Window
         ShowOwnName(name);
         ShowOwnProfile();
         // The id to share is the account's, which is the same on every one of your devices.
-        IdText.Text = _node.AccountId.Short;
         ProfileIdText.Text = _node.AccountId.Value;
         ReconcileFromAccount();
         _node.Start();

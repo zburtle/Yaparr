@@ -1,4 +1,4 @@
-using Avalonia.Interactivity;
+﻿using Avalonia.Interactivity;
 using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Identity;
@@ -40,7 +40,10 @@ public partial class MainWindow
     {
         if (_node == null) return;
         var status = _node.MyStatus;
-        ProfileSummaryText.Text = ProfileText.Summary(status, _node.MyProfile);
+        var profile = _node.MyProfile;
+        // Under your name: what you share, or a nudge when there is nothing yet.
+        var empty = ProfileText.StatusLine(status).Length == 0 && profile.Bio.Length == 0 && profile.Links.Count == 0;
+        ProfileSummaryText.Text = empty ? "Set a status" : ProfileText.Summary(status, profile);
         DndCheck.IsChecked = status.Dnd;
     }
 
