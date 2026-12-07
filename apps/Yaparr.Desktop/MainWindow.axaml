@@ -546,7 +546,7 @@
                                     <TextBlock x:Name="ProfileInitial" FontSize="19" />
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0,6,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="NameText" FontWeight="SemiBold" FontSize="18" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="NameText" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                     <TextBlock x:Name="ProfileSummaryText" Classes="muted" FontSize="14.4" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Grid>
@@ -584,6 +584,14 @@
                                 </ContextMenu>
                             </ListBox.ContextMenu>
                             </ListBox>
+                            <!-- No rooms yet: what to do about it, right where they would be. -->
+                            <StackPanel x:Name="NoRoomsHint" Margin="18,0,12,4" Spacing="6" IsVisible="False">
+                                <TextBlock Classes="muted small" TextWrapping="Wrap" Text="No rooms yet. Make one for your friends, or join theirs with an invite." />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Button Content="Create a room" Click="CreateRoom_Click" />
+                                    <Button Content="Join with invite" Click="JoinRoom_Click" />
+                                </StackPanel>
+                            </StackPanel>
                             <Grid ColumnDefinitions="*,Auto" Margin="18,10,8,4">
                                 <TextBlock Text="DIRECT CHATS" Classes="muted small" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New direct chat" Click="DirectChat_Click">
@@ -626,7 +634,7 @@
                                     AutomationProperties.Name="Hide the sidebar" ToolTip.Tip="Hide the sidebar (Ctrl+Shift+D)" Click="SidebarFold_Click">
                                 <Path Classes="ic" Data="M2.5,3.5 H13.5 V12.5 H2.5 Z M6,3.5 V12.5" Width="16" Height="16" Stroke="{DynamicResource Muted}" StrokeThickness="1.4" />
                             </Button>
-                            <ToggleButton x:Name="RoomToggle" Grid.Column="1" Classes="expander" IsEnabled="False">
+                            <ToggleButton x:Name="RoomToggle" Grid.Column="1" Classes="expander" IsEnabled="False" ToolTip.Tip="Show or hide the details" AutomationProperties.Name="Details">
                                 <Grid ColumnDefinitions="*,Auto" Margin="4,2">
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock x:Name="HeaderText" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -926,6 +934,10 @@
                                    Text="Create a room, join one with an invite, or open a direct chat to begin." />
                     </StackPanel>
 
+                    <!-- A chat with nothing in it yet says what it is for (MainWindow.UpdateChatEmptyHint). -->
+                    <TextBlock x:Name="ChatEmptyHint" Grid.Row="1" Classes="muted" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="360"
+                               TextAlignment="Center" TextWrapping="Wrap" IsHitTestVisible="False" IsVisible="False" />
+
                     <StackPanel Grid.Row="2">
                     <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="12" Background="{DynamicResource BubbleOther}">
                         <DockPanel>
@@ -1092,12 +1104,12 @@
                     <Border x:Name="SharerPanel" DockPanel.Dock="Bottom" IsVisible="False" />
                     <!-- What the people watching your share see, above the readout of it. -->
                     <local:SharePreviewView x:Name="SharePreview" DockPanel.Dock="Bottom" Margin="12,6,12,0" />
-                    <!-- Connection state as icons; colour says how it is going and the details are in each one's tooltip. -->
+                    <!-- Connection state as icons; colour says how it is going and the details are in each one's tooltip. A click on one opens the Network settings. -->
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="16" Margin="16,6,12,12">
-                        <ContentControl x:Name="PeersIcon" Foreground="{DynamicResource Muted}"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M7.5,2.92 A2.92,2.92 0 1,0 7.5,8.75 A2.92,2.92 0 1,0 7.5,2.92 M2.08,17.08 V15.83 A4.17,4.17 0 0,1 6.25,11.67 H8.75 A4.17,4.17 0 0,1 12.92,15.83 V17.08 M13.33,3.33 A2.92,2.92 0 0,1 13.33,8.92 M15.42,11.92 A4.17,4.17 0 0,1 17.92,15.83 V17.08" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /><TextBlock x:Name="PeersCount" FontSize="14" Text="0" Foreground="{Binding $parent[ContentControl].Foreground}" VerticalAlignment="Center" /></StackPanel></ContentControl>
-                        <ContentControl x:Name="NetworkIcon" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M2.5,10 H17.5 M10,2.5 A3.75,7.5 0 0,1 10,17.5 A3.75,7.5 0 0,1 10,2.5" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
-                        <ContentControl x:Name="VpnIcon" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M5.42,9.17 H14.58 A1.25,1.25 0 0,1 15.83,10.42 V16.25 A1.25,1.25 0 0,1 14.58,17.5 H5.42 A1.25,1.25 0 0,1 4.17,16.25 V10.42 A1.25,1.25 0 0,1 5.42,9.17 Z M6.67,9.17 V6.25 A3.33,3.33 0 0,1 13.33,6.25 V9.17" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
-                        <ContentControl x:Name="InfoIcon" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M10,9.17 V13.75 M10,6.33 V6.42" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
+                        <ContentControl x:Name="PeersIcon" AutomationProperties.Name="Connected people" Foreground="{DynamicResource Muted}"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M7.5,2.92 A2.92,2.92 0 1,0 7.5,8.75 A2.92,2.92 0 1,0 7.5,2.92 M2.08,17.08 V15.83 A4.17,4.17 0 0,1 6.25,11.67 H8.75 A4.17,4.17 0 0,1 12.92,15.83 V17.08 M13.33,3.33 A2.92,2.92 0 0,1 13.33,8.92 M15.42,11.92 A4.17,4.17 0 0,1 17.92,15.83 V17.08" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /><TextBlock x:Name="PeersCount" FontSize="14" Text="0" Foreground="{Binding $parent[ContentControl].Foreground}" VerticalAlignment="Center" /></StackPanel></ContentControl>
+                        <ContentControl x:Name="NetworkIcon" AutomationProperties.Name="Network" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M2.5,10 H17.5 M10,2.5 A3.75,7.5 0 0,1 10,17.5 A3.75,7.5 0 0,1 10,2.5" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
+                        <ContentControl x:Name="VpnIcon" AutomationProperties.Name="VPN" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M5.42,9.17 H14.58 A1.25,1.25 0 0,1 15.83,10.42 V16.25 A1.25,1.25 0 0,1 14.58,17.5 H5.42 A1.25,1.25 0 0,1 4.17,16.25 V10.42 A1.25,1.25 0 0,1 5.42,9.17 Z M6.67,9.17 V6.25 A3.33,3.33 0 0,1 13.33,6.25 V9.17" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
+                        <ContentControl x:Name="InfoIcon" AutomationProperties.Name="Version" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M10,9.17 V13.75 M10,6.33 V6.42" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
                     </StackPanel>
                     <!-- The people, and under them (when the room has a playlist) the playlist, about half of what there is. -->
                     <Grid x:Name="PeopleGrid" RowDefinitions="*,0">
@@ -1153,6 +1165,11 @@
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
+                    <!-- Nobody else here yet: say so, and offer the invite right where the people would be. -->
+                    <StackPanel x:Name="PeopleEmpty" Margin="16,2,16,0" Spacing="10" VerticalAlignment="Top" IsVisible="False">
+                        <TextBlock Classes="muted" TextWrapping="Wrap" Text="Nobody else is here yet. Anyone who has the room's invite can join." />
+                        <Button x:Name="PeopleInviteButton" Classes="primary" Content="Copy invite" HorizontalAlignment="Left" Click="CopyInvite_Click" />
+                    </StackPanel>
                     <Border x:Name="SidebarPlaylist" Grid.Row="1" IsVisible="False" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource Line}" />
                     </Grid>
                 </DockPanel>
