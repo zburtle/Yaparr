@@ -73,6 +73,47 @@ public static class UpdateVerifier
 
     public static string WindowsUpdateRunnerScript { get; } = WindowsRunnerScript.Replace("\r\n", "\n").Replace("\n", "\r\n");
 
+    /// <summary>
+    /// What runs, detached, when a copy installed from the MSI updates by moving to Velopack (docs/installer-and-updates.md). It waits until the app's
+    /// process is gone (a minute at most), so that the new copy does not hand over to the old one. It checks the installer's checksum again just before
+    /// running it, runs it, and makes sure the new copy is running: Velopack's installer starts it, and if no copy from the new folder is seen within
+    /// fifteen seconds this starts it (once, so there are never two). When anything fails, the old copy is started again and told that the update did
+    /// not install, and it is still there: the MSI is only removed by the new copy, once it runs. Parameters: the old process id, the installer, its
+    /// SHA-256, the installer's arguments, the old app, the folder Velopack installs into, and how long to wait for the new copy.
+    /// </summary>
+    private const string MoveRunnerScript = """
+        param([int]$WaitFor, [string]$Setup, [string]$Sha256, [string]$SetupArguments, [string]$App, [string]$NewRoot, [int]$NewCopySeconds = 15)
+        $deadline = (Get-Date).AddSeconds(60)
+        while ((Get-Process -Id $WaitFor -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) { Start-Sleep -Milliseconds 100 }
+        $failed = $true
+        if (-not (Get-Process -Id $WaitFor -ErrorAction SilentlyContinue)) {
+          try {
+            if ((Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash -eq $Sha256) {
+              $p = Start-Process -FilePath $Setup -ArgumentList $SetupArguments -Wait -PassThru
+              $failed = ($p.ExitCode -ne 0)
+            }
+          } catch { $failed = $true }
+        }
+        if ($failed) {
+          $env:YAPARR_UPDATE_FAILED = '1'
+          $env:YAPARR_RESTARTED = '1'
+          Start-Process -FilePath $App
+          exit 1
+        }
+        $root = [System.IO.Path]::GetFullPath($NewRoot).TrimEnd('\') + '\'
+        $deadline = (Get-Date).AddSeconds($NewCopySeconds)
+        do {
+          $running = Get-Process -Name 'Yaparr.Desktop' -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase) }
+          if ($running) { exit 0 }
+          Start-Sleep -Milliseconds 250
+        } while ((Get-Date) -lt $deadline)
+        $launcher = Join-Path $root 'Yaparr.Desktop.exe'
+        if (-not (Test-Path -LiteralPath $launcher)) { $launcher = Join-Path $root 'current\Yaparr.Desktop.exe' }
+        Start-Process -FilePath $launcher
+        """;
+
+    public static string WindowsMoveRunnerScript { get; } = MoveRunnerScript.Replace("\r\n", "\n").Replace("\n", "\r\n");
+
     /// <summary>The arguments for msiexec for a quiet update: a progress bar and no pages to click through, and no restart of the computer.</summary>
     public static string WindowsInstallerArguments(string package) => $"/passive /norestart /i \"{package}\"";
 

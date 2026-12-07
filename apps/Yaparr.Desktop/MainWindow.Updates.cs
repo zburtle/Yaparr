@@ -17,6 +17,9 @@ public partial class MainWindow
         Av1Support.StartCheck(log: _log.Write);
         if (ScreenFeatures.H265) H265Support.StartCheck(log: _log.Write);
         if (Program.UpdateFailed) StatusText.Text = "The update was not installed. Yaparr is still the older version.";
+        foreach (var note in Program.StartupNotes) _log.Write(note);
+        if (OperatingSystem.IsWindows() && MsiRemoval.Removed)
+            StatusText.Text = "Yaparr now updates itself in place. If you had pinned it to the taskbar, pin it again: the old pin points at the old install.";
         if (!Updater.IsFlatpak) return;
         _ = Task.Run(async () =>
         {

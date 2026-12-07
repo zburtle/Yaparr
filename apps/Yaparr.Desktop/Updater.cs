@@ -59,6 +59,13 @@ public static partial class Updater
     private static string? InstallerExtension =>
         OperatingSystem.IsWindows() ? (IsVelopack ? "-full.nupkg" : ".msi") : OperatingSystem.IsLinux() ? ".deb" : null;
 
+    /// <summary>
+    /// True for Velopack's installer of a release (installer/build.ps1). A copy installed from the MSI updates by running it, which moves it to
+    /// Velopack (<see cref="UpdateVerifier.WindowsMoveRunnerScript"/>); a release without a signed one still updates it from the MSI.
+    /// </summary>
+    public static bool IsVelopackSetup(string name) =>
+        OperatingSystem.IsWindows() && !IsVelopack && name.StartsWith("Yaparr-", StringComparison.OrdinalIgnoreCase) && name.EndsWith("-x64-setup.exe", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Debian architecture name of this process, as used in the .deb file name.</summary>
     private static string DebArchitecture => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "amd64";
 
@@ -95,10 +102,10 @@ public static partial class Updater
         var assets = root.GetProperty("assets");
         var signed = await ManifestAsync(assets, repo, ct);
         var level = signed == null ? null : SecurityUpdates.LevelIn(signed, UpdateSignature.ReleaseKey);
-        foreach (var asset in assets.EnumerateArray())
+        foreach (var asset in OrderedForThisCopy(assets, signed, version))
         {
             var name = asset.GetProperty("name").GetString() ?? "";
-            if (!IsInstaller(name)) continue;
+            if (!IsInstaller(name) && !IsVelopackSetup(name)) continue;
 
             // The checksum comes only from the manifest this project signed, never from what GitHub says about the file.
             var sha = signed == null ? null : UpdateSignature.Sha256For(signed, UpdateSignature.ReleaseKey, version.ToString(3), name);
@@ -124,6 +131,16 @@ public static partial class Updater
             return new UpdateInfo(version, tag!, notes, name, url, sha, size, level, feed, feedSha);
         }
         return null;
+    }
+
+    // A copy installed from the MSI takes Velopack's installer first, if the manifest signs one; then the MSI.
+    private static IEnumerable<JsonElement> OrderedForThisCopy(JsonElement assets, byte[]? signed, Version version)
+    {
+        var all = assets.EnumerateArray().ToList();
+        bool Signed(JsonElement a) => signed != null &&
+            UpdateSignature.Sha256For(signed, UpdateSignature.ReleaseKey, version.ToString(3), a.GetProperty("name").GetString() ?? "") != null;
+        var setup = all.Where(a => IsVelopackSetup(a.GetProperty("name").GetString() ?? "") && Signed(a));
+        return setup.Concat(all.Where(a => !IsVelopackSetup(a.GetProperty("name").GetString() ?? "")));
     }
 
     private static string? FindAsset(JsonElement assets, string name)
@@ -219,6 +236,13 @@ public static partial class Updater
     /// </summary>
     public static async Task<bool> InstallAsync(string path, string sha256, CancellationToken ct = default)
     {
+        if (OperatingSystem.IsWindows() && IsVelopackSetup(Path.GetFileName(path)))
+        {
+            await UpdateVerifier.VerifyAsync(path, sha256, ct);
+            if (!TryStartMove(path, sha256)) return false;
+            Log?.Invoke("update: Velopack's installer runs once Yaparr has closed, and moves Yaparr off the MSI");
+            return true;
+        }
         if (OperatingSystem.IsWindows())
         {
             // Another program of this user could replace the file between its check and the moment msiexec opens it. So it is checked
@@ -249,6 +273,34 @@ public static partial class Updater
         using var process = Process.Start(psi) ?? throw new InvalidOperationException("Could not start the installer.");
         Log?.Invoke("update: the installer will run once Yaparr has closed, and Yaparr then starts again");
         return true;
+    }
+
+    /// <summary>Where Velopack's installer puts the app by default: %LocalAppData%\Yaparr.Desktop (its launcher, and the app in <c>current</c>).</summary>
+    public static string VelopackDefaultRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), VelopackPackageId);
+
+    // Starts the script that waits for this copy to close, runs Velopack's installer and makes sure the new copy starts; false if it could not be started.
+    [SupportedOSPlatform("windows")]
+    private static bool TryStartMove(string setup, string sha256)
+    {
+        try
+        {
+            var exe = Environment.ProcessPath;
+            if (exe == null) return false;
+            var script = Path.Combine(Path.GetDirectoryName(setup)!, "move-runner.ps1");
+            File.WriteAllText(script, UpdateVerifier.WindowsMoveRunnerScript, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+            var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
+            foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-WaitFor", Environment.ProcessId.ToString(),
+                                        "-Setup", setup, "-Sha256", sha256, "-SetupArguments", "--silent", "-App", exe, "-NewRoot", VelopackDefaultRoot })
+                psi.ArgumentList.Add(arg);
+            using var process = Process.Start(psi);
+            Log?.Invoke("update: starting the move to Velopack with " + setup);
+            return process != null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            Log?.Invoke("update: could not start the move to Velopack: " + ex.Message);
+            return false;
+        }
     }
 
     // Starts the script that installs quietly and starts the app again; false if it could not be started.
