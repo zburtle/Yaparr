@@ -14,7 +14,7 @@ namespace Yaparr.Desktop;
 public partial class MainWindow
 {
     // Emoji need a font that has them: the system's colour emoji font, wherever it is.
-    private static readonly FontFamily EmojiFont = new("Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, Twemoji Mozilla, Segoe UI Symbol");
+    internal static readonly FontFamily EmojiFont = new("Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, Twemoji Mozilla, Segoe UI Symbol");
 
     private readonly Dictionary<ConversationVm, DispatcherTimer> _reactionTimers = new();
 

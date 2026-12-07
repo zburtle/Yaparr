@@ -542,8 +542,6 @@ public partial class MainWindow : Window
 
         ShowOwnName(name);
         ShowOwnProfile();
-        // The id to share is the account's, which is the same on every one of your devices.
-        ProfileIdText.Text = _node.AccountId.Value;
         ReconcileFromAccount();
         _node.Start();
         StartSyncIndicator();
@@ -1551,14 +1549,6 @@ public partial class MainWindow : Window
             ScrollToEnd();
             InputBox.Focus();
         }
-    }
-
-    private async void CopyId_Click(object? sender, RoutedEventArgs e)
-    {
-        if (_node == null) return;
-        StatusText.Text = await Dialogs.CopyAsync(this, _node.AccountId.Value)
-            ? "Your peer ID was copied to the clipboard."
-            : "Couldn't copy: another program is using the clipboard. Try again.";
     }
 
     private void RefreshMembers()
