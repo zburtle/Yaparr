@@ -196,7 +196,7 @@ public partial class MainWindow
                 try { if (room.GetGif(gif.Id) is { } data) { await Task.Run(() => Shelf.Add(data)); StatusText.Text = "Added to your GIF shelf."; } }
                 catch (Exception ex) when (ex is ArgumentException or IOException) { StatusText.Text = ex.Message; }
             }));
-        bool mine = _node != null && gif.Owner == _node.Id;
+        bool mine = _node != null && _node.IsMyDevice(gif.Owner);
         if (editing && mine)
             menu.Add(("_Remove from the room's shelf", async () =>
             {

@@ -1,4 +1,4 @@
-using System.Security.Cryptography;
+﻿using System.Security.Cryptography;
 using System.Text;
 using Yaparr.Identity;
 
@@ -29,9 +29,13 @@ public sealed record GifInfo(string Id, PeerId Owner, string OwnerName, string H
 /// A signed statement by a room member that a picture is on the room's GIF shelf (or has been removed from it). With <paramref name="Emoji"/> set the
 /// picture is a custom emoji of the room, the name in <c>:name:</c>, and not a picture for the shelf. The name is covered by the signature only when
 /// there is one, so statements about pictures are exactly what older versions sign and check, and an older version ignores the statements about emoji.
+/// From a linked device, <paramref name="Acct"/> and <paramref name="Cert"/> are its account's key and the account's certificate for the device (not under
+/// the signature: the certificate proves itself), so that another device of the same person may change or remove the picture.
 /// </summary>
 public sealed record StoredGif(string From, string Pub, string Id, string OwnerName, string Hash, int Size, string Mime, int W, int H, long Ts, bool Deleted, string Sig, string? Emoji = null,
-    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null);
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] PqSignature[]? Pq = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Acct = null,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Cert = null);
 
 internal static class SignedGif
 {

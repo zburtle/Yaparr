@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Yaparr.Identity;
 
 namespace Yaparr.Chat;
@@ -122,7 +122,8 @@ public sealed partial class ChatNode
         StoredGif? g;
         lock (room.GifGate) room.GifEntries.TryGetValue(id, out g);
         if (g == null || g.Deleted) throw new KeyNotFoundException("There is no such picture on the shelf.");
-        if (g.From != Id.Value) throw new InvalidOperationException("Only the person who added a picture can remove it.");
+        // Any of your devices may remove what one of them added.
+        if (!IsOwnDevice(g.From)) throw new InvalidOperationException("Only the person who added a picture can remove it.");
         PublishGif(room, SignedGif.Create(_identity, room.Key, id, g.OwnerName, g.Hash, g.Size, g.Mime, g.W, g.H, NextTimestamp(), deleted: true, emoji: g.Emoji));
     }
 
@@ -164,6 +165,7 @@ public sealed partial class ChatNode
     internal void PublishGif(ChatRoom room, StoredGif entry)
     {
         entry = entry with { Pq = entry.Pq ?? OwnPqFor(AuthorOfDevice(entry.From), SignedGif.PqPayload(room.Key, entry)) };
+        if (entry.From == Id.Value && entry.Acct == null && OwnAccountProof() is (string acct, string cert)) entry = entry with { Acct = acct, Cert = cert };
         lock (room.GifGate) { room.GifEntries[entry.Id] = entry; ForgetOldGifRemovals(room, entry.From); }
         SaveGifs(room);
         foreach (var member in room.MemberStates.Values)
@@ -189,11 +191,13 @@ public sealed partial class ChatNode
             if (sent == null) continue;
             var g = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
             if (!IsValidPeerId(g.From) || IsBannedIn(room, new PeerId(g.From)) || !SignedGif.Verify(g, room.Key)) continue;
+            LearnAccount(g.Pub, g.From, g.Acct, g.Cert);
             var author = AuthorOfDevice(g.From);
             if (!TakesPq(author, SignedGif.PqPayload(room.Key, g), g.Pq, keys, "a picture for the shelf", out bool proven)) continue;
             lock (room.GifGate)
             {
-                if (room.GifEntries.TryGetValue(g.Id, out var old) && (old.From != g.From || old.Ts >= g.Ts))
+                // A change by another device of the same person counts as theirs (a picture added on the computer, removed on the phone).
+                if (room.GifEntries.TryGetValue(g.Id, out var old) && (!SameOwner(old.From, g.From) || old.Ts >= g.Ts))
                 {
                     // The same entry, now signed this way.
                     if (proven && old.Pq == null && old.Sig == g.Sig) { room.GifEntries[g.Id] = g; newKeys |= KeepPqKeys(author, g.Pq, keys); gained = true; }

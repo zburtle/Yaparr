@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+﻿using System.Collections.Concurrent;
 using System.Text.Json;
 using Yaparr.Identity;
 using Yaparr.Transport;
@@ -125,7 +125,7 @@ public sealed partial class ChatNode
         // Someone else's sound can be renamed by the owner and the admins of the room.
         StoredSound? existing;
         lock (room.SoundGate) room.SoundEntries.TryGetValue(id, out existing);
-        if (existing is { Deleted: false } && existing.From != Id.Value)
+        if (existing is { Deleted: false } && !IsOwnDevice(existing.From))
         {
             RenameSoundAsAdmin(room, id, name);
             return;
@@ -146,7 +146,8 @@ public sealed partial class ChatNode
         StoredSound? s;
         lock (room.SoundGate) room.SoundEntries.TryGetValue(id, out s);
         if (s == null || s.Deleted) throw new KeyNotFoundException("There is no such sound.");
-        if (s.From != Id.Value) throw new InvalidOperationException("Only the person who added a sound can change or remove it.");
+        // Any of your devices may change what one of them added.
+        if (!IsOwnDevice(s.From)) throw new InvalidOperationException("Only the person who added a sound can change or remove it.");
         return s;
     }
 
@@ -211,6 +212,7 @@ public sealed partial class ChatNode
     internal void PublishSound(ChatRoom room, StoredSound entry)
     {
         entry = entry with { Pq = entry.Pq ?? OwnPqFor(AuthorOfDevice(entry.From), SignedSound.PqPayload(room.Key, entry)) };
+        if (entry.From == Id.Value && entry.Acct == null && OwnAccountProof() is (string acct, string cert)) entry = entry with { Acct = acct, Cert = cert };
         List<string> forgotten;
         lock (room.SoundGate) { room.SoundEntries[entry.Id] = entry; forgotten = ForgetOldRemovals(room, entry.From); }
         SaveSounds(room);
@@ -238,6 +240,7 @@ public sealed partial class ChatNode
         {
             var s = sent with { Pq = SignedMessage.Trimmed(sent.Pq) };
             if (!IsValidPeerId(s.From) || IsBannedIn(room, new PeerId(s.From)) || !SignedSound.Verify(s, room.Key)) continue;
+            LearnAccount(s.Pub, s.From, s.Acct, s.Cert);
             var author = AuthorOfDevice(s.From);
             if (!TakesPq(author, SignedSound.PqPayload(room.Key, s), s.Pq, keys, "a sound", out bool proven)) continue;
             bool known;
@@ -246,7 +249,8 @@ public sealed partial class ChatNode
             if (!known && !s.Deleted && CountLive(room) >= SoundLimits.PerRoom) continue;
             lock (room.SoundGate)
             {
-                if (room.SoundEntries.TryGetValue(s.Id, out var old) && (old.From != s.From || old.Ts >= s.Ts))
+                // A change by another device of the same person counts as theirs.
+                if (room.SoundEntries.TryGetValue(s.Id, out var old) && (!SameOwner(old.From, s.From) || old.Ts >= s.Ts))
                 {
                     // The same entry, now signed this way.
                     if (proven && old.Pq == null && old.Sig == s.Sig) { room.SoundEntries[s.Id] = s; newKeys |= KeepPqKeys(author, s.Pq, keys); gained = true; }

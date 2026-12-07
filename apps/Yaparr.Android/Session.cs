@@ -479,7 +479,7 @@ public sealed partial class Session : IDisposable
     /// <summary>The room's GIF shelf changed (a picture was added, removed or finished arriving).</summary>
     public event Action<Chat>? GifsChanged;
 
-    public bool IsMine(GifInfo gif) => _node != null && gif.Owner == _node.Id;
+    public bool IsMine(GifInfo gif) => _node != null && _node.IsMyDevice(gif.Owner);
 
     /// <summary>You can remove a picture you added; an owner or admin can take any down.</summary>
     public bool CanRemoveGif(Chat chat, GifInfo gif) => IsMine(gif) || chat.Room is { MyRole: >= RoomRole.Admin };
@@ -492,7 +492,7 @@ public sealed partial class Session : IDisposable
 
     public IReadOnlyList<SoundInfo> SoundsOf(Chat chat) => chat.Room?.Sounds ?? Array.Empty<SoundInfo>();
 
-    public bool IsMine(SoundInfo sound) => _node != null && sound.Owner == _node.AccountId;
+    public bool IsMine(SoundInfo sound) => _node != null && _node.IsMyDevice(sound.Owner);
 
     /// <summary>You can remove a sound you added; an owner or admin can remove any.</summary>
     public bool CanRemoveSound(Chat chat, SoundInfo sound) => IsMine(sound) || chat.Room is { MyRole: >= RoomRole.Admin };
@@ -1272,6 +1272,8 @@ public sealed partial class Session : IDisposable
 
     /// <summary>Whether this is this phone's own id (the one that added a picture to a room's list can take it off again).</summary>
     public bool IsThisDevice(PeerId id) => _node != null && id == _node.Id;
+    /// <summary>Whether a device is this one or another of the same account's.</summary>
+    public bool IsMyDevice(PeerId id) => _node != null && _node.IsMyDevice(id);
 
     // The custom emoji a message's words use, ready to travel with it: yours first, then the room's. A name that is neither is only words.
     private List<CustomEmoji> CustomEmojiFor(Chat chat, string text)
