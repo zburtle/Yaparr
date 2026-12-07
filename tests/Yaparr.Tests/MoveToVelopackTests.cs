@@ -7,9 +7,13 @@ namespace Yaparr.Tests;
 
 // A copy installed from the MSI updates by running Velopack's installer, which moves it to Velopack. The script that does it once the app has closed
 // is run here with stand-ins: an "installer" that records how it was run and ends with a given code, and an "old app" that records being started again.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class MoveToVelopackTests : IDisposable
 {
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "yaparr-move-" + Guid.NewGuid().ToString("N"));
+
+    // What the script wrote about itself (move-runner.log) and what PowerShell printed, for the message of a test that fails.
+    private string _said = "";
 
     public MoveToVelopackTests() => Directory.CreateDirectory(_dir);
 
@@ -44,13 +48,17 @@ public class MoveToVelopackTests : IDisposable
 
         var info = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-WaitFor", "2147483646", "-Setup", setup,
-                                    "-Sha256", sha, "-SetupArguments", "--silent", "-App", app, "-NewRoot", Path.Combine(_dir, "new"), "-NewCopySeconds", "1" })
+                                    "-Sha256", sha, "-App", app, "-NewRoot", Path.Combine(_dir, "new"), "-NewCopySeconds", "1" })
             info.ArgumentList.Add(arg);
         using var process = Process.Start(info)!;
+        var output = process.StandardOutput.ReadToEndAsync();
+        var errors = process.StandardError.ReadToEndAsync();
         process.WaitForExit(60_000);
         // The old app is started detached: give it a moment to write.
         for (int i = 0; i < 30 && !File.Exists(appRecord); i++) Thread.Sleep(100);
         Thread.Sleep(200);
+        var log = Path.Combine(_dir, "move-runner.log");
+        _said = $"script log:\n{(File.Exists(log) ? File.ReadAllText(log) : "(none)")}\nout: {output.Result}\nerrors: {errors.Result}";
         return (File.Exists(setupRecord) ? File.ReadAllText(setupRecord).Trim() : null, File.Exists(appRecord) ? File.ReadAllText(appRecord).Trim() : null);
     }
 
@@ -59,8 +67,8 @@ public class MoveToVelopackTests : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return;
         var (setup, oldApp) = RunMove(setupExit: 0);
-        Assert.Equal("args=--silent", setup);
-        Assert.Null(oldApp);
+        Assert.True(setup == "args=--silent", $"the installer ran as: {setup ?? "(not at all)"}\n{_said}");
+        Assert.True(oldApp == null, $"the old copy was started again\n{_said}");
     }
 
     [Fact]
@@ -68,8 +76,8 @@ public class MoveToVelopackTests : IDisposable
     {
         if (!OperatingSystem.IsWindows()) return;
         var (setup, oldApp) = RunMove(setupExit: 1);
-        Assert.NotNull(setup);
-        Assert.Equal("restarted=1 failed=1", oldApp);
+        Assert.True(setup != null, $"the installer did not run\n{_said}");
+        Assert.True(oldApp == "restarted=1 failed=1", $"the old copy: {oldApp ?? "(not started)"}\n{_said}");
     }
 
     [Fact]

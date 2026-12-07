@@ -290,7 +290,7 @@ public static partial class Updater
             File.WriteAllText(script, UpdateVerifier.WindowsMoveRunnerScript, new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
             var psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
             foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, "-WaitFor", Environment.ProcessId.ToString(),
-                                        "-Setup", setup, "-Sha256", sha256, "-SetupArguments", "--silent", "-App", exe, "-NewRoot", VelopackDefaultRoot })
+                                        "-Setup", setup, "-Sha256", sha256, "-App", exe, "-NewRoot", VelopackDefaultRoot })
                 psi.ArgumentList.Add(arg);
             using var process = Process.Start(psi);
             Log?.Invoke("update: starting the move to Velopack with " + setup);
