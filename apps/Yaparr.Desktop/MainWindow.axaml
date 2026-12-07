@@ -969,32 +969,34 @@
                         </Border>
                     </Popup>
                     <Popup x:Name="PlusPopup" PlacementTarget="{Binding #PlusButton}" Placement="TopEdgeAlignedLeft" IsLightDismissEnabled="True">
-                        <Border Padding="4" CornerRadius="12" MinWidth="190" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <Border Padding="6" CornerRadius="14" MinWidth="210" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                             <Border.Styles>
                                 <Style Selector="Button.pick">
                                     <Setter Property="Background" Value="Transparent" />
                                     <Setter Property="HorizontalAlignment" Value="Stretch" />
                                     <Setter Property="HorizontalContentAlignment" Value="Left" />
-                                    <Setter Property="Padding" Value="8,5" />
+                                    <Setter Property="Padding" Value="10,0" />
+                                    <Setter Property="Height" Value="38" />
+                                    <Setter Property="VerticalContentAlignment" Value="Center" />
                                     <Setter Property="BorderThickness" Value="0" />
                                     <Setter Property="CornerRadius" Value="8" />
                                 </Style>
                             </Border.Styles>
                             <StackPanel>
                                 <Button x:Name="AttachButton" Classes="pick" Click="Attach_Click" ToolTip.Tip="Send a picture or GIF">
-                                    <Grid ColumnDefinitions="30,*"><Path Data="M2,5 H4.5 L6,3 H10 L11.5,5 H14 V13 H2 Z M8,11.5 A2.7,2.7 0 1 0 8,6.1 A2.7,2.7 0 1 0 8,11.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Image" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M2,5 H4.5 L6,3 H10 L11.5,5 H14 V13 H2 Z M8,11.5 A2.7,2.7 0 1 0 8,6.1 A2.7,2.7 0 1 0 8,11.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Image" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="FileButton" Classes="pick" Click="SendFileButton_Click" ToolTip.Tip="Send a file of any size. It is only sent to people who download it, from where it is on your computer.">
-                                    <Grid ColumnDefinitions="30,*"><Path Data="M4,1.5 H9.5 L12.5,4.5 V14.5 H4 Z M9.5,1.5 V4.5 H12.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="File" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M4,1.5 H9.5 L12.5,4.5 V14.5 H4 Z M9.5,1.5 V4.5 H12.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="File" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="ShelfButton" Classes="pick" Click="Shelf_Click" ToolTip.Tip="Your GIF shelf">
-                                    <Grid ColumnDefinitions="30,*"><TextBlock Text="GIF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="GIF shelf" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="GIF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="GIF shelf" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="ComposerEmojiButton" Classes="pick" Click="ComposerEmoji_Click" ToolTip.Tip="Emoji (or type : and a name, like :thumbs_up:)">
-                                    <Grid ColumnDefinitions="30,*"><Path Data="M8,1.5 A6.5,6.5 0 1 0 8,14.5 A6.5,6.5 0 1 0 8,1.5 M5.5,9.5 Q8,12.5 10.5,9.5 M5.8,6 V6.6 M10.2,6 V6.6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Emoji" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M8,1.5 A6.5,6.5 0 1 0 8,14.5 A6.5,6.5 0 1 0 8,1.5 M5.5,9.5 Q8,12.5 10.5,9.5 M5.8,6 V6.6 M10.2,6 V6.6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Emoji" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="PollButton" Classes="pick" Click="Poll_Click" ToolTip.Tip="Ask a question with answers to vote on">
-                                    <Grid ColumnDefinitions="30,*"><Path Data="M3,13 V8 M8,13 V3 M13,13 V6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Poll" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M3.5,12.5 V8 M8,12.5 V3.5 M12.5,12.5 V6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Poll" VerticalAlignment="Center" /></Grid>
                                 </Button>
                             </StackPanel>
                         </Border>
