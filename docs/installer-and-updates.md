@@ -4,9 +4,11 @@
 
 ## Installer
 
-`.\installer\build.ps1` publishes the desktop app self-contained (no .NET install needed on the target machine) and wraps it in `artifacts\Yaparr-<version>-x64.msi` (about 48 MB) using WiX 5, which is restored as a local dotnet tool. The MSI installs per user to `%LOCALAPPDATA%\Programs\Yaparr` by default with a Start menu shortcut and needs no administrator rights. It is a single file: double-clicking opens a wizard (welcome, install folder, progress, finish with a "Launch Yaparr" checkbox), and `msiexec /i Yaparr-1.0.0-x64.msi /qn` installs it silently. Installing a newer version upgrades in place and uninstalling leaves your chats and identity in `%LOCALAPPDATA%\Yaparr`. Pass `-Version` to set the version; the default is the `Version` in `apps/Yaparr.Desktop/Yaparr.Desktop.csproj`, and releases pass the version worked out from the tag (see [Releases](development.md#releases)). The installer is unsigned, so Windows SmartScreen will warn on first run, and Windows Firewall will ask to allow the app (allow private networks for LAN discovery; allow public for internet peers).
+On Windows, install with `Yaparr-<version>-x64-setup.exe` from the [latest release](https://github.com/zburtle/Yaparr/releases/latest) (yaparr.com offers it to Windows visitors). It needs no administrator rights and no clicks, and Yaparr then updates itself in place ([Velopack](#velopack) below). The MSI is still published for those who deploy software with MSIs; a copy installed from it moves over to Velopack with its first update ([Moving from the MSI](#moving-from-the-msi)). On Linux, use the Flatpak or the `.deb` (below).
 
-### Velopack (being introduced)
+`.\installer\build.ps1` publishes the desktop app self-contained (no .NET install needed on the target machine) and wraps it in `artifacts\Yaparr-<version>-x64.msi` (about 75 MB) using WiX 5, which is restored as a local dotnet tool. The MSI installs per user to `%LOCALAPPDATA%\Programs\Yaparr` by default with a Start menu shortcut and needs no administrator rights. It is a single file: double-clicking opens a wizard (welcome, install folder, progress, finish with a "Launch Yaparr" checkbox), and `msiexec /i Yaparr-1.0.0-x64.msi /qn` installs it silently. Installing a newer version upgrades in place and uninstalling leaves your chats and identity in `%LOCALAPPDATA%\Yaparr`. Pass `-Version` to set the version; the default is the `Version` in `apps/Yaparr.Desktop/Yaparr.Desktop.csproj`, and releases pass the version worked out from the tag (see [Releases](development.md#releases)). The installer is unsigned, so Windows SmartScreen will warn on first run, and Windows Firewall will ask to allow the app (allow private networks for LAN discovery; allow public for internet peers).
+
+### Velopack
 
 The same build script also makes the app into a [Velopack](https://velopack.io) release, which is how the Windows app will update in place: the update is downloaded and unpacked while the app runs, and a restart of a second or two applies it, with no installer window. `vpk` (Velopack's packing tool) is restored as a local dotnet tool, pinned like WiX. Each release carries:
 
@@ -39,7 +41,7 @@ A copy installed from the MSI moves to Velopack with its next update, the usual 
 
 Chats and identity are not touched: they are in `%LOCALAPPDATA%\Yaparr`, which neither install owns. A folder picked in the MSI's wizard is not kept; Velopack always uses its own. Running the Velopack installer by hand over an MSI install does the same last step.
 
-The MSI is still what the website offers.
+The website offers Velopack's installer to Windows visitors, with the MSI listed right after it.
 
 ## Flatpak
 
