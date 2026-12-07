@@ -1521,6 +1521,7 @@ public partial class MainWindow : Window
         }
         _selected = picked;
         RememberConversation(picked);
+        if (picked is { IsRoom: true }) OpenOnly(picked);
         MarkNotificationsRead(picked);
         ResetComposerExtras();
         UpdateInlineScreen();
