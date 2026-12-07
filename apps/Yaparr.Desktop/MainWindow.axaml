@@ -1129,7 +1129,7 @@
             BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
             AutomationProperties.Name="Notifications" ToolTip.Tip="Notifications: messages you may have missed (Ctrl+Shift+N)" Click="Notifications_Click">
         <Grid>
-            <TextBlock Text="🔔" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Path Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" Stroke="{DynamicResource Muted}" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
             <Border x:Name="NotificationsBadge" IsVisible="False" Background="{DynamicResource Accent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0">
                 <TextBlock x:Name="NotificationsBadgeText" Foreground="White" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -1139,7 +1139,7 @@
     <Button x:Name="SearchButton" Classes="ghost" HorizontalAlignment="Right" VerticalAlignment="Top" Width="34" Height="28" Margin="0,2,50,0" Padding="0"
             BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
             AutomationProperties.Name="Search messages" ToolTip.Tip="Search the messages on this device (Ctrl+Shift+F)" Click="Search_Click">
-        <TextBlock Text="🔍" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+        <Path Classes="ic" Data="M7,2.5 A4.5,4.5 0 1 0 7,11.5 A4.5,4.5 0 1 0 7,2.5 M10.4,10.4 L13.5,13.5" Stroke="{DynamicResource Muted}" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
     </Button>
     <Border x:Name="SyncIcon" HorizontalAlignment="Right" VerticalAlignment="Top" Width="28" Height="32" Margin="0,0,88,0" Background="Transparent" IsVisible="False"
             ToolTip.Tip="Syncing">
