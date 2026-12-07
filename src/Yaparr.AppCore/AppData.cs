@@ -48,6 +48,9 @@ public sealed class AppSettings
     /// <summary>The version of the update the phone app offered last, so that the same one is not offered again at every start.</summary>
     public string? OfferedUpdate { get; set; }
 
+    /// <summary>The version of the desktop app that ran last, so that the first start of a newer one can say it was updated. Null before the first run.</summary>
+    public string? LastRunVersion { get; set; }
+
     /// <summary>The security level (<c>SecurityUpdates.Level</c>) of the newest release that has been seen, so that the notice stays until the app is updated.</summary>
     public int SecurityLevelSeen { get; set; }
 
