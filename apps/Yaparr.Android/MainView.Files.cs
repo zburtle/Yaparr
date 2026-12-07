@@ -5,7 +5,7 @@ using Yaparr.Chat.Files;
 
 namespace Yaparr.AndroidApp;
 
-// Files of any size (docs/file-sharing.md): the + button offers a picture or a file; a file someone offered shows as a card with Download.
+// Files of any size (docs/file-sharing.md): the + button offers a picture, a photo, a file, a GIF, an emoji or a poll; a file someone offered shows as a card with Download.
 public sealed partial class MainView
 {
     // The + button: a sheet from the bottom, since there are now two things to attach.
@@ -17,6 +17,8 @@ public sealed partial class MainView
         AddAction("Image (one or several)", async () => await SendPictureFromChooserAsync());
         AddAction("Take a photo", async () => await SendPhotoFromCameraAsync());
         AddAction("File of any size", async () => await SendFileFromChooserAsync());
+        AddAction("GIF", () => ShelfClicked(null, new RoutedEventArgs()));
+        AddAction("Emoji", () => EmojiButtonClicked(null, new RoutedEventArgs()));
         AddAction("Poll", ShowPollForm);
         ActionPanel.IsVisible = true;
     }
