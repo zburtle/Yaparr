@@ -1,4 +1,4 @@
-using Avalonia;
+﻿using Avalonia;
 using Avalonia.Controls;
 
 using Avalonia.Input;
@@ -23,6 +23,24 @@ public static class DialogCard
     {
         Dress(dialog);
         return dialog.ShowDialog<T>(owner);
+    }
+
+    /// <summary>Fades and settles the card in when the window opens: a short rise from a little smaller, not a pop.</summary>
+    public static void EaseIn(Window dialog, Border card)
+    {
+        card.Opacity = 0;
+        card.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(0.97)");
+        card.RenderTransformOrigin = RelativePoint.Center;
+        card.Transitions = new Avalonia.Animation.Transitions
+        {
+            new Avalonia.Animation.DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(140) },
+            new Avalonia.Animation.TransformOperationsTransition { Property = Visual.RenderTransformProperty, Duration = TimeSpan.FromMilliseconds(160), Easing = new Avalonia.Animation.Easings.CubicEaseOut() },
+        };
+        dialog.Opened += (_, _) =>
+        {
+            card.Opacity = 1;
+            card.RenderTransform = Avalonia.Media.Transformation.TransformOperations.Parse("scale(1)");
+        };
     }
 
     public static void Dress(Window dialog)
@@ -75,6 +93,7 @@ public static class DialogCard
         card.Bind(Border.BorderBrushProperty, card.GetResourceObservable("Line"));
         card.Bind(Border.BoxShadowProperty, card.GetResourceObservable("ElevationHigh"));
         dialog.Content = card;
+        EaseIn(dialog, card);
 
         // Escape closes it, unless something inside already used the key.
         dialog.KeyDown += (_, e) => { if (!e.Handled && e.Key == Key.Escape) { dialog.Close(); e.Handled = true; } };

@@ -135,6 +135,15 @@
         <Style Selector="Button.on Path.ic, Button.primary Path.ic">
             <Setter Property="Stroke" Value="White" />
         </Style>
+        <!-- Motion: colours ease between states (hover, press, selection) instead of snapping, and cards and palettes ease in (DialogCard). -->
+        <Style Selector="Button /template/ ContentPresenter#PART_ContentPresenter, ListBoxItem /template/ ContentPresenter#PART_ContentPresenter, ToggleButton /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Transitions">
+                <Transitions>
+                    <BrushTransition Property="Background" Duration="0:0:0.12" />
+                    <BrushTransition Property="Foreground" Duration="0:0:0.12" />
+                </Transitions>
+            </Setter>
+        </Style>
         <Style Selector="Menu">
             <Setter Property="Background" Value="Transparent" />
         </Style>

@@ -111,6 +111,7 @@ public static class ChannelSwitcher
         panel.Bind(Border.BorderBrushProperty, panel.GetResourceObservable("Line"));
         panel.Bind(Border.BoxShadowProperty, panel.GetResourceObservable("ElevationHigh"));
         dialog.Content = panel;
+        DialogCard.EaseIn(dialog, panel);
         await dialog.ShowDialog(owner);
         return result;
     }
