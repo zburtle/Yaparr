@@ -274,8 +274,8 @@ internal static class SettingsRepair
             var type = property.PropertyType;
             if (node == null)
             {
-                // Null is a fine value for the settings that are unset until chosen.
-                if (property.GetValue(settings) != null || type.IsValueType) repairs++;
+                // Null is a fine value for the settings that are unset until chosen (a nullable number among them, like the sidebar's width).
+                if (property.GetValue(settings) != null || (type.IsValueType && Nullable.GetUnderlyingType(type) == null)) repairs++;
                 continue;
             }
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(List<>))

@@ -51,6 +51,12 @@ public sealed class AppSettings
     /// <summary>The version of the desktop app that ran last, so that the first start of a newer one can say it was updated. Null before the first run.</summary>
     public string? LastRunVersion { get; set; }
 
+    /// <summary>The width of the desktop app's sidebar, as the person dragged it; null for the usual width.</summary>
+    public double? SidebarWidth { get; set; }
+
+    /// <summary>The desktop app's sidebar is folded away (Ctrl+Shift+D).</summary>
+    public bool SidebarFolded { get; set; }
+
     /// <summary>The security level (<c>SecurityUpdates.Level</c>) of the newest release that has been seen, so that the notice stays until the app is updated.</summary>
     public int SecurityLevelSeen { get; set; }
 

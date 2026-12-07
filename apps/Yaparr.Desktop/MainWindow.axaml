@@ -225,15 +225,30 @@
         <Style Selector="ListBoxItem:pointerover StackPanel.hoveract">
             <Setter Property="Opacity" Value="1" />
         </Style>
+        <!-- The buttons that show on a message under the pointer: a small bar of round buttons, big enough to hit, in the theme's colours. -->
         <Style Selector="StackPanel.hoveract Button">
-            <Setter Property="Padding" Value="2" />
+            <Setter Property="Width" Value="28" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Padding" Value="0" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Background" Value="{DynamicResource BubbleOther}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
         <Style Selector="StackPanel.hoveract Button:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Background" Value="{DynamicResource Hover}" />
+        </Style>
+        <Style Selector="StackPanel.hoveract Path">
+            <Setter Property="Stroke" Value="{DynamicResource Ink}" />
+            <Setter Property="StrokeThickness" Value="1.5" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
         </Style>
         <Style Selector="Button.chip">
             <Setter Property="Padding" Value="8,4" />
@@ -402,9 +417,10 @@
             <TextBlock x:Name="StatusText" Classes="muted small" TextTrimming="CharacterEllipsis" />
         </Border>
 
-        <Grid ColumnDefinitions="354,*,Auto" Margin="8,4,8,0">
+        <!-- The sidebar's width is the person's (dragged on the gap beside it, kept in the settings), and Ctrl+Shift+D or the button in the chat's header folds it away. -->
+        <Grid x:Name="MainColumns" ColumnDefinitions="354,*,Auto" Margin="8,4,8,0">
             <!-- Conversations -->
-            <Border Grid.Column="0" Classes="card" Margin="0,0,8,8">
+            <Border x:Name="SidebarCard" Grid.Column="0" Classes="card" Margin="0,0,8,8">
                 <DockPanel>
                     <DockPanel.Resources>
                             <DataTemplate x:Key="ConversationTemplate" x:DataType="local:ConversationVm">
@@ -598,12 +614,19 @@
                 </DockPanel>
             </Border>
 
+            <GridSplitter x:Name="SidebarSplitter" Grid.Column="0" HorizontalAlignment="Right" Width="8" Margin="0,0,0,8" Background="Transparent"
+                          ResizeDirection="Columns" ToolTip.Tip="Drag to change the width of the sidebar" DragCompleted="SidebarSplitter_DragCompleted" />
+
             <!-- Chat -->
             <Border Grid.Column="1" Classes="card" Margin="0,0,8,8">
                 <Grid RowDefinitions="Auto,*,Auto">
                     <StackPanel Grid.Row="0">
-                        <Grid ColumnDefinitions="*,Auto" Margin="10,8,10,0">
-                            <ToggleButton x:Name="RoomToggle" Classes="expander" IsEnabled="False">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Margin="10,8,10,0">
+                            <Button x:Name="SidebarFoldButton" Classes="ghost" Width="30" Height="30" Padding="0" VerticalAlignment="Center" Margin="0,0,4,0"
+                                    AutomationProperties.Name="Hide the sidebar" ToolTip.Tip="Hide the sidebar (Ctrl+Shift+D)" Click="SidebarFold_Click">
+                                <Path Classes="ic" Data="M2.5,3.5 H13.5 V12.5 H2.5 Z M6,3.5 V12.5" Width="16" Height="16" Stroke="{DynamicResource Muted}" StrokeThickness="1.4" />
+                            </Button>
+                            <ToggleButton x:Name="RoomToggle" Grid.Column="1" Classes="expander" IsEnabled="False">
                                 <Grid ColumnDefinitions="*,Auto" Margin="4,2">
                                     <StackPanel VerticalAlignment="Center">
                                         <TextBlock x:Name="HeaderText" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -613,7 +636,7 @@
                                     <TextBlock Grid.Column="1" Classes="chevron" Margin="8,0,0,0" />
                                 </Grid>
                             </ToggleButton>
-                            <StackPanel x:Name="VoiceBar" Grid.Column="1" x:DataType="local:ConversationVm" Orientation="Horizontal" Spacing="6"
+                            <StackPanel x:Name="VoiceBar" Grid.Column="2" x:DataType="local:ConversationVm" Orientation="Horizontal" Spacing="6"
                                         Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsRoom}">
                                 <Button Classes="primary" IsVisible="{Binding CanJoinVoice}" Click="JoinVoice_Click"><StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" /><TextBlock Text="Join voice" VerticalAlignment="Center" /></StackPanel></Button>
                                 <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding PushToTalkHint}" IsVisible="{Binding HasPushToTalkHint}" />
@@ -850,17 +873,16 @@
                                     </ItemsControl>
                                     </StackPanel>
                                     <Grid HorizontalAlignment="{Binding ReactionAlign}" VerticalAlignment="Center" Margin="6,0">
-                                        <StackPanel Classes="hoveract" Orientation="Horizontal" Spacing="4" Height="24" IsVisible="{Binding CanReact}"
-                                                    FlowDirection="{Binding ReactionFlow}">
-                                            <Button FlowDirection="LeftToRight" AutomationProperties.Name="Add a reaction" ToolTip.Tip="Add a reaction" Click="AddReactionHover_Click">
-                                                <Border Width="18" Height="18" CornerRadius="9" Background="#99C8C8C8">
-                                                    <TextBlock Text="+" FontSize="14" FontWeight="Bold" Foreground="#E6333333" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-2,0,0" />
-                                                </Border>
+                                        <!-- React and reply where the message allows it; More (the same menu as a right click) on every message. -->
+                                        <StackPanel Classes="hoveract" Orientation="Horizontal" Spacing="4" FlowDirection="{Binding ReactionFlow}">
+                                            <Button FlowDirection="LeftToRight" IsVisible="{Binding CanReact}" AutomationProperties.Name="Add a reaction" ToolTip.Tip="Add a reaction" Click="AddReactionHover_Click">
+                                                <Path Data="M8,1.5 A6.5,6.5 0 1,0 8,14.5 A6.5,6.5 0 1,0 8,1.5 M5.2,9.6 Q8,12.2 10.8,9.6 M5.8,6.2 V6.3 M10.2,6.2 V6.3" />
                                             </Button>
-                                            <Button FlowDirection="LeftToRight" AutomationProperties.Name="Reply" ToolTip.Tip="Reply" Click="ReplyHover_Click">
-                                                <Border Width="18" Height="18" CornerRadius="9" Background="#99C8C8C8">
-                                                    <TextBlock Text="&#8617;" FontSize="12" FontWeight="Bold" Foreground="#E6333333" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
+                                            <Button FlowDirection="LeftToRight" IsVisible="{Binding CanReact}" AutomationProperties.Name="Reply" ToolTip.Tip="Reply" Click="ReplyHover_Click">
+                                                <Path Data="M6.5,3.5 L2.5,7.5 L6.5,11.5 M2.5,7.5 H10 A3.5,3.5 0 0 1 13.5,11 V12.5" />
+                                            </Button>
+                                            <Button FlowDirection="LeftToRight" AutomationProperties.Name="More" ToolTip.Tip="More: edit, pin, copy, delete…" Click="MessageMoreHover_Click">
+                                                <Path Data="M3.5,8 V8.1 M8,8 V8.1 M12.5,8 V8.1" StrokeThickness="2.4" />
                                             </Button>
                                         </StackPanel>
                                     </Grid>
@@ -874,6 +896,8 @@
                             <ContextMenu Opening="MessageMenu_Opening">
                                 <MenuItem x:Name="ReactItem" Header="Re_act…" Click="ReactItem_Click" />
                                 <MenuItem x:Name="ReplyItem" Header="_Reply" Click="Reply_Click" />
+                                <MenuItem x:Name="CopySelectionItem" Header="_Copy" InputGesture="Ctrl+C" Click="CopySelection_Click" />
+                                <MenuItem x:Name="CopyTextItem" Header="Copy _text" Click="CopyText_Click" />
                                 <MenuItem x:Name="SavePictureItem" Header="_Save picture as…" Click="SavePicture_Click" />
                                 <MenuItem x:Name="AddToShelfItem" Header="Add to my _GIF shelf" Click="AddToShelf_Click" />
                                 <MenuItem x:Name="RetryItem" Header="_Retry sending" Click="RetryMessage_Click" />

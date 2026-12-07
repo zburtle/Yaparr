@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         SelectOnRightClick(RoomList);
         SelectOnRightClick(ChatList);
         SelectOnRightClick(MessageList);
+        SetUpMessageActions();
         SelectOnRightClick(PeopleList);
         Opened += async (_, _) =>
         {
@@ -493,6 +494,7 @@ public partial class MainWindow : Window
         SetUpReplies();
         SetUpEmojiTyping();
         SetUpUpdateCheck();
+        SetUpSidebar();
         if (checkedFiles.Message is { } repaired) await Dialogs.MessageAsync(this, "Yaparr checked its files", repaired);
 
         if (Arg("--name") == null && _settings.DisplayName == null && !_data.HasIdentity) await OfferLinkAsync();
@@ -1476,6 +1478,8 @@ public partial class MainWindow : Window
     private async void InputBox_KeyDown(object? sender, KeyEventArgs e)
     {
         if (HandleComposerKey(e)) { e.Handled = true; return; }
+        // Up in an empty box changes your last message, as in most chat apps.
+        if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None && string.IsNullOrEmpty(InputBox.Text) && _editing == null && EditLastMessage()) { e.Handled = true; return; }
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None) { e.Handled = true; await SendAsync(); }
     }
 

@@ -35,6 +35,9 @@ public sealed class MessageText : SelectableTextBlock
     // It looks and styles like any selectable text block.
     protected override Type StyleKeyOverride => typeof(SelectableTextBlock);
 
+    // No menu of its own (a selectable text block has one with only Copy): a right click on the words opens the message's menu, which has Copy too.
+    public MessageText() => ContextFlyout = null;
+
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);

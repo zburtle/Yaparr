@@ -47,6 +47,20 @@ public class ProfileCheckTests : IDisposable
         Assert.True(File.Exists(At("identity.key.good")));
     }
 
+    [Fact]
+    public void An_unset_nullable_number_is_not_taken_for_damage()
+    {
+        // The sidebar's width is null until it is dragged; reading that as a bad value repaired the settings at every start.
+        _data.SaveSettings(new AppSettings { DisplayName = "Sam", SidebarWidth = null });
+        using var identity = _data.LoadOrCreateIdentity();
+
+        var report = ProfileCheck.Run(_data);
+
+        Assert.Empty(report.Log);
+        Assert.Null(report.Message);
+        Assert.Null(_data.LoadSettings().SidebarWidth);
+    }
+
     [Theory]
     [InlineData(new byte[0])]
     [InlineData(new byte[] { 0, 0, 0, 0, 0, 0, 0, 0 })]

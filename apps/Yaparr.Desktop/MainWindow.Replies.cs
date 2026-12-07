@@ -60,7 +60,16 @@ public partial class MainWindow
 
     private void EditMessage_Click(object? sender, RoutedEventArgs e)
     {
-        if (MessageList.SelectedItem is not MessageVm { Key: not null, IsSystem: false, IsMine: true } message) return;
+        if (MessageList.SelectedItem is MessageVm message && CanEdit(message)) StartEdit(message);
+    }
+
+    // Only the words of your own plain message in a room or a chat with someone can be changed (not a note).
+    private bool CanEdit(MessageVm message) =>
+        (SelectedRoom != null || _selected is { IsRoom: false, IsNotes: false })
+        && message is { Key: not null, IsSystem: false, IsMine: true, Attachment: null, File: null, Poll: null, Invite: null };
+
+    private void StartEdit(MessageVm message)
+    {
         ClearReply();
         _editing = message;
         ReplyBarTitle.Text = "Editing your message (everyone who is online sees the new words; anyone who saw the old ones may keep them)";
