@@ -360,7 +360,7 @@
         </Style>
         <Style Selector="ListBox.chat.compact Border.bubble">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="48,1,8,1" />
+            <Setter Property="Padding" Value="57,1,8,1" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="MaxWidth" Value="900" />
             <Setter Property="HorizontalAlignment" Value="Left" />
@@ -382,12 +382,17 @@
         <Style Selector="TextBlock.sendername">
             <Setter Property="FontSize" Value="12" />
         </Style>
+        <!-- In the compact layout the picture runs from the top of the name to the bottom of the first line of the message: the name's line (19),
+             the 2 between the rows, the bubble's 1 and the first line of 16 Inter (19.4). Its negative bottom margin keeps the name's row its own height,
+             so the message sits where it would without the picture, beside it; the message's left padding (57) is the row's 10, the picture (41) and the 6 after it. -->
         <Style Selector="ListBox.chat.compact Border.senderavatar">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
+            <Setter Property="Width" Value="41" />
+            <Setter Property="Height" Value="41" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,0,0,-22" />
         </Style>
         <Style Selector="ListBox.chat.compact Border.senderavatar > TextBlock">
-            <Setter Property="FontSize" Value="14" />
+            <Setter Property="FontSize" Value="18" />
         </Style>
         <Style Selector="ListBox.chat.compact TextBlock.sendername">
             <Setter Property="FontSize" Value="15" />
