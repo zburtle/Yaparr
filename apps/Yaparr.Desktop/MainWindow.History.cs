@@ -27,7 +27,11 @@ public partial class MainWindow
         };
     }
 
-    private void MessageScroll_Changed(object? sender, ScrollChangedEventArgs e) => MaybeLoadEarlier();
+    private void MessageScroll_Changed(object? sender, ScrollChangedEventArgs e)
+    {
+        MaybeLoadEarlier();
+        UpdateJumpButton();
+    }
 
     /// <summary>Reads the next page of earlier messages when the top of the list is near (or when what is shown does not even fill it).</summary>
     private async void MaybeLoadEarlier()

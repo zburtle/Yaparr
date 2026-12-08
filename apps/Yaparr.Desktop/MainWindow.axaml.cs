@@ -504,6 +504,8 @@ public partial class MainWindow : Window
         SetUpEmojiTyping();
         SetUpUpdateCheck();
         SetUpSidebar();
+        WireReading();
+        SetUpShortcuts();
         if (checkedFiles.Message is { } repaired) await Dialogs.MessageAsync(this, "Yaparr checked its files", repaired);
 
         if (Arg("--name") == null && _settings.DisplayName == null && !_data.HasIdentity) await OfferLinkAsync();
@@ -1318,7 +1320,7 @@ public partial class MainWindow : Window
         bool viewing = conv == _selected && (message.Channel == null || message.Channel == conv.CurrentChannel);
         if (viewing)
         {
-            ScrollToEnd();
+            FollowNewMessage(message);
             MarkRead(conv);
             if (message.Channel is { } shownChannel && RoomFor(conv) is { } shownRoom) MarkChannelRead(shownRoom, shownChannel, message.Time.ToUnixTimeMilliseconds());
         }
@@ -1511,8 +1513,7 @@ public partial class MainWindow : Window
             {
                 // Unchanged words are not worth an edit.
                 if (text != editing.Text) { if (editRoom != null) await editRoom.EditMessage(editKey, text, editing.Channel); else await editDirect!.EditMessage(editKey, text); }
-                ClearReply();
-                InputBox.Text = "";
+                ClearReply();   // gives back what was in the box before the edit
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException) { StatusText.Text = ex.Message; }
             return;
@@ -1568,7 +1569,9 @@ public partial class MainWindow : Window
         RememberConversation(picked);
         if (picked is { IsRoom: true }) OpenOnly(picked);
         MarkNotificationsRead(picked);
+        SyncDraft();   // before the composer is reset: what was typed goes with the chat it was typed in
         ResetComposerExtras();
+        ResetJump();
         UpdateInlineScreen();
         UpdateSharerPanel();
         bool has = _selected != null;
@@ -1599,6 +1602,7 @@ public partial class MainWindow : Window
             UpdateComposer();
             MarkRead(_selected);
             ScrollToEnd();
+            ShowNewLine(_selected);
             InputBox.Focus();
         }
     }

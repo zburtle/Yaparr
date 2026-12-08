@@ -378,6 +378,8 @@
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
             <MenuItem x:Name="HelpMenu" Header="_Help">
+                <!-- Not InputGesture: Avalonia cannot read "Ctrl+/" as one, and the window would not open. -->
+                <MenuItem Header="_Keyboard shortcuts (Ctrl+/)" Click="Shortcuts_Click" />
                 <MenuItem Header="_Connection guide…" Click="ConnectionGuide_Click" />
                 <MenuItem x:Name="CheckUpdatesItem" Header="Check for _updates…" Click="CheckUpdates_Click" />
                 <MenuItem Header="_Report a problem…" Click="ReportProblem_Click" />
@@ -765,6 +767,12 @@
                                 <StackPanel Spacing="2" IsVisible="{Binding !IsMarker}">
                                     <TextBlock Classes="sys" IsVisible="{Binding ShowDay}" Text="{Binding DayLabel}"
                                                HorizontalAlignment="Center" FontWeight="Medium" Margin="0,14,0,8" />
+                                    <!-- Where reading stopped: above the first message that was unread when the chat was opened. -->
+                                    <Grid IsVisible="{Binding ShowNewLine}" ColumnDefinitions="*,Auto,*" Margin="10,10,10,4">
+                                        <Border Height="1" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="New messages" Foreground="{DynamicResource Accent}" FontSize="11" FontWeight="SemiBold" Margin="8,0" />
+                                        <Border Grid.Column="2" Height="1" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
+                                    </Grid>
                                     <TextBlock Classes="sys" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
                                     <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0" Background="Transparent" Cursor="Hand"
                                                 ToolTip.Tip="Show their profile" PointerReleased="SenderCard_PointerReleased">
@@ -938,6 +946,17 @@
                     <TextBlock x:Name="ChatEmptyHint" Grid.Row="1" Classes="muted" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="360"
                                TextAlignment="Center" TextWrapping="Wrap" IsHitTestVisible="False" IsVisible="False" />
 
+                    <!-- Back to the newest message, when the list is scrolled up; it counts what came in meanwhile (MainWindow.Reading.cs). -->
+                    <Button x:Name="JumpToLatestButton" Grid.Row="1" Classes="primary" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,12"
+                            CornerRadius="16" Padding="12,6" IsVisible="False" Click="JumpToLatest_Click"
+                            AutomationProperties.Name="Jump to the newest message" ToolTip.Tip="Jump to the newest message (Ctrl+End)">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Path Data="M8,3 V13 M3.5,8.5 L8,13 L12.5,8.5" Stroke="White" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
+                                  Width="16" Height="16" VerticalAlignment="Center" />
+                            <TextBlock x:Name="JumpToLatestText" Text="Jump to latest" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+
                     <StackPanel Grid.Row="2">
                     <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="12" Background="{DynamicResource BubbleOther}">
                         <DockPanel>
@@ -1106,10 +1125,10 @@
                     <local:SharePreviewView x:Name="SharePreview" DockPanel.Dock="Bottom" Margin="12,6,12,0" />
                     <!-- Connection state as icons; colour says how it is going and the details are in each one's tooltip. A click on one opens the Network settings. -->
                     <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="16" Margin="16,6,12,12">
-                        <ContentControl x:Name="PeersIcon" AutomationProperties.Name="Connected people" Foreground="{DynamicResource Muted}"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M7.5,2.92 A2.92,2.92 0 1,0 7.5,8.75 A2.92,2.92 0 1,0 7.5,2.92 M2.08,17.08 V15.83 A4.17,4.17 0 0,1 6.25,11.67 H8.75 A4.17,4.17 0 0,1 12.92,15.83 V17.08 M13.33,3.33 A2.92,2.92 0 0,1 13.33,8.92 M15.42,11.92 A4.17,4.17 0 0,1 17.92,15.83 V17.08" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /><TextBlock x:Name="PeersCount" FontSize="14" Text="0" Foreground="{Binding $parent[ContentControl].Foreground}" VerticalAlignment="Center" /></StackPanel></ContentControl>
-                        <ContentControl x:Name="NetworkIcon" AutomationProperties.Name="Network" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M2.5,10 H17.5 M10,2.5 A3.75,7.5 0 0,1 10,17.5 A3.75,7.5 0 0,1 10,2.5" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
-                        <ContentControl x:Name="VpnIcon" AutomationProperties.Name="VPN" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M5.42,9.17 H14.58 A1.25,1.25 0 0,1 15.83,10.42 V16.25 A1.25,1.25 0 0,1 14.58,17.5 H5.42 A1.25,1.25 0 0,1 4.17,16.25 V10.42 A1.25,1.25 0 0,1 5.42,9.17 Z M6.67,9.17 V6.25 A3.33,3.33 0 0,1 13.33,6.25 V9.17" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
-                        <ContentControl x:Name="InfoIcon" AutomationProperties.Name="Version" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M10,9.17 V13.75 M10,6.33 V6.42" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl>
+                        <StackPanel Spacing="2"><ContentControl x:Name="PeersIcon" AutomationProperties.Name="Connected people" Foreground="{DynamicResource Muted}"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M7.5,2.92 A2.92,2.92 0 1,0 7.5,8.75 A2.92,2.92 0 1,0 7.5,2.92 M2.08,17.08 V15.83 A4.17,4.17 0 0,1 6.25,11.67 H8.75 A4.17,4.17 0 0,1 12.92,15.83 V17.08 M13.33,3.33 A2.92,2.92 0 0,1 13.33,8.92 M15.42,11.92 A4.17,4.17 0 0,1 17.92,15.83 V17.08" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /><TextBlock x:Name="PeersCount" FontSize="14" Text="0" Foreground="{Binding $parent[ContentControl].Foreground}" VerticalAlignment="Center" /></StackPanel></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="People" /></StackPanel>
+                        <StackPanel Spacing="2"><ContentControl x:Name="NetworkIcon" AutomationProperties.Name="Network" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M2.5,10 H17.5 M10,2.5 A3.75,7.5 0 0,1 10,17.5 A3.75,7.5 0 0,1 10,2.5" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="Network" /></StackPanel>
+                        <StackPanel Spacing="2"><ContentControl x:Name="VpnIcon" AutomationProperties.Name="VPN" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M5.42,9.17 H14.58 A1.25,1.25 0 0,1 15.83,10.42 V16.25 A1.25,1.25 0 0,1 14.58,17.5 H5.42 A1.25,1.25 0 0,1 4.17,16.25 V10.42 A1.25,1.25 0 0,1 5.42,9.17 Z M6.67,9.17 V6.25 A3.33,3.33 0 0,1 13.33,6.25 V9.17" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="VPN" /></StackPanel>
+                        <StackPanel Spacing="2"><ContentControl x:Name="InfoIcon" AutomationProperties.Name="Version" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M10,9.17 V13.75 M10,6.33 V6.42" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="Version" /></StackPanel>
                     </StackPanel>
                     <!-- The people, and under them (when the room has a playlist) the playlist, about half of what there is. -->
                     <Grid x:Name="PeopleGrid" RowDefinitions="*,0">
