@@ -373,7 +373,8 @@
                         <Slider x:Name="VolumeSlider" Minimum="50" Maximum="300" ValueChanged="VoiceSliderChanged" PointerCaptureLost="VoiceSliderReleased" />
                     </StackPanel>
                     <CheckBox x:Name="AutoVolumeCheck" Content="Even out my microphone (raise a quiet one, lower a loud one)" Click="VoiceSettingChanged" />
-                    <TextBlock Text="Echo and noise are taken out by Android itself, as in a phone call." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="NoiseRemovalCheck" Content="Remove background noise" Click="VoiceSettingChanged" />
+                    <TextBlock Text="Takes fans, typing, traffic and other noise out of your microphone (RNNoise), and sends only what sounds like speech. Echo is taken out by Android itself, as in a phone call." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
                         <StackPanel x:Name="Section_network" Spacing="10" IsVisible="False">
                     <TextBlock Text="Network" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />

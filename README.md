@@ -5,7 +5,7 @@
 Serverless chat, voice calls and screen sharing for .NET, with a desktop app for Windows and Linux. Peers find each other on the **BitTorrent mainline DHT**, then open **direct, encrypted UDP connections** using **hole punching**, so there is no server to run and no port forwarding to set up. Website: [yaparr.com](https://yaparr.com).
 
 - **Rooms and direct chats.** A room is a random 256-bit key you share with the people you want in; outsiders cannot find it or read it. Messages are signed, forwarded between members and caught up from whoever was online.
-- **Voice channels and a soundboard** in every room, with echo cancellation and noise suppression, and trees that carry big calls.
+- **Voice channels and a soundboard** in every room, with echo cancellation and background noise removal (RNNoise), and trees that carry big calls.
 - **Screen sharing** of a monitor or a window (Windows), watched on any system.
 - **Replies and @mentions** in rooms and direct chats.
 - **Pictures and GIFs**, checked and fetched from any member that has them.

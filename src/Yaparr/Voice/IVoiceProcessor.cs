@@ -15,4 +15,11 @@ public interface IVoiceProcessor : IDisposable
     /// recognise your own speakers in the microphone.
     /// </summary>
     void ProcessPlayback(ReadOnlySpan<float> played);
+
+    /// <summary>
+    /// How likely the frame last given to <see cref="ProcessCapture"/> was speech, from 0 to 1, or null when this processor does not
+    /// judge that. Voice activation sends only frames that are loud enough and, when this says, are speech; so a loud keyboard or a door
+    /// does not open the microphone. Read on the microphone's thread, right after <see cref="ProcessCapture"/>.
+    /// </summary>
+    float? SpeechProbability => null;
 }

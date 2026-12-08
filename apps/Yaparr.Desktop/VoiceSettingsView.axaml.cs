@@ -25,21 +25,26 @@ public partial class VoiceSettingsView : UserControl
     public VoiceSettingsView()
     {
         InitializeComponent();
-        NoiseBox.ItemsSource = Enum.GetNames<NoiseSuppression>();
-        SuppressorBox.ItemsSource = Suppressors.Select(s => s.Label).ToList();
         QualityBox.ItemsSource = Qualities.Select(q => q.Label).ToList();
-        if (!WebRtcVoiceProcessor.IsAvailable(out var unavailable))
+        bool echo = WebRtcVoiceProcessor.IsAvailable(out var echoProblem), rnnoise = WebRtcVoiceProcessor.IsRnnoiseAvailable(out var rnnoiseProblem);
+        EchoBox.IsEnabled = echo;
+        NoiseRemovalBox.IsEnabled = echo || rnnoise;
+        if (!echo || !rnnoise)
         {
-            EchoBox.IsEnabled = NoiseBox.IsEnabled = SuppressorBox.IsEnabled = false;
-            ProcessingNote.Text = "Not available on this system, so your microphone is sent as it is: " + unavailable;
+            ProcessingNote.IsVisible = true;
+            ProcessingNote.Text = (echo, rnnoise) switch
+            {
+                (false, false) => "Echo cancellation and noise removal are not available on this system, so your microphone is sent as it is: " + echoProblem,
+                (false, true) => "Echo cancellation is not available on this system: " + echoProblem,
+                _ => "RNNoise is not available on this system, so a simpler noise suppression is used: " + rnnoiseProblem,
+            };
         }
 
         InputBox.SelectionChanged += (_, _) => Commit(devices: true);
         OutputBox.SelectionChanged += (_, _) => Commit(devices: true);
         OutputVolumeBox.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) Commit(); };
         SensitivityBox.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) Commit(); };
-        NoiseBox.SelectionChanged += (_, _) => Commit();
-        SuppressorBox.SelectionChanged += (_, _) => { ShowSuppressor(); Commit(); };
+        NoiseRemovalBox.IsCheckedChanged += (_, _) => Commit();
         QualityBox.SelectionChanged += (_, _) => { ShowQuality(); Commit(); };
         EchoBox.IsCheckedChanged += (_, _) => Commit();
         LevelSpeakersBox.IsCheckedChanged += (_, _) => Commit();
@@ -87,31 +92,6 @@ public partial class VoiceSettingsView : UserControl
         QualityNote.Text = (Qualities.FirstOrDefault(q => q.Label == QualityBox.SelectedItem as string) ?? Qualities[0]).Note
             + " Each person hears you at the quality you choose; you hear them at theirs.";
 
-    // The noise suppressors to choose from, as the person reads them and as they are kept in the settings.
-    private sealed record SuppressorChoice(string Key, string Label, string Note);
-
-    private static readonly SuppressorChoice[] Suppressors =
-    {
-        new(nameof(NoiseSuppressor.YaparrCustom), "Yaparr Custom", "WebRTC's noise suppression. Pick how strong it is."),
-        new(nameof(NoiseSuppressor.RNNoise), "RNNoise", "A small neural network trained on speech. Removes more than steady noise, at the cost of more processing."),
-    };
-
-    /// <summary>The suppressor kept in the settings; Yaparr Custom for anything that is not one of them.</summary>
-    internal static NoiseSuppressor SuppressorOf(string? key) => Enum.TryParse<NoiseSuppressor>(key, out var s) ? s : NoiseSuppressor.YaparrCustom;
-
-    // The strength only means something for Yaparr Custom, so it is shown only then; each choice says what it is.
-    private void ShowSuppressor()
-    {
-        var choice = Suppressors.FirstOrDefault(s => s.Label == SuppressorBox.SelectedItem as string) ?? Suppressors[0];
-        bool custom = choice.Key == nameof(NoiseSuppressor.YaparrCustom);
-        NoiseLevelLabel.IsVisible = NoiseBox.IsVisible = custom;
-        // RNNoise takes out clicks itself, so the two are not run together; the choice is kept for when Yaparr Custom is picked again.
-        ClickBox.IsVisible = ClickNote.IsVisible = custom;
-        SuppressorNote.Text = choice.Note;
-        if (!custom && !WebRtcVoiceProcessor.IsRnnoiseAvailable(out var reason))
-            SuppressorNote.Text += " Not available on this system, so Yaparr Custom is used instead: " + reason;
-    }
-
     // Reads the settings into the controls, and the devices again (they come and go).
     internal void Load()
     {
@@ -126,13 +106,10 @@ public partial class VoiceSettingsView : UserControl
             PushToTalkBox.IsChecked = _settings.VoicePushToTalk;
             _pushToTalkKey = _settings.VoicePushToTalkKey;
             PushToTalkSoundBox.IsChecked = _settings.VoicePushToTalkSound;
-            NoiseBox.SelectedItem = Enum.TryParse<NoiseSuppression>(_settings.VoiceNoiseSuppression, out var noise) ? noise.ToString() : nameof(NoiseSuppression.Moderate);
-            SuppressorBox.SelectedItem = Suppressors.First(s => s.Key == SuppressorOf(_settings.VoiceNoiseSuppressor).ToString()).Label;
-            ShowSuppressor();
+            NoiseRemovalBox.IsChecked = _settings.VoiceNoiseRemoval;
             QualityBox.SelectedItem = Qualities.First(q => q.Kbps == VoiceSession.NormalizeBitrate(_settings.VoiceBitrateKbps)).Label;
             ShowQuality();
             EchoBox.IsChecked = _settings.VoiceEchoCancellation;
-            ClickBox.IsChecked = _settings.VoiceClickSuppression;
             LevelSpeakersBox.IsChecked = _settings.VoiceLevelSpeakers;
             AutomaticVolumeBox.IsChecked = _settings.VoiceAutomaticVolume;
             SensitivityBox.Value = _settings.VoiceSensitivity;
@@ -159,11 +136,9 @@ public partial class VoiceSettingsView : UserControl
         _settings.AllowRemoteVoiceControl = RemoteControlBox.IsChecked == true;
         _settings.VoicePushToTalkSound = PushToTalkSoundBox.IsChecked == true;
         _settings.VoiceEchoCancellation = EchoBox.IsChecked == true;
-        _settings.VoiceClickSuppression = ClickBox.IsChecked == true;
         _settings.VoiceLevelSpeakers = LevelSpeakersBox.IsChecked == true;
         _settings.VoiceAutomaticVolume = AutomaticVolumeBox.IsChecked == true;
-        _settings.VoiceNoiseSuppression = NoiseBox.SelectedItem as string ?? nameof(NoiseSuppression.Moderate);
-        _settings.VoiceNoiseSuppressor = Suppressors.FirstOrDefault(s => s.Label == SuppressorBox.SelectedItem as string)?.Key ?? nameof(NoiseSuppressor.YaparrCustom);
+        _settings.VoiceNoiseRemoval = NoiseRemovalBox.IsChecked == true;
         _settings.VoiceBitrateKbps = (Qualities.FirstOrDefault(q => q.Label == QualityBox.SelectedItem as string) ?? Qualities[0]).Kbps;
         _settings.VoiceSensitivity = (int)SensitivityBox.Value;
         _changed?.Invoke(devices);

@@ -105,12 +105,12 @@ public sealed class AppSettings
     public bool VoicePushToTalkSound { get; set; }
     /// <summary>Stop other people hearing themselves through your speakers.</summary>
     public bool VoiceEchoCancellation { get; set; } = true;
-    /// <summary>Off, Low, Moderate or High: how much steady background noise is taken out of your microphone.</summary>
-    public string VoiceNoiseSuppression { get; set; } = "Moderate";
-    /// <summary>YaparrCustom (WebRTC's noise suppression, at the strength above) or RNNoise (no strength). The computer app.</summary>
-    public string VoiceNoiseSuppressor { get; set; } = "YaparrCustom";
-    /// <summary>Take short, sharp clicks (keyboard and mouse) out of your microphone. Adds 10 ms of delay to your voice.</summary>
-    public bool VoiceClickSuppression { get; set; }
+    /// <summary>
+    /// Take background noise out of your microphone with RNNoise, and let voice activation send only what sounds like speech. On by default,
+    /// for everyone: it replaced the choice of noise suppressor (VoiceNoiseSuppressor, VoiceNoiseSuppression) and the click remover
+    /// (VoiceClickSuppression), whose old values in the settings file are ignored.
+    /// </summary>
+    public bool VoiceNoiseRemoval { get; set; } = true;
     /// <summary>Raise a quiet microphone and lower a loud one towards a normal speaking level before it is sent.</summary>
     public bool VoiceAutomaticVolume { get; set; }
     /// <summary>How much data your voice takes: 32, 48 or 64 kilobits a second (64 unless chosen otherwise; it was 32 in older versions).</summary>

@@ -1,0 +1,22 @@
+<Project>
+  <!--
+    The RNNoise libraries (built by tools/rnnoise), for a program that uses Yaparr.Voice.Rnnoise: import this in the program's project. It is here, not in
+    Yaparr.Voice.Rnnoise.csproj, because only the program knows the runtime it is built for (dotnet publish -r linux-x64 does not tell the projects it
+    references). A build for one runtime gets that runtime's library next to the program; any other build gets all of them under
+    runtimes/<rid>/native/, where RnnoiseDenoiser looks for the one that fits. Android takes its own through AndroidNativeLibrary items in its project.
+  -->
+  <PropertyGroup>
+    <_RnnoiseNative>$(MSBuildThisFileDirectory)native\</_RnnoiseNative>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <None Include="$(_RnnoiseNative)win-x64\rnnoise.dll" Link="rnnoise.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64' Or '$(RuntimeIdentifier)' == 'linux-arm64'">
+    <None Include="$(_RnnoiseNative)$(RuntimeIdentifier)\librnnoise.so" Link="librnnoise.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == ''">
+    <None Include="$(_RnnoiseNative)win-x64\rnnoise.dll" Link="runtimes\win-x64\native\rnnoise.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_RnnoiseNative)linux-x64\librnnoise.so" Link="runtimes\linux-x64\native\librnnoise.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(_RnnoiseNative)linux-arm64\librnnoise.so" Link="runtimes\linux-arm64\native\librnnoise.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

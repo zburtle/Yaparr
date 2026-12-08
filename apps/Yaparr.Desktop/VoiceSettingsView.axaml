@@ -19,16 +19,10 @@
         <TextBlock Classes="muted small" TextWrapping="Wrap"
                    Text="Evens out your own microphone before it is sent." />
         <CheckBox x:Name="EchoBox" Margin="0,10,0,0" Content="Echo cancellation (others do not hear themselves through your speakers)" />
-        <TextBlock Text="Noise suppressor" FontWeight="SemiBold" Margin="0,8,0,0" />
-        <ComboBox x:Name="SuppressorBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Noise suppressor" />
-        <TextBlock x:Name="NoiseLevelLabel" Text="Strength" FontWeight="SemiBold" Margin="0,6,0,0" />
-        <ComboBox x:Name="NoiseBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Noise suppression strength" />
-        <TextBlock x:Name="ProcessingNote" Classes="muted small" TextWrapping="Wrap"
-                   Text="Takes steady noise such as fans out of your microphone." />
-        <TextBlock x:Name="SuppressorNote" Classes="muted small" TextWrapping="Wrap" />
-        <CheckBox x:Name="ClickBox" Margin="0,6,0,0" Content="Take out keyboard and mouse clicks" />
-        <TextBlock x:Name="ClickNote" Classes="muted small" TextWrapping="Wrap"
-                   Text="Removes clicks such as keys and mouse buttons. Adds about 10 ms of delay." />
+        <TextBlock x:Name="ProcessingNote" Classes="muted small" TextWrapping="Wrap" IsVisible="False" />
+        <CheckBox x:Name="NoiseRemovalBox" Margin="0,6,0,0" Content="Remove background noise" />
+        <TextBlock x:Name="NoiseRemovalNote" Classes="muted small" TextWrapping="Wrap"
+                   Text="Takes fans, typing, traffic and other noise out of your microphone (RNNoise), and voice activation sends only what sounds like speech." />
         <TextBlock Text="Voice quality" FontWeight="SemiBold" Margin="0,8,0,0" />
         <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Voice quality" />
         <TextBlock x:Name="QualityNote" Classes="muted small" TextWrapping="Wrap" />
@@ -45,7 +39,7 @@
         <CheckBox x:Name="PushToTalkSoundBox" Margin="24,0,0,0" Content="Play a short tick when the key goes down" />
         <TextBlock Text="Voice activation sensitivity" FontWeight="SemiBold" Margin="0,8,0,0" />
         <TextBlock Classes="muted small" TextWrapping="Wrap"
-                   Text="Sent when the level (the bar) goes above the slider." />
+                   Text="Sent when the level (the bar) goes above the slider and, with background noise removed, it sounds like speech." />
         <Grid Height="22" Margin="0,4,0,0">
             <ProgressBar x:Name="LevelBar" Minimum="0" Maximum="100" Height="8" VerticalAlignment="Center" />
         </Grid>

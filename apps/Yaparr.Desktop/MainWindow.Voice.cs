@@ -2,6 +2,7 @@ using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Yaparr.Chat;
 using Yaparr.Voice;
+using Yaparr.Voice.Rnnoise;
 using Yaparr.Voice.WebRtc;
 
 namespace Yaparr.Desktop;
@@ -13,6 +14,7 @@ public partial class MainWindow
     private VoiceAudio? _voiceAudio;
     private ConversationVm? _voiceConv;
     private WebRtcVoiceProcessor? _processor;
+    private RnnoiseVoiceProcessor? _rnnoiseOnly;   // when WebRTC's library cannot load but RNNoise's can
     private bool _processingWarned;
 
     // With announce set, people arriving in or leaving the channel you are in are heard.
@@ -117,8 +119,6 @@ public partial class MainWindow
         session.OutputGain = Math.Clamp(_settings.VoiceOutputVolume, 0, 300) / 100f;
         session.AutomaticVolume = _settings.VoiceAutomaticVolume;
         session.BitrateKbps = _settings.VoiceBitrateKbps;
-        // RNNoise takes out clicks as part of what it does, so the click remover is not run with it.
-        session.ClickSuppression = _settings.VoiceClickSuppression && VoiceSettingsView.SuppressorOf(_settings.VoiceNoiseSuppressor) == NoiseSuppressor.YaparrCustom;
         session.LevelSpeakers = _settings.VoiceLevelSpeakers;
     }
 
@@ -181,20 +181,17 @@ public partial class MainWindow
         SetPushToTalkHeld(e is Avalonia.Input.PointerPressedEventArgs);
     }
 
-    private VoiceProcessing ProcessingSettings => new(
-        _settings.VoiceEchoCancellation,
-        Enum.TryParse<NoiseSuppression>(_settings.VoiceNoiseSuppression, out var noise) ? noise : NoiseSuppression.Moderate,
-        VoiceSettingsView.SuppressorOf(_settings.VoiceNoiseSuppressor));
+    private VoiceProcessing ProcessingSettings => new(_settings.VoiceEchoCancellation, _settings.VoiceNoiseRemoval);
 
-    // Echo cancellation and noise suppression on the microphone. If the library cannot load here, voice works without it.
+    // Echo cancellation and noise removal on the microphone. If WebRTC's library cannot load here (on Linux it needs glibc 2.38 or newer),
+    // RNNoise still takes the noise out on its own; if neither can, voice works without them.
     private void ApplyProcessing(VoiceSession session)
     {
         var wanted = ProcessingSettings;
         if (wanted.IsOff)
         {
             session.Processor = null;
-            _processor?.Dispose();
-            _processor = null;
+            DisposeProcessors();
             return;
         }
         if (_processor != null)
@@ -209,22 +206,46 @@ public partial class MainWindow
             _processor = processor;
             session.Processor = processor;
             WarnIfRnnoiseMissing(processor!);
+            return;
         }
-        else if (!_processingWarned)
+        if (!_processingWarned)
         {
             _processingWarned = true;
-            _log.Write("voice processing is not available: " + error);
-            StatusText.Text = "Echo cancellation and noise suppression are not available on this system, so your microphone is sent as it is.";
+            _log.Write("echo cancellation is not available: " + error);
         }
+        if (!wanted.NoiseRemoval)
+        {
+            session.Processor = null;
+            _rnnoiseOnly?.Dispose();
+            _rnnoiseOnly = null;
+            StatusText.Text = "Echo cancellation is not available on this system, so your microphone is sent as it is.";
+            return;
+        }
+        if (_rnnoiseOnly == null && !RnnoiseVoiceProcessor.TryCreate(out _rnnoiseOnly, out var rnnoiseError))
+        {
+            session.Processor = null;
+            _log.Write("RNNoise is not available: " + rnnoiseError);
+            StatusText.Text = "Echo cancellation and noise removal are not available on this system, so your microphone is sent as it is.";
+            return;
+        }
+        session.Processor = _rnnoiseOnly;
     }
 
-    // RNNoise was chosen but its library cannot load here; the WebRTC noise suppression is used instead, and the person is told once.
+    private void DisposeProcessors()
+    {
+        _processor?.Dispose();
+        _processor = null;
+        _rnnoiseOnly?.Dispose();
+        _rnnoiseOnly = null;
+    }
+
+    // RNNoise cannot load here; WebRTC's noise suppression is used instead, and the person is told once.
     private void WarnIfRnnoiseMissing(WebRtcVoiceProcessor processor)
     {
         if (processor.RnnoiseProblem is not { } problem || _rnnoiseWarned) return;
         _rnnoiseWarned = true;
         _log.Write("RNNoise is not available: " + problem);
-        StatusText.Text = "RNNoise is not available on this system, so Yaparr Custom noise suppression is used instead.";
+        StatusText.Text = "RNNoise is not available on this system, so a simpler noise suppression is used instead.";
     }
 
     private bool _rnnoiseWarned;
@@ -252,9 +273,8 @@ public partial class MainWindow
         session.ProcessorFailed += ex => UI(() =>
         {
             _log.Write("voice processing stopped: " + ex.Message);
-            _processor?.Dispose();
-            _processor = null;
-            StatusText.Text = "Echo cancellation and noise suppression stopped working, so your microphone is sent as it is.";
+            DisposeProcessors();
+            StatusText.Text = "Echo cancellation and noise removal stopped working, so your microphone is sent as it is.";
         });
         try
         {
@@ -298,8 +318,7 @@ public partial class MainWindow
         _voiceAudio?.Dispose();
         _voiceAudio = null;
         session?.Leave();
-        _processor?.Dispose();
-        _processor = null;
+        DisposeProcessors();
         if (conv != null)
         {
             conv.InVoice = false;
