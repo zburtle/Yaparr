@@ -209,6 +209,31 @@ public sealed class MessageVm : Observable
     /// <summary>The words are shown as they are unless the message asks a poll (that is shown as its question and answers).</summary>
     public bool HasPlainText => HasText && Poll == null;
 
+    // ---- long messages ----
+
+    /// <summary>How many lines a long message shows until "Show more" is clicked.</summary>
+    public const int FoldLines = 15;
+
+    /// <summary>Words longer than this (or of more lines than <see cref="FoldLines"/>) are folded: about what fills that many lines of a bubble.</summary>
+    public const int FoldChars = 1500;
+
+    /// <summary>The words are long enough to be folded to <see cref="FoldLines"/> lines, with "Show more" under them.</summary>
+    public bool IsLong => HasPlainText && !IsBigEmoji && (Text.Count(c => c == '\n') >= FoldLines || Text.Length > FoldChars);
+
+    private bool _expanded;
+
+    /// <summary>A long message was opened out with "Show more" (until "Show less", or until the app is closed).</summary>
+    public bool Expanded
+    {
+        get => _expanded;
+        set { if (_expanded == value) return; _expanded = value; Raise(); Raise(nameof(BodyMaxLines)); Raise(nameof(ShowMoreText)); }
+    }
+
+    /// <summary>The most lines the words show: all of them (0) unless the message is long and folded.</summary>
+    public int BodyMaxLines => IsLong && !_expanded ? FoldLines : 0;
+
+    public string ShowMoreText => _expanded ? "Show less" : "Show more";
+
     /// <summary>A message of nothing but one to three emoji (standard or custom), shown large.</summary>
     public bool IsBigEmoji => !IsSystem && Attachment == null && File == null
         && (EmojiTyping.IsOnlyEmoji(Text) || Emoji is { Count: > 0 } && CustomEmojiRules.IsOnlyEmoji(Text, Emoji.Select(e => e.Name).ToList()));
@@ -352,7 +377,7 @@ public sealed class MessageVm : Observable
     {
         Text = text;
         _edited = true;
-        foreach (var name in new[] { nameof(Text), nameof(HasText), nameof(HasPlainText), nameof(IsBigEmoji), nameof(Preview), nameof(Display), nameof(ShowEdited), nameof(MentionMarks) })
+        foreach (var name in new[] { nameof(Text), nameof(HasText), nameof(HasPlainText), nameof(IsBigEmoji), nameof(Preview), nameof(Display), nameof(ShowEdited), nameof(MentionMarks), nameof(IsLong), nameof(BodyMaxLines) })
             Raise(name);
     }
     public bool IsCatchUp { get; }
@@ -911,6 +936,15 @@ public sealed class ConversationVm : Observable
     {
         get => _isPinned;
         set { if (_isPinned == value) return; _isPinned = value; Raise(); }
+    }
+
+    private bool _isOnline;
+
+    /// <summary>A direct chat whose person is connected now (on any of their devices): a green dot on their picture in the sidebar.</summary>
+    public bool IsOnline
+    {
+        get => _isOnline;
+        set { if (_isOnline == value) return; _isOnline = value; Raise(); }
     }
 
     // ---- voice channel ----

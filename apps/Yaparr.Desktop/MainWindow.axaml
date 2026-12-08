@@ -375,6 +375,27 @@
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
 
+        <!-- "Show more" under a long message: a link, not a button. -->
+        <Style Selector="Button.showmore">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0,2" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.showmore:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+        </Style>
+        <Style Selector="Border.bubble.mine Button.showmore">
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.bubble.mine Button.showmore">
+            <Setter Property="Foreground" Value="{DynamicResource Accent}" />
+        </Style>
+
         <!-- The arrows of the picture viewer. -->
         <Style Selector="Button.pictureNav">
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -475,9 +496,14 @@
                             <DataTemplate x:Key="ConversationTemplate" x:DataType="local:ConversationVm">
                                 <StackPanel>
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                                        <Border Classes="avatar" Width="38" Height="38" Background="{Binding Avatar}">
-                                            <TextBlock Text="{Binding Initial}" FontSize="15" />
-                                        </Border>
+                                        <Panel>
+                                            <Border Classes="avatar" Width="38" Height="38" Background="{Binding Avatar}">
+                                                <TextBlock Text="{Binding Initial}" FontSize="15" />
+                                            </Border>
+                                            <!-- The person of a direct chat is connected now. -->
+                                            <Ellipse IsVisible="{Binding IsOnline}" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1"
+                                                     Fill="{DynamicResource Good}" Stroke="{DynamicResource Surface}" StrokeThickness="2" ToolTip.Tip="Online now" />
+                                        </Panel>
                                         <StackPanel Grid.Column="1" Margin="10,0,6,0" VerticalAlignment="Center">
                                             <Grid ColumnDefinitions="Auto,*">
                                                 <Path IsVisible="{Binding IsPinned}" Data="M3,0.5 H7 M3.5,0.5 L3.2,4.2 L1.2,6.2 H8.8 L6.8,4.2 L6.5,0.5 M5,6.2 V10.5" Stroke="{DynamicResource Muted}"
@@ -897,7 +923,10 @@
                                                     </ItemsControl>
                                                 </StackPanel>
                                             </Border>
-                                            <local:MessageText Classes="body" Classes.bigemoji="{Binding IsBigEmoji}" EmojiImages="{Binding EmojiImages}" IsVisible="{Binding HasPlainText}" Body="{Binding Text}" Marks="{Binding MentionMarks}" TextWrapping="Wrap" LinkClicked="MessageLink_Clicked" />
+                                            <local:MessageText Classes="body" Classes.bigemoji="{Binding IsBigEmoji}" EmojiImages="{Binding EmojiImages}" IsVisible="{Binding HasPlainText}" Body="{Binding Text}" Marks="{Binding MentionMarks}" TextWrapping="Wrap" LinkClicked="MessageLink_Clicked"
+                                                               MaxLines="{Binding BodyMaxLines}" TextTrimming="CharacterEllipsis" />
+                                            <!-- A long message is folded to its first lines; this opens it out and folds it again. -->
+                                            <Button Classes="showmore" IsVisible="{Binding IsLong}" Content="{Binding ShowMoreText}" Click="ShowMore_Click" />
                                             <Border Classes="linkpreview" IsVisible="{Binding HasPreview}" PointerReleased="PreviewCard_PointerReleased" ToolTip.Tip="{Binding Card.Url}">
                                                 <Grid ColumnDefinitions="Auto,*">
                                                     <Image Source="{Binding PreviewImage}" IsVisible="{Binding HasPreviewImage}" Width="64" Height="64" Margin="0,0,8,0" Stretch="UniformToFill" VerticalAlignment="Top" />
@@ -963,6 +992,7 @@
                                 <MenuItem x:Name="ReplyItem" Header="_Reply" Click="Reply_Click" />
                                 <MenuItem x:Name="CopySelectionItem" Header="_Copy" InputGesture="Ctrl+C" Click="CopySelection_Click" />
                                 <MenuItem x:Name="CopyTextItem" Header="Copy _text" Click="CopyText_Click" />
+                                <MenuItem x:Name="ForwardItem" Header="_Forward…" Click="Forward_Click" />
                                 <MenuItem x:Name="SavePictureItem" Header="_Save picture as…" Click="SavePicture_Click" />
                                 <MenuItem x:Name="AddToShelfItem" Header="Add to my _GIF shelf" Click="AddToShelf_Click" />
                                 <MenuItem x:Name="RetryItem" Header="_Retry sending" Click="RetryMessage_Click" />

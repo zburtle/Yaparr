@@ -1020,6 +1020,10 @@ public partial class MainWindow : Window
 
         var blocked = _settings.BlockedPeers.Select(b => b.Id).ToHashSet();
 
+        // A direct chat shows whether its person is connected now (Notes to self is you, and a blocked person shows nothing).
+        foreach (var conv in _directConversations.Values)
+            conv.IsOnline = !conv.IsNotes && conv.PeerId is { } peer && live.ContainsKey(peer) && !blocked.Contains(peer);
+
         // The list is the people of the room that is open. For a direct chat there is no list, and the panel is closed.
         var open = SelectedRoom;
         PeoplePanel.IsVisible = open != null;
@@ -1278,8 +1282,17 @@ public partial class MainWindow : Window
 
     private async Task SendPictureAsync(byte[] original, string fileName)
     {
-        var conv = _selected;
-        if (conv == null || _node == null) return;
+        if (_selected is { } conv && await SendPictureToAsync(conv, original, fileName, InputBox.Text?.Trim() ?? "", _replyTo))
+        {
+            InputBox.Text = "";
+            ClearReply();
+        }
+    }
+
+    // A picture, with words under it, to the chat (or the channel on show of the room) given. False when it could not be sent, which has been said.
+    private async Task<bool> SendPictureToAsync(ConversationVm conv, byte[] original, string fileName, string caption, MessageVm? reply)
+    {
+        if (_node == null) return false;
         try
         {
             var prepared = await Task.Run(() => ImageTools.Prepare(original, fileName));
@@ -1287,12 +1300,8 @@ public partial class MainWindow : Window
             var pictureDirect = _directConversations.FirstOrDefault(kv => kv.Value == conv);
             var attachment = await _node.RelayAttachmentAsync(_node.PrepareAttachment(prepared.Bytes, prepared.FileName, prepared.Thumbnail),
                 pictureRoom, pictureRoom == null && pictureDirect.Value == conv ? pictureDirect.Key : null);
-            var caption = InputBox.Text?.Trim() ?? "";
-            var reply = _replyTo;
             var timer = conv.DisappearFor(conv.IsRoom ? conv.CurrentChannel : null);
             var id = await conv.Send(attachment.ToText(caption, reply?.Key, timer));
-            InputBox.Text = "";
-            ClearReply();
             var vm = new MessageVm(DateTimeOffset.Now, _node.DisplayName, caption, isMine: true, id: id, attachment: attachment)
             {
                 Channel = conv.IsRoom ? conv.CurrentChannel : null,
@@ -1300,13 +1309,15 @@ public partial class MainWindow : Window
             };
             vm.SetImage(prepared.Bytes);
             conv.Add(vm);
-            ScrollToEnd();
+            if (conv == _selected) ScrollToEnd();
+            return true;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
         {
             // A picture that could not be sent is worth a message that cannot be missed, not just a line in the status bar.
             StatusText.Text = ex.Message;
             await Dialogs.MessageAsync(this, "Yaparr", ex.Message);
+            return false;
         }
     }
 
