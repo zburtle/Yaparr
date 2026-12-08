@@ -385,6 +385,81 @@ public class PortMapperTests
     }
 
     [Fact]
+    public async Task Pcp_maps_the_port_before_nat_pmp_is_tried()
+    {
+        using var gateway = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        var gatewayPort = ((IPEndPoint)gateway.Client.LocalEndPoint!).Port;
+        var asked = new List<byte>();
+        var serve = Task.Run(async () =>
+        {
+            try
+            {
+                while (true)
+                {
+                    var r = await gateway.ReceiveAsync();
+                    asked.Add(r.Buffer[0]);
+                    if (r.Buffer[0] != 2 || r.Buffer.Length < 60) continue;
+                    // A MAP answer: our nonce, protocol and internal port back, with the port and address the router gave.
+                    var reply = new byte[60];
+                    reply[0] = 2; reply[1] = 0x81;
+                    BinaryPrimitives.WriteUInt32BigEndian(reply.AsSpan(4), 7200);
+                    r.Buffer.AsSpan(24, 12).CopyTo(reply.AsSpan(24));
+                    reply[36] = r.Buffer[36];
+                    r.Buffer.AsSpan(40, 2).CopyTo(reply.AsSpan(40));
+                    BinaryPrimitives.WriteUInt16BigEndian(reply.AsSpan(42), 41000);
+                    IPAddress.Parse("203.0.113.30").MapToIPv6().GetAddressBytes().CopyTo(reply, 44);
+                    await gateway.SendAsync(reply, r.RemoteEndPoint);
+                }
+            }
+            catch (ObjectDisposedException) { }
+            catch (SocketException) { }
+        });
+
+        using var mapper = new PortMapper(34567, new PortMapperOptions
+        {
+            Gateway = IPAddress.Loopback,
+            NatPmpPort = gatewayPort,
+            Timeout = TimeSpan.FromSeconds(1),
+        });
+        var mapping = await mapper.MapAsync();
+
+        Assert.NotNull(mapping);
+        Assert.Equal("PCP", mapping!.Method);
+        Assert.Equal(new IPEndPoint(IPAddress.Parse("203.0.113.30"), 41000), mapping.ExternalEndPoint);
+        Assert.Equal(7200, mapping.LeaseSeconds);
+        Assert.DoesNotContain((byte)0, asked);   // NAT-PMP was never needed
+        gateway.Dispose();
+        await serve;
+    }
+
+    [Fact]
+    public void A_pcp_answer_is_only_taken_for_our_own_request()
+    {
+        var nonce = Enumerable.Range(1, 12).Select(i => (byte)i).ToArray();
+        var request = PortMapper.PcpMapRequest(IPAddress.Parse("192.168.1.20"), nonce, 5000, 5000, 3600);
+        Assert.Equal(60, request.Length);
+        Assert.Equal(2, request[0]);
+        Assert.Equal(1, request[1]);
+        Assert.Equal(IPAddress.Parse("192.168.1.20").MapToIPv6(), new IPAddress(request.AsSpan(8, 16)));
+        Assert.Equal(17, request[36]);
+
+        byte[] Answer(byte[] withNonce, byte result)
+        {
+            var reply = new byte[60];
+            reply[0] = 2; reply[1] = 0x81; reply[3] = result;
+            withNonce.CopyTo(reply, 24); reply[36] = 17;
+            BinaryPrimitives.WriteUInt16BigEndian(reply.AsSpan(40), 5000);
+            BinaryPrimitives.WriteUInt16BigEndian(reply.AsSpan(42), 6000);
+            IPAddress.Parse("198.51.100.4").MapToIPv6().GetAddressBytes().CopyTo(reply, 44);
+            return reply;
+        }
+        Assert.Equal(new IPEndPoint(IPAddress.Parse("198.51.100.4"), 6000), PortMapper.ParsePcpMapResponse(Answer(nonce, 0), nonce, 5000)!.ExternalEndPoint);
+        Assert.Null(PortMapper.ParsePcpMapResponse(Answer(nonce, 8), nonce, 5000));            // a failure (no resources)
+        Assert.Null(PortMapper.ParsePcpMapResponse(Answer(new byte[12], 0), nonce, 5000));     // someone else's request
+        Assert.Null(PortMapper.ParsePcpMapResponse(new byte[] { 0, 129, 0, 1 }, nonce, 5000)); // a NAT-PMP router's "unsupported version"
+    }
+
+    [Fact]
     public void Upnp_device_descriptions_are_parsed_for_the_wan_service()
     {
         const string xml = """

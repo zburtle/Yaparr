@@ -43,6 +43,7 @@ public sealed partial class Session : IDisposable
     private string? _banner;
     private double? _bannerProgress;
     private ChatNode? _node;
+    private NetworkWatch? _networkWatch;
 
     internal ChatNode? Node => _node;
     private Yaparr.History.Sqlite.SqliteHistoryStore? _historyStore;
@@ -262,6 +263,7 @@ public sealed partial class Session : IDisposable
         node.RequirePostQuantum = _settings.RequirePostQuantum;   // before anyone can connect
         node.RefusedPeersChanged += () => UI(UpdateSync);
         node.Start();
+        if (OperatingSystem.IsAndroidVersionAtLeast(24)) _networkWatch = NetworkWatch.Start(Android.App.Application.Context, node.NotifyNetworkChanged);
         _saveTimer.Start();
         _syncTimer.Tick += (_, _) => UpdateSync();
         _syncTimer.Start();
@@ -1677,6 +1679,8 @@ public sealed partial class Session : IDisposable
         LeaveVoice();
         Save();
         _cts.Cancel();
+        _networkWatch?.Stop();
+        _networkWatch = null;
         _node?.Dispose();
         _node = null;
         _historyStore?.Dispose();

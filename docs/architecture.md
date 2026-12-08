@@ -13,7 +13,9 @@
 After discovery, both sides send signed hello packets to each other's public endpoint every
 300 ms (up to 45 s). Each outbound packet opens the sender's NAT, so the peer's packets get through. Group members
 also *introduce* newcomers to each other over existing connections so mesh links punch simultaneously.
-Works for the common cone/endpoint-independent NATs.
+Works for the common cone/endpoint-independent NATs. When a newcomer's router is strict (symmetric) and ours is not,
+our hellos also go to the ports around the one we were told, until one gets through (see
+[Connecting across networks](connecting-across-networks.md#strict-routers-guessing-the-port)).
 
 ## Address records (BEP 44)
 

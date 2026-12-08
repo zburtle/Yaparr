@@ -72,6 +72,9 @@ public sealed class PeerConnection : IDisposable
 
     // The byte after FramePing that says what the sender can do. Older versions take a ping of any length and read no further.
     private const byte PingCanMlKem = 1;
+    // A ping's flags also say that this end answers a probe (PingAnswers), and ask the other end to answer now (PingProbe). An older version reads only
+    // PingCanMlKem and ignores the rest, so it never answers; see Probe.
+    private const byte PingAnswers = 2, PingProbe = 4;
 
     // An ML-KEM key or ciphertext goes in two frames: a relayed connection carries each inside another's datagram, which has room for this much of it.
     private const int KemPartLength = 1000;
@@ -226,7 +229,23 @@ public sealed class PeerConnection : IDisposable
         }
     }
 
-    private byte[] PingFrame() => _options.PostQuantum ? new[] { FramePing, PingCanMlKem } : new[] { FramePing };
+    private byte[] PingFrame(bool probe = false) =>
+        new[] { FramePing, (byte)((_options.PostQuantum ? PingCanMlKem : 0) | PingAnswers | (probe ? PingProbe : 0)) };
+
+    /// <summary>
+    /// Asks the other end to answer at once (after the network changed, to learn quickly whether this connection still gets through). An end that
+    /// <see cref="AnswersProbes"/> sends a ping straight back; an older one is only heard from at its next keep-alive, up to ten seconds later.
+    /// </summary>
+    internal void Probe()
+    {
+        lock (_gate)
+        {
+            if (State == ConnectionState.Established) SendFrameLocked(PingFrame(probe: true));
+        }
+    }
+
+    /// <summary>The other end has said in a ping that it answers <see cref="Probe"/> at once.</summary>
+    internal bool AnswersProbes { get; private set; }
 
     /// <summary>The keys of the session in use were made with ML-KEM as well as ECDH.</summary>
     public bool IsPostQuantum { get; private set; }
@@ -635,6 +654,9 @@ public sealed class PeerConnection : IDisposable
             case FramePing:
                 if (_lastPingReceived != 0 && now - _lastPingReceived <= 4000) SendsFastPings = true;
                 _lastPingReceived = now;
+                if (frame.Length >= 2 && (frame[1] & PingAnswers) != 0) AnswersProbes = true;
+                // The answer is a plain ping (no probe flag), so two ends never keep asking each other.
+                if (frame.Length >= 2 && (frame[1] & PingProbe) != 0 && State == ConnectionState.Established) SendFrameLocked(PingFrame());
                 break;
             case FrameClose:
                 post.Add(() => CloseCore(notifyPeer: false, "was closed by the remote peer"));
@@ -676,7 +698,28 @@ public sealed class PeerConnection : IDisposable
 
     private void SendFrameWith(SessionCrypto crypto, byte[] frame) => _send(crypto.Encrypt(new[] { Magic, PacketData }, frame), RemoteEndPoint);
 
+    /// <summary>
+    /// Sends this connection's hello to other addresses as well (guessed ports of a peer behind a strict router). Nothing is sent once the connection
+    /// is made. The hello says who we are and holds no address, so the same one serves for every guess.
+    /// </summary>
+    internal bool SendHelloTo(IEnumerable<IPEndPoint> targets)
+    {
+        lock (_gate)
+        {
+            if (State != ConnectionState.Connecting) return false;
+            var hello = HelloPacketLocked();
+            foreach (var target in targets) _send(hello, target);
+            return true;
+        }
+    }
+
     private void SendHelloLocked(long now)
+    {
+        _send(HelloPacketLocked(), RemoteEndPoint);
+        _lastHelloSent = now;
+    }
+
+    private byte[] HelloPacketLocked()
     {
         var sig = _local.Sign(SignedHelloData(_ephPublic, _instance));
         using var ms = new MemoryStream();
@@ -690,8 +733,7 @@ public sealed class PeerConnection : IDisposable
             WriteBlock(ms, _local.AccountPublicKey);
             WriteBlock(ms, certificate);
         }
-        _send(ms.ToArray(), RemoteEndPoint);
-        _lastHelloSent = now;
+        return ms.ToArray();
     }
 
     private SessionCrypto DeriveSession(byte[] remoteEph, out byte[] sessionId, out byte[] secret, out bool low)

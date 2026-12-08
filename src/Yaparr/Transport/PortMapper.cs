@@ -44,7 +44,10 @@ public sealed class PortMapper : IDisposable
         _gateway = _options.Gateway ?? FindGateway();
         if (_gateway != null)
         {
-            _mapping = await TryNatPmpAsync(_gateway, ct).ConfigureAwait(false);
+            // PCP first (newer routers, and the one carriers use), then NAT-PMP on the same port. A router that said nothing at all to PCP does not
+            // listen there, so NAT-PMP is not waited for as well.
+            _mapping = await TryPcpAsync(_gateway, ct).ConfigureAwait(false);
+            if (_mapping == null && !_pcpSilent) _mapping = await TryNatPmpAsync(_gateway, ct).ConfigureAwait(false);
             if (_mapping != null) { StartRenewal(); return _mapping; }
         }
 
@@ -64,9 +67,12 @@ public sealed class PortMapper : IDisposable
                     int lease = _mapping?.LeaseSeconds ?? 0;
                     if (lease <= 0) return;
                     await Task.Delay(TimeSpan.FromSeconds(Math.Max(30, lease / 2)), _cts.Token).ConfigureAwait(false);
-                    var renewed = _mapping!.Method == "NAT-PMP"
-                        ? await TryNatPmpAsync(_gateway!, _cts.Token).ConfigureAwait(false)
-                        : await RenewUpnpAsync(_cts.Token).ConfigureAwait(false);
+                    var renewed = _mapping!.Method switch
+                    {
+                        "PCP" => await TryPcpAsync(_gateway!, _cts.Token).ConfigureAwait(false),
+                        "NAT-PMP" => await TryNatPmpAsync(_gateway!, _cts.Token).ConfigureAwait(false),
+                        _ => await RenewUpnpAsync(_cts.Token).ConfigureAwait(false),
+                    };
                     if (renewed != null) _mapping = renewed;
                     else _log?.Invoke("port mapping renewal failed");
                 }
@@ -120,6 +126,64 @@ public sealed class PortMapper : IDisposable
             int lease = (int)BinaryPrimitives.ReadUInt32BigEndian(reply.AsSpan(12));
             _log?.Invoke($"NAT-PMP mapped {address}:{_externalPort}");
             return new PortMapping("NAT-PMP", new IPEndPoint(address, _externalPort), lease);
+        }
+        catch (Exception ex) when (ex is SocketException or OperationCanceledException or ObjectDisposedException)
+        {
+            return null;
+        }
+    }
+
+    // PCP (RFC 6887): the same nonce asks for, renews and deletes one mapping.
+    private readonly byte[] _pcpNonce = System.Security.Cryptography.RandomNumberGenerator.GetBytes(12);
+    private bool _pcpSilent;
+    private const byte PcpVersion = 2, PcpMap = 1, PcpUdp = 17;
+
+    /// <summary>A PCP MAP request (RFC 6887, sections 7.1 and 11.1) for our UDP port, for <paramref name="lifetime"/> seconds (0 deletes it).</summary>
+    internal static byte[] PcpMapRequest(IPAddress client, byte[] nonce, int internalPort, int suggestedExternalPort, uint lifetime)
+    {
+        var request = new byte[60];
+        request[0] = PcpVersion;
+        request[1] = PcpMap;
+        BinaryPrimitives.WriteUInt32BigEndian(request.AsSpan(4), lifetime);
+        client.MapToIPv6().GetAddressBytes().CopyTo(request, 8);
+        nonce.CopyTo(request, 24);
+        request[36] = PcpUdp;
+        BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(40), (ushort)internalPort);
+        BinaryPrimitives.WriteUInt16BigEndian(request.AsSpan(42), (ushort)suggestedExternalPort);
+        IPAddress.Any.MapToIPv6().GetAddressBytes().CopyTo(request, 44);   // any external address
+        return request;
+    }
+
+    /// <summary>The mapping in a PCP MAP answer to our request, or null when it is not one (another version, a failure, someone else's nonce).</summary>
+    internal static PortMapping? ParsePcpMapResponse(byte[] reply, byte[] nonce, int internalPort)
+    {
+        if (reply.Length < 60 || reply[0] != PcpVersion || reply[1] != (0x80 | PcpMap) || reply[3] != 0) return null;
+        if (!reply.AsSpan(24, 12).SequenceEqual(nonce) || reply[36] != PcpUdp) return null;
+        if (BinaryPrimitives.ReadUInt16BigEndian(reply.AsSpan(40)) != internalPort) return null;
+        int external = BinaryPrimitives.ReadUInt16BigEndian(reply.AsSpan(42));
+        var address = new IPAddress(reply.AsSpan(44, 16));
+        if (address.IsIPv4MappedToIPv6) address = address.MapToIPv4();
+        int lifetime = (int)Math.Min(int.MaxValue, BinaryPrimitives.ReadUInt32BigEndian(reply.AsSpan(4)));
+        return external == 0 ? null : new PortMapping("PCP", new IPEndPoint(address, external), lifetime);
+    }
+
+    private async Task<PortMapping?> TryPcpAsync(IPAddress gateway, CancellationToken ct)
+    {
+        try
+        {
+            using var udp = new UdpClient(AddressFamily.InterNetwork);
+            var target = new IPEndPoint(gateway, _options.NatPmpPort);
+            // The router checks that the address in the request is the one the request came from.
+            var client = LocalAddressToward(gateway);
+            var request = PcpMapRequest(client, _pcpNonce, _internalPort, _externalPort != 0 ? _externalPort : _internalPort, (uint)_options.LeaseSeconds);
+            var reply = await ExchangeAsync(udp, target, request, ct).ConfigureAwait(false);
+            _pcpSilent = reply == null;
+            if (reply == null) return null;
+            // A router that only speaks NAT-PMP answers with its own version and "unsupported version"; NAT-PMP is asked next.
+            if (ParsePcpMapResponse(reply, _pcpNonce, _internalPort) is not { } mapping) return null;
+            _externalPort = mapping.ExternalEndPoint.Port;
+            _log?.Invoke($"PCP mapped {mapping.ExternalEndPoint}");
+            return mapping;
         }
         catch (Exception ex) when (ex is SocketException or OperationCanceledException or ObjectDisposedException)
         {
@@ -293,6 +357,12 @@ public sealed class PortMapper : IDisposable
                     ("NewExternalPort", mapping.ExternalEndPoint.Port.ToString()),
                     ("NewProtocol", "UDP"),
                 }, cts.Token).ConfigureAwait(false);
+            }
+            else if (mapping.Method == "PCP" && _gateway != null)
+            {
+                using var udp = new UdpClient(AddressFamily.InterNetwork);
+                var request = PcpMapRequest(LocalAddressToward(_gateway), _pcpNonce, _internalPort, mapping.ExternalEndPoint.Port, 0);
+                await udp.SendAsync(request, new IPEndPoint(_gateway, _options.NatPmpPort)).ConfigureAwait(false);
             }
             else if (_gateway != null)
             {
