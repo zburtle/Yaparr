@@ -45,7 +45,7 @@ public sealed class ChannelChip : Observable
     public bool Muted
     {
         get => _muted;
-        set { if (_muted == value) return; _muted = value; Raise(); Raise(nameof(Fade)); Raise(nameof(MuteText)); Raise(nameof(MuteIcon)); Raise(nameof(MuteFade)); Raise(nameof(Notes)); }
+        set { if (_muted == value) return; _muted = value; Raise(); Raise(nameof(Fade)); Raise(nameof(MuteText)); Raise(nameof(MuteFade)); Raise(nameof(Notes)); }
     }
 
     /// <summary>The name, with a dot after it when something in the channel has not been read, and a pin before it when it is pinned.</summary>
@@ -54,11 +54,8 @@ public sealed class ChannelChip : Observable
     /// <summary>A muted channel is dimmed unless it is the one on show.</summary>
     public double Fade => _muted && !_selected ? 0.55 : 1;
 
-    /// <summary>The pin and the bell beside a channel in the list of channels are full when on and faint when off.</summary>
     /// <summary>The name for the list of channels, where the pin is a button of its own and is not repeated in front of the name.</summary>
     public string ListLabel => _unread ? "# " + Name + " •" : "# " + Name;
-
-    public string MuteIcon => _muted ? "🔕" : "🔔";
 
     public double PinFade => _pinned ? 1 : 0.35;
     public double MuteFade => _muted ? 1 : 0.35;
@@ -104,6 +101,9 @@ public sealed class Chat : Observable
 
     /// <summary>True while older messages are being put at the top of the list, so the list is not scrolled down to the newest as it is for a new message.</summary>
     public bool AddingEarlier { get; set; }
+
+    /// <summary>True while the whole list is put back (another channel chosen): the list goes to its end, and nothing counts as new.</summary>
+    public bool Rebuilding { get; private set; }
 
     /// <summary>Earlier messages were asked for from the others and the answer is awaited, to be read when it comes.</summary>
     public bool WaitingForEarlier { get; set; }
@@ -154,6 +154,15 @@ public sealed class Chat : Observable
 
     /// <summary>The chat with yourself ("Notes to self"): listed by its newest message like any chat (pinnable and movable too), but never left or blocked.</summary>
     public bool IsNotes => Direct?.IsNotes == true;
+
+    private bool _isOnline;
+
+    /// <summary>The other person of a direct chat is connected now: a green dot on their picture in the list.</summary>
+    public bool IsOnline
+    {
+        get => _isOnline;
+        set { if (_isOnline == value) return; _isOnline = value; Raise(); }
+    }
 
     private bool _isPinned;
 
@@ -554,14 +563,21 @@ public sealed class Chat : Observable
         _channel = id;
         ResetEarlier();
         foreach (var chip in Channels) chip.Selected = chip.Id == id;
-        Shown.Clear();
-        foreach (var line in _all.Where(Belongs)) Shown.Add(line);
+        ForgetNewLine();
+        Rebuilding = true;
+        try
+        {
+            Shown.Clear();
+            foreach (var line in _all.Where(Belongs)) Shown.Add(line);
+        }
+        finally { Rebuilding = false; }
         for (int i = 0; i < Shown.Count; i++) MarkDaysAround(i);
         Raise(nameof(CurrentChannel));
         Raise(nameof(DisappearButton));
     }
 
-    // A date line above the first message of each day, as on the computer: the message at this place and the one after it are looked at again (markers are not messages).
+    // A date line above the first message of each day, as on the computer, and the sender left out of a message that goes on their run: the message at this
+    // place and the one after it are looked at again (markers are not messages).
     private void MarkDaysAround(int index)
     {
         for (int j = index; j <= index + 1 && j < Shown.Count; j++)
@@ -571,8 +587,48 @@ public sealed class Chat : Observable
             int before = j - 1;
             while (before >= 0 && Shown[before].IsMarker) before--;
             line.ShowDay = before < 0 || Shown[before].When.LocalDateTime.Date != line.When.LocalDateTime.Date;
+            line.ContinuesRun = before >= 0 && !line.ShowDay && !line.ShowNewLine && Line.Continues(Shown[before], line);
         }
     }
+
+    /// <summary>The message the "New messages" line is above, if any.</summary>
+    public Line? NewLine { get; private set; }
+
+    /// <summary>
+    /// Puts the "New messages" line above the first of the last <paramref name="unread"/> messages from others on show (what was unread when the chat or
+    /// channel was opened), or takes it away for 0.
+    /// </summary>
+    public void SetNewLine(int unread)
+    {
+        Line? first = null;
+        if (unread > 0)
+        {
+            int left = unread;
+            for (int i = Shown.Count - 1; i >= 0 && left > 0; i--)
+                if (Shown[i] is { IsMarker: false, Mine: false } line) { first = line; left--; }
+        }
+        if (ReferenceEquals(first, NewLine)) return;
+        var old = NewLine;
+        NewLine = first;
+        foreach (var line in new[] { old, first })
+        {
+            if (line == null) continue;
+            line.ShowNewLine = ReferenceEquals(line, first);
+            if (Shown.IndexOf(line) is var at and >= 0) MarkDaysAround(at);
+        }
+    }
+
+    private void ForgetNewLine()
+    {
+        if (NewLine != null) NewLine.ShowNewLine = false;
+        NewLine = null;
+    }
+
+    /// <summary>How many messages are unread in a channel (in a direct chat, in the chat).</summary>
+    public int UnreadIn(string? channel = null) => _unread.GetValueOrDefault(channel ?? (IsRoom ? _channel : RoomChannels.DefaultText));
+
+    /// <summary>The text channels of the room with something unread in them (for a direct chat, the chat's one key when it has).</summary>
+    public IReadOnlyList<string> UnreadChannels => _unread.Where(p => p.Value > 0).Select(p => p.Key).ToList();
 
     private bool Belongs(Line line) => !IsRoom || (line.Channel ?? RoomChannels.DefaultText) == _channel;
 
@@ -632,6 +688,7 @@ public sealed class Chat : Observable
         _byKey.Clear();
         _marker = null;
         Earlier = EarlierState.Idle;
+        ForgetNewLine();
         Shown.Clear();
     }
 

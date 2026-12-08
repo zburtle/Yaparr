@@ -89,8 +89,8 @@ public partial class MainView
                 var panel = new StackPanel { Spacing = 3 };
                 panel.Children.Add(new TextBlock { Text = line.Label, FontWeight = Avalonia.Media.FontWeight.SemiBold, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
                 if (line.Fraction is { } fraction)
-                    panel.Children.Add(new Avalonia.Controls.ProgressBar { Minimum = 0, Maximum = 1, Value = fraction, Height = 6, Foreground = line.Warn ? Avalonia.Media.Brushes.DarkOrange : Avalonia.Media.Brushes.SeaGreen });
-                panel.Children.Add(new TextBlock { Text = line.Value, FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = line.Warn ? Avalonia.Media.Brushes.DarkOrange : Yaparr.AndroidApp.Theme.Brush("Muted") });
+                    panel.Children.Add(new Avalonia.Controls.ProgressBar { Minimum = 0, Maximum = 1, Value = fraction, Height = 6, Foreground = line.Warn ? Yaparr.AndroidApp.Theme.Brush("Warn") : Yaparr.AndroidApp.Theme.Brush("Good") });
+                panel.Children.Add(new TextBlock { Text = line.Value, FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = line.Warn ? Yaparr.AndroidApp.Theme.Brush("Warn") : Yaparr.AndroidApp.Theme.Brush("Muted") });
                 CloudUsageList.Children.Add(panel);
             }
             CloudDeviceList.Children.Clear();
@@ -128,7 +128,7 @@ public partial class MainView
         var line = CloudPlanText.Line(plan, DateTimeOffset.Now);
         CloudPlanLine.Text = line ?? "";
         CloudPlanLine.IsVisible = line != null;
-        CloudPlanLine.Foreground = plan.Lapsed || plan.PastDue ? Avalonia.Media.Brushes.DarkOrange : Yaparr.AndroidApp.Theme.Brush("Muted");
+        CloudPlanLine.Foreground = plan.Lapsed || plan.PastDue ? Yaparr.AndroidApp.Theme.Brush("Warn") : Yaparr.AndroidApp.Theme.Brush("Muted");
         CloudManage.IsVisible = line != null && !AppUpdater.IsStoreBuild;
     }
 
