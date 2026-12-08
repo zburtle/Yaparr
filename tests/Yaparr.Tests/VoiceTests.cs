@@ -330,6 +330,55 @@ public class VoiceTests
         Assert.True(vb.Stats(a.Id).Received > 20);
     }
 
+    // A processor that judges speech (as RNNoise does) and says the frames are not: a loud sound alone does not open the microphone.
+    private sealed class JudgingProcessor : IVoiceProcessor
+    {
+        public volatile float Speech;
+        public float? SpeechProbability => Speech;
+        public void ProcessCapture(Span<float> frame) { }
+        public void ProcessPlayback(ReadOnlySpan<float> played) { }
+        public void Dispose() { }
+    }
+
+    [Fact]
+    public async Task Voice_activation_does_not_send_a_loud_sound_the_processor_says_is_not_speech()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        var (a, b, ra, rb) = await Pair(hub);
+        using var _ = a; using var __ = b;
+
+        using var va = ra.JoinVoice();
+        using var vb = rb.JoinVoice();
+        var judge = new JudgingProcessor { Speech = 0.1f };
+        va.Processor = judge;
+        await TestUtil.WaitFor(() => rb.VoiceParticipants.Count == 2);
+
+        await Talk(va, vb, 440, 1);
+        Assert.False(va.IsSending);
+        Assert.Equal(0, vb.Stats(a.Id).Received);
+
+        judge.Speech = 0.9f;
+        await Talk(va, vb, 440, 2);
+        Assert.True(vb.Stats(a.Id).Received > 20);
+    }
+
+    [Fact]
+    public async Task An_open_microphone_sends_whatever_the_processor_says()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        var (a, b, ra, rb) = await Pair(hub);
+        using var _ = a; using var __ = b;
+
+        using var va = ra.JoinVoice();
+        using var vb = rb.JoinVoice();
+        va.Processor = new JudgingProcessor { Speech = 0f };
+        va.Activation = VoiceActivation.Open;
+        await TestUtil.WaitFor(() => rb.VoiceParticipants.Count == 2);
+
+        await Talk(va, vb, 440, 2);
+        Assert.True(vb.Stats(a.Id).Received > 20);
+    }
+
     // ---- big calls: only what is heard costs anything ---------------------------------------------
 
     [Fact]

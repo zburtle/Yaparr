@@ -541,6 +541,7 @@ public partial class MainView : UserControl
         SensitivitySlider.Value = _settings.VoiceSensitivity;
         VolumeSlider.Value = _settings.VoiceOutputVolume;
         AutoVolumeCheck.IsChecked = _settings.VoiceAutomaticVolume;
+        NoiseRemovalCheck.IsChecked = _settings.VoiceNoiseRemoval;
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
         TypingCheck.IsChecked = _settings.TypingIndicators;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;
@@ -768,6 +769,7 @@ public partial class MainView : UserControl
         if (_loadingSettings) return;
         _settings.VoiceAlwaysOn = AlwaysOnCheck.IsChecked == true;
         _settings.VoiceAutomaticVolume = AutoVolumeCheck.IsChecked == true;
+        _settings.VoiceNoiseRemoval = NoiseRemovalCheck.IsChecked == true;
         _data.SaveSettings(_settings);
         _session?.ApplyVoiceSettings();
     }

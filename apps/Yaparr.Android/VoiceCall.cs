@@ -3,6 +3,7 @@ using Android.Media;
 using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Voice;
+using Yaparr.Voice.Rnnoise;
 
 namespace Yaparr.AndroidApp;
 
@@ -16,6 +17,7 @@ internal sealed class VoiceCall : IDisposable
     private readonly AudioManager? _audio;
     private readonly AudioFocusRequestClass? _focus;
     private readonly VoiceAudio _devices;
+    private RnnoiseVoiceProcessor? _noise;
 
     public VoiceSession Session { get; }
 
@@ -47,9 +49,10 @@ internal sealed class VoiceCall : IDisposable
     public VoiceCall(Context context, ChatRoom room, string channel, AppSettings settings)
     {
         Session = room.JoinVoice(channel);
-        // Echo and noise are dealt with by Android itself: the microphone and speakers are opened as a call's (see VoiceAudio), which switches on
-        // the phone's own echo cancellation and noise suppression.
-        Apply(Session, settings);
+        // Echo is dealt with by Android itself: the microphone and speakers are opened as a call's (see VoiceAudio), which switches on
+        // the phone's own echo cancellation and noise suppression. RNNoise then takes out what noise is left (how much the phone's own takes out
+        // differs a lot from one maker to another) and tells voice activation what is speech.
+        ApplySettings(settings);
         _audio = context.GetSystemService(Context.AudioService) as AudioManager;
         if (_audio != null)
         {
@@ -75,6 +78,21 @@ internal sealed class VoiceCall : IDisposable
             Session.Leave();
             throw;
         }
+    }
+
+    /// <summary>The settings, applied to the call that is going (also when one changes).</summary>
+    public void ApplySettings(AppSettings settings)
+    {
+        Apply(Session, settings);
+        if (settings.VoiceNoiseRemoval == (_noise != null)) return;
+        if (_noise != null)
+        {
+            Session.Processor = null;
+            _noise.Dispose();
+            _noise = null;
+        }
+        else if (RnnoiseVoiceProcessor.TryCreate(out _noise, out var error)) Session.Processor = _noise;
+        else Android.Util.Log.Warn("Yaparr", "RNNoise is not available: " + error);
     }
 
     private void OnFocusLost()
@@ -160,6 +178,9 @@ internal sealed class VoiceCall : IDisposable
     {
         _devices.Dispose();
         Session.Leave();
+        Session.Processor = null;
+        _noise?.Dispose();
+        _noise = null;
         Release();
     }
 }

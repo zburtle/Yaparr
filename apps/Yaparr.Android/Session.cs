@@ -581,7 +581,7 @@ public sealed partial class Session : IDisposable
     /// <summary>A voice setting changed: the call that is going takes it at once.</summary>
     public void ApplyVoiceSettings()
     {
-        if (_call != null) VoiceCall.Apply(_call.Session, _settings);
+        _call?.ApplySettings(_settings);
     }
 
     /// <summary>A new name for you, on this phone and your other devices. Throws if it is empty.</summary>

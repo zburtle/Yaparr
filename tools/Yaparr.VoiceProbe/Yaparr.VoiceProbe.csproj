@@ -14,4 +14,7 @@
     <PackageReference Include="SoundFlow" Version="1.4.2" />
   </ItemGroup>
 
+  <!-- RNNoise's native library for the runtime this is built for (Yaparr.Voice.WebRtc uses Yaparr.Voice.Rnnoise). -->
+  <Import Project="..\..\src\Yaparr.Voice.Rnnoise\Yaparr.Voice.Rnnoise.Native.targets" />
+
 </Project>

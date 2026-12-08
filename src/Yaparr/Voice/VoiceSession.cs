@@ -10,7 +10,7 @@ namespace Yaparr.Voice;
 /// <summary>How the microphone decides when to send.</summary>
 public enum VoiceActivation
 {
-    /// <summary>Sends while you are talking, judged by the input level.</summary>
+    /// <summary>Sends while you are talking: the input is above <see cref="VoiceSession.Sensitivity"/> and, when the processor judges it (<see cref="IVoiceProcessor.SpeechProbability"/>), sounds like speech.</summary>
     VoiceActivity,
     /// <summary>Sends only while <see cref="VoiceSession.PushToTalkHeld"/> is true, or another of the person's devices holds it for this one (<see cref="VoiceSession.RemotePushToTalkHeld"/>).</summary>
     PushToTalk,
@@ -44,6 +44,9 @@ public sealed class VoiceSession : IDisposable
     public static int NormalizeBitrate(int kbps) => Array.IndexOf(BitrateChoices, kbps) >= 0 ? kbps : DefaultBitrateKbps;
     private const int PreRollFrames = 2, HangoverFrames = 10;
 
+    /// <summary>How likely a frame must be speech (<see cref="IVoiceProcessor.SpeechProbability"/>) for voice activation to send it, when the processor says.</summary>
+    public const float SpeechThreshold = 0.5f;
+
     private readonly ChatNode _node;
     private readonly ChatRoom _room;
     private readonly uint _tag;
@@ -64,8 +67,9 @@ public sealed class VoiceSession : IDisposable
     private readonly SpeechDetector _speechDetector = new();
     private byte _levelByte;
 
-    // A microphone frame with what the packet will say about it (see VoicePacket).
-    private readonly record struct CapturedFrame(float[] Samples, byte Level);
+    // A microphone frame with what the packet will say about it (see VoicePacket), and how likely it is speech (null when the processor does not say).
+    private readonly record struct CapturedFrame(float[] Samples, byte Level, float? Speech);
+    private float? _speechProbability;   // only on the microphone's thread
     private int _hangover;
     private ushort _seq;
     private uint _timestamp;
@@ -177,7 +181,7 @@ public sealed class VoiceSession : IDisposable
 
     public IReadOnlyCollection<PeerId> Speaking => _remotes.Values.Where(r => r.Speaking).Select(r => r.Id).ToList();
 
-    private volatile bool _automaticVolume, _levelSpeakers, _clickSuppression;
+    private volatile bool _automaticVolume, _levelSpeakers;
     private volatile int _bitrateKbps = DefaultBitrateKbps;
     private int _appliedBitrateKbps;   // only on the encoding thread
 
@@ -191,18 +195,6 @@ public sealed class VoiceSession : IDisposable
         set => _bitrateKbps = NormalizeBitrate(value);
     }
     private readonly SpeechLeveler _micLeveler = new();
-    private ClickSuppressor? _clicks;   // only on the microphone's thread
-
-    /// <summary>
-    /// Takes short, sharp clicks (keyboard and mouse) out of your microphone before it is cleaned and sent; see
-    /// <see cref="ClickSuppressor"/>. It adds 10 ms of delay to your voice while it is on. Off by default.
-    /// </summary>
-    public bool ClickSuppression
-    {
-        get => _clickSuppression;
-        set => _clickSuppression = value;
-    }
-
     /// <summary>
     /// Automatic volume for your microphone: a quiet one is raised and a loud one lowered towards a normal speaking level (see
     /// <see cref="SpeechLeveler"/>). The gain changes only while you talk and is held in pauses, so it is never raised on the noise of the room. Off by default.
@@ -366,7 +358,7 @@ public sealed class VoiceSession : IDisposable
             if (_frameFill == FrameSamples)
             {
                 CleanCapture(_frame);
-                _capture.Writer.TryWrite(new CapturedFrame((float[])_frame.Clone(), _levelByte));
+                _capture.Writer.TryWrite(new CapturedFrame((float[])_frame.Clone(), _levelByte, _speechProbability));
                 _frameFill = 0;
             }
         }
@@ -375,12 +367,14 @@ public sealed class VoiceSession : IDisposable
     // A processor that breaks must not stop the microphone: switch it off and carry on.
     private void CleanCapture(float[] frame)
     {
-        // Before the processor, so that the clicks are gone before the noise suppression and echo cancellation see them.
-        if (_clickSuppression) (_clicks ??= new ClickSuppressor()).Process(frame);
-        else _clicks = null;
+        _speechProbability = null;
         if (_processor is { } processor)
         {
-            try { processor.ProcessCapture(frame); }
+            try
+            {
+                processor.ProcessCapture(frame);
+                _speechProbability = processor.SpeechProbability;
+            }
             catch (Exception ex) { Fail(processor, ex); }
         }
         // After the cleaning, so that the noise that was taken out is not what the level is judged by.
@@ -411,7 +405,8 @@ public sealed class VoiceSession : IDisposable
                 {
                     VoiceActivation.Open => true,
                     VoiceActivation.PushToTalk => _pushToTalkHeld || RemotePushToTalkHeld,
-                    _ => level >= Sensitivity,
+                    // Loud enough, and speech when the processor can tell: a keyboard, a cough or a door is loud but not speech.
+                    _ => level >= Sensitivity && (captured.Speech is not { } speech || speech >= SpeechThreshold),
                 };
                 if (gate) _hangover = HangoverFrames;
                 bool transmit = gate || (_hangover > 0 && !_muted && !_deafened);

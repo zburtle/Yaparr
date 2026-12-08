@@ -35,11 +35,10 @@ switch (args.FirstOrDefault())
 
     case "analyze":
         if (args.Length < 2 || !File.Exists(args[1])) { Console.Error.WriteLine("Give the recording to analyze."); return 2; }
-        return Analyze(args[1], Enum.TryParse<NoiseSuppression>(Opt("--noise"), true, out var noise) ? noise : NoiseSuppression.Moderate,
-            Enum.TryParse<NoiseSuppressor>(Opt("--suppressor"), true, out var suppressor) ? suppressor : NoiseSuppressor.YaparrCustom);
+        return Analyze(args[1], !args.Contains("--no-noise-removal"));
 
     default:
-        Console.Error.WriteLine("Yaparr.VoiceProbe list | record [--seconds N] [--device NAME] [--out FILE] | analyze FILE [--noise LEVEL] [--suppressor YaparrCustom|RNNoise]");
+        Console.Error.WriteLine("Yaparr.VoiceProbe list | record [--seconds N] [--device NAME] [--out FILE] | analyze FILE [--no-noise-removal]");
         return 2;
 }
 
@@ -73,10 +72,10 @@ int Record(int seconds, string? device, string path)
     lock (gate) all = samples.ToArray();
     WriteWav(path, all);
     Console.WriteLine($"Saved {all.Length / (double)Rate:0.0} s to {Path.GetFullPath(path)}");
-    return Analyze(path, NoiseSuppression.Moderate, NoiseSuppressor.YaparrCustom);
+    return Analyze(path, noiseRemoval: true);
 }
 
-int Analyze(string path, NoiseSuppression noise, NoiseSuppressor suppressor)
+int Analyze(string path, bool noiseRemoval)
 {
     var raw = ReadWav(path);
     Console.WriteLine($"{Path.GetFileName(path)}: {raw.Length / (double)Rate:0.0} s");
@@ -84,16 +83,25 @@ int Analyze(string path, NoiseSuppression noise, NoiseSuppressor suppressor)
 
     float[] processed = (float[])raw.Clone();
     {
-        if (WebRtcVoiceProcessor.TryCreate(new VoiceProcessing(EchoCancellation: false, Noise: noise, Suppressor: suppressor), out var p, out var err))
+        if (WebRtcVoiceProcessor.TryCreate(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: noiseRemoval), out var p, out var err))
         {
-            using (p!) for (int at = 0; at + Frame <= processed.Length; at += Frame) p!.ProcessCapture(processed.AsSpan(at, Frame));
+            int frames = 0, speech = 0;
+            using (p!)
+                for (int at = 0; at + Frame <= processed.Length; at += Frame)
+                {
+                    p!.ProcessCapture(processed.AsSpan(at, Frame));
+                    frames++;
+                    if (p.SpeechProbability >= VoiceSession.SpeechThreshold) speech++;
+                }
+            if (p!.RnnoiseProblem is { } problem) Console.WriteLine("(RNNoise is not available here, so WebRTC's noise suppression was used: " + problem + ")");
+            else if (noiseRemoval) Console.WriteLine($"RNNoise took {speech * 100.0 / Math.Max(1, frames):0}% of the frames for speech (what voice activation would let through, when loud enough).");
         }
-        else Console.WriteLine("(noise suppression is not available here: " + err + ")");
+        else Console.WriteLine("(noise removal is not available here: " + err + ")");
     }
 
     Console.WriteLine();
     Report("As recorded", raw);
-    Report($"After noise suppression ({(suppressor == NoiseSuppressor.RNNoise ? "RNNoise" : "Yaparr Custom, " + noise)})", processed);
+    Report(noiseRemoval ? "After noise removal (RNNoise)" : "Without noise removal", processed);
 
     Console.WriteLine();
     Console.WriteLine("The leveller on the cleaned recording (talking = frames it takes for speech; levels are RMS in dB below full scale):");

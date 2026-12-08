@@ -97,7 +97,7 @@ public class WebRtcVoiceProcessorTests
     {
         var far = Speech(20, 130, 1, 0.4);
         var mic = Room(far);
-        using var processor = Make(new VoiceProcessing(EchoCancellation: true, Noise: NoiseSuppression.Off));
+        using var processor = Make(new VoiceProcessing(EchoCancellation: true, NoiseRemoval: false));
         var o = Run(processor, far, mic);
         double left = Db(Rms(o, 14 * Rate, 20 * Rate) / Rms(mic, 14 * Rate, 20 * Rate));
         Assert.True(left < -25, $"echo only came down {-left:0} dB");
@@ -108,7 +108,7 @@ public class WebRtcVoiceProcessorTests
     {
         var far = Speech(20, 130, 1, 0.4);
         var mic = Room(far);
-        using var processor = Make(new VoiceProcessing(EchoCancellation: true, Noise: NoiseSuppression.Off));
+        using var processor = Make(new VoiceProcessing(EchoCancellation: true, NoiseRemoval: false));
         var o = new float[mic.Length];
         int frames = mic.Length / Frame, played = 0, captured = 0;
 
@@ -142,26 +142,6 @@ public class WebRtcVoiceProcessorTests
     }
 
     [Fact]
-    public void Steady_background_noise_is_reduced_and_speech_is_kept()
-    {
-        var voice = Speech(12, 120, 2, 0.3);
-        var mic = Mix(voice, Hiss(12, 0.02, 5));
-        using var processor = Make(new VoiceProcessing(EchoCancellation: false, Noise: NoiseSuppression.Moderate));
-        var o = Run(processor, new float[mic.Length], mic);
-
-        double quietIn = 0, quietOut = 0, talkIn = 0, talkOut = 0; int quiet = 0, talk = 0;
-        for (int at = 300 * Frame / 2; at + Frame <= mic.Length; at += Frame)
-        {
-            double level = Rms(voice, at, at + Frame);
-            if (level < 1e-4) { quietIn += Math.Pow(Rms(mic, at, at + Frame), 2); quietOut += Math.Pow(Rms(o, at, at + Frame), 2); quiet++; }
-            else if (level > 0.05) { talkIn += Math.Pow(Rms(mic, at, at + Frame), 2); talkOut += Math.Pow(Rms(o, at, at + Frame), 2); talk++; }
-        }
-        Assert.True(quiet > 20 && talk > 20);
-        Assert.True(Db(Math.Sqrt(quietOut / quiet) / Math.Sqrt(quietIn / quiet)) < -7, "background noise was not reduced enough");
-        Assert.True(Db(Math.Sqrt(talkOut / talk) / Math.Sqrt(talkIn / talk)) > -4, "speech was cut too much");
-    }
-
-    [Fact]
     public void The_RNNoise_library_loads_on_this_system()
     {
         Assert.True(WebRtcVoiceProcessor.IsRnnoiseAvailable(out var reason), reason);
@@ -174,7 +154,7 @@ public class WebRtcVoiceProcessorTests
     {
         var voice = Speech(12, 120, 2, 0.3);
         var mic = Mix(voice, Hiss(12, 0.02, 5));
-        using var processor = Make(new VoiceProcessing(EchoCancellation: false, Noise: NoiseSuppression.Moderate, Suppressor: NoiseSuppressor.RNNoise));
+        using var processor = Make(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: true));
         Assert.Null(processor.RnnoiseProblem);
         var o = Run(processor, new float[mic.Length], mic);
 
@@ -187,25 +167,33 @@ public class WebRtcVoiceProcessorTests
     }
 
     [Fact]
-    public void The_noise_suppressor_can_be_changed_while_running()
+    public void Noise_removal_alone_is_not_nothing_to_do()
     {
-        var mic = Mix(Speech(8, 120, 2, 0.3), Hiss(8, 0.02, 5));
-        var none = new float[mic.Length];
-        using var processor = Make(new VoiceProcessing(EchoCancellation: true, Noise: NoiseSuppression.Off));
-        var off = Run(processor, none, mic);
-        processor.Reconfigure(new VoiceProcessing(EchoCancellation: true, Noise: NoiseSuppression.Off, Suppressor: NoiseSuppressor.RNNoise));
-        var rnnoise = Run(processor, none, mic);
-        processor.Reconfigure(new VoiceProcessing(EchoCancellation: true, Noise: NoiseSuppression.High, Suppressor: NoiseSuppressor.YaparrCustom));
-        var custom = Run(processor, none, mic);
-        Assert.True(Rms(rnnoise, 5 * Rate, 8 * Rate) < Rms(off, 5 * Rate, 8 * Rate), "RNNoise changed nothing");
-        Assert.True(Rms(custom, 5 * Rate, 8 * Rate) < Rms(off, 5 * Rate, 8 * Rate), "going back to Yaparr Custom changed nothing");
+        Assert.True(new VoiceProcessing(false, false).IsOff);
+        Assert.False(new VoiceProcessing(false, true).IsOff);
+        Assert.False(new VoiceProcessing(true, false).IsOff);
     }
 
     [Fact]
-    public void RNNoise_alone_is_not_nothing_to_do()
+    public void RNNoise_says_how_likely_each_frame_is_speech_and_hiss_alone_is_not()
     {
-        Assert.True(new VoiceProcessing(false, NoiseSuppression.Off).IsOff);
-        Assert.False(new VoiceProcessing(false, NoiseSuppression.Off, NoiseSuppressor.RNNoise).IsOff);
+        var hiss = Hiss(6, 0.02, 5);
+        using var processor = Make(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: true));
+        var frame = new float[Frame];
+        int frames = 0, speech = 0;
+        for (int at = 0; at + Frame <= hiss.Length; at += Frame)
+        {
+            hiss.AsSpan(at, Frame).CopyTo(frame);
+            processor.ProcessCapture(frame);
+            Assert.InRange(processor.SpeechProbability!.Value, 0f, 1f);
+            frames++;
+            if (processor.SpeechProbability >= VoiceSession.SpeechThreshold) speech++;
+        }
+        Assert.True(speech < frames / 10, $"{speech} of {frames} frames of hiss were taken for speech");
+
+        processor.Reconfigure(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: false));
+        processor.ProcessCapture(frame);
+        Assert.Null(processor.SpeechProbability);
     }
 
     [Fact]
@@ -214,7 +202,7 @@ public class WebRtcVoiceProcessorTests
         var far = Speech(20, 130, 1, 0.4);
         var near = Speech(20, 210, 7, 0.3);
         var echo = Room(far);
-        var settings = new VoiceProcessing(EchoCancellation: true, Noise: NoiseSuppression.Moderate);
+        var settings = new VoiceProcessing(EchoCancellation: true, NoiseRemoval: false);
 
         using var both = Make(settings);
         var together = Run(both, far, Mix(echo, near));
@@ -233,7 +221,7 @@ public class WebRtcVoiceProcessorTests
     {
         var tone = new float[Rate * 2];
         for (int i = 0; i < tone.Length; i++) tone[i] = (float)(0.3 * Math.Sin(2 * Math.PI * 1000 * i / Rate));
-        using var processor = Make(new VoiceProcessing(EchoCancellation: false, Noise: NoiseSuppression.Off));
+        using var processor = Make(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: false));
         var o = Run(processor, new float[tone.Length], tone);
         Assert.InRange(Db(Rms(o, Rate, 2 * Rate) / Rms(tone, Rate, 2 * Rate)), -1, 1);
     }
@@ -243,11 +231,14 @@ public class WebRtcVoiceProcessorTests
     {
         var voice = Speech(12, 120, 2, 0.3);
         var mic = Mix(voice, Hiss(12, 0.02, 5));
-        using var processor = Make(new VoiceProcessing(EchoCancellation: false, Noise: NoiseSuppression.Off));
+        using var processor = Make(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: false));
         var off = Run(processor, new float[mic.Length], mic);
-        processor.Reconfigure(new VoiceProcessing(EchoCancellation: false, Noise: NoiseSuppression.High));
+        processor.Reconfigure(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: true));
         var on = Run(processor, new float[mic.Length], mic);
-        Assert.True(Rms(on, 8 * Rate, 12 * Rate) < Rms(off, 8 * Rate, 12 * Rate), "turning noise suppression on changed nothing");
+        processor.Reconfigure(new VoiceProcessing(EchoCancellation: false, NoiseRemoval: false));
+        var offAgain = Run(processor, new float[mic.Length], mic);
+        Assert.True(Rms(on, 8 * Rate, 12 * Rate) < Rms(off, 8 * Rate, 12 * Rate), "turning noise removal on changed nothing");
+        Assert.True(Rms(offAgain, 8 * Rate, 12 * Rate) > Rms(on, 8 * Rate, 12 * Rate), "turning noise removal off changed nothing");
     }
 
     [Fact]

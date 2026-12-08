@@ -68,6 +68,12 @@
     <ProjectReference Include="..\..\src\Yaparr.AppCore\Yaparr.AppCore.csproj" />
     <!-- The stream formats and codec facts of a shared screen (H.264 and VP8 frames, the names of the sound streams). Nothing is captured or decoded with FFmpeg on the phone. -->
     <ProjectReference Include="..\..\src\Yaparr.Screen\Yaparr.Screen.csproj" />
+    <!-- RNNoise, which takes background noise out of the microphone in a call, with its library for phones (arm64) and the emulator (x64), built by tools/rnnoise. -->
+    <ProjectReference Include="..\..\src\Yaparr.Voice.Rnnoise\Yaparr.Voice.Rnnoise.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <AndroidNativeLibrary Include="..\..\src\Yaparr.Voice.Rnnoise\native\android-arm64\librnnoise.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="..\..\src\Yaparr.Voice.Rnnoise\native\android-x64\librnnoise.so" Abi="x86_64" />
   </ItemGroup>
 
   <ItemGroup>
