@@ -360,10 +360,24 @@
         </Style>
         <Style Selector="ListBox.chat.compact Border.bubble">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="57,1,8,1" />
+            <Setter Property="Padding" Value="61,1,8,1" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="MaxWidth" Value="900" />
             <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <!-- Compact: room between senders, a little under each message, and a mention tinted across the whole row instead of outlined. -->
+        <Style Selector="ListBox.chat.compact Border.msgrow">
+            <Setter Property="Padding" Value="0,0,0,4" />
+            <Setter Property="CornerRadius" Value="4" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.msgrow.first">
+            <Setter Property="Margin" Value="0,10,0,0" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.msgrow.mention">
+            <Setter Property="Background" Value="{DynamicResource MentionTint}" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.bubble.mention">
+            <Setter Property="BorderThickness" Value="0" />
         </Style>
         <Style Selector="ListBox.chat.compact Border.bubble.failed">
             <Setter Property="Background" Value="{DynamicResource Bad}" />
@@ -384,12 +398,12 @@
         </Style>
         <!-- In the compact layout the picture runs from the top of the name to the bottom of the first line of the message: the name's line (19),
              the 2 between the rows, the bubble's 1 and the first line of 16 Inter (19.4). Its negative bottom margin keeps the name's row its own height,
-             so the message sits where it would without the picture, beside it; the message's left padding (57) is the row's 10, the picture (41) and the 6 after it. -->
+             so the message sits where it would without the picture, beside it; the message's left padding (61) is the row's 10, the picture (41) and the 10 after it (the row's 6 and the picture's 4). -->
         <Style Selector="ListBox.chat.compact Border.senderavatar">
             <Setter Property="Width" Value="41" />
             <Setter Property="Height" Value="41" />
             <Setter Property="VerticalAlignment" Value="Top" />
-            <Setter Property="Margin" Value="0,0,0,-22" />
+            <Setter Property="Margin" Value="0,0,4,-22" />
         </Style>
         <Style Selector="ListBox.chat.compact Border.senderavatar > TextBlock">
             <Setter Property="FontSize" Value="18" />
@@ -881,6 +895,9 @@
                                         <Border Grid.Column="2" Height="1" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
                                     </Grid>
                                     <TextBlock Classes="sys" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
+                                    <!-- The message with its sender: a whole row, so the compact layout can tint a mention and space out a new sender. -->
+                                    <Border Classes="msgrow" Classes.first="{Binding ShowSender}" Classes.mention="{Binding Highlight}">
+                                    <StackPanel Spacing="2">
                                     <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0" Background="Transparent" Cursor="Hand"
                                                 ToolTip.Tip="Show their profile" PointerReleased="SenderCard_PointerReleased">
                                         <Border Classes="avatar senderavatar" Background="{Binding SenderAvatar}">
@@ -1014,6 +1031,8 @@
                                         </StackPanel>
                                     </Grid>
                                     </DockPanel>
+                                    </StackPanel>
+                                    </Border>
                                     <TextBlock Classes="status" Classes.failed="{Binding CanRetry}" IsVisible="{Binding HasStatus}" Text="{Binding Status}" ToolTip.Tip="{Binding DeliveryDetail}" />
                                 </StackPanel>
                                 </Panel>

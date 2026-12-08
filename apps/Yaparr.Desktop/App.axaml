@@ -38,6 +38,7 @@
                     <SolidColorBrush x:Key="AccentHover" Color="#3F59D6" />
                     <SolidColorBrush x:Key="Good" Color="#2E9E5B" />
                     <SolidColorBrush x:Key="Warn" Color="#E38B00" />
+                    <SolidColorBrush x:Key="MentionTint" Color="#24E38B00" />
                     <SolidColorBrush x:Key="Bad" Color="#D93B3B" />
                     <!-- Buttons darken (or lighten) a shade under the pointer and when pressed, instead of Fluent's grey that read as a flash. -->
                     <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#E9EBF4" />
@@ -68,6 +69,7 @@
                     <SolidColorBrush x:Key="AccentHover" Color="#8196F8" />
                     <SolidColorBrush x:Key="Good" Color="#46C27A" />
                     <SolidColorBrush x:Key="Warn" Color="#F2A93B" />
+                    <SolidColorBrush x:Key="MentionTint" Color="#1FF2A93B" />
                     <SolidColorBrush x:Key="Bad" Color="#F0605F" />
                     <!-- Buttons darken (or lighten) a shade under the pointer and when pressed, instead of Fluent's grey that read as a flash. -->
                     <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#252733" />
