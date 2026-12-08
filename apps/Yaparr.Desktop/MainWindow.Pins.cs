@@ -8,7 +8,7 @@ using Yaparr.Chat;
 namespace Yaparr.Desktop;
 
 // Pinned rooms and chats: a pinned one stays at the top of its list (the rooms and the direct chats each have a list), in an order the person sets with the menu of the
-// list (Move up, Move down) or by dragging it. The pins belong to the account, so they are the same on all the person's devices (ChatNode.Pins, kept as account entries);
+// list (Move up, Move down) or by dragging it; one that is not pinned, dragged up among them, is pinned where it is dropped. The pins belong to the account, so they are the same on all the person's devices (ChatNode.Pins, kept as account entries);
 // this file only shows them and asks the node to change them. Which one is where is decided by PinnedFirst, which leaves the others in the order they have.
 public partial class MainWindow
 {
@@ -103,6 +103,10 @@ public partial class MainWindow
                 case "room":
                     item.IsVisible = conv.IsRoom;
                     break;
+                case "read":
+                    item.IsVisible = conv.IsRoom;
+                    item.IsEnabled = conv.HasAnythingUnread;
+                    break;
                 case "direct":
                     item.IsVisible = !conv.IsRoom && !conv.IsNotes && conv.PeerId != null;
                     break;
@@ -140,13 +144,14 @@ public partial class MainWindow
 
     // ---- dragging ----
 
-    // A press on a pinned conversation is noted before the row takes it (it must still select), and moving on from it starts a drag.
+    // A press on a conversation is noted before the row takes it (it must still select), and moving on from it starts a drag. A pinned one moves among
+    // the pinned ones; one that is not pinned is pinned where it is dropped among them, and dropping it lower leaves it as it was.
     private void OnPinPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         _pinDragging = false;
         _pinPressed = null;
         if (sender is not ListBox list || !e.GetCurrentPoint(list).Properties.IsLeftButtonPressed) return;
-        if ((e.Source as StyledElement)?.DataContext is ConversationVm { IsPinned: true } conv)
+        if ((e.Source as StyledElement)?.DataContext is ConversationVm { PinId: not null } conv)
         {
             _pinPressed = conv;
             _pinPressedAt = e.GetPosition(list);
@@ -174,30 +179,58 @@ public partial class MainWindow
         }
     }
 
-    // The pinned conversation being dragged: its kind and id are what the drag carries.
+    // The conversation being dragged: its kind and id are what the drag carries.
     private ConversationVm? DraggedPin(DragEventArgs e)
     {
         if (e.DataTransfer.TryGetValue(PinnedFormat) is not { Length: > 2 } text) return null;
         bool room = text[0] == 'r';
         var id = text[2..];
-        return _conversations.FirstOrDefault(c => c.IsRoom == room && c.IsPinned && c.PinId == id);
+        return _conversations.FirstOrDefault(c => c.IsRoom == room && c.PinId == id);
     }
 
     private bool IsListOf(ListBox list, ConversationVm conv) => ReferenceEquals(list, conv.IsRoom ? RoomList : ChatList);
 
-    // A pinned conversation is moved within its own list only: a room cannot be dropped among the chats.
+    // A conversation is moved within its own list only: a room cannot be dropped among the chats. One that is not pinned can only go among the pinned ones.
     private void OnPinDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = sender is ListBox list && DraggedPin(e) is { } conv && IsListOf(list, conv) ? DragDropEffects.Move : DragDropEffects.None;
+        bool can = sender is ListBox list && DraggedPin(e) is { } conv && IsListOf(list, conv)
+                   && (conv.IsPinned || PinsOnDrop(InsertIndexAt(list, e.GetPosition(list)), PinsShownIn(conv.IsRoom).Count));
+        e.DragEffects = can ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
 
-    // Dropped on a row it takes that row's place; dropped below the pinned ones (or among the others) it goes last of the pinned ones.
+    // A pinned one dropped on a row takes that row's place; dropped below the pinned ones (or among the others) it goes last of the pinned ones.
+    // One that is not pinned is pinned at the gap it was dropped in, when that gap is among the pinned ones or just below them.
     private void OnPinDrop(object? sender, DragEventArgs e)
     {
         if (sender is not ListBox list || DraggedPin(e) is not { } conv || !IsListOf(list, conv)) return;
         e.Handled = true;
-        MovePinTo(conv, IndexAt(list, e.GetPosition(list)));
+        if (conv.IsPinned) { MovePinTo(conv, IndexAt(list, e.GetPosition(list))); return; }
+        var shown = PinsShownIn(conv.IsRoom);
+        int gap = InsertIndexAt(list, e.GetPosition(list));
+        if (!PinsOnDrop(gap, shown.Count) || _node is not { } node || conv.PinId is not { } id) return;
+        node.Pin(conv.IsRoom, id);   // goes last of the pinned ones
+        if (gap < shown.Count) node.MovePin(conv.IsRoom, id, gap > 0 ? shown[gap - 1].Order : null, shown[gap].Order);
+        StatusText.Text = "Pinned " + conv.Name + ".";
+    }
+
+    /// <summary>Whether a conversation that is not pinned, dropped at gap <paramref name="gap"/> of its list (0 is above the first row), is pinned there.</summary>
+    internal static bool PinsOnDrop(int gap, int pinnedCount) => gap >= 0 && gap <= pinnedCount;
+
+    /// <summary>The gap between rows nearest a point: 0 above the first row, the number of rows below the last. Each row is its top and height.</summary>
+    internal static int GapAt(IReadOnlyList<(double Top, double Height)> rows, double y)
+    {
+        for (int i = 0; i < rows.Count; i++)
+            if (y < rows[i].Top + rows[i].Height / 2) return i;
+        return rows.Count;
+    }
+
+    private static int InsertIndexAt(ListBox list, Point at)
+    {
+        var rows = new List<(double, double)>();
+        for (int i = 0; i < list.ItemCount; i++)
+            if (list.ContainerFromIndex(i) is Control row && row.TranslatePoint(new Point(0, 0), list) is { } top) rows.Add((top.Y, row.Bounds.Height));
+        return GapAt(rows, at.Y);
     }
 
     // The place in the list of the row at a point of it (the last row for a point below all of them).

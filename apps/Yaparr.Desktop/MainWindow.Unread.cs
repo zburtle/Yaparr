@@ -78,6 +78,35 @@ public partial class MainWindow
         if (conv != null && conv != _selected) SelectConversation(conv);
     }
 
+    // ---- marking as read by hand ----
+
+    // Everything in a room or chat is read: every channel of a room (kept, as when it is read on screen), a direct chat on all your devices (MarkRead),
+    // and the counts in the sidebar.
+    private void MarkAllReadIn(ConversationVm conv)
+    {
+        if (RoomFor(conv) is { } room)
+            foreach (var channel in conv.Channels.Where(c => c.IsText)) MarkChannelRead(room, channel.Id);
+        else if (conv.HasUnread) MarkRead(conv);
+        conv.MarkAllRead();
+    }
+
+    // The menu of a room in the sidebar: what waits in its other channels, too.
+    private void MarkRoomRead_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        if (_selected is not { } conv) return;
+        MarkAllReadIn(conv);
+        StatusText.Text = "Every channel of " + conv.Name + " is marked as read.";
+    }
+
+    // File, Mark everything as read: every room and chat, and the notifications that were waiting.
+    private void MarkEverythingRead_Click(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
+    {
+        foreach (var conv in _conversations.ToList()) MarkAllReadIn(conv);
+        _notificationLog.MarkAllRead();
+        SaveMarks();
+        StatusText.Text = "Everything is marked as read.";
+    }
+
     private void RestoreChannel(ConversationVm conv, ChatRoom room)
     {
         if (conv.PendingChannel is not { } wanted) return;

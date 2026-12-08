@@ -224,7 +224,7 @@ public sealed class PictureView : Control
         base.OnPointerReleased(e);
         if (Fit || e.InitialPressMouseButton != MouseButton.Left || Data is not { Length: > 0 } data || _full == null) return;
         if (TopLevel.GetTopLevel(this) is not MainWindow window) return;
-        window.ShowPicture(data, PixelWidth, PixelHeight);
+        window.ShowPicture(data, PixelWidth, PixelHeight, DataContext as MessageVm);
         e.Handled = true;
     }
 

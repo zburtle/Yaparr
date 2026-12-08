@@ -21,6 +21,7 @@ public partial class MainWindow
                 _data.SaveSettings(_settings);
                 ApplyTheme();
             };
+        SetUpDisplay();
     }
 
     private void ApplyTheme()

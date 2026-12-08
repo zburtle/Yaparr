@@ -105,4 +105,29 @@ public class ChatReadingTests
         Assert.Contains("Ctrl+Shift+D", keys);
         Assert.Contains("Ctrl+/", keys);
     }
+
+    // In ChatReadingTests, not a class of its own: the compact layout is one setting for the whole window (static), and the tests of one class do not
+    // run at the same time, so the runs above never see it turned on.
+    [Fact]
+    public void Compact_messages_put_yours_on_the_left_under_your_name_with_the_time_beside_it()
+    {
+        var chat = Chat();
+        chat.Add(From("me", 0, mine: true));
+        chat.Add(From("me", 1, mine: true));
+        var first = chat.Messages[0];
+        Assert.Equal(Avalonia.Controls.Dock.Right, first.BubbleDock);
+        Assert.False(first.ShowSender);
+        Assert.True(first.ShowBubbleTime);
+        try
+        {
+            MessageVm.Compact = true;
+            Assert.Equal(Avalonia.Controls.Dock.Left, first.BubbleDock);
+            Assert.True(first.ShowSender);
+            Assert.False(first.ShowBubbleTime);          // beside the name instead
+            Assert.True(first.ShowHeaderTime);
+            Assert.False(chat.Messages[1].ShowSender);    // the run goes on: no name, so the time stays under the words
+            Assert.True(chat.Messages[1].ShowBubbleTime);
+        }
+        finally { MessageVm.Compact = false; }
+    }
 }
