@@ -98,6 +98,18 @@ public partial class MainWindow : Window
         SelectOnRightClick(MessageList);
         SetUpMessageActions();
         SelectOnRightClick(PeopleList);
+        // The list is rebuilt every few seconds; doing that under an open right-click menu closed the menu and let the person's
+        // hover card take its place. While the menu is open the list stays as it is (and shows no hover cards); it catches up after.
+        if (PeopleList.ContextMenu is { } peopleMenu)
+        {
+            peopleMenu.Opened += (_, _) => { _peopleMenuOpen = true; ToolTip.SetServiceEnabled(PeopleList, false); };
+            peopleMenu.Closed += (_, _) =>
+            {
+                _peopleMenuOpen = false;
+                ToolTip.SetServiceEnabled(PeopleList, true);
+                if (_peopleStale) { _peopleStale = false; RefreshPeers(); }
+            };
+        }
         Opened += async (_, _) =>
         {
             if (_started) return;
@@ -982,6 +994,8 @@ public partial class MainWindow : Window
         ShowNotUpdated();
     }
 
+    private bool _peopleMenuOpen, _peopleStale;
+
     private void RefreshPeers(PeerId? gone = null)
     {
         if (_node == null) return;
@@ -1070,7 +1084,11 @@ public partial class MainWindow : Window
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();
 
+        if (_peopleMenuOpen) { _peopleStale = true; return; }
+        // The person picked stays picked when the list is rebuilt.
+        var picked = (PeopleList.SelectedItem as PeerVm)?.Id;
         PeopleList.ItemsSource = people;
+        if (picked != null) PeopleList.SelectedItem = people.FirstOrDefault(p => p.Id == picked);
         PeopleCount.Text = $"{people.Count(p => p.Online)} online";
         PeopleEmpty.IsVisible = people.Count == 0;
         PeopleInviteButton.IsVisible = _selected?.Invite != null;
