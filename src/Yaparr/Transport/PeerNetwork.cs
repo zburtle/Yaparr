@@ -142,6 +142,59 @@ public sealed class PeerNetwork : IDisposable
         return conn;
     }
 
+    // Port guessing (GuessPorts): how far above and below the known port, how many hellos at a time, how often, for how long, and how many peers at once.
+    internal const int GuessAbove = 256, GuessBelow = 64, GuessBatch = 32;
+    internal static readonly TimeSpan GuessStep = TimeSpan.FromMilliseconds(100), GuessFor = TimeSpan.FromSeconds(15);
+    private const int MaxGuessing = 2;
+    private int _guessing;
+
+    /// <summary>
+    /// The ports to try for a peer behind a strict router, nearest first: its router usually picks the next free port, so those just above the one
+    /// it used last come first, then a few below. The known port itself is left out (the connection sends there anyway).
+    /// </summary>
+    internal static IEnumerable<int> GuessedPorts(int known)
+    {
+        for (int step = 1; step <= GuessAbove; step++)
+        {
+            if (known + step <= 65535) yield return known + step;
+            if (step <= GuessBelow && known - step >= 1024) yield return known - step;
+        }
+    }
+
+    /// <summary>
+    /// Sends <paramref name="conn"/>'s hello to the ports around its address as well, a batch at a time, until the peer is connected (by this or any
+    /// other connection), the connection gives up, or <see cref="GuessFor"/> has passed. About 320 small packets a second while it lasts, to one
+    /// address, and only two peers at a time. When the peer answered from a guessed port it arrives as a new connection from there; the original one
+    /// is then closed quietly.
+    /// </summary>
+    public void GuessPorts(PeerConnection conn, PeerId target, CancellationToken ct = default)
+    {
+        if (conn.IsRelayed || conn.State != ConnectionState.Connecting) return;
+        if (Interlocked.Increment(ref _guessing) > MaxGuessing) { Interlocked.Decrement(ref _guessing); return; }
+        var around = conn.RemoteEndPoint;
+        var ports = GuessedPorts(around.Port).Select(p => new IPEndPoint(around.Address, p)).ToArray();
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                long until = Environment.TickCount64 + (long)GuessFor.TotalMilliseconds;
+                int next = 0;
+                while (Environment.TickCount64 < until && !ct.IsCancellationRequested)
+                {
+                    if (Get(target) is { State: ConnectionState.Established }) break;
+                    if (!conn.SendHelloTo(ports.Skip(next).Take(GuessBatch))) break;
+                    next = (next + GuessBatch) % ports.Length;
+                    await Task.Delay(GuessStep, ct).ConfigureAwait(false);
+                }
+                // Reached from a guessed port: that is the connection now, and this one would only time out.
+                if (Get(target) is { State: ConnectionState.Established } live && !ReferenceEquals(live, conn) && conn.State == ConnectionState.Connecting)
+                    conn.Close(notifyPeer: false);
+            }
+            catch (OperationCanceledException) { }
+            finally { Interlocked.Decrement(ref _guessing); }
+        });
+    }
+
     public PeerConnection ConnectVia(PeerConnection relay, PeerId target)
     {
         if (relay.IsRelayed || relay.State != ConnectionState.Established || relay.RemoteId is not { } relayId)

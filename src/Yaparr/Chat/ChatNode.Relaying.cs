@@ -69,14 +69,53 @@ public sealed partial class ChatNode
         IsRelayCapable && a.RemoteId is { } x && b.RemoteId is { } y && !IsBlocked(x) && !IsBlocked(y) &&
         _rooms.Values.Any(r => r.MemberStates.ContainsKey(x) && r.MemberStates.ContainsKey(y));
 
-    /// <summary>Tells everyone we are connected to whether we relay, when that has changed since last time.</summary>
+    /// <summary>Tells everyone we are connected to whether we relay and whether our router is strict, when either has changed since last time.</summary>
     internal void AnnounceRelayCapability()
     {
-        int now = IsRelayCapable ? 1 : 0;
-        if (Interlocked.Exchange(ref _announcedRelay, now) == now) return;
-        _options.Log?.Invoke(now == 1 ? "your connection can relay for other members of your rooms" : "no longer relaying for other members");
+        bool relay = IsRelayCapable, strict = HasStrictRouter;
+        int now = (relay ? 1 : 0) | (strict ? 2 : 0);
+        int before = Interlocked.Exchange(ref _announcedRelay, now);
+        if (before == now) return;
+        if (before == -1 || ((before ^ now) & 1) != 0)
+            _options.Log?.Invoke(relay ? "your connection can relay for other members of your rooms" : "no longer relaying for other members");
         foreach (var peer in _peers.Values)
-            Send(peer.Connection, new Wire { Type = Wire.Caps, Rly = now == 1 });
+            Send(peer.Connection, new Wire { Type = Wire.Caps, Rly = relay, Sym = strict });
+    }
+
+    /// <summary>
+    /// Our router gives a new public port for every destination (symmetric NAT) and nothing makes up for it (no port mapping, no VPN): others can reach
+    /// us directly only by guessing the port our router picked for them. Told to the members we are connected to, who pass it on when they introduce us.
+    /// </summary>
+    internal bool HasStrictRouter
+    {
+        get
+        {
+            var status = NetworkStatus;
+            return status.Nat.Type == NatType.Symmetric && status.Mapping == null && _tunnel == null;
+        }
+    }
+
+    /// <summary>Our router keeps one public port for every destination (or a port is mapped): what we send to a guessed port carries our usual address.</summary>
+    private bool HasEasyRouter
+    {
+        get
+        {
+            var status = NetworkStatus;
+            return status.Mapping != null || status.Nat.Type is NatType.Open or NatType.EndpointIndependent;
+        }
+    }
+
+    /// <summary>
+    /// A peer behind a strict router reaches us from a port we do not know: its router picks a new one for us, usually close to the one it used for
+    /// the member that introduced it (many routers count up). When our own router is easy, our hellos also go to the ports around that one; the one
+    /// that hits the port its router opened for us gets through, and opens ours for its answer. Two strict routers cannot meet this way (that is left
+    /// to a relay). See <see cref="PeerNetwork.GuessPorts"/>.
+    /// </summary>
+    private void GuessPorts(PeerConnection conn, PeerId target)
+    {
+        if (!HasEasyRouter || conn.State != ConnectionState.Connecting || conn.IsRelayed) return;
+        _options.Log?.Invoke($"{target.Short} is behind a strict router; guessing its port near {conn.RemoteEndPoint}");
+        Network.GuessPorts(conn, target, _cts.Token);
     }
 
     /// <summary>

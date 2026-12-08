@@ -124,6 +124,9 @@ internal sealed class Wire
     /// <summary>Whether the sender's connection is good enough to relay for the other members of a room. Absent from older versions.</summary>
     public bool? Rly { get; set; }
 
+    /// <summary>The sender's router gives a new public port for every destination (symmetric NAT), so others reach it only if they guess the port. Absent from older versions.</summary>
+    public bool? Sym { get; set; }
+
     /// <summary>Where to ask for the sender's phone to be woken (a wake address), in a hello or when it changes; empty says there is none. Absent from older versions.</summary>
     public string? Wake { get; set; }
 
@@ -255,4 +258,6 @@ internal sealed class WirePeer
     public string EndPoint { get; set; } = "";
     public string? Name { get; set; }
     public bool? Cld { get; set; }
+    /// <summary>The peer's router is strict (see <see cref="Wire.Sym"/>), as it told the member that introduces it.</summary>
+    public bool? Sym { get; set; }
 }

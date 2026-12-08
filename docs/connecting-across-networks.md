@@ -4,8 +4,11 @@
 
 Peers behind home routers have to punch through their NATs. Yaparr does this in layers, cheapest first:
 
-1. **Port mapping.** On start the node asks the router for a UDP port through NAT-PMP, then UPnP. If that works the
-   mapped port is announced to the DHT and anyone can reach you.
+1. **Port mapping.** On start the node asks the router for a UDP port through PCP (RFC 6887, which newer routers and
+   carriers' NATs speak), then NAT-PMP, then UPnP. PCP and NAT-PMP share a port: a router that answers PCP with
+   "unsupported version" is asked by NAT-PMP next, and one that does not answer at all is not asked twice. If a mapping
+   works the mapped port is announced to the DHT and anyone can reach you. A mapping is renewed at half its lifetime and
+   removed when Yaparr closes.
 2. **STUN.** The node asks public STUN servers what address and port they see, from the same socket the DHT uses. If
    two servers see different ports the NAT is symmetric, and direct connections to strangers are unlikely. The result
    is shown in the status bar.
@@ -14,6 +17,31 @@ Peers behind home routers have to punch through their NATs. Yaparr does this in 
    address, announces that address to the DHT through the relay, and mirrors handshake packets through it. Data
    switches to the relay only for peers that cannot be reached directly. A TURN server is the one piece of
    infrastructure involved; it forwards encrypted packets and cannot read them.
+
+### Strict routers (guessing the port)
+
+A strict (symmetric) router gives a new public port for every destination, so the port the DHT or a member saw is not
+the one it opens for you, and hello packets sent there are dropped. Each node tells the members it is connected to
+whether its own router is strict (`Wire.Sym`, in its hello and when it changes), and a member that introduces it to
+someone passes that on (`WirePeer.Sym`). When the one introduced to it has an easy router (an open port mapping, or a
+router that keeps one port for every destination), it also sends its hello to the ports around the one the member saw,
+nearest first: 256 above (many routers count up) and 64 below, 32 at a time every 100 ms, for up to 15 seconds or until
+the two are connected (`PeerNetwork.GuessPorts`). The guess that lands on the port the strict router opened for it gets
+through, and opens its own router for the answer; the answer then arrives from that port as a new connection, and the
+first one is closed quietly. Only two peers are guessed for at a time. Two strict routers cannot meet this way, and are
+left to a member who relays or a TURN server, as before. Older versions do not say, so they are never guessed for.
+
+### When the network changes
+
+A connection is known by the address it talks to, so when this device's address changes (Wi-Fi to mobile data, a new
+Wi-Fi, waking from sleep) the other end no longer recognises its packets, and the connection has to be made again.
+`ChatNode.NotifyNetworkChanged` looks at the network again and then asks every connection to answer at once (a ping
+with a "please answer" flag; pings also say that the sender answers such a request). One that says it answers and stays
+silent for five seconds is closed and dialed again on the new network; an older version, which only pings every ten
+seconds, is given thirteen. Before, a dead connection was only noticed when it had been silent for 35 seconds. The
+Desktop app learns of a change from the system (and from waking from sleep). Android 11 and later do not let an app
+listen to the kernel as .NET's `NetworkChange` does, so the Android app asks Android for the default network's changes
+instead (`NetworkWatch`): another network, or new addresses on the same one.
 
 ### Networks that block UDP (Yaparr Cloud gateway)
 
