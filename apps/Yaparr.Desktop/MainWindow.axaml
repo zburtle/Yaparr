@@ -360,7 +360,7 @@
         </Style>
         <Style Selector="ListBox.chat.compact Border.bubble">
             <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Padding" Value="36,1,8,1" />
+            <Setter Property="Padding" Value="48,1,8,1" />
             <Setter Property="CornerRadius" Value="4" />
             <Setter Property="MaxWidth" Value="900" />
             <Setter Property="HorizontalAlignment" Value="Left" />
@@ -370,6 +370,33 @@
         </Style>
         <Style Selector="ListBox.chat.compact Border.bubble.mine SelectableTextBlock.body, ListBox.chat.compact Border.bubble.mine TextBlock.time, ListBox.chat.compact Border.bubble.mine Border.quote TextBlock, ListBox.chat.compact Border.bubble.mine Border.linkpreview TextBlock">
             <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        </Style>
+        <!-- The sender's picture and name over a run of messages; bigger in the compact layout, where they carry the conversation. -->
+        <Style Selector="Border.senderavatar">
+            <Setter Property="Width" Value="20" />
+            <Setter Property="Height" Value="20" />
+        </Style>
+        <Style Selector="Border.senderavatar > TextBlock">
+            <Setter Property="FontSize" Value="11" />
+        </Style>
+        <Style Selector="TextBlock.sendername">
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.senderavatar">
+            <Setter Property="Width" Value="32" />
+            <Setter Property="Height" Value="32" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.senderavatar > TextBlock">
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="ListBox.chat.compact TextBlock.sendername">
+            <Setter Property="FontSize" Value="15" />
+        </Style>
+        <Style Selector="ListBox.chat.compact SelectableTextBlock.body">
+            <Setter Property="FontSize" Value="16" />
+        </Style>
+        <Style Selector="ListBox.chat.compact SelectableTextBlock.body.bigemoji">
+            <Setter Property="FontSize" Value="40" />
         </Style>
         <Style Selector="ListBox.chat.compact TextBlock.time">
             <Setter Property="HorizontalAlignment" Value="Left" />
@@ -851,10 +878,10 @@
                                     <TextBlock Classes="sys" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
                                     <StackPanel IsVisible="{Binding ShowSender}" Orientation="Horizontal" Spacing="6" Margin="10,6,0,0" Background="Transparent" Cursor="Hand"
                                                 ToolTip.Tip="Show their profile" PointerReleased="SenderCard_PointerReleased">
-                                        <Border Classes="avatar" Width="20" Height="20" Background="{Binding SenderAvatar}">
-                                            <TextBlock Text="{Binding SenderInitial}" FontSize="11" />
+                                        <Border Classes="avatar senderavatar" Background="{Binding SenderAvatar}">
+                                            <TextBlock Text="{Binding SenderInitial}" />
                                         </Border>
-                                        <TextBlock Text="{Binding Sender}" Foreground="{Binding SenderBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Classes="sendername" Text="{Binding Sender}" Foreground="{Binding SenderBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" IsVisible="{Binding ShowHeaderTime}" VerticalAlignment="Center" />
                                         <Path HorizontalAlignment="Center" IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" MaxWidth="14" MaxHeight="14" VerticalAlignment="Center" ToolTip.Tip="Uses Yaparr Cloud" />
                                     </StackPanel>
