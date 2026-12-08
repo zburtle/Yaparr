@@ -15,6 +15,14 @@ While you have no rooms, the sidebar says so under ROOMS, with **Create a room**
 
 The **People** list on the right is the people of the room that is open: those who are here now, then those seen in it before (a room made by this version remembers who has been in it; a room from an earlier version, which has no owner, only shows who is here now), then anyone banned from it and anyone you blocked whom you met in it. Open another room and the list changes to that room's people. For a direct chat there is nothing to list, so the panel closes and the chat takes the room.
 
+## Message menu
+
+Right-click anywhere on a message, its words included, or point at it and click **⋯** in the small row of buttons beside it: the same menu opens either way, with only what can be done to that message (React…, Reply, Edit for your own words, Pin, **Copy** for the words you selected, **Copy text** for the whole message, Delete and so on). The row also has a smiley (React…) and an arrow (Reply). In an empty message box, **Up** starts editing your last message, as Edit does (`MainWindow.MessageActions.cs`).
+
+## Sidebar
+
+Drag the right edge of the sidebar to make it narrower or wider (240 to 520 pixels); the button at the left of the chat's title, or **Ctrl+Shift+D**, folds it away and brings it back. Both are kept in the settings (`AppSettings.SidebarWidth`, `SidebarFolded`; `MainWindow.Sidebar.cs`).
+
 ## Replies and mentions
 
 Right-click a message and choose **Reply**: a bar above the box shows what you are answering (Esc or the ✕ cancels it), and your message carries the quoted message above its words. A reply can carry a picture: with a reply bar open, send a picture and it answers that message. Click a quote to jump to the message it answers, in another text channel of the room too. When the message is no longer in your history, the app asks the members who are connected for it and jumps to it if one still holds it.
@@ -23,7 +31,7 @@ Type **@** at the start of a word in a room to choose someone from the people of
 
 ## Reactions
 
-Point at a message and click the small grey circle with a plus at its corner, or right-click it and choose **React…**: a picker opens with the thirteen quick emoji (👍 💯 ❤️ 😂 😭 🔥 🙏 😍 🎉 👀 🤔 😮 👎), a search box (type a name such as "party" or "thumbs") and the rest of the emoji by group. The emoji then shows under the message with how many put it there; yours has an outline. Click one under a message to add yours (the count goes up by one) or, if it is yours, to take it back (it goes down by one); point at it to see who. The small grey circle with a plus next to them adds another emoji. Reactions work in rooms and direct chats and are kept with the history. How it works: [Rooms and messages](rooms-and-messages.md#reactions). The **My emoji** and **This room** tabs of the picker hold your own custom emoji and the room's: click one to react with its picture, as with any emoji. Everyone sees the picture, whichever set it came from.
+Point at a message and click the smiley in the row of buttons beside it, or right-click it and choose **React…**: a picker opens with the thirteen quick emoji (👍 💯 ❤️ 😂 😭 🔥 🙏 😍 🎉 👀 🤔 😮 👎), a search box (type a name such as "party" or "thumbs") and the rest of the emoji by group. The emoji then shows under the message with how many put it there; yours has an outline. Click one under a message to add yours (the count goes up by one) or, if it is yours, to take it back (it goes down by one); point at it to see who. The small grey circle with a plus next to them adds another emoji. Reactions work in rooms and direct chats and are kept with the history. How it works: [Rooms and messages](rooms-and-messages.md#reactions). The **My emoji** and **This room** tabs of the picker hold your own custom emoji and the room's: click one to react with its picture, as with any emoji. Everyone sees the picture, whichever set it came from.
 
 ## Emoji in your messages
 
