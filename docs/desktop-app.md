@@ -73,6 +73,8 @@ Right-click a room or a direct chat and choose **Pin to top**: it moves to the t
 
 **Notes to self** is a direct chat with yourself, listed under **Direct chats** by its newest message like any chat. Write quick notes there and they appear on your other devices (the computer app and the phone) as your own messages, without a sound or an unread count. Right-click a note and choose **Delete note** to delete it on all your devices for good. The chat itself cannot be removed or blocked, but like any chat it can be pinned and moved (**Pin to top**, **Move up**, **Move down**, or dragging), too. It shows no peer ID or chat link. See [Devices and accounts](devices-and-accounts.md).
 
+**Deleting a direct chat.** Right-click a direct chat and choose **Delete chat…**, then **Delete**: the chat and all its messages are removed from this computer and from your other devices (the phone too, and ones that are off when they next connect), and it cannot be undone. Its notifications go with it, and it is unpinned. The other person keeps their copy. If they send you a message afterwards, the chat appears again with only what is new. Notes to self cannot be deleted.
+
 Pins belong to your account, so a room you pin here is pinned, in the same place, on your other devices and on your phone, including ones that were off when you pinned it (they are kept as account entries, see [Synced state](sync.md#pins)).
 
 To install it, see [Installer and updates](installer-and-updates.md).

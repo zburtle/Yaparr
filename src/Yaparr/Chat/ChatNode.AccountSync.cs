@@ -91,16 +91,17 @@ public sealed partial class ChatNode
             || e.Key.StartsWith(Dm2Prefix, StringComparison.Ordinal) || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqTrustPrefix, StringComparison.Ordinal)
             || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal)
-            || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal));
+            || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal) || e.Key.StartsWith(DeletedChatPrefix, StringComparison.Ordinal));
 
     /// <summary>True if <paramref name="candidate"/> is the one to keep over <paramref name="current"/> (null: nothing held): the same order every device uses.</summary>
     public static bool IsNewerEntry(AccountEntry candidate, AccountEntry? current) => Newer(candidate, current);
 
-    /// <summary>Whether an entry is one that belongs on the account's cloud copy: the name, rooms, blocks, pins, post-quantum keys and the secrets of direct conversations (what is read of a chat stays between the devices).</summary>
+    /// <summary>Whether an entry is one that belongs on the account's cloud copy: the name, rooms, blocks, pins, post-quantum keys, the secrets of direct conversations and which of them were deleted (what is read of a chat stays between the devices).</summary>
     public static bool IsCloudEntry(AccountEntry e) => e.Key == NameKey || e.Key.StartsWith(BlockPrefix, StringComparison.Ordinal) || e.Key.StartsWith(RoomPrefix, StringComparison.Ordinal)
         || e.Key.StartsWith(DmPrefix, StringComparison.Ordinal) || e.Key.StartsWith(Dm2Prefix, StringComparison.Ordinal) || e.Key.StartsWith(PinPrefix, StringComparison.Ordinal) || e.Key.StartsWith(SettingPrefix, StringComparison.Ordinal)
         || e.Key.StartsWith(PqSeedPrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqTrustPrefix, StringComparison.Ordinal)
-        || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal);
+        || e.Key.StartsWith(PqStatePrefix, StringComparison.Ordinal) || e.Key.StartsWith(PqComparedPrefix, StringComparison.Ordinal)
+        || e.Key.StartsWith(DeletedChatPrefix, StringComparison.Ordinal);
 
     // A total order, so devices that see the same entries in a different order still end up with the same one.
     private static bool Newer(AccountEntry candidate, AccountEntry? current)
@@ -248,6 +249,7 @@ public sealed partial class ChatNode
                 StatusChanged?.Invoke();
             }
         }
+        else if (e.Key.StartsWith(DeletedChatPrefix, StringComparison.Ordinal)) ApplyDeletedChatEntry(e);
         else if (e.Key.StartsWith(ReadPrefix, StringComparison.Ordinal))
         {
             var id = e.Key[ReadPrefix.Length..];

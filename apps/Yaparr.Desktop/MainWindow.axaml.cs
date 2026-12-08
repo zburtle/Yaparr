@@ -592,6 +592,7 @@ public partial class MainWindow : Window
         _node.PeerConnected += p => UI(() => { Remember(p); RefreshPeers(); UpdateStatus(); });
         _node.PeerDisconnected += p => UI(() => { Remember(p); RefreshPeers(p.Account); UpdateStatus(); });
         _node.IncomingDirectChat += chat => _ = AddDirect(chat);
+        _node.DirectChatDeleted += OnDirectChatDeleted;
 
         ShowOwnName(name);
         ShowOwnProfile();

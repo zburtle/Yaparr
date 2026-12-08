@@ -211,6 +211,7 @@ public partial class MainView : UserControl
         On<Action>(h => session.Notifications.Changed += h, h => session.Notifications.Changed -= h, () => Dispatcher.UIThread.Post(RefreshNotificationList));
         RefreshNotificationList();
         On<Action<PeerId>>(h => session.AvatarChanged += h, h => session.AvatarChanged -= h, _ => ShowMyPicture());
+        On<Action<Chat>>(h => session.ChatRemoved += h, h => session.ChatRemoved -= h, c => { if (_current == c) BackToList(); });
         On<Action>(h => session.ProfilesChanged += h, h => session.ProfilesChanged -= h, OnProfilesChanged);
         On<Action<Chat>>(h => session.SoundsChanged += h, h => session.SoundsChanged -= h, c => { if (SoundPanel.IsVisible && c == _current) ShowSounds(); });
         On<Action<Chat, Line>>(h => session.EarlierLoaded += h, h => session.EarlierLoaded -= h, KeepPlaceAfterEarlier);
@@ -1217,6 +1218,7 @@ public partial class MainView : UserControl
                 AddSecurity(node.GetPersonSecurity(direct.PeerId));
                 AddCompare(direct.PeerId, chat.Title);
             }
+            if (!chat.IsNotes && chat.Direct != null) Add("Delete chat", DeleteChatClicked, danger: true);
             Add("Block this person", BlockDirectClicked, danger: true);
             Add("Blocked and banned", BlockedClicked);
         }
@@ -2376,6 +2378,19 @@ public partial class MainView : UserControl
     }
 
     private void BlockedCloseClicked(object? sender, RoutedEventArgs e) => BlockedPanel.IsVisible = false;
+
+    // ---- deleting a direct chat ----
+
+    private void DeleteChatClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current is not { IsRoom: false, IsNotes: false, Direct: not null } chat) return;
+        Ask($"Delete your chat with {chat.Title} and all its messages? It goes from your other devices too, and it cannot be undone. {chat.Title} keeps their copy; if they send you a message, the chat starts again with only what is new.",
+            "Delete chat", () =>
+            {
+                if (_session?.DeleteDirect(chat) == true) BackToList();
+                return Task.CompletedTask;
+            });
+    }
 
     // ---- leaving a room ----
 

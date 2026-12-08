@@ -247,6 +247,7 @@ public sealed partial class Session : IDisposable
         _ = new GatewayFallback(node, () => GatewayFallback.AccountOf(_data.LoadBackupServer()), () => _settings.GatewayWhenUdpBlocked, Log);
         node.DisplayNameChanged += OnDisplayNameChanged;
         node.IncomingDirectChat += chat => UI(() => AddDirect(chat));
+        node.DirectChatDeleted += OnDirectChatDeleted;
         node.GatewayStateChanged += _ => UI(() =>
         {
             // It carries messages and voice, not video: the share and watch buttons are greyed (ScreenGate), and a share or watch under way is ended.
@@ -972,6 +973,22 @@ public sealed partial class Session : IDisposable
         var chat = await _node!.OpenDirectChatAsync(person, _cts.Token);
         return AddDirect(chat);
     }
+
+    /// <summary>A chat was taken off the list because it was deleted, here or on another of your devices.</summary>
+    public event Action<Chat>? ChatRemoved;
+
+    /// <summary>
+    /// Deletes a direct chat and its history, here and on your other devices (the other person keeps theirs; a message from them starts it again). The chat
+    /// leaves the list when the node says it is gone (<see cref="ChatRemoved"/>). False for the chat with yourself.
+    /// </summary>
+    public bool DeleteDirect(Chat chat) => chat.Direct is { IsNotes: false } direct && _node != null && _node.DeleteDirectChat(direct.PeerId);
+
+    private void OnDirectChatDeleted(DirectChat direct) => UI(async () =>
+    {
+        if (!_directs.TryGetValue(direct.PeerId.Value, out var chat)) return;
+        await LeaveAsync(chat);
+        ChatRemoved?.Invoke(chat);
+    });
 
     private Chat AddDirect(DirectChat direct)
     {

@@ -466,7 +466,7 @@ public sealed partial class ChatNode : IDisposable
         _blobs = new BlobStore(_options.AttachmentDirectory, _options.HistoryCipher);
         InitFileSwarm();
         _floodBans = new FloodBans(_options.Limits);
-        _directHistory = new DirectHistory(_options.HistoryStore as IDirectHistoryStore, _options.MaxHistoryMessages, _options.MaxHistoryAge);
+        _directHistory = new DirectHistory(_options.HistoryStore as IDirectHistoryStore, _options.MaxHistoryMessages, _options.MaxHistoryAge) { DeletedUpTo = DirectDeletedUpTo };
         LoadPendingDirect();
         _turnOptions = _options.Traversal.Turn;
         _displayName = _options.DisplayName;
@@ -2295,9 +2295,7 @@ public sealed partial class ChatNode : IDisposable
                 }
                 if (KeepDirectPqKeys(incoming, directKeys)) SavePqKeys();
                 var msg = BuildMessage(peer.Info, null, wire.Id, wire.Text, DateTimeOffset.FromUnixTimeMilliseconds(correctedTs)) with { Unverified = incoming.Unverified };
-                bool existed = _directChats.ContainsKey(peer.AccountId);
-                var chat = GetDirectChat(peer.AccountId);
-                if (!existed) IncomingDirectChat?.Invoke(chat);
+                var chat = ChatForIncoming(peer.AccountId);
                 chat.RaiseMessage(msg);
                 // Pictures from someone we have no connection to through a room or by our own choice are fetched only from our
                 // own devices and contacts that have them; otherwise they wait for a click.
