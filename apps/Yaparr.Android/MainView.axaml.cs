@@ -371,6 +371,8 @@ public partial class MainView : UserControl
         AddAction(chat.IsPinned ? "Unpin" : "Pin", () => session.TogglePin(chat));
         if (session.CanMovePin(chat, -1)) AddAction("Move up", () => session.MovePin(chat, -1));
         if (session.CanMovePin(chat, 1)) AddAction("Move down", () => session.MovePin(chat, 1));
+        if (chat.UnreadChannels.Count > 0) AddAction("Mark as read", () => session.MarkAllRead(chat));
+        if (session.Chats.Any(c => c != chat && c.UnreadChannels.Count > 0)) AddAction("Mark everything as read", () => session.MarkEverythingRead());
         ActionPanel.IsVisible = true;
     }
 
@@ -857,7 +859,7 @@ public partial class MainView : UserControl
         GatewayBanner.IsVisible = note != null;
         GatewayBannerTitle.Text = state == Yaparr.Vpn.VpnState.Connected ? "Yaparr Cloud is acting as your gateway" : "Connecting to Yaparr Cloud\u2026";
         GatewayBannerText.Text = note ?? "";
-        GatewayBanner.BorderBrush = state == Yaparr.Vpn.VpnState.Connected ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.DarkOrange;
+        GatewayBanner.BorderBrush = state == Yaparr.Vpn.VpnState.Connected ? Yaparr.AndroidApp.Theme.Brush("Good") : Yaparr.AndroidApp.Theme.Brush("Warn");
     }
 
     private async void NetworkAgainClicked(object? sender, RoutedEventArgs e) => await RunNetworkCheckAsync();
@@ -887,10 +889,10 @@ public partial class MainView : UserControl
         {
             var color = item.Level switch
             {
-                CheckLevel.Ok => Avalonia.Media.Brushes.SeaGreen,
-                CheckLevel.Info => Avalonia.Media.Brushes.Gray,
-                CheckLevel.Warning => Avalonia.Media.Brushes.DarkOrange,
-                _ => Avalonia.Media.Brushes.Firebrick,
+                CheckLevel.Ok => Yaparr.AndroidApp.Theme.Brush("Good"),
+                CheckLevel.Info => Yaparr.AndroidApp.Theme.Brush("Muted"),
+                CheckLevel.Warning => Yaparr.AndroidApp.Theme.Brush("Warn"),
+                _ => Yaparr.AndroidApp.Theme.Brush("Bad"),
             };
             var glyph = item.Level switch { CheckLevel.Ok => "\u2713", CheckLevel.Info => "\u2022", CheckLevel.Warning => "!", _ => "\u2715" };
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
@@ -919,10 +921,10 @@ public partial class MainView : UserControl
         {
             var color = d.Level switch
             {
-                CheckLevel.Ok => Avalonia.Media.Brushes.SeaGreen,
-                CheckLevel.Info => Avalonia.Media.Brushes.Gray,
-                CheckLevel.Warning => Avalonia.Media.Brushes.DarkOrange,
-                _ => Avalonia.Media.Brushes.Firebrick,
+                CheckLevel.Ok => Yaparr.AndroidApp.Theme.Brush("Good"),
+                CheckLevel.Info => Yaparr.AndroidApp.Theme.Brush("Muted"),
+                CheckLevel.Warning => Yaparr.AndroidApp.Theme.Brush("Warn"),
+                _ => Yaparr.AndroidApp.Theme.Brush("Bad"),
             };
             var glyph = d.Level switch { CheckLevel.Ok => "\u2713", CheckLevel.Info => "\u2022", CheckLevel.Warning => "!", _ => "\u2715" };
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), ColumnSpacing = 10 };
@@ -956,7 +958,7 @@ public partial class MainView : UserControl
         {
             if (node.GetRoomGraph(room.RoomId) is not { Nodes.Count: > 1 } graph) continue;
             NetworkList.Children.Add(new TextBlock { Text = "Room: " + room.Name, FontWeight = Avalonia.Media.FontWeight.Bold, FontSize = 16, Margin = new Avalonia.Thickness(0, 8, 0, 0), Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
-            NetworkList.Children.Add(new TextBlock { Text = graph.Describe(), FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = graph.IsSplit ? Avalonia.Media.Brushes.DarkOrange : Yaparr.AndroidApp.Theme.Brush("Muted") });
+            NetworkList.Children.Add(new TextBlock { Text = graph.Describe(), FontSize = 13, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = graph.IsSplit ? Yaparr.AndroidApp.Theme.Brush("Warn") : Yaparr.AndroidApp.Theme.Brush("Muted") });
             NetworkList.Children.Add(DrawRoomGraph(graph));
         }
     }
@@ -983,7 +985,7 @@ public partial class MainView : UserControl
             var dot = new Avalonia.Controls.Shapes.Ellipse
             {
                 Width = R * 2, Height = R * 2,
-                Fill = n.IsSelf ? Yaparr.AndroidApp.Theme.Brush("Accent") : withUs.Contains(n.Id) ? Avalonia.Media.Brushes.SeaGreen : Avalonia.Media.Brushes.DarkOrange,
+                Fill = n.IsSelf ? Yaparr.AndroidApp.Theme.Brush("Accent") : withUs.Contains(n.Id) ? Yaparr.AndroidApp.Theme.Brush("Good") : Yaparr.AndroidApp.Theme.Brush("Warn"),
             };
             Avalonia.Controls.Canvas.SetLeft(dot, p.X - R);
             Avalonia.Controls.Canvas.SetTop(dot, p.Y - R);
@@ -1131,12 +1133,15 @@ public partial class MainView : UserControl
         // New messages scroll the list down, once for each chat.
         if (!_watched.ContainsKey(chat))
         {
-            System.Collections.Specialized.NotifyCollectionChangedEventHandler handler = (_, _) => { if (_current == chat && !chat.AddingEarlier) ScrollToEnd(); };
+            System.Collections.Specialized.NotifyCollectionChangedEventHandler handler = (_, e) => ShownChanged(chat, e);
             _watched[chat] = handler;
             chat.Shown.CollectionChanged += handler;
         }
+        SyncDraft();
+        ResetJump();
         ShowOnly(ChatPanel);
         ScrollToEnd();
+        ShowNewLine(chat);
         // A chat that fits on the screen has no scrolling to do: once it has settled its top counts as reached.
         Avalonia.Threading.DispatcherTimer.RunOnce(() => CheckTopReached(chat), TimeSpan.FromMilliseconds(700));
     }
@@ -1152,6 +1157,8 @@ public partial class MainView : UserControl
         _named.Clear();
         MentionBar.IsVisible = false;
         ChatPanel.DataContext = null;
+        SyncDraft();
+        ResetJump();
         ShowOnly(ListPanel);
     }
 
@@ -1562,6 +1569,7 @@ public partial class MainView : UserControl
     private void StartEdit(Line line)
     {
         ClearReply();
+        _draftBeforeEdit = InputBox.Text;
         _editing = line;
         ReplyBarTitle.Text = "Editing your message. Anyone who saw the old words may keep them.";
         ReplyBarText.Text = line.Preview;
@@ -1573,7 +1581,8 @@ public partial class MainView : UserControl
 
     private void ClearReply()
     {
-        if (_editing != null) { _editing = null; InputBox.Text = ""; }
+        // What was being written before the edit comes back.
+        if (_editing != null) { _editing = null; InputBox.Text = _draftBeforeEdit ?? ""; _draftBeforeEdit = null; }
         _replyTo = null;
         ReplyBar.IsVisible = false;
     }
@@ -1589,6 +1598,7 @@ public partial class MainView : UserControl
         ActionList.Children.Clear();
         AddAction("React\u2026", () => OpenReact(line));
         AddAction("Reply", () => StartReply(line));
+        if (CanForward(line)) AddAction("Forward…", () => ShowForward(chat, line));
         if (line.HasPicture && _session.PictureBytes(line) is { } shelved)
             AddAction("Add to my GIF shelf", () =>
             {
@@ -1661,6 +1671,7 @@ public partial class MainView : UserControl
         // Scrolled up to the top (not a list that was only laid out).
         if (_current is { } chat && _session != null && e.OffsetDelta.Y < 0 && _messagesScroll is { } scroll && scroll.Offset.Y <= TopReachedWithin)
             _session.LoadEarlier(chat);
+        UpdateJumpButton();
     }
 
     private void CheckTopReached(Chat chat)
@@ -2041,23 +2052,14 @@ public partial class MainView : UserControl
     {
         if (sender is not Control { DataContext: Line line } || _session == null) return;
         if (!line.HasPicture) { _session.DownloadPicture(line); return; }
-        var bytes = _session.PictureBytes(line);
-        if (bytes == null) return;
-        try
-        {
-            using var ms = new MemoryStream(bytes);
-            BigPicture.Source = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(ms, 1600);
-            BigPicture.Animation = line.Animation;
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException) { return; }
-        _bigLine = line;
-        PicturePanel.IsVisible = true;
+        ShowBigPicture(line);
     }
 
     private void PictureCloseClicked(object? sender, RoutedEventArgs e)
     {
         PicturePanel.IsVisible = false;
         BigPicture.Animation = null;
+        _fingers.Clear();
     }
 
     // Save: the system asks where, so the app needs no permission for the phone's storage.
@@ -2097,7 +2099,6 @@ public partial class MainView : UserControl
             {
                 if (text != editing.Text) await _session.EditAsync(chat, editing, text);
                 ClearReply();
-                InputBox.Text = "";
             }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or KeyNotFoundException) { chat.Status = "Could not change it: " + ex.Message; }
             return;

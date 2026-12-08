@@ -183,6 +183,9 @@ public sealed partial class Session : IDisposable
             : $"Connected to {peers.Count} device{(peers.Count == 1 ? "" : "s")}" + (mine > 0 ? $", {mine} of them yours" : "");
         ConnectionText = text;
         ConnectionChanged?.Invoke(text);
+        // A dot on the picture of a direct chat with someone who is connected now (by any of their devices).
+        var online = peers.Select(p => (p.AccountId ?? p.Id).Value).ToHashSet();
+        foreach (var chat in _directs.Values) chat.IsOnline = !chat.IsNotes && online.Contains(chat.Direct!.PeerId.Value);
     }
 
     public bool Started => _node != null;
@@ -773,7 +776,7 @@ public sealed partial class Session : IDisposable
     public void RefreshStatus(Chat chat)
     {
         if (chat.Room is { } room) ShowMembers(chat, room);
-        else chat.Status = "Direct chat";
+        else chat.Status = chat.IsNotes ? "Only you: kept on all your devices" : "Direct chat";
     }
 
     private void ShowMembers(Chat chat, ChatRoom room)
@@ -992,6 +995,7 @@ public sealed partial class Session : IDisposable
         }
         RefreshReactions(chat);
         chat.Status = direct.IsNotes ? "Only you: kept on all your devices" : "Direct chat";
+        chat.IsOnline = !direct.IsNotes && _node?.ConnectedPeers.Any(p => (p.AccountId ?? p.Id).Value == direct.PeerId.Value) == true;
         Chats.Add(chat);
         Resort(chat);
         return chat;
@@ -1456,6 +1460,7 @@ public sealed partial class Session : IDisposable
     {
         _open = chat;
         RefreshWatch();
+        chat.SetNewLine(chat.UnreadIn());
         MarkRead(chat);
         Notifications.MarkChatRead(KeyOf(chat));
         if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.Clear(Android.App.Application.Context, KeyOf(chat));
@@ -1493,6 +1498,7 @@ public sealed partial class Session : IDisposable
             _settings.RoomChannels[room.RoomId] = channel;
             _channelChoiceDirty = true;
         }
+        chat.SetNewLine(chat.UnreadIn());
         MarkRead(chat);
     }
 
@@ -1502,6 +1508,30 @@ public sealed partial class Session : IDisposable
         if (chat.Room is { } room) _marks.Mark(room.RoomId, chat.CurrentChannel);
         else chat.Direct?.MarkRead();
     }
+
+    /// <summary>Everything in the chat is read, in all its channels (a long press on it in the list), on your other devices too.</summary>
+    public void MarkAllRead(Chat chat)
+    {
+        if (chat.Room is { } room)
+        {
+            foreach (var channel in chat.UnreadChannels) _marks.Mark(room.RoomId, channel);
+            _marks.Mark(room.RoomId, chat.CurrentChannel);
+        }
+        else chat.Direct?.MarkRead();
+        chat.ClearAllUnread();
+        Notifications.MarkChatRead(KeyOf(chat));
+        if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.Clear(Android.App.Application.Context, KeyOf(chat));
+        Save();
+    }
+
+    /// <summary>Every chat is read.</summary>
+    public void MarkEverythingRead()
+    {
+        foreach (var chat in Chats.Where(c => c.UnreadChannels.Count > 0).ToList()) MarkAllRead(chat);
+    }
+
+    /// <summary>Something is unread somewhere (a muted channel counts too, so it can be cleared).</summary>
+    public bool AnythingUnread => Chats.Any(c => c.UnreadChannels.Count > 0);
 
     /// <summary>Writes what has been read and the channel on show to the settings.</summary>
     /// <summary>Tells the people in the rooms where to ask for this phone to be woken (null: nowhere, push is off).</summary>

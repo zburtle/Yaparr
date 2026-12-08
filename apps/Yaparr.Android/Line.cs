@@ -119,6 +119,7 @@ public sealed partial class Line : Observable
         Text = text;
         _editedNow = true;
         foreach (var name in new[] { nameof(Text), nameof(HasText), nameof(HasPlainText), nameof(IsBigEmoji), nameof(Preview), nameof(PreviewText), nameof(ShowEdited) }) Raise(name);
+        RaiseFold();
     }
     public DateTimeOffset When { get; }
     public string Time { get; }
