@@ -136,12 +136,34 @@ internal sealed class DirectHistory
     /// <summary>The keys of the messages of a conversation that were removed for good.</summary>
     public IReadOnlyList<string> RemovedKeys(string peer) => (_store as IChatHistoryStore)?.RemovedKeys(RemovedRoom(peer)) ?? Array.Empty<string>();
 
-    /// <summary>False if it was already here.</summary>
+    /// <summary>
+    /// When each conversation was deleted (see <c>ChatNode.DeleteDirectChat</c>): the time, in Unix milliseconds, up to which nothing of it is kept, or 0. Set by the node, which keeps
+    /// it as an entry of the account.
+    /// </summary>
+    public Func<string, long>? DeletedUpTo { get; set; }
+
+    /// <summary>False if it was already here, or if it is from before the conversation was deleted.</summary>
     public bool TryAdd(DirectRecord r)
     {
+        // A copy of a message from before the conversation was deleted (from a device that had not heard, the other person's, the mailbox) does not bring it back.
+        if (DeletedUpTo?.Invoke(r.Peer) is long upTo && upTo > 0 && r.Ts <= upTo) return false;
         // An expired message is not kept: it is remembered as removed, so no copy of it comes back.
         if (Disappearing.IsExpired(r)) { RemoveForGood(r.Peer, new[] { Key(r) }); return false; }
         return _store.AddDirect(Key(r), r, ReactionTargetOf(r.Text));
+    }
+
+    /// <summary>
+    /// Removes everything of a conversation (messages and reactions) from up to <paramref name="upTo"/> (Unix milliseconds) for good, as <see cref="RemoveForGood"/> does, and returns
+    /// the messages that went.
+    /// </summary>
+    public List<DirectRecord> DeleteUpTo(string peer, long upTo)
+    {
+        var gone = new List<(string Key, DirectRecord Record, string? Target)>();
+        foreach (var month in _store.DirectMonthCounts(peer).Keys.ToList())
+            gone.AddRange(_store.DirectInMonth(peer, month).Where(row => row.Record.Ts <= upTo));
+        if (gone.Count == 0) return new();
+        RemoveForGood(peer, gone.Select(row => row.Key).Distinct().ToList());
+        return gone.Where(row => row.Target == null).Select(row => row.Record).ToList();
     }
 
     private long _sweptAt;

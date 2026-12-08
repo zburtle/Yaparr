@@ -687,6 +687,7 @@
                                     <Separator Tag="direct" />
                                     <MenuItem Tag="direct" Header="_Invite to a room…" Click="InviteDirect_Click" />
                                     <MenuItem Tag="compare" Header="Compare _security code…" Click="CompareDirect_Click" />
+                                    <MenuItem Tag="direct" Header="De_lete chat…" Click="DeleteChat_Click" />
                                     <Separator Tag="room" />
                                     <MenuItem Tag="room" Header="Room _settings…" Click="RoomSettings_Click" />
                                     <MenuItem Tag="room" Header="_Leave room" Click="LeaveRoom_Click" />

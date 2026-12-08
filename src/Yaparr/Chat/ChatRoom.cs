@@ -702,6 +702,9 @@ public sealed class DirectChat
     }
 
     public PeerId PeerId { get; }
+
+    /// <summary>Deletes this chat and its history on every device of your account (see <see cref="ChatNode.DeleteDirectChat"/>). False for the chat with yourself.</summary>
+    public bool Delete() => _node.DeleteDirectChat(PeerId);
     /// <summary>Whether this is the chat with yourself (<see cref="ChatNode.NotesChat"/>), where you write notes for your own devices. It cannot be removed.</summary>
     public bool IsNotes => _node.IsNotesChat(PeerId);
 

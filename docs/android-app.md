@@ -8,6 +8,8 @@ It connects while the app is open, and keeps connected with the screen closed wh
 
 **Notes to self.** **Notes to self** is a chat with yourself for quick notes between your own devices: what you write there shows up on the computer app and your other phones as your own messages, with no notification or unread count. It is listed by its newest message like any chat, and cannot be left, blocked or muted (it has no ⋮ menu). Press and hold a note and choose **Delete note** to delete it: it is gone on all your devices and stays gone. Like any chat it can be pinned and moved with the long-press window. See [Devices and accounts](devices-and-accounts.md).
 
+**Deleting a chat.** In a direct chat, the ⋮ menu has **Delete chat**. After you confirm, the chat and all its messages are removed from the phone and from your other devices (the computer app too, and devices that are off when they next connect), and it cannot be undone. The other person keeps their copy; a message from them afterwards brings the chat back with only what is new. Notes to self has no such item.
+
 **Settings** are a list of sections (You & appearance, Voice, Network, Notifications & links, Yaparr Cloud, Backup, About). On a phone the list and a section's page take turns, and back goes from the page to the list; when the window is at least 640 dp wide (a tablet, a phone on its side) they sit side by side, as on the computer.
 
 ## Build and run

@@ -262,9 +262,7 @@ public sealed partial class ChatNode
         bool fresh = item.T >= DateTimeOffset.UtcNow.Subtract(MailboxFreshWindow).ToUnixTimeMilliseconds();
         var info = GetPeerInfo(peerAccount) ?? new PeerInfo(device, name, null, false, peerAccount);
         var message = BuildMessage(info, null, item.I, item.X, DateTimeOffset.FromUnixTimeMilliseconds(item.T), catchUp: !fresh) with { Unverified = record.Unverified };
-        bool existed = _directChats.ContainsKey(peerAccount);
-        var chat = GetDirectChat(peerAccount);
-        if (!existed) IncomingDirectChat?.Invoke(chat);
+        var chat = ChatForIncoming(peerAccount);
         chat.RaiseMessage(message);
         AutoFetch(message, trustedOnly: !conversationExisted);
         return true;

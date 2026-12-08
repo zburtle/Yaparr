@@ -115,9 +115,7 @@ public sealed partial class ChatNode
             ? new PeerInfo(Id, DisplayName, null, false, AccountId)
             : new PeerInfo(person, r.Name.Length > 0 ? r.Name : person.Short, null, false, person);
         var msg = BuildMessage(from, null, r.Id, r.Text, DateTimeOffset.FromUnixTimeMilliseconds(r.Ts), catchUp) with { Unverified = StillUnverified(r) };
-        bool existed = _directChats.ContainsKey(person);
-        var chat = GetDirectChat(person);
-        if (!existed) IncomingDirectChat?.Invoke(chat);
+        var chat = ChatForIncoming(person);
         chat.RaiseMessage(msg);
         AutoFetch(msg, trustedOnly: !r.Mine && !IsAcquaintanceAccount(person));
     }

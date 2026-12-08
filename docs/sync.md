@@ -17,7 +17,7 @@ Each thing that should be the same everywhere is an **entry**: a kind and an id 
 These were already the same on a person's devices while they were online together: each is an *account entry* (`room:<key>`, `block:<id>`, `name`) with a time, and the newest wins (`ChatNode`, `ChatNode.AccountSync.cs`). `AccountCloudSync` carries the same entries through the server, so a device that was off, or never online at the same time as the others, still gets them.
 
 - The cloud copy of an entry is the account entry itself (value, time, deleted), locked. What comes back is handed to `ChatNode.ApplyCloudEntries`, which keeps it only if it is newer *by the rule the devices already use*; the cloud never overrules that rule. The server's own order (the clock) decides only which write it keeps; if that puts an older entry ahead of a newer one (two devices writing in the same millisecond), the device with the newer entry writes it again, and the next sync settles it.
-- What is read in a chat stays between the devices and is not sent to the server.
+- What is read in a chat stays between the devices and is not sent to the server. Which direct chats were deleted (`dclr:<person>`, the time it was deleted) is sent, so a device that was off deletes them too; see [Devices and accounts](devices-and-accounts.md).
 - Runs about 20 seconds after the app opens, every five minutes, and a few seconds after a change (`ChatNode.AccountChanged`). It needs the device to be signed in to a server and to have a Sync key (made at the first backup by hand); until then it does nothing.
 - The state (cursor, entries, what is waiting to be sent) is a sealed file `sync-<server and account>.json` (`FileSyncState`), not part of a backup.
 
