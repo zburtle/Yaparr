@@ -117,16 +117,37 @@ public sealed class MessageVm : Observable
     public bool CanReact => Key != null && !IsSystem;
 
     /// <summary>The bubble sits against its own side; the reactions and the buttons fill the room between it and the other side.</summary>
-    public Avalonia.Controls.Dock BubbleDock => IsMine ? Avalonia.Controls.Dock.Right : Avalonia.Controls.Dock.Left;
+    public Avalonia.Controls.Dock BubbleDock => OnRight ? Avalonia.Controls.Dock.Right : Avalonia.Controls.Dock.Left;
+
+    /// <summary>
+    /// Compact messages (Settings, Appearance): no bubbles, every message on the left under its sender's name (yours too), the time beside the name.
+    /// One setting for the whole window; <see cref="Relayout"/> brings a message already on screen into line after it changes.
+    /// </summary>
+    public static bool Compact { get; set; }
+
+    private bool OnRight => IsMine && !Compact;
+
+    /// <summary>The layout setting changed: everything that depends on it is worked out again.</summary>
+    public void Relayout()
+    {
+        foreach (var name in new[] { nameof(BubbleDock), nameof(ReactionFlow), nameof(ReactionAlign), nameof(ShowSender), nameof(ShowBubbleTime), nameof(ShowHeaderTime) })
+            Raise(name);
+    }
+
+    /// <summary>The time under the words; in the compact layout it sits beside the name instead, where there is a name.</summary>
+    public bool ShowBubbleTime => !(Compact && ShowSender);
+
+    /// <summary>The time beside the name, in the compact layout.</summary>
+    public bool ShowHeaderTime => Compact;
 
     /// <summary>Beside a bubble on the right, what is next to it starts at its right edge and grows toward the left.</summary>
-    public Avalonia.Media.FlowDirection ReactionFlow => IsMine ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight;
+    public Avalonia.Media.FlowDirection ReactionFlow => OnRight ? Avalonia.Media.FlowDirection.RightToLeft : Avalonia.Media.FlowDirection.LeftToRight;
 
     /// <summary>The reactions are wrapped onto every line they need, not kept to one row with the rest counted by "+N".</summary>
     public bool ReactionsExpanded { get; set; }
 
     /// <summary>Which side the reactions sit on: the bubble's.</summary>
-    public HorizontalAlignment ReactionAlign => IsMine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+    public HorizontalAlignment ReactionAlign => OnRight ? HorizontalAlignment.Right : HorizontalAlignment.Left;
 
     /// <summary>Shows what the message's reactions come to now. Nothing changes on screen when they are as they were.</summary>
     public void SetReactions(IReadOnlyList<ReactionSummary> reactions, PeerId me, Func<PeerId, string> nameOf)
@@ -347,7 +368,7 @@ public sealed class MessageVm : Observable
     {
         if (_isMine) return;
         _isMine = true;
-        foreach (var name in new[] { nameof(IsMine), nameof(ReactionAlign), nameof(BubbleDock), nameof(ReactionFlow), nameof(ShowSender), nameof(IsOther), nameof(Kind), nameof(Status), nameof(HasStatus), nameof(IsFailed), nameof(CanRetry), nameof(TimeText), nameof(Display), nameof(Highlight) })
+        foreach (var name in new[] { nameof(IsMine), nameof(ReactionAlign), nameof(BubbleDock), nameof(ReactionFlow), nameof(ShowSender), nameof(ShowBubbleTime), nameof(IsOther), nameof(Kind), nameof(Status), nameof(HasStatus), nameof(IsFailed), nameof(CanRetry), nameof(TimeText), nameof(Display), nameof(Highlight) })
             Raise(name);
     }
 
@@ -457,7 +478,7 @@ public sealed class MessageVm : Observable
     public bool ContinuesRun
     {
         get => _continuesRun;
-        set { if (_continuesRun != value) { _continuesRun = value; Raise(); Raise(nameof(ShowSender)); } }
+        set { if (_continuesRun != value) { _continuesRun = value; Raise(); Raise(nameof(ShowSender)); Raise(nameof(ShowBubbleTime)); } }
     }
 
     /// <summary>How far apart two messages of one person can be and still be shown as one run.</summary>
@@ -478,7 +499,7 @@ public sealed class MessageVm : Observable
         set { if (_showNewLine != value) { _showNewLine = value; Raise(); } }
     }
 
-    public bool ShowSender => !IsMine && !IsSystem && !_continuesRun;
+    public bool ShowSender => (Compact || !IsMine) && !IsSystem && !_continuesRun;
     public bool IsOther => !IsMine && !IsSystem;
     public IBrush SenderBrush => Avatars.BrushFor(Sender);
 
@@ -1235,6 +1256,16 @@ public sealed class ConversationVm : Observable
         foreach (var c in Channels.Where(c => c.Id == CurrentChannel)) { c.Unread = 0; c.Counted = 0; }
         Unread = Channels.Where(c => c.IsText && c.Id != CurrentChannel).Sum(c => c.Counted);
     }
+
+    /// <summary>Everything here counts as read: every channel's count and the room's (or the chat's) go to nothing.</summary>
+    public void MarkAllRead()
+    {
+        foreach (var c in Channels) { c.Unread = 0; c.Counted = 0; }
+        Unread = 0;
+    }
+
+    /// <summary>Some channel or the chat itself has something unread, muted channels included.</summary>
+    public bool HasAnythingUnread => Unread > 0 || Channels.Any(c => c.IsText && c.Unread > 0);
 
     public void NoteUnread(string? channel, bool mentioned = false)
     {

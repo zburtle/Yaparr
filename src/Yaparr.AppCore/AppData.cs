@@ -66,6 +66,12 @@ public sealed class AppSettings
     /// <summary>System, Light or Dark: the colours the app uses, chosen in the settings on the phone and on the computer (each device keeps its own). System follows the device's own light or dark setting.</summary>
     public string Theme { get; set; } = ThemeChoice.System;
 
+    /// <summary>How large the desktop app draws its sidebar, chat and people panel: 1 is the usual size (Ctrl+= and Ctrl+-, or the settings under Appearance).</summary>
+    public double TextScale { get; set; } = 1.0;
+
+    /// <summary>The desktop app shows messages without bubbles, all on the left, closer together.</summary>
+    public bool CompactMessages { get; set; }
+
     /// <summary>The first-run connection guide has been shown, so it does not come up again by itself.</summary>
     public bool ConnectionGuideShown { get; set; }
     public List<PrivateRoomSetting> PrivateRooms { get; set; } = new();

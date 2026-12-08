@@ -354,6 +354,50 @@
         <Style Selector="TextBlock.state.warn">
             <Setter Property="Foreground" Value="{DynamicResource Warn}" />
         </Style>
+        <!-- Compact messages (Settings, Appearance): no bubbles, everything on the left, closer together. -->
+        <Style Selector="ListBox.chat.compact ListBoxItem">
+            <Setter Property="Padding" Value="14,0" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.bubble">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Padding" Value="36,1,8,1" />
+            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="MaxWidth" Value="900" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.bubble.failed">
+            <Setter Property="Background" Value="{DynamicResource Bad}" />
+        </Style>
+        <Style Selector="ListBox.chat.compact Border.bubble.mine SelectableTextBlock.body, ListBox.chat.compact Border.bubble.mine TextBlock.time, ListBox.chat.compact Border.bubble.mine Border.quote TextBlock, ListBox.chat.compact Border.bubble.mine Border.linkpreview TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource Ink}" />
+        </Style>
+        <Style Selector="ListBox.chat.compact TextBlock.time">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+
+        <!-- The arrows of the picture viewer. -->
+        <Style Selector="Button.pictureNav">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Width" Value="44" />
+            <Setter Property="Height" Value="44" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="Background" Value="#99000000" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.pictureNav:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="#CC000000" />
+        </Style>
+        <Style Selector="Button.pictureNav Path">
+            <Setter Property="Stroke" Value="White" />
+            <Setter Property="StrokeThickness" Value="2" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="Width" Value="16" />
+            <Setter Property="Height" Value="16" />
+        </Style>
     </Window.Styles>
 
     <Grid>
@@ -374,6 +418,7 @@
                 <MenuItem Header="_Search messages…" InputGesture="Ctrl+Shift+F" Click="Search_Click" />
                 <MenuItem Header="_Notifications…" InputGesture="Ctrl+Shift+N" Click="Notifications_Click" />
                 <MenuItem Header="Go to the first unread m_ention" Click="GoToFirstMention_Click" />
+                <MenuItem Header="Mark everything as _read" Click="MarkEverythingRead_Click" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
@@ -420,6 +465,8 @@
         </Border>
 
         <!-- The sidebar's width is the person's (dragged on the gap beside it, kept in the settings), and Ctrl+Shift+D or the button in the chat's header folds it away. -->
+        <!-- Text size (Settings, Appearance; Ctrl+= and Ctrl+-): the sidebar, the chat and the people panel are drawn larger or smaller together. -->
+        <LayoutTransformControl x:Name="ZoomHost">
         <Grid x:Name="MainColumns" ColumnDefinitions="354,*,Auto" Margin="8,4,8,0">
             <!-- Conversations -->
             <Border x:Name="SidebarCard" Grid.Column="0" Classes="card" Margin="0,0,8,8">
@@ -579,6 +626,7 @@
                                     <MenuItem Tag="up" Header="Move _up" Click="MovePinUp_Click" />
                                     <MenuItem Tag="down" Header="Move _down" Click="MovePinDown_Click" />
                                     <Separator Tag="room" />
+                                    <MenuItem Tag="read" Header="Mark all channels as _read" Click="MarkRoomRead_Click" />
                                     <MenuItem Tag="mute" Header="_Mute notifications" Click="ToggleMute_Click" />
                                     <MenuItem Tag="sound" Header="Message _sound" />
                                     <MenuItem Tag="room" Header="Room _settings…" Click="RoomSettings_Click" />
@@ -780,6 +828,7 @@
                                             <TextBlock Text="{Binding SenderInitial}" FontSize="11" />
                                         </Border>
                                         <TextBlock Text="{Binding Sender}" Foreground="{Binding SenderBrush}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                        <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" IsVisible="{Binding ShowHeaderTime}" VerticalAlignment="Center" />
                                         <Path HorizontalAlignment="Center" IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" MaxWidth="14" MaxHeight="14" VerticalAlignment="Center" ToolTip.Tip="Uses Yaparr Cloud" />
                                     </StackPanel>
                                     <DockPanel IsVisible="{Binding !IsSystem}" LastChildFill="True">
@@ -864,7 +913,7 @@
                                             <TextBlock Classes="time" Text="{Binding DisappearingText}" IsVisible="{Binding IsDisappearing}" ToolTip.Tip="{Binding DisappearingTip}" />
                                             <TextBlock Classes="time" Text="(edited)" IsVisible="{Binding ShowEdited}"
                                                        ToolTip.Tip="The author changed this message. Anyone who saw the earlier words may still have them." />
-                                            <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" />
+                                            <TextBlock Classes="time" Text="{Binding TimeText}" ToolTip.Tip="{Binding FullTime}" IsVisible="{Binding ShowBubbleTime}" />
                                         </StackPanel>
                                     </Border>
                                     <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}" HorizontalAlignment="{Binding ReactionAlign}"
@@ -1194,6 +1243,7 @@
                 </DockPanel>
             </Border>
         </Grid>
+        </LayoutTransformControl>
     </DockPanel>
     <!-- A small turning icon while rooms are getting going; it sits left of the window's buttons on Windows (the code places it). -->
     <!-- Messages that were worth a notification, to find again: the badge counts the ones not seen yet. It sits at the top right, left of the window's buttons on Windows (the code places it). -->
@@ -1397,6 +1447,13 @@
                                 <RadioButton x:Name="ThemeDarkItem" GroupName="theme" Content="Dark" Tag="Dark" />
                             </StackPanel>
                             <TextBlock Classes="muted small" TextWrapping="Wrap" Text="System default follows the light or dark setting of your computer, and changes with it." />
+                            <TextBlock Text="Text size" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <ComboBox x:Name="TextSizeBox" MinWidth="120" AutomationProperties.Name="Text size" />
+                                <TextBlock Classes="muted small" VerticalAlignment="Center" Text="Ctrl+= bigger, Ctrl+- smaller, Ctrl+0 back to 100%" />
+                            </StackPanel>
+                            <TextBlock Text="Messages" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="CompactMessagesBox" Content="Compact: no bubbles, every message on the left, the time beside the name" />
                         </StackPanel>
                         <StackPanel x:Name="SectionJellyfin" Spacing="10" IsVisible="False">
                             <TextBlock Text="Jellyfin" FontSize="15" FontWeight="SemiBold" />
@@ -1656,10 +1713,25 @@
     </Border>
 
     <!-- A picture from the chat shown large over everything else. A click or Escape closes it. -->
-    <Border x:Name="PictureOverlay" IsVisible="False" Background="#D8000000" Padding="32" Focusable="True"
-            PointerReleased="PictureOverlay_PointerReleased" KeyDown="PictureOverlay_KeyDown">
-        <Border x:Name="PictureHost" HorizontalAlignment="Center" VerticalAlignment="Center" />
-    </Border>
+    <!-- The wheel zooms at the pointer, a drag moves a zoomed picture about, Left and Right go to the other pictures of the chat. -->
+    <Panel x:Name="PictureOverlay" IsVisible="False" Background="#D8000000" Focusable="True" ClipToBounds="True"
+           PointerPressed="PictureOverlay_PointerPressed" PointerMoved="PictureOverlay_PointerMoved"
+           PointerReleased="PictureOverlay_PointerReleased" PointerWheelChanged="PictureOverlay_PointerWheelChanged" KeyDown="PictureOverlay_KeyDown">
+        <Border x:Name="PictureFrame" Padding="32">
+            <Border x:Name="PictureHost" HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0,0" />
+        </Border>
+        <Button x:Name="PicturePrevious" Classes="pictureNav" HorizontalAlignment="Left" Margin="16,0,0,0" AutomationProperties.Name="Previous picture"
+                ToolTip.Tip="Previous picture (Left)" Click="PicturePrevious_Click">
+            <Path Data="M10,3 L5,8 L10,13" />
+        </Button>
+        <Button x:Name="PictureNext" Classes="pictureNav" HorizontalAlignment="Right" Margin="0,0,16,0" AutomationProperties.Name="Next picture"
+                ToolTip.Tip="Next picture (Right)" Click="PictureNext_Click">
+            <Path Data="M6,3 L11,8 L6,13" />
+        </Button>
+        <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Padding="10,4" CornerRadius="10" Background="#99000000" IsHitTestVisible="False">
+            <TextBlock x:Name="PictureCaption" Foreground="White" FontSize="12" />
+        </Border>
+    </Panel>
 
     <!-- The loading screen: covers the window while it starts (profile, rooms, history), so nobody sees the layout fill in. Fades away when the rooms are back (HideSplash). -->
     <Border x:Name="Splash" Background="{DynamicResource AppBg}" IsHitTestVisible="True">
