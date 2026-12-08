@@ -29,6 +29,7 @@ public partial class MainWindow
         var selected = _menuText?.DataContext == message ? _menuText?.SelectedText : null;
         CopySelectionItem.IsVisible = !string.IsNullOrEmpty(selected);
         CopyTextItem.IsVisible = message is { IsSystem: false, HasPlainText: true } && !string.IsNullOrEmpty(message.Text);
+        ForwardItem.IsVisible = message != null && CanForward(message);
     }
 
     private async void CopySelection_Click(object? sender, RoutedEventArgs e)
@@ -44,6 +45,13 @@ public partial class MainWindow
     private async Task CopyToClipboardAsync(string text)
     {
         if (!await Dialogs.CopyAsync(this, text)) StatusText.Text = "Couldn't copy: another program is using the clipboard. Try again.";
+    }
+
+    // "Show more" under a long message opens it out; "Show less" folds it again.
+    private void ShowMore_Click(object? sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if ((sender as Control)?.DataContext is MessageVm message) message.Expanded = !message.Expanded;
     }
 
     // The More button on a message: picks that message and opens its menu under the button.

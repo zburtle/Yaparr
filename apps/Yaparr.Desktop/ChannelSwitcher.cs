@@ -20,19 +20,14 @@ public static class ChannelSwitcher
     /// <summary>What is listed for what was typed: every word must be somewhere in the room's (or category's) or channel's name; with nothing typed, channels with news first, then the ones used lately, those of the room on show before others.</summary>
     internal static List<Item> Matches(IEnumerable<Item> all, string? typed)
     {
-        var words = (typed ?? "").Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var words = Palette.Words(typed);
         var found = all.Where(i => words.All(w => i.Haystack.Contains(w))).ToList();
         return found.OrderByDescending(i => i.Unread > 0).ThenByDescending(i => i.InThisRoom).ThenByDescending(i => i.LastActive).ToList();
     }
 
-    public static async Task<Item?> AskAsync(Window owner, IReadOnlyList<Item> all)
-    {
-        Item? result = null;
-        var box = new TextBox { PlaceholderText = "Go to a channel…" };
-        var list = new ListBox { MaxHeight = 320 };
-        var shown = new List<Item>();
+    public static Task<Item?> AskAsync(Window owner, IReadOnlyList<Item> all) =>
         // A row is the channel's mark (# or a speaker, drawn as an icon) and then its name, its room and the news.
-        list.ItemTemplate = new FuncDataTemplate<Item>((item, _) =>
+        Palette.AskAsync(owner, "Go to a channel", "Go to a channel…", typed => Matches(all, typed), item =>
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             if (item?.Channel is { IsText: false })
@@ -44,9 +39,27 @@ public static class ChannelSwitcher
             row.Children.Add(new TextBlock { Text = item?.Text ?? "", VerticalAlignment = VerticalAlignment.Center });
             return row;
         });
+}
+
+/// <summary>
+/// A palette over the app: a box to type a few letters in and a list of what matches, high and centred, with no title bar. The arrows move through the
+/// list, Enter or a double click picks, Escape or a click elsewhere puts it away. Used by the channel switcher (Ctrl+K) and by Forward.
+/// </summary>
+public static class Palette
+{
+    /// <summary>The words typed, in lower case: each must be found for a row to be listed.</summary>
+    internal static string[] Words(string? typed) => (typed ?? "").Trim().ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    public static async Task<T?> AskAsync<T>(Window owner, string title, string placeholder, Func<string?, List<T>> match, Func<T?, Control> row) where T : class
+    {
+        T? result = null;
+        var box = new TextBox { PlaceholderText = placeholder };
+        var list = new ListBox { MaxHeight = 320 };
+        var shown = new List<T>();
+        list.ItemTemplate = new FuncDataTemplate<T>((item, _) => row(item));
         var dialog = new Window
         {
-            Title = "Go to a channel",
+            Title = title,
             Width = 520,
             SizeToContent = SizeToContent.Height,
             CanResize = false,
@@ -70,7 +83,7 @@ public static class ChannelSwitcher
 
         void Refill()
         {
-            shown = Matches(all, box.Text);
+            shown = match(box.Text);
             list.ItemsSource = shown;
             if (shown.Count > 0) list.SelectedIndex = 0;
         }
@@ -82,7 +95,7 @@ public static class ChannelSwitcher
         }
         box.TextChanged += (_, _) => Refill();
         list.DoubleTapped += (_, _) => Pick();
-        // The keys work from the box: arrows move through the list, Enter goes there, Escape closes.
+        // The keys work from the box: arrows move through the list, Enter picks, Escape closes.
         dialog.AddHandler(InputElement.KeyDownEvent, (_, e) =>
         {
             if (e.Key == Key.Escape) { dialog.Close(); e.Handled = true; }
