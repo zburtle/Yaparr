@@ -450,7 +450,35 @@ public sealed class MessageVm : Observable
     }
 
     public string DayLabel => ListTime.DayLabel(Time, DateTimeOffset.Now);
-    public bool ShowSender => !IsMine && !IsSystem;
+
+    private bool _continuesRun;
+
+    /// <summary>True when the same person sent the message just before, a few minutes earlier at most: their name and picture are not shown again.</summary>
+    public bool ContinuesRun
+    {
+        get => _continuesRun;
+        set { if (_continuesRun != value) { _continuesRun = value; Raise(); Raise(nameof(ShowSender)); } }
+    }
+
+    /// <summary>How far apart two messages of one person can be and still be shown as one run.</summary>
+    public static readonly TimeSpan RunGap = TimeSpan.FromMinutes(5);
+
+    /// <summary>Whether <paramref name="next"/> goes on the run of <paramref name="previous"/>: same sender, both plain messages, close in time.</summary>
+    public static bool Continues(MessageVm previous, MessageVm next) =>
+        !previous.IsMarker && !previous.IsSystem && !next.IsSystem && previous.IsMine == next.IsMine
+        && (previous.Account ?? previous.Sender) == (next.Account ?? next.Sender)
+        && next.Time >= previous.Time && next.Time - previous.Time <= RunGap;
+
+    private bool _showNewLine;
+
+    /// <summary>True for the first message that was unread when the chat was opened: a "New messages" line goes above it.</summary>
+    public bool ShowNewLine
+    {
+        get => _showNewLine;
+        set { if (_showNewLine != value) { _showNewLine = value; Raise(); } }
+    }
+
+    public bool ShowSender => !IsMine && !IsSystem && !_continuesRun;
     public bool IsOther => !IsMine && !IsSystem;
     public IBrush SenderBrush => Avatars.BrushFor(Sender);
 
@@ -1057,11 +1085,47 @@ public sealed class ConversationVm : Observable
 
     public string Label => Unread > 0 ? $"{Title}  ({UnreadText})" : Title;
 
-    // A date line goes above the first message of each day; only the inserted message and the one after it can change.
+    // A date line goes above the first message of each day, and a message that goes on the run of the one before hides the sender; only the inserted
+    // message and the one after it can change.
     private void MarkDays(int index)
     {
         for (int j = index; j <= index + 1 && j < Messages.Count; j++)
-            Messages[j].ShowDay = j == 0 || Messages[j - 1].Time.LocalDateTime.Date != Messages[j].Time.LocalDateTime.Date;
+        {
+            var message = Messages[j];
+            message.ShowDay = j == 0 || Messages[j - 1].Time.LocalDateTime.Date != message.Time.LocalDateTime.Date;
+            message.ContinuesRun = j > 0 && !message.ShowDay && !message.ShowNewLine && MessageVm.Continues(Messages[j - 1], message);
+        }
+    }
+
+    /// <summary>The message the "New messages" line is above, if any.</summary>
+    public MessageVm? NewLine { get; private set; }
+
+    /// <summary>
+    /// Puts the "New messages" line above the first of the last <paramref name="unread"/> messages from others (what was unread when the chat or channel was
+    /// opened), or takes it away for 0.
+    /// </summary>
+    public void MarkNewFrom(int unread)
+    {
+        if (NewLine is { } old)
+        {
+            old.ShowNewLine = false;
+            int at = Messages.IndexOf(old);
+            if (at >= 0) MarkDays(at);
+            NewLine = null;
+        }
+        if (unread <= 0) return;
+        MessageVm? first = null;
+        for (int i = Messages.Count - 1; i >= 0 && unread > 0; i--)
+        {
+            var m = Messages[i];
+            if (m.IsMarker || m.IsSystem || m.IsMine) continue;
+            first = m;
+            unread--;
+        }
+        if (first == null) return;
+        first.ShowNewLine = true;
+        NewLine = first;
+        MarkDays(Messages.IndexOf(first));
     }
 
     /// <summary>
@@ -1143,6 +1207,7 @@ public sealed class ConversationVm : Observable
     public void SelectChannel(string id)
     {
         if (!IsRoom) return;
+        MarkNewFrom(0);   // the line belongs to the channel that was on show
         CurrentChannel = id;
         Messages.Clear();
         _marker = null;   // gone with the list: going back starts again in the channel
@@ -1153,6 +1218,7 @@ public sealed class ConversationVm : Observable
         foreach (var c in Channels) c.Selected = c.IsText && c.Id == id;
         if (Channels.FirstOrDefault(c => c.IsText && c.Id == id) is { } shown)
         {
+            MarkNewFrom(shown.Unread);
             Unread = Math.Max(0, Unread - shown.Counted);
             shown.Unread = 0;
             shown.Counted = 0;
@@ -1164,6 +1230,8 @@ public sealed class ConversationVm : Observable
     /// <summary>The room was opened: what is on show is read, and what waits in other channels still counts.</summary>
     public void Opened()
     {
+        // What was unread here gets the "New messages" line: the channel on show of a room with channels, else the whole chat.
+        MarkNewFrom(Channels.Any(c => c.IsText) ? Channels.Where(c => c.IsText && c.Id == CurrentChannel).Sum(c => c.Unread) : Unread);
         foreach (var c in Channels.Where(c => c.Id == CurrentChannel)) { c.Unread = 0; c.Counted = 0; }
         Unread = Channels.Where(c => c.IsText && c.Id != CurrentChannel).Sum(c => c.Counted);
     }

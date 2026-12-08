@@ -71,6 +71,7 @@ public partial class MainWindow
     private void StartEdit(MessageVm message)
     {
         ClearReply();
+        _draftBeforeEdit = InputBox.Text;
         _editing = message;
         ReplyBarTitle.Text = "Editing your message (everyone who is online sees the new words; anyone who saw the old ones may keep them)";
         ReplyBarText.Text = message.Preview;
@@ -84,8 +85,8 @@ public partial class MainWindow
 
     private void ClearReply()
     {
-        // Giving up an edit gives up the words that were put in the box for it.
-        if (_editing != null) { _editing = null; InputBox.Text = ""; }
+        // Giving up an edit (or sending it) gives up the words that were put in the box for it, and gives back what was typed before.
+        if (_editing != null) { _editing = null; InputBox.Text = _draftBeforeEdit ?? ""; _draftBeforeEdit = null; }
         _replyTo = null;
         ReplyBar.IsVisible = false;
     }

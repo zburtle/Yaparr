@@ -19,6 +19,12 @@ The **People** list on the right is the people of the room that is open: those w
 
 Right-click anywhere on a message, its words included, or point at it and click **⋯** in the small row of buttons beside it: the same menu opens either way, with only what can be done to that message (React…, Reply, Edit for your own words, Pin, **Copy** for the words you selected, **Copy text** for the whole message, Delete and so on). The row also has a smiley (React…) and an arrow (Reply). In an empty message box, **Up** starts editing your last message, as Edit does (`MainWindow.MessageActions.cs`).
 
+## Reading and writing
+
+Messages one person sends within five minutes of each other show their name and picture once, at the top of the run. Opening a chat or channel with unread messages puts a **New messages** line above the first of them and brings it into view. Scrolled up to read earlier messages, the list stays where it is when new ones come in, and a **Jump to latest** button (or Ctrl+End) takes you back; it counts what came in meanwhile. What you type and don't send stays with the chat or channel you typed it in and comes back when you return to it (until Yaparr is closed); starting an edit keeps it aside and gives it back after (`MainWindow.Reading.cs`).
+
+**Help > Keyboard shortcuts** (Ctrl+/) lists every shortcut (`KeyboardShortcuts`). **Alt+Up** and **Alt+Down** open the room or chat above or below in the sidebar; with Shift, the next one with unread messages.
+
 ## Sidebar
 
 Drag the right edge of the sidebar to make it narrower or wider (240 to 520 pixels); the button at the left of the chat's title, or **Ctrl+Shift+D**, folds it away and brings it back. Both are kept in the settings (`AppSettings.SidebarWidth`, `SidebarFolded`; `MainWindow.Sidebar.cs`).
