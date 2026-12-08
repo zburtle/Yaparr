@@ -365,6 +365,8 @@ public sealed partial class ChatNode : IDisposable
             get => _canRelay switch { 1 => true, 2 => false, _ => null };
             set => _canRelay = value == null ? 0 : value.Value ? 1 : 2;
         }
+        /// <summary>This peer said its router gives a new port for every destination (see <see cref="Wire.Sym"/>).</summary>
+        public volatile bool StrictRouter;
         public PeerId Id => Connection.RemoteId!.Value;
         public PeerId AccountId => Connection.RemoteAccount ?? Id;
         public PeerInfo Info => new(Id, Name ?? Id.Short, Connection.RemoteEndPoint, Connection.IsRelayed, AccountId) { IsPostQuantum = Connection.IsPostQuantum, PostQuantumIdentity = PostQuantumIdentity };
@@ -450,6 +452,8 @@ public sealed partial class ChatNode : IDisposable
         public long Seen;
         /// <summary>Higher is tried first: addresses that worked before beat addresses from a search.</summary>
         public int Rank;
+        /// <summary>The member that introduced this peer said its router is strict, so dialing it also guesses ports (<see cref="GuessPorts"/>).</summary>
+        public bool StrictRouter;
     }
 
     public ChatNode(ChatNodeOptions? options = null)
@@ -1106,11 +1110,46 @@ public sealed partial class ChatNode : IDisposable
                 _backoff.Clear();
                 // The new network may not block UDP: the gateway is let go, and if it does, the check says so (UdpBlocked) and the app offers it again.
                 if (_gateway != null) DetachGateway();
+                _ = ProbeConnectionsAsync(_cts.Token);
                 await RefreshNetworkAsync(_cts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) { }
             finally { Volatile.Write(ref _networkKickPending, 0); }
         });
+    }
+
+    /// <summary>
+    /// After the network changed, finds the connections that no longer get through and closes them, so they are dialed again on the new network in
+    /// seconds instead of when they go silent (<see cref="PeerNetworkOptions.IdleTimeout"/>, 35 seconds). A connection is known by the address it
+    /// talks to, so once this device's address changes the other end no longer knows the packets, and it has to be made again. Each one is asked to
+    /// answer (<see cref="PeerConnection.Probe"/>); one that says it answers gets five seconds, an older version (which only pings every ten seconds)
+    /// thirteen. One that answered stays as it was.
+    /// </summary>
+    private async Task ProbeConnectionsAsync(CancellationToken ct)
+    {
+        try
+        {
+            long since = Environment.TickCount64;
+            var asked = Network.Connections.Where(c => c.State == ConnectionState.Established).ToList();
+            if (asked.Count == 0) return;
+            foreach (var conn in asked) conn.Probe();
+            await Task.Delay(5000, ct).ConfigureAwait(false);
+            CloseSilent(asked.Where(c => c.AnswersProbes), since);
+            await Task.Delay(8000, ct).ConfigureAwait(false);
+            CloseSilent(asked.Where(c => !c.AnswersProbes), since);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _options.Log?.Invoke("checking connections after a network change failed: " + ex.Message); }
+    }
+
+    private void CloseSilent(IEnumerable<PeerConnection> connections, long since)
+    {
+        foreach (var conn in connections)
+        {
+            if (conn.State != ConnectionState.Established || conn.LastReceivedAt >= since) continue;
+            _options.Log?.Invoke($"{(conn.RemoteId is { } id ? id.Value[..8] : "a peer")}: no answer since the network changed; connecting again");
+            conn.Close();
+        }
     }
 
     private sealed class EventWindow { public long Start; public int Count, Skipped; }
@@ -1790,7 +1829,7 @@ public sealed partial class ChatNode : IDisposable
         }
     }
 
-    private static WirePeer ToWirePeer(PeerState p) => new() { Id = p.Id.Value, EndPoint = p.Connection.RemoteEndPoint.ToString() };
+    private static WirePeer ToWirePeer(PeerState p) => new() { Id = p.Id.Value, EndPoint = p.Connection.RemoteEndPoint.ToString(), Sym = p.StrictRouter ? true : null };
 
     public async Task<DirectChat> ConnectAsync(IPEndPoint endPoint, PeerId? expected = null, CancellationToken ct = default)
     {
@@ -1984,6 +2023,7 @@ public sealed partial class ChatNode : IDisposable
                 peer.SetRooms((wire.Rooms ?? Array.Empty<string>()).Where(r => r.Length <= 128).Take(256));
                 peer.Degree = wire.Deg;
                 peer.CanRelay = wire.Rly;
+                peer.StrictRouter = wire.Sym == true;
                 peer.TakesContentPq = wire.Sg == true;
                 peer.Companion = wire.Cmp == true;
                 peer.Controllable = wire.Ctl == true;
@@ -2086,6 +2126,7 @@ public sealed partial class ChatNode : IDisposable
 
             case Wire.Caps when wire.Rly != null:
                 peer.CanRelay = wire.Rly;
+                if (wire.Sym != null) peer.StrictRouter = wire.Sym == true;
                 // A member that can now relay may be the way to someone we could not reach.
                 foreach (var target in _introducedVia.Where(kv => kv.Value.ContainsKey(peer.Id)).Select(kv => kv.Key).ToList())
                     if (wire.Rly == true && WantsPeerRelay(target)) ScheduleRelayFallback(target);
@@ -2310,11 +2351,13 @@ public sealed partial class ChatNode : IDisposable
                     if (_options.TargetConnections <= 0)
                     {
                         _introducedVia.GetOrAdd(target, _ => new()).TryAdd(peer.Id, 0);
-                        Network.Connect(ep, target);
+                        var dialed = Network.Connect(ep, target);
+                        if (p.Sym == true) GuessPorts(dialed, target);
                         ScheduleRelayFallback(target);
                         continue;
                     }
                     var candidate = AddCandidate(ep, target, peer.Id);
+                    candidate.StrictRouter = p.Sym == true;
                     if (WantsMore(introRoom) && CanDial(candidate)) Dial(candidate);
                 }
                 break;
@@ -2529,7 +2572,8 @@ public sealed partial class ChatNode : IDisposable
         if (c.Id is { } id && c.Via is { } via)
         {
             _introducedVia.GetOrAdd(id, _ => new()).TryAdd(via, 0);
-            Network.Connect(c.EndPoint, id);
+            var conn = Network.Connect(c.EndPoint, id);
+            if (c.StrictRouter) GuessPorts(conn, id);
             ScheduleRelayFallback(id);
         }
         else Network.Connect(c.EndPoint, c.Id);

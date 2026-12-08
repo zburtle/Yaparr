@@ -123,6 +123,49 @@ public class TransportTests
         await Task.Delay(300);
         Assert.Equal(1, count);
     }
+
+    [Fact]
+    public void Guessed_ports_start_just_above_the_known_one_and_stay_in_range()
+    {
+        var ports = PeerNetwork.GuessedPorts(40_000).ToList();
+        Assert.Equal(new[] { 40_001, 39_999, 40_002, 39_998 }, ports.Take(4));
+        Assert.Equal(PeerNetwork.GuessAbove + PeerNetwork.GuessBelow, ports.Count);
+        Assert.DoesNotContain(40_000, ports);
+        Assert.All(PeerNetwork.GuessedPorts(65_500), p => Assert.InRange(p, 1024, 65_535));
+        Assert.All(PeerNetwork.GuessedPorts(1030), p => Assert.InRange(p, 1024, 65_535));
+    }
+
+    [Fact]
+    public async Task Guessing_ports_reaches_a_peer_whose_port_was_not_the_one_given()
+    {
+        // Like a strict router: we were told a port a little below the one that answers. Only guessing reaches it.
+        using var a = new Peer(); using var b = new Peer();
+        var told = new IPEndPoint(IPAddress.Loopback, b.Mux.LocalPort - 5);
+        var dialed = a.Network.Connect(told, b.Identity.Id);
+        a.Network.GuessPorts(dialed, b.Identity.Id);
+
+        await TestUtil.WaitFor(() => a.Network.Get(b.Identity.Id) is { State: ConnectionState.Established });
+        Assert.Equal(b.Mux.LocalPort, a.Network.Get(b.Identity.Id)!.RemoteEndPoint.Port);
+        // The connection to the port we were told is let go, rather than timing out later.
+        await TestUtil.WaitFor(() => dialed.State == ConnectionState.Closed);
+    }
+
+    [Fact]
+    public async Task A_probe_is_answered_at_once()
+    {
+        using var a = new Peer(); using var b = new Peer();
+        var ca = a.Network.Connect(b.EndPoint, b.Identity.Id);
+        await ca.WhenEstablished.WaitAsync(TimeSpan.FromSeconds(5));
+        // Each end says in its pings that it answers probes; the first ones go out when the connection is made.
+        await TestUtil.WaitFor(() => ca.AnswersProbes);
+
+        await Task.Delay(300);   // past the pings of the handshake, so the next thing heard is the answer
+        long before = ca.LastReceivedAt;
+        ca.Probe();
+        // Nothing else is due for ten seconds (the keep-alive), so hearing from b this soon means it answered.
+        await TestUtil.WaitFor(() => ca.LastReceivedAt > before, 2000);
+        Assert.Equal(ConnectionState.Established, ca.State);
+    }
 }
 
 [Trait(TestTraits.Category, TestTraits.Integration)]
