@@ -8,11 +8,13 @@ name: Android
 on:
   pull_request:
     paths:
-      # What the app is made of: it uses the library and the shared layer, and nothing else under src (screen sharing, the WebRTC voice library
+      # What the app is made of: the library, the shared layer, the stream formats of a shared screen and RNNoise (the WebRTC voice library
       # and the like are for the computer).
       - 'apps/Yaparr.Android/**'
       - 'src/Yaparr/**'
       - 'src/Yaparr.AppCore/**'
+      - 'src/Yaparr.Screen/**'
+      - 'src/Yaparr.Voice.Rnnoise/**'
       - 'Directory.Build.props'
       - '.github/workflows/android.yml'
 

@@ -1,25 +1,13 @@
 name: Test
 
 # Only a change that can affect the build or the tests runs them: the code, the project files, what the desktop app copies into its output
-# (the licence and notice files), the tools it restores, and this file. Documentation, the backlog and the other workflows do not.
-# Nothing here is a required check for merging, so a pull request that skips the tests is not held up.
+# (the licence and notice files), the tools it restores, and this file. Documentation, the backlog, the other workflows and the Android app
+# (which has its own workflow, android.yml; the tests do not use it) do not.
+# test, test-alone and screen-linux are required checks for merging, so the workflow always starts and the "changes" job decides: when nothing
+# that matters changed, the three jobs are skipped, which GitHub counts as passed. (A paths filter on the trigger would not start the workflow at
+# all, and a required check that never reports holds a pull request up for good.)
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'apps/**'
-      # The tests do not use the Android app, which has its own workflow (android.yml).
-      - '!apps/Yaparr.Android/**'
-      - 'tests/**'
-      - 'tools/**'
-      - 'installer/**'
-      - 'Yaparr.slnx'
-      - 'Directory.Build.props'
-      - 'dotnet-tools.json'
-      - 'LICENSE.txt'
-      - 'COPYING'
-      - 'THIRD-PARTY-NOTICES*.txt'
-      - '.github/workflows/test.yml'
 
 # A newer push to the same pull request replaces the run that is still going: its result would be out of date.
 concurrency:
@@ -30,9 +18,41 @@ permissions:
   contents: read
 
 jobs:
+  # Whether this pull request changes anything the tests depend on (the list above). Seconds, on Linux, with the whole history so the
+  # pull request can be compared with where it branched off.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Look at what changed
+        id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # If the comparison cannot be made, run everything: a failure here must not let a pull request through untested.
+          if ! git diff --name-only "$BASE...$HEAD" > changed.txt; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cat changed.txt
+          if grep -v '^apps/Yaparr\.Android/' changed.txt | grep -qE '^(src/|apps/|tests/|tools/|installer/|Yaparr\.slnx$|Directory\.Build\.props$|dotnet-tools\.json$|LICENSE\.txt$|COPYING$|THIRD-PARTY-NOTICES[^/]*\.txt$|\.github/workflows/test\.yml$)'; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "Nothing the tests depend on changed: the test jobs are skipped."
+          fi
+
   # The Windows tests are split between two runners. The classes in a collection that runs by itself carry the trait Run=Alone
   # and run one at a time on one; all the others run on the other. The two filters are opposites, so every test is in exactly one.
   test:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -48,6 +68,8 @@ jobs:
         run: dotnet build apps/Yaparr.Desktop -c Release
 
   test-alone:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,6 +84,8 @@ jobs:
   # Screen sharing on Linux: the command lines for x11grab and VA-API, the window and monitor lists, and a real capture of a
   # virtual X server (Xvfb) with FFmpeg. The rest of the tests are not run here yet.
   screen-linux:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
