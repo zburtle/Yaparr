@@ -39,6 +39,9 @@ public sealed class NotificationEntry
     public bool Read { get; set; }
     /// <summary>For an invitation: the room's key. The file is sealed, as it is a secret that lets someone in.</summary>
     public string? Invite { get; set; }
+
+    /// <summary>With <see cref="Invite"/>: the invitation is to a group chat (see <see cref="Yaparr.Chat.RoomInvite.Group"/>).</summary>
+    public bool Group { get; set; }
     /// <summary>What was done about an invitation (see <see cref="NotificationOutcomes"/>); null while it waits.</summary>
     public string? Outcome { get; set; }
 

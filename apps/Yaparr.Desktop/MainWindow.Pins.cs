@@ -45,10 +45,10 @@ public partial class MainWindow
         _selecting = true;
         try
         {
-            PinnedFirst.Apply(_roomItems, c => pins.RankOf(true, c.PinId), c => c.LastActivity);
-            PinnedFirst.Apply(_chatItems, c => pins.RankOf(false, c.PinId), c => c.LastActivity);
+            PinnedFirst.Apply(_roomItems, c => pins.RankOf(c.IsRoom, c.PinId), c => c.LastActivity);
+            PinnedFirst.Apply(_chatItems, c => pins.RankOf(c.IsRoom, c.PinId), c => c.LastActivity);
             // Moving rows about can make a list let go of the one that is selected: it is put back, without opening anything again.
-            if (keep != null && (keep.IsRoom ? RoomList : ChatList) is { } list && !ReferenceEquals(list.SelectedItem, keep)) list.SelectedItem = keep;
+            if (keep != null && (keep.InRoomList ? RoomList : ChatList) is { } list && !ReferenceEquals(list.SelectedItem, keep)) list.SelectedItem = keep;
         }
         finally { _selecting = false; }
     }
@@ -68,7 +68,7 @@ public partial class MainWindow
     private void MovePinTo(ConversationVm conv, int index)
     {
         if (_node is not { } node || conv.PinId is not { } id) return;
-        var shown = PinsShownIn(conv.IsRoom);
+        var shown = PinsShownIn(conv.InRoomList);
         int from = shown.FindIndex(p => p.Id == id);
         if (from < 0) return;
         index = Math.Clamp(index, 0, shown.Count - 1);
@@ -83,7 +83,7 @@ public partial class MainWindow
     private void ConversationMenu_Opening(object? sender, CancelEventArgs e)
     {
         if (_selected is not { } conv || _node == null || sender is not ContextMenu menu) { e.Cancel = true; return; }
-        var shown = PinsShownIn(conv.IsRoom);
+        var shown = PinsShownIn(conv.InRoomList);
         int at = shown.FindIndex(p => p.Id == conv.PinId);
         foreach (var item in menu.Items.OfType<Control>())
         {
@@ -138,7 +138,7 @@ public partial class MainWindow
     private void MoveSelectedPin(int step)
     {
         if (_selected is not { IsPinned: true, PinId: { } id } conv) return;
-        int at = PinsShownIn(conv.IsRoom).FindIndex(p => p.Id == id);
+        int at = PinsShownIn(conv.InRoomList).FindIndex(p => p.Id == id);
         if (at >= 0) MovePinTo(conv, at + step);
     }
 
@@ -188,13 +188,13 @@ public partial class MainWindow
         return _conversations.FirstOrDefault(c => c.IsRoom == room && c.PinId == id);
     }
 
-    private bool IsListOf(ListBox list, ConversationVm conv) => ReferenceEquals(list, conv.IsRoom ? RoomList : ChatList);
+    private bool IsListOf(ListBox list, ConversationVm conv) => ReferenceEquals(list, conv.InRoomList ? RoomList : ChatList);
 
     // A conversation is moved within its own list only: a room cannot be dropped among the chats. One that is not pinned can only go among the pinned ones.
     private void OnPinDragOver(object? sender, DragEventArgs e)
     {
         bool can = sender is ListBox list && DraggedPin(e) is { } conv && IsListOf(list, conv)
-                   && (conv.IsPinned || PinsOnDrop(InsertIndexAt(list, e.GetPosition(list)), PinsShownIn(conv.IsRoom).Count));
+                   && (conv.IsPinned || PinsOnDrop(InsertIndexAt(list, e.GetPosition(list)), PinsShownIn(conv.InRoomList).Count));
         e.DragEffects = can ? DragDropEffects.Move : DragDropEffects.None;
         e.Handled = true;
     }
@@ -206,7 +206,7 @@ public partial class MainWindow
         if (sender is not ListBox list || DraggedPin(e) is not { } conv || !IsListOf(list, conv)) return;
         e.Handled = true;
         if (conv.IsPinned) { MovePinTo(conv, IndexAt(list, e.GetPosition(list))); return; }
-        var shown = PinsShownIn(conv.IsRoom);
+        var shown = PinsShownIn(conv.InRoomList);
         int gap = InsertIndexAt(list, e.GetPosition(list));
         if (!PinsOnDrop(gap, shown.Count) || _node is not { } node || conv.PinId is not { } id) return;
         node.Pin(conv.IsRoom, id);   // goes last of the pinned ones

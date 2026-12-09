@@ -109,6 +109,10 @@ While this phone is in a call, **Turn on camera** in the voice panel sends its c
 - **Watching** (`CameraTileView`): each tile has its own decoder (a `ScreenSurfaceHost` and a `ScreenDecoder`, as for a screen), and the picture keeps its shape inside the tile. A native view is drawn above the page, so the name is under the picture, not over it.
 - **Tried** on the emulator: the front camera's test pattern and the back camera's 3D room show upright in your tile, switching cameras, and turning the camera off. Not tried on a real phone, turned sideways, or with someone on the other end.
 
+## Group chats
+
+The **+** button offers **Group chat** next to **Room** and **Direct chat**: tick up to nine people (those of your direct chats and the people in your rooms), then **Make group chat**. Yaparr makes a small room named after everyone in it and sends each person an invitation in their direct chat; it opens straight away and the others join when they accept ("Zach added you to a group chat"). Joining asks for no name. Which rooms are group chats is kept the same on all your devices. See [desktop-app.md](desktop-app.md#group-chats) for how it works.
+
 ## Renaming a room
 
 **Rename the room** in a room's menu gives it a name of your own, for you only: the others keep the name they gave it, and a name you choose is kept with the room across restarts.
