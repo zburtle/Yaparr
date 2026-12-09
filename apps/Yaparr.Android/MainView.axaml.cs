@@ -1399,6 +1399,15 @@ public partial class MainView : UserControl
         catch (InvalidOperationException ex) { ListStatus.Text = ex.Message; }
     }
 
+    // Background blur: remembered by the phone, and applied at once when the camera is on.
+    private void BlurClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null || _current is not { } chat) return;
+        _session.SetBlurBackground(!Chat.BlurSetting);
+        chat.RaiseBlur();
+        if (!chat.CameraOn) ListStatus.Text = Chat.BlurSetting ? "Your background will be blurred when you turn on your camera." : "Background blur is off.";
+    }
+
     private void SwitchCameraClicked(object? sender, RoutedEventArgs e)
     {
         if (_session == null || MainActivity.Instance is not { } activity) return;

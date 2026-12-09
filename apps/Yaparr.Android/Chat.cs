@@ -296,6 +296,13 @@ public sealed class Chat : Observable
 
     public string CameraLabel => _cameraOn ? "Turn off camera" : "Turn on camera";
 
+    /// <summary>Background blur for this phone's camera (the setting, which is the phone's own: see Session.SetBlurBackground).</summary>
+    internal static bool BlurSetting;
+
+    public bool BlurBackground => BlurSetting;
+
+    internal void RaiseBlur() => Raise(nameof(BlurBackground));
+
     /// <summary>The phone's screen can be shared: Android 14 or newer, and one of your devices (this one or another) is in the room's call.</summary>
     public bool CanShareScreen => IsRoom && Session.CanShareHere && (_inVoice || _inVoiceElsewhere) && !_sharing;
 

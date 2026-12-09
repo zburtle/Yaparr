@@ -1,4 +1,4 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Threading.Channels;
 using Yaparr.Chat;
 using Yaparr.Voice;
@@ -71,6 +71,11 @@ public sealed partial class ScreenSharer : IDisposable
         options.Validate();
         var source = node.StartMedia(room, CameraKind, name, signed: true, upstream: false, kbps: options.Kbps, channel: room.ScreenShareChannel);
         var sharer = new ScreenSharer(source, options);
+        if (options.BlurBackground)
+        {
+            try { sharer.BlurBackground = true; }
+            catch (PlatformNotSupportedException ex) { sharer.Note?.Invoke(ex.Message); }
+        }
         if (LowStream.Enabled) sharer.StartLowStream(node, room);
         sharer.StartSending();
         sharer._run = Task.Run(() => sharer.PumpAsync(sharer._cts.Token));
@@ -447,6 +452,40 @@ public sealed partial class ScreenSharer : IDisposable
     public bool CaptureOnCard => _captureOnCard;
 
     private volatile InProcessCapture? _captureHere;
+    private BackgroundBlur? _blur;   // with a camera and blur on: shared by each capture this sharer builds (they come one after another)
+    private readonly object _blurGate = new();
+
+    /// <summary>
+    /// With a camera: whether what is behind the person is blurred before the pictures are sent (see <see cref="BackgroundBlur"/>). Can be changed at any time;
+    /// it takes effect on the next picture. Setting it to true where the model cannot run throws <see cref="PlatformNotSupportedException"/>.
+    /// </summary>
+    public bool BlurBackground
+    {
+        get => _blur != null;
+        set
+        {
+            lock (_blurGate)
+            {
+                if (value == (_blur != null)) return;
+                if (value)
+                {
+                    if (_options.Camera == null) throw new InvalidOperationException("Only a camera's background can be blurred.");
+                    if (PersonMask.WhyNotSupported is { } why) throw new PlatformNotSupportedException(why);
+                    _blur = _retiredBlur ?? new BackgroundBlur();   // the one turned off before is used again (the capture uses one at a time)
+                    _retiredBlur = null;
+                    if (_captureHere is { } c) c.Blur = _blur;
+                }
+                else
+                {
+                    var old = _blur;
+                    _blur = null;
+                    if (_captureHere is { } c) c.Blur = null;
+                    _retiredBlur = old;   // disposed with the sharer: the capture's thread may be in the middle of a picture with it
+                }
+            }
+        }
+    }
+    private BackgroundBlur? _retiredBlur;
 
     /// <summary>With the capture in this program: how many pictures it has handed over, and how many times it was asked and had none yet (0 and 0 otherwise).</summary>
     public (long Pictures, long EmptyPolls) CaptureCounts => _captureHere is { } c ? (c.Pictures, c.EmptyPolls) : (0, 0);
@@ -486,7 +525,7 @@ public sealed partial class ScreenSharer : IDisposable
         // The window's size the capture is built for (it is read again by the capture itself a moment later; a change in between is seen by the watch below).
         (int Width, int Height)? windowBuiltFor = run.WindowHandle is { } builtFor && OperatingSystem.IsWindows() ? ShareWindows.CaptureSize(builtFor) : null;
         InProcessCapture capture;
-        try { capture = new InProcessCapture(run, onCard); }
+        try { capture = new InProcessCapture(run, onCard, _blur); }
         catch (Exception ex) when (!ct.IsCancellationRequested) { throw CaptureFailed(ex.Message); }
         using var disposeCapture = capture;
         _captureHere = capture;
@@ -779,6 +818,11 @@ public sealed partial class ScreenSharer : IDisposable
         _sender?.Wait(TimeSpan.FromSeconds(2));
         StopSound();
         _low?.Dispose();
+        // The model is let go of only once the capture has stopped (it runs on the capture's thread); if that did not stop in time it is left to the process.
+        if (_run == null || _run.IsCompleted)
+        {
+            lock (_blurGate) { _blur?.Dispose(); _blur = null; _retiredBlur?.Dispose(); _retiredBlur = null; }
+        }
         _options.Portal?.Dispose();
         _source.KeyFrameRequested -= _onKeyRequested;
         _source.Dispose();

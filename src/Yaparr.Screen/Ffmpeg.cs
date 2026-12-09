@@ -93,6 +93,9 @@ public sealed class ScreenOptions
     /// <summary>A camera, from <see cref="Cameras.List"/>, for a video call: then it is the camera that is sent, not a monitor or a window.</summary>
     public CameraDevice? Camera { get; init; }
 
+    /// <summary>With a camera: blur what is behind the person (see <see cref="BackgroundBlur"/>). It can be changed while the camera is on, through <see cref="ScreenSharer.BlurBackground"/>.</summary>
+    public bool BlurBackground { get; init; }
+
     public int Fps { get; init; } = 10;
 
     /// <summary>The picture is scaled down to fit this box, never up; the shape is kept.</summary>
@@ -183,7 +186,7 @@ public sealed class ScreenOptions
     /// <summary>The same options at another level of adaptive quality (see <see cref="QualityLadder"/>): the bitrate, the frame rate and the box of the picture.</summary>
     public ScreenOptions WithQuality(int kbps, int fps, int maxWidth, int maxHeight) => new()
     {
-        Display = Display, WindowHandle = WindowHandle, Portal = Portal, Camera = Camera, Fps = fps, MaxWidth = maxWidth, MaxHeight = maxHeight, Kbps = kbps,
+        Display = Display, WindowHandle = WindowHandle, Portal = Portal, Camera = Camera, BlurBackground = BlurBackground, Fps = fps, MaxWidth = maxWidth, MaxHeight = maxHeight, Kbps = kbps,
         KeyFrameSeconds = KeyFrameSeconds, Codec = Codec, Encoder = Encoder, ShareSound = ShareSound, SoundProgram = SoundProgram, ShowCursor = ShowCursor,
         X11Display = X11Display, CaptureOnCard = CaptureOnCard, InProcessAsked = InProcessAsked, AdaptQuality = AdaptQuality,
         BufferSeconds = BufferSeconds, MaxRateMultiple = MaxRateMultiple,

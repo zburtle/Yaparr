@@ -540,9 +540,10 @@
                     </Grid>
                     <Button Content="Soundboard" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanSoundboard}" Click="SoundboardClicked" />
                     <Button Content="Move voice to this phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding InVoiceElsewhere}" Click="MoveHereClicked" />
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding InVoice}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding InVoice}">
                         <Button Content="{Binding CameraLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="CameraClicked" />
                         <Button Grid.Column="1" Content="Switch camera" Padding="14,8" IsVisible="{Binding CameraOn}" Click="SwitchCameraClicked" />
+                        <ToggleButton Grid.Column="2" Content="Blur" Padding="14,8" IsChecked="{Binding BlurBackground, Mode=OneWay}" Click="BlurClicked" />
                     </Grid>
                     <Button Content="Share my screen" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanShareScreen}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreenClicked" />
                     <TextBlock Text="{Binding Reason, Source={x:Static core:ScreenGate.Instance}}" IsVisible="{Binding Blocked, Source={x:Static core:ScreenGate.Instance}}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
