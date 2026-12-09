@@ -107,10 +107,12 @@ public sealed class AppSettings
     public bool VoiceEchoCancellation { get; set; } = true;
     /// <summary>
     /// Take background noise out of your microphone with RNNoise, and let voice activation send only what sounds like speech. On by default,
-    /// for everyone: it replaced the choice of noise suppressor (VoiceNoiseSuppressor, VoiceNoiseSuppression) and the click remover
-    /// (VoiceClickSuppression), whose old values in the settings file are ignored.
+    /// for everyone: it replaced the choice of noise suppressor (VoiceNoiseSuppressor, VoiceNoiseSuppression), whose old values in the
+    /// settings file are ignored.
     /// </summary>
     public bool VoiceNoiseRemoval { get; set; } = true;
+    /// <summary>Take short, sharp clicks (keyboard and mouse) out of your microphone, before noise removal. Adds 10 ms of delay to your voice. The computer app.</summary>
+    public bool VoiceClickSuppression { get; set; }
     /// <summary>Raise a quiet microphone and lower a loud one towards a normal speaking level before it is sent.</summary>
     public bool VoiceAutomaticVolume { get; set; }
     /// <summary>How much data your voice takes: 32, 48 or 64 kilobits a second (64 unless chosen otherwise; it was 32 in older versions).</summary>
