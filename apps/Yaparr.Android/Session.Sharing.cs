@@ -79,6 +79,9 @@ public sealed partial class Session
         _shareGuard?.Dispose();
         _shareGuard = null;
         if (chat != null) chat.IsSharing = false;
+        if (job.LastError is { } error) NoteForReport(LogTrigger.ShareFailed, "sharing the screen went wrong: " + error);
+        NoteForReport(LogTrigger.ShareEnded, $"your share ended: {job.Dropped} frames dropped{(reason != null ? ", " + reason : "")}");
+        OfferReport();
         if (context != null && OperatingSystem.IsAndroidVersionAtLeast(34)) ScreenShareService.End(context);
         if (reason != null) Notice?.Invoke(reason);
     }

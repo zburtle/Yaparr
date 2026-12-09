@@ -286,11 +286,14 @@ public partial class MainWindow
             // The audio layer reports a missing or busy device in several ways; all of them mean we cannot join.
             session.Leave();
             StatusText.Text = $"Couldn't open your microphone or speakers: {ex.Message}";
+            _log.Write("could not join voice: " + ex.Message);
+            _reports?.Note(LogTrigger.CallFailed, "could not open the microphone or speakers: " + ex.Message);
             return;
         }
         session.SpeakingChanged += (id, speaking) => UI(() => OnSpeaking(conv, id, speaking));
         _voice = session;
         _voiceConv = conv;
+        _callStartedTicks = System.Diagnostics.Stopwatch.GetTimestamp();
         ApplyPushToTalk();
         conv.InVoice = true;
         conv.Muted = conv.Deafened = false;
@@ -305,6 +308,8 @@ public partial class MainWindow
     {
         var session = _voice;
         var conv = _voiceConv;
+        // Before the call is taken apart, while its figures can still be read.
+        if (session != null) NoteCallEnded(session);
         _voice = null;
         _voiceConv = null;
         _pushToTalkHook?.Dispose();

@@ -194,6 +194,7 @@ public partial class MainWindow
                 if (ex != null)
                 {
                     _log.Write($"screen sharing stopped: {ex.Message} ({ex.GetType().Name})" + (sharer.LastErrors.Length > 0 ? " | the capture said: " + sharer.LastErrors : ""));
+                    NoteSharing(LogTrigger.ShareFailed, $"the share stopped: {ex.Message}{(sharer.LastErrors.Length > 0 ? " | the capture said: " + sharer.LastErrors : "")}");
                     StatusText.Text = "Screen sharing stopped: " + ex.Message;
                 }
             });
@@ -204,6 +205,7 @@ public partial class MainWindow
                 conv.Add(MessageVm.System("The sound stopped: " + ex.Message + " The picture is still shared."));
             });
             _sharer = sharer;
+            LookUpSharingSystem();
             // While a share runs, the garbage collector avoids full collections that stop every thread (it does its full collections in the background
             // unless memory runs short): 1.77.0's log had minutes with a second of pauses, which shows as frames sent late.
             if (_latencyBeforeShare == null) { _latencyBeforeShare = System.Runtime.GCSettings.LatencyMode; System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; }
@@ -232,6 +234,8 @@ public partial class MainWindow
         {
             options.Portal?.Dispose();
             _log.Write("could not start screen sharing: " + ex.Message);
+            LookUpSharingSystem();
+            NoteSharing(LogTrigger.ShareFailed, "could not start sharing: " + ex.Message);
             StatusText.Text = "Could not share the screen: " + ex.Message;
         }
     }
@@ -246,6 +250,7 @@ public partial class MainWindow
             if (await Task.Run(PortalPipeline.Missing) is { } missing)
             {
                 _log.Write("screen sharing on Wayland is not possible: " + missing);
+                NoteSharing(LogTrigger.ShareFailed, "sharing on Wayland is not possible: " + missing);
                 StatusText.Text = "Could not share the screen: " + missing;
                 return null;
             }
@@ -258,6 +263,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             _log.Write("the desktop would not share the screen: " + ex.Message);
+            NoteSharing(LogTrigger.ShareFailed, "the desktop would not share the screen: " + ex.Message);
             StatusText.Text = "Could not share the screen: " + ex.Message;
             return null;
         }
@@ -319,6 +325,11 @@ public partial class MainWindow
         if (sharer != null) _lastSharingReport = sharer.Describe();
         if (sharer != null && writeSummary) _log.Write("screen sharing stopped: " + SharingSummary(sharer));
         var conv = _sharerConv;
+        if (sharer != null)
+        {
+            NoteSharing(LogTrigger.ShareEnded, "your share: " + SharingSummary(sharer));
+            OfferToSayWhatWasWrong();
+        }
         _sharer = null;
         if (_latencyBeforeShare is { } latency) { System.Runtime.GCSettings.LatencyMode = latency; _latencyBeforeShare = null; }
         _sharerConv = null;
@@ -350,6 +361,7 @@ public partial class MainWindow
         try
         {
             _log.Write($"watching the screen {share.Name}");
+            LookUpSharingSystem();
             var view = _node.WatchMedia(room, share.Id);
             // The share's lower stream, while it has one (issue #254): the sharer starts it when a viewer is in trouble; a stream named after the share.
             MediaGroupInfo? LowGroup() => room.MediaGroups.FirstOrDefault(g => g.Kind == LowStream.Kind && g.Name == LowStream.NameFor(share.Id));
@@ -360,7 +372,11 @@ public partial class MainWindow
             control.StreamChanged += (stream, why) => _log.Write(stream == WatchedStream.Low
                 ? $"the screen {share.Name} moved to its lower stream: {why}"
                 : $"the screen {share.Name} moved back to its full stream: {why}");
-            control.DecoderFailed += message => _log.Write($"the picture of the screen {share.Name} stopped: {message}");
+            control.DecoderFailed += message =>
+            {
+                _log.Write($"the picture of the screen {share.Name} stopped: {message}");
+                NoteSharing(LogTrigger.WatchFailed, "the picture of a watched screen stopped: " + message);
+            };
             // The sound, if the sharer shares it, is a stream of its own that names this share.
             if (room.MediaGroups.FirstOrDefault(g => g.Kind == ScreenSharer.SoundKind && g.Name == ScreenSharer.SoundNameFor(share.Id)) is { } sound)
             {
@@ -390,6 +406,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             _log.Write("could not watch the screen: " + ex.Message);
+            NoteSharing(LogTrigger.WatchFailed, "could not watch a screen: " + ex.Message);
             StatusText.Text = "Could not watch the screen: " + ex.Message;
         }
     }
@@ -470,6 +487,8 @@ public partial class MainWindow
         {
             _lastWatchReports.Add("(ended) " + report);
             while (_lastWatchReports.Count > 3) _lastWatchReports.RemoveAt(0);
+            NoteSharing(LogTrigger.WatchEnded, "watched a screen: " + report);
+            OfferToSayWhatWasWrong();
         }
         _screenViews.Remove(watch.Id);
         watch.Share.Watching = false;

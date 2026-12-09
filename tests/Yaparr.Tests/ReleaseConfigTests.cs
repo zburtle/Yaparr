@@ -39,6 +39,8 @@ public sealed class ReleaseConfigTests : IDisposable
     public void The_text_of_the_file_can_be_read_without_a_folder_as_the_android_app_does_from_its_package()
     {
         Assert.Equal("https://cloud.yaparr.com/", ReleaseConfig.Parse("""{ "backupServer": "https://cloud.yaparr.com" }""").BackupServer?.ToString());
+        Assert.Equal("https://logs.example/", ReleaseConfig.Parse("""{ "logServer": "https://logs.example" }""").LogServer?.ToString());
+        Assert.Null(ReleaseConfig.Parse("""{ "logServer": "http://logs.example" }""").LogServer);
         foreach (var bad in new[] { null, "", "   ", "not json", "[]", "{}", """{ "backupServer": "http://cloud.yaparr.com" }""", new string('x', 70_000) })
             Assert.Null(ReleaseConfig.Parse(bad).BackupServer);
     }

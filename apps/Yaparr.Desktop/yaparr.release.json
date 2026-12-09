@@ -1,3 +1,4 @@
 {
-  "backupServer": "https://cloud.yaparr.com"
+  "backupServer": "https://cloud.yaparr.com",
+  "logServer": "https://cloud.yaparr.com"
 }

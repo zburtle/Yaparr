@@ -41,7 +41,7 @@ Try the command line: `dotnet run --project apps/Yaparr.Cli -- alice room` print
 
 The [documentation](docs/README.md) is a small wiki, one page per topic:
 
-- Using it: [Getting started](docs/getting-started.md), [The desktop app](docs/desktop-app.md), [Installer and updates](docs/installer-and-updates.md), [Devices and accounts](docs/devices-and-accounts.md).
+- Using it: [Getting started](docs/getting-started.md), [The desktop app](docs/desktop-app.md), [Installer and updates](docs/installer-and-updates.md), [Devices and accounts](docs/devices-and-accounts.md), [Log reports](docs/log-reports.md).
 - Features: [Rooms and messages](docs/rooms-and-messages.md), [Pictures and GIFs](docs/pictures-and-gifs.md), [Voice channels](docs/voice.md), [Soundboard](docs/soundboard.md), [Sharing a screen](docs/screen-sharing.md), [Moderation and blocking](docs/moderation.md).
 - How it works: [How it works](docs/architecture.md), [Connecting across networks](docs/connecting-across-networks.md), [Relaying](docs/relaying.md), [Streams and large rooms](docs/streams-and-large-rooms.md), [Security](docs/security.md), [Known limitations](docs/known-limitations.md).
 - Working on it: [Development](docs/development.md), including how releases are made.
@@ -50,7 +50,7 @@ What is still to do is in the [backlog](BACKLOG.md).
 
 ## Privacy and security
 
-There is no account, no server of ours and no telemetry. Other members of a room see your IP address, because they connect to you directly, and so does the BitTorrent DHT; STUN servers (Google's and Cloudflare's by default, changeable) learn it too. The app checks GitHub for updates when it starts. What is protected, what is not and what the app contacts are in [docs/security.md](docs/security.md). Yaparr has not had an independent security review, and the built-in WireGuard client is experimental. To report a problem privately, see [SECURITY.md](SECURITY.md).
+There is no account, no server of ours and no telemetry unless you ask for it: you can choose to [send logs to the developer](docs/log-reports.md) to help fix problems, which is off until you turn it on. Other members of a room see your IP address, because they connect to you directly, and so does the BitTorrent DHT; STUN servers (Google's and Cloudflare's by default, changeable) learn it too. The app checks GitHub for updates when it starts. What is protected, what is not and what the app contacts are in [docs/security.md](docs/security.md). Yaparr has not had an independent security review, and the built-in WireGuard client is experimental. To report a problem privately, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 

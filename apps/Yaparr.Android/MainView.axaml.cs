@@ -209,6 +209,7 @@ public partial class MainView : UserControl
         On<System.Collections.Specialized.NotifyCollectionChangedEventHandler>(h => session.Chats.CollectionChanged += h, h => session.Chats.CollectionChanged -= h,
             (_, _) => EmptyHint.IsVisible = session.Started && session.Chats.Count == 0);
         On<Action<string>>(h => session.Notice += h, h => session.Notice -= h, text => ListStatus.Text = text);
+        On<Action>(h => session.ReportOffered += h, h => session.ReportOffered -= h, ShowReportBar);
         On<Action>(h => session.Notifications.Changed += h, h => session.Notifications.Changed -= h, () => Dispatcher.UIThread.Post(RefreshNotificationList));
         RefreshNotificationList();
         On<Action<PeerId>>(h => session.AvatarChanged += h, h => session.AvatarChanged -= h, _ => ShowMyPicture());
@@ -557,6 +558,7 @@ public partial class MainView : UserControl
         FillServerForm();
         ShowPush();
         VersionText.Text = "Yaparr " + AppVersion();
+        ShowLogSettings();
         UpdateCheck.IsChecked = _settings.CheckForUpdates;
         ShowUpdateState();
         _loadingSettings = false;
@@ -1383,6 +1385,7 @@ public partial class MainView : UserControl
         catch (Exception ex) when (ex is InvalidOperationException)
         {
             chat.Status = "Couldn't share the screen: " + ex.Message;
+            _session.NoteFailure(LogTrigger.ShareFailed, "could not start sharing the screen: " + ex.Message);
         }
     }
 
@@ -1510,6 +1513,7 @@ public partial class MainView : UserControl
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             WatchStatus.Text = "Couldn't watch this screen: " + ex.Message;
+            _session?.NoteFailure(LogTrigger.WatchFailed, "could not watch a screen: " + ex.Message);
         }
     }
 

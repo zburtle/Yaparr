@@ -16,9 +16,12 @@ public sealed class ReleaseConfig
     /// <summary>The backup server offered by default, as <see cref="BackupServerClient.ParseServerAddress"/> would read it, or null if there is none.</summary>
     public Uri? BackupServer { get; init; }
 
+    /// <summary>Where log reports go when a person turns them on (<c>LogReporter</c>), or null: the setting is then not shown.</summary>
+    public Uri? LogServer { get; init; }
+
     public static readonly ReleaseConfig None = new();
 
-    private sealed record FileModel(string? BackupServer);
+    private sealed record FileModel(string? BackupServer, string? LogServer);
 
     private static ReleaseConfig? s_current;
 
@@ -50,7 +53,7 @@ public sealed class ReleaseConfig
         {
             if (string.IsNullOrWhiteSpace(json) || json.Length > 64 * 1024) return None;
             var model = JsonSerializer.Deserialize<FileModel>(json, new JsonSerializerOptions(JsonSerializerDefaults.Web) { ReadCommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true });
-            return new ReleaseConfig { BackupServer = BackupServerClient.ParseServerAddress(model?.BackupServer) };
+            return new ReleaseConfig { BackupServer = BackupServerClient.ParseServerAddress(model?.BackupServer), LogServer = BackupServerClient.ParseServerAddress(model?.LogServer) };
         }
         catch (JsonException)
         {

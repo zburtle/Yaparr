@@ -1,4 +1,5 @@
 using Android.Views;
+using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Screen;
 
@@ -71,6 +72,9 @@ public sealed partial class Session
         _watch = null;
         _watchChat = null;
         if (watch == null) return;
+        var (shown, dropped) = watch.Stats;
+        NoteForReport(LogTrigger.WatchEnded, $"watched a screen: {shown} pictures drawn, {dropped} dropped");
+        OfferReport();
         try { watch.Dispose(); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { Android.Util.Log.Warn("Yaparr", "stopping the screen: " + ex.Message); }
         WatchEnded?.Invoke();

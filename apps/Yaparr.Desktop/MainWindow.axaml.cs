@@ -497,7 +497,7 @@ public partial class MainWindow : Window
         _vpn = new VpnController(_data, _settings, () => _node);
         _log = new FileLog(Path.Combine(_data.Directory, "logs"), legacyFile: Path.Combine(_data.Directory, "yaparr.log"));
         _callQuality = new CallQualityLog(() => _voice, () => _sharer, () => _node, () => _screenViews.Values.Select(w => w.Control), _log, () => _sharer != null ? (SharePreview.DecoderCpu, SharePreview.DecoderKind) : null);
-        CrashLog.Attach(_log, _log.Folder);
+        var crash = CrashLog.Attach(_log, _log.Folder);
         _log.Write($"Yaparr {Updater.CurrentVersion} starting");
         foreach (var line in checkedFiles.Log) _log.Write("startup check: " + line, important: true);
         Updater.Log = _log.Write;
@@ -507,6 +507,7 @@ public partial class MainWindow : Window
         SetUpTyping();
         SetUpSecurity();
         SetUpTray();
+        SetUpLogReports(crash.LastRunCrashed);
         VoiceView.Attach(_settings, OnVoiceSettingChanged, () => _voice?.InputLevel);
         NetworkView.Attach(() => _node);
         HealthView.Attach(() => _node, () => _voice, ShowSettings);
@@ -559,7 +560,7 @@ public partial class MainWindow : Window
             ClockOffsetsPath = Path.Combine(_data.Directory, "clocks.json"),
             Dht = new Yaparr.Discovery.Dht.DhtOptions { NodeCachePath = Path.Combine(_data.Directory, "dht-nodes.txt") },
             Vpn = _vpn.LoadConfigIfEnabled(),
-            Log = _log.Write,
+            Log = line => { _log.Write(line); _reports?.Observe(line, inCall: _voice != null); },
         });
         _node.AllowRemoteVoiceControl = _settings.AllowRemoteVoiceControl;
         _node.NetworkStatusChanged += _ => UI(UpdateStatus);
@@ -636,8 +637,11 @@ public partial class MainWindow : Window
         MarkShownRead(_selected);
         SaveMarks();
         if (OperatingSystem.IsWindows()) Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+        _closing = true;
+        _reports?.Note(LogTrigger.AppClosed);
         LeaveVoiceCore();
         CloseScreens();
+        SendReportsOnClose();
         _cts.Cancel();
         _links?.Dispose();
         var node = _node;

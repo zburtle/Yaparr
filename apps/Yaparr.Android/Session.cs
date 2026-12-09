@@ -66,6 +66,7 @@ public sealed partial class Session : IDisposable
         Notifications.Changed += SaveNotifications;
         SaveNotifications();
         _saveTimer.Tick += (_, _) => Save();
+        SetUpLogReports();
     }
 
     /// <summary>The rooms and direct chats, the one with the newest message first.</summary>
@@ -150,6 +151,9 @@ public sealed partial class Session : IDisposable
 
     private void Log(string line)
     {
+        // The file is what goes with a log report, and is still there after a crash.
+        _fileLog?.Write(line);
+        _reports?.Observe(line, inCall: _call != null);
         lock (_log)
         {
             _log.Enqueue($"{DateTime.Now:HH:mm:ss} {line}");
@@ -462,7 +466,14 @@ public sealed partial class Session : IDisposable
         if (chat.Room is not { } room || _node == null) return;
         if (_callChat == chat && chat.VoiceChannelId == channelId) return;
         LeaveVoice();
-        var call = new VoiceCall(context, room, channelId, _settings);
+        VoiceCall call;
+        try { call = new VoiceCall(context, room, channelId, _settings); }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            NoteForReport(LogTrigger.CallFailed, "could not join voice: " + ex.Message);
+            throw;
+        }
+        _callStartedTicks = System.Diagnostics.Stopwatch.GetTimestamp();
         call.Interrupted += () => UI(() =>
         {
             if (_callChat is { } c) { c.Muted = true; Notice?.Invoke("Another app is using the audio, so your microphone is muted."); }
@@ -601,6 +612,8 @@ public sealed partial class Session : IDisposable
     {
         var call = _call;
         var chat = _callChat;
+        // Before the call is taken apart, while its figures can still be read.
+        if (call != null) NoteCallEnded(call.Session);
         _call = null;
         _callChat = null;
         _speaking.Clear();
@@ -1753,7 +1766,13 @@ public sealed partial class Session : IDisposable
         _mailboxSoon.Stop();
         _saveTimer.Stop();
         _syncTimer.Stop();
+        _closing = true;
+        _reportSoon.Stop();
+        _reportRetry.Stop();
+        _reports?.Note(LogTrigger.AppClosed);
         LeaveVoice();
+        // Written to disk now; if the process ends before it has gone, it goes at the next start.
+        FlushAndSendReports();
         Save();
         _cts.Cancel();
         _networkWatch?.Stop();
