@@ -31,7 +31,28 @@ public partial class MainWindow
         var room = _roomConversations.FirstOrDefault(kv => kv.Value == conv).Key;
         if (room == null) return;
         if (!await GetFfmpegLibrariesAsync()) return;
-        if (Cameras.WhyNotSupported is { } why) { await Dialogs.MessageAsync(this, "No camera", why); return; }
+        if (Cameras.WhyNotSupported is { } why)
+        {
+            // Libraries from an older download are used as they are, and have no camera device: the build with it is offered, and takes effect when the app starts again (libraries that
+            // are loaded stay loaded).
+            if (FfmpegPackage.ForThisSystem is { } package && FfmpegInstaller.Installed(package) == null && why.Contains("camera device"))
+            {
+                bool yes = await Dialogs.ConfirmAsync(this, "A newer FFmpeg is needed",
+                    $"The FFmpeg libraries Yaparr has are too old for cameras. Yaparr can download the newer build once ({package.SizeBytes / 1_048_576} MB) from {package.Url.Host} and keep it in its own folder. The camera works after Yaparr is started again.\n\nDownload it now?",
+                    "Download", "Not now");
+                if (!yes) return;
+                var (path, error) = await DownloadDialog.RunAsync(this, package);
+                if (path == null)
+                {
+                    if (error != null) { _log.Write("FFmpeg download failed: " + error); await Dialogs.MessageAsync(this, "Could not get FFmpeg", error); }
+                    return;
+                }
+                await Dialogs.MessageAsync(this, "FFmpeg updated", "Close Yaparr and start it again, then turn the camera on.");
+                return;
+            }
+            await Dialogs.MessageAsync(this, "No camera", why);
+            return;
+        }
         var cameras = Cameras.List();
         if (cameras.Count == 0) { await Dialogs.MessageAsync(this, "No camera", "No camera was found on this computer. Plug one in and try again."); return; }
         var camera = cameras.FirstOrDefault(c => c.Name == _settings.Camera) ?? cameras[0];

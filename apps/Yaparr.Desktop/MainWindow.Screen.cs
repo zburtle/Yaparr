@@ -58,7 +58,7 @@ public partial class MainWindow
         // In voice, the shares are those of the voice channel you are in; otherwise all of them, so you know to join.
         string? inChannel = _voiceConv == conv ? _voice?.ChannelId : null;
         var shares = room.MediaGroups.Where(g => g.Kind == "screen" && (inChannel == null || (g.Channel ?? RoomChannels.DefaultVoice) == inChannel)).ToList();
-        var watching = _screenViews.Keys.ToHashSet();
+        var watching = _screenViews.Keys.Where(id => id != CamerasWatchId).ToHashSet();   // the grid of cameras is not a share: it ends with the cameras (MainWindow.Camera.cs)
         conv.Shares.Clear();
         foreach (var g in shares)
             conv.Shares.Add(new ShareVm(g.Id, g.Name, isMine: _node != null && _node.IsMyDevice(g.Root), sharer: g.Root.Value) { Watching = watching.Contains(g.Id) });

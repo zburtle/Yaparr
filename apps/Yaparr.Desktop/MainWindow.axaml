@@ -1096,6 +1096,10 @@
                             <TextBlock x:Name="JumpToLatestText" Text="Jump to latest" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <!-- A shared screen, or the call's cameras, watched inside the app, over the chat (the header and its voice buttons stay in sight) -->
+                    <Border x:Name="ScreenOverlay" Grid.Row="1" Classes="card" Margin="6,0,6,6" IsVisible="False" ClipToBounds="True">
+                        <Border x:Name="ScreenHost" />
+                    </Border>
 
                     <StackPanel Grid.Row="2">
                     <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="12" Background="{DynamicResource BubbleOther}">
@@ -1246,11 +1250,6 @@
                                Margin="14,-8,14,10" Text="In memory of the 29 crew of the SS Edmund Fitzgerald, lost on Lake Superior, November 10, 1975." />
                     </StackPanel>
                 </Grid>
-            </Border>
-
-            <!-- A shared screen watched inside the app, over the chat -->
-            <Border x:Name="ScreenOverlay" Grid.Column="1" Classes="card" Margin="0,0,8,8" IsVisible="False" ClipToBounds="True">
-                <Border x:Name="ScreenHost" />
             </Border>
 
             <!-- People -->
