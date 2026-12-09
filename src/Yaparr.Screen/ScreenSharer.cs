@@ -446,6 +446,9 @@ public sealed partial class ScreenSharer : IDisposable
     /// <summary>How many key frames were made on the very next picture because one was asked for.</summary>
     public long KeyFramesForced => _pacer.Forced;
 
+    /// <summary>Makes the next picture a key frame, as a viewer that has just come asks (your own view of the camera starts decoding at one).</summary>
+    public void RequestKeyFrame() => _pacer.Request();
+
     private volatile bool _captureOnCard;
 
     /// <summary>With the capture in this program: the pictures stay on the graphics card all the way to the encoder, and are never copied to memory.</summary>

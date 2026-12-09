@@ -395,7 +395,8 @@ public partial class MainWindow
     }
 
     // Puts a view of a screen where it opens: in a window of its own, or in the app over the chat, as it was last put.
-    private void ShowWatch(ShareVm share, ConversationVm conv, ScreenViewControl control)
+    // <paramref name="inWindow"/> and <paramref name="remember"/> are for a view that has its own choice of place (the grid of cameras); a screen follows WatchScreensInWindow.
+    private void ShowWatch(ShareVm share, ConversationVm conv, ScreenViewControl control, bool? inWindow = null, Action<bool>? remember = null)
     {
         var watch = new ScreenWatch { Id = share.Id, Share = share, Conv = conv, Control = control };
         _screenViews[share.Id] = watch;
@@ -406,12 +407,12 @@ public partial class MainWindow
         control.DockToggleRequested += () =>
         {
             if (watch.Window == null) PopOut(watch); else DockIn(watch);
-            // The next screen opens where this one was left.
-            _settings.WatchScreensInWindow = watch.Window != null;
+            // The next one opens where this one was left.
+            if (remember != null) remember(watch.Window != null); else _settings.WatchScreensInWindow = watch.Window != null;
             try { _data.SaveSettings(_settings); }
             catch (Exception ex) { _log.Write("could not save the screen view choice: " + ex.Message); }
         };
-        if (_settings.WatchScreensInWindow) PopOut(watch); else DockIn(watch);
+        if (inWindow ?? _settings.WatchScreensInWindow) PopOut(watch); else DockIn(watch);
     }
 
     // The film you play into the room is seen and heard by you too, from the frames and the sound as they are sent. It opens by itself when the film starts and cannot be set aside:

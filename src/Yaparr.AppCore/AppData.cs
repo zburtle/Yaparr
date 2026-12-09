@@ -148,6 +148,9 @@ public sealed class AppSettings
     /// <summary>Where a shared screen opens: in a window of its own (true) or inside the main window over the chat (false). Follows the last choice made with the Pop out / Show in the app button.</summary>
     public bool WatchScreensInWindow { get; set; } = true;
 
+    /// <summary>Where the grid of the call's cameras opens: inside the main window where a shared screen is watched (false) or in a window of its own (true). Follows the last choice made with its Pop out / Show in the app button.</summary>
+    public bool WatchCamerasInWindow { get; set; }
+
     /// <summary>Play a sound for new messages and for people joining or leaving your voice channel.</summary>
     public bool SoundsEnabled { get; set; } = true;
     /// <summary>Flash the taskbar button when a message arrives while the window is in the background.</summary>

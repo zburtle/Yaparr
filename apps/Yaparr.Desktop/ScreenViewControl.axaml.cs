@@ -102,6 +102,30 @@ public partial class ScreenViewControl : UserControl
         Docked = true;
     }
 
+    private Control? _content;
+    private Action? _onRelease;
+
+    /// <summary>
+    /// Holds <paramref name="content"/> where the picture is, instead of a stream: the grid of a call's cameras (see <see cref="CameraGrid"/>), which docks in the main window, pops out
+    /// to a window and goes full screen exactly as a shared screen does. Its buttons are Full screen, Pop out and <c>Hide cameras</c> (which stops watching: <paramref name="onRelease"/>
+    /// runs then, to stop what is inside).
+    /// </summary>
+    public ScreenViewControl(string name, Control content, Action onRelease) : this()
+    {
+        _name = name;
+        _content = content;
+        _onRelease = onRelease;
+        Picture.IsVisible = false;
+        Waiting.IsVisible = false;
+        ((Grid)Content!).Children.Insert(0, content);
+        content.DoubleTapped += (_, _) => FullScreenToggleRequested?.Invoke();
+        StopButton.Content = "Hide cameras";
+        ToolTip.SetTip(StopButton, "Stop showing the cameras here. Yours stays on; the button beside the camera brings them back.");
+        DockButton.Click += (_, _) => DockToggleRequested?.Invoke();
+        StopButton.Click += (_, _) => StopRequested?.Invoke();
+        Docked = true;
+    }
+
     private LocalSound? _localSound;
 
     /// <summary>The line at the bottom left, which says what is playing when the player is shown (the figures of a watch are not kept for the sharer's own view).</summary>
@@ -548,6 +572,7 @@ public partial class ScreenViewControl : UserControl
         _sound?.Dispose();
         _soundView?.Dispose();
         _statusView?.Dispose();
+        _onRelease?.Invoke();
     }
 
     /// <summary>Ends the watching: the stream, the decoder and the sound are released. Safe to call more than once.</summary>
