@@ -57,6 +57,8 @@ Not there yet: asking the other members for an original message the phone does n
 
 ## Reading and writing
 
+**Read receipts** (**Settings**, under **Read receipts**, off unless you turn them on) let the other person of a direct chat see how far you have read, and show you how far they have: **· Read** follows the time on the newest of your messages they have read. The setting is your account's, the same on all your devices, and you only see receipts from people who have them on too.
+
 As on the computer, messages one person sends within five minutes of each other show their name and picture once, at the top of the run (`Line.ContinuesRun`). Opening a chat or channel with unread messages puts a **New messages** line above the first of them and brings it into view. Scrolled up to read earlier messages, the list stays where it is when new ones come in, and a **Jump to latest** button at the bottom takes you back; it counts what came in meanwhile ("3 new messages"). Each chat, and each text channel of a room, keeps what you typed and did not send while you look at another, until the app is closed (`MainView.Reading.cs`). A long message (more than 15 lines, or more than about 1,500 letters) shows its first 15 lines with **Show more** under it; **Show less** folds it again (`Line.IsLong`).
 
 A green dot on the picture of a direct chat in the list means that person is connected now, on any of their devices (`Chat.IsOnline`); Notes to self shows none. A long press on a room or chat in the list offers **Mark as read** when something in it is unread (every channel of a room, on your other devices too) and **Mark everything as read** when other chats have unread messages.

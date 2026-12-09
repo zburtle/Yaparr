@@ -25,6 +25,8 @@ A long message (more than 15 lines, or more than about 1,500 letters) shows its 
 
 ## Reading and writing
 
+**Read receipts** (Settings, under **Read receipts**, off unless you turn them on) let the other person of a direct chat see how far you have read, and show you how far they have: **Read** appears under the newest of your messages they have read. The setting is your account's, so it is the same on all your devices, and you only see receipts from people who have them on too (`MainWindow.ReadReceipts.cs`; how it works is in [rooms-and-messages.md](rooms-and-messages.md)).
+
 Messages one person sends within five minutes of each other show their name and picture once, at the top of the run. Opening a chat or channel with unread messages puts a **New messages** line above the first of them and brings it into view. Scrolled up to read earlier messages, the list stays where it is when new ones come in, and a **Jump to latest** button (or Ctrl+End) takes you back; it counts what came in meanwhile. What you type and don't send stays with the chat or channel you typed it in and comes back when you return to it (until Yaparr is closed); starting an edit keeps it aside and gives it back after (`MainWindow.Reading.cs`).
 
 **Help > Keyboard shortcuts** (Ctrl+/) lists every shortcut (`KeyboardShortcuts`). **Alt+Up** and **Alt+Down** open the room or chat above or below in the sidebar; with Shift, the next one with unread messages.

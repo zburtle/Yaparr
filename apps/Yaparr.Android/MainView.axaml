@@ -406,6 +406,9 @@
                     <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="TypingCheck" Content="Show when people are typing, and let them see when I am" Click="TypingChanged" />
                     <TextBlock Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="ReadReceiptsCheck" Content="In direct chats, let people see when I have read their messages, and see when they have read mine" Click="ReadReceiptsChanged" />
+                    <TextBlock Text="Off unless you turn it on, and the same on all your devices. You only see it from people who have it on too." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="LinkPreviewCheck" Content="Show a preview under the links I send" Click="LinkPreviewChanged" />
                     <TextBlock Text="Sends the page's title and picture with a link you send." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
@@ -718,7 +721,7 @@
                                 <TextBlock Text="Not verified" IsVisible="{Binding Unverified}" FontSize="10" Opacity="0.8" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                                 <TextBlock Text="{Binding DisappearingText}" IsVisible="{Binding IsDisappearing}" FontSize="10" Opacity="0.8" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                                 <TextBlock Text="(edited)" IsVisible="{Binding ShowEdited}" FontSize="10" Opacity="0.6" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
-                                <TextBlock Text="{Binding Time}" FontSize="10" Opacity="0.6" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
+                                <TextBlock Text="{Binding TimeLine}" FontSize="10" Opacity="0.6" HorizontalAlignment="Right" Foreground="{Binding Ink}" />
                             </StackPanel>
                         </Border>
                             <ItemsControl ItemsSource="{Binding Reactions}" IsVisible="{Binding HasReactions}" HorizontalAlignment="{Binding Align}" MaxWidth="324" Margin="-2,0">

@@ -224,5 +224,6 @@ public sealed partial class ChatNode
         var newest = _directHistory.NewestIncoming(person.Value);
         if (newest == 0 || DirectReadUpTo(person) is { } already && already.ToUnixTimeMilliseconds() >= newest) return;
         Stamp(ReadPrefix + person.Value, newest.ToString(), deleted: false);
+        SendReadReceipt(person);
     }
 }

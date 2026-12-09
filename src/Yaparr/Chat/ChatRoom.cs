@@ -771,6 +771,13 @@ public sealed class DirectChat
     /// <summary>Another of your devices read this conversation.</summary>
     public event Action? ReadChanged;
 
+    /// <summary>How far the other person has read this chat: the time of the newest of your messages they read. Null unless both of you have read receipts on (<see cref="ChatNode.ReadReceipts"/>) and they said so.</summary>
+    public DateTimeOffset? TheyReadUpTo => _node.TheyReadUpTo(PeerId);
+
+    /// <summary><see cref="TheyReadUpTo"/> changed.</summary>
+    public event Action? TheyReadChanged;
+    internal void RaiseTheyRead() => TheyReadChanged?.Invoke();
+
     internal long TypingUntil;
 
     /// <summary>Whether the other person is typing to you now (see <see cref="ChatNode.TypingIndicators"/>).</summary>

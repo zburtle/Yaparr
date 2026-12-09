@@ -250,6 +250,9 @@ internal sealed class Wire
 
     /// <summary>A person is typing: unsigned, never kept, never passed on. In a room <c>Room</c> says which; without it, it is a direct chat with the sender.</summary>
     public const string Typing = "typ";
+
+    /// <summary>How far the sender has read the direct chat with you (<c>Ts</c>, the time of the newest of your messages they read), or, with <c>On</c> false, that they stopped saying so. Unsigned, never passed on; sent only with read receipts on.</summary>
+    public const string ReadReceipt = "rr";
 }
 
 internal sealed class WirePeer
