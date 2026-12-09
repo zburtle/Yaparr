@@ -537,10 +537,25 @@
                     </Grid>
                     <Button Content="Soundboard" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanSoundboard}" Click="SoundboardClicked" />
                     <Button Content="Move voice to this phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding InVoiceElsewhere}" Click="MoveHereClicked" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" IsVisible="{Binding InVoice}">
+                        <Button Content="{Binding CameraLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="CameraClicked" />
+                        <Button Grid.Column="1" Content="Switch camera" Padding="14,8" IsVisible="{Binding CameraOn}" Click="SwitchCameraClicked" />
+                    </Grid>
                     <Button Content="Share my screen" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanShareScreen}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreenClicked" />
                     <TextBlock Text="{Binding Reason, Source={x:Static core:ScreenGate.Instance}}" IsVisible="{Binding Blocked, Source={x:Static core:ScreenGate.Instance}}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="{Binding ShareHint}" IsVisible="{Binding ShowShareHint}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     <Button Content="Stop sharing my screen" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Foreground="{DynamicResource Bad}" IsVisible="{Binding IsSharing}" Click="StopShareClicked" />
+                    <!-- The cameras of the others in the call (video calls). -->
+                    <ItemsControl ItemsSource="{Binding Cameras}" IsVisible="{Binding HasCameras}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:ShareItem">
+                                <local:CameraTileView />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <ItemsControl ItemsSource="{Binding Shares}" IsVisible="{Binding HasShares}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:ShareItem">

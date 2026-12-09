@@ -57,6 +57,27 @@ public sealed partial class ScreenSharer : IDisposable
         return sharer;
     }
 
+    /// <summary>The kind of the stream that carries a person's camera in a call (a screen share is <c>"screen"</c>).</summary>
+    public const string CameraKind = "camera";
+
+    /// <summary>
+    /// Sends a camera to the voice channel this device is in, as a stream of the kind <see cref="CameraKind"/>: the same capture, encoders and adaptive quality as a
+    /// screen share, with the pictures read from the camera (see <see cref="Cameras"/>). <paramref name="options"/> must name the <see cref="ScreenOptions.Camera"/>.
+    /// </summary>
+    public static ScreenSharer StartCamera(ChatNode node, ChatRoom room, string name, ScreenOptions options)
+    {
+        if (options.Camera == null) throw new ArgumentException("Choose a camera.", nameof(options));
+        if (Cameras.WhyNotSupported is { } why) throw new PlatformNotSupportedException(why);
+        options.Validate();
+        var source = node.StartMedia(room, CameraKind, name, signed: true, upstream: false, kbps: options.Kbps, channel: room.ScreenShareChannel);
+        var sharer = new ScreenSharer(source, options);
+        if (LowStream.Enabled) sharer.StartLowStream(node, room);
+        sharer.StartSending();
+        sharer._run = Task.Run(() => sharer.PumpAsync(sharer._cts.Token));
+        sharer.StartQualityWatch();
+        return sharer;
+    }
+
     // A share from the desktop's portal can be stopped from the desktop's own indicator, which ends the stream under FFmpeg.
     private volatile bool _portalGone;
 
@@ -247,7 +268,7 @@ public sealed partial class ScreenSharer : IDisposable
     {
         var text = new System.Text.StringBuilder();
         var seconds = (DateTime.UtcNow - _shareStartedAt).TotalSeconds;
-        text.AppendLine($"  Sharing: {(_options.Portal != null ? (_options.Portal.IsWindow ? "a window, chosen in the desktop's picker" : "a screen, chosen in the desktop's picker") : _options.WindowHandle != null ? "a window" : "a monitor")}, {_options.Fps} fps, {_options.Kbps} kbit/s, up to {_options.MaxWidth}x{_options.MaxHeight}, a key frame every {_options.KeyFrameSeconds:0.#} s");
+        text.AppendLine($"  Sharing: {(_options.Camera != null ? $"the camera {_options.Camera.Description}" : _options.Portal != null ? (_options.Portal.IsWindow ? "a window, chosen in the desktop's picker" : "a screen, chosen in the desktop's picker") : _options.WindowHandle != null ? "a window" : "a monitor")}, {_options.Fps} fps, {_options.Kbps} kbit/s, up to {_options.MaxWidth}x{_options.MaxHeight}, a key frame every {_options.KeyFrameSeconds:0.#} s");
         text.AppendLine($"  Encoder: {ScreenCodecs.Describe(Codec, Encoder)}, in this program{(FallbackReason is { } why ? $" (not used: {why})" : "")}");
         text.AppendLine($"  Sent: {Frames} frames, {KeyFrames} of them key frames ({KeyFramesForced} made on request), {Bytes / 1024} KB in {seconds:0} s ({(seconds > 1 ? Frames / seconds : 0):0.0} frames per second on average)");
         var figures = Figures();
@@ -437,7 +458,7 @@ public sealed partial class ScreenSharer : IDisposable
     /// AMD's), asked for (see <see cref="ScreenOptions.CaptureOnCard"/>), and not turned off by <see cref="InProcessGuard"/> after the program ended in the middle of a share.
     /// </summary>
     private static bool WantsCaptureOnCard(ScreenOptions options, ScreenCodec codec, HardwareEncoder? encoder)
-        => options.CaptureOnCard && options.Portal == null && options.X11Display == null && InProcessEncoder.ReadsFromCard(codec, encoder)
+        => options.CaptureOnCard && options.Portal == null && options.Camera == null && options.X11Display == null && InProcessEncoder.ReadsFromCard(codec, encoder)
            && (options.InProcessAsked || InProcessGuard.Allowed);
 
     // Capture here as well: FFmpeg's capture filter runs as a filter graph in this program (see InProcessCapture), and its pictures go to the encoder as

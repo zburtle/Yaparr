@@ -24,39 +24,39 @@ public sealed record FfmpegPackage(string Version, Uri Url, string Sha256, long 
     /// x264; see https://github.com/zburtle/Yaparr.FFmpeg) of commit 17a4a474f4 of FFmpeg's development branch, N-128212 of
     /// 30 October 2026, which has the Graphics Capture fixes of 24 October 2026. No numbered release has those fixes yet (8.1.3
     /// and 9.0.2 capture one frame and stop). It was checked with the FfmpegIntegration tests and the demo. Move to a numbered
-    /// release when one includes the fixes. The file is the asset of the Yaparr.FFmpeg release ffmpeg-11 (the same FFmpeg as ffmpeg-3 and later, with AV1 added from ffmpeg-6: the graphics cards' AV1 encoders
-    /// and the dav1d decoder; and from ffmpeg-7 Direct3D 12 decoding and scaling on the card, and shared libraries, FFmpeg's DLLs (H.265 from ffmpeg-10; the MPEG-TS demuxer and the AAC decoder from ffmpeg-11, for a movie from a media server; from ffmpeg-9 the zip has only the libraries; an older zip's ffmpeg.exe is left out), which
+    /// release when one includes the fixes. The file is the asset of the Yaparr.FFmpeg release ffmpeg-12 (the same FFmpeg as ffmpeg-3 and later, with AV1 added from ffmpeg-6: the graphics cards' AV1 encoders
+    /// and the dav1d decoder; and from ffmpeg-7 Direct3D 12 decoding and scaling on the card, and shared libraries, FFmpeg's DLLs (H.265 from ffmpeg-10; the MPEG-TS demuxer and the AAC decoder from ffmpeg-11, for a movie from a media server; the cameras, DirectShow and Video4Linux with the MJPEG and raw decoders, from ffmpeg-12, for video calls; from ffmpeg-9 the zip has only the libraries; an older zip's ffmpeg.exe is left out), which
     /// the app also loads into itself to share a screen without a separate program), which also holds the exact source; see README.md next to this file.
     /// </summary>
     public static FfmpegPackage Default { get; } = new(
-        "g17a4a474f4-yaparr-11-win64",
-        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-11/ffmpeg-yaparr-g17a4a474f4-win64.zip"),
-        "e0f4b32ed6c67336c9ae55484fc7c00de322b09cede2bd4be2d22556bc8c768a",
-        7_345_926,
+        "g17a4a474f4-yaparr-12-win64",
+        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-12/ffmpeg-yaparr-g17a4a474f4-win64.zip"),
+        "0a1474869eeb6e817fe12d23447788540b2600f9aed24ded7c3fa8a9c7bef13f",
+        7_413_390,
         "ffmpeg-yaparr-g17a4a474f4-win64/bin/avcodec-63.dll",
         "ffmpeg-yaparr-g17a4a474f4-win64/LICENSE.txt",
         "ffmpeg-yaparr-g17a4a474f4-win64");
 
     /// <summary>
-    /// Yaparr's own Linux x86-64 build, the asset of the Yaparr.FFmpeg release ffmpeg-11 (the same FFmpeg commit as the Windows
+    /// Yaparr's own Linux x86-64 build, the asset of the Yaparr.FFmpeg release ffmpeg-12 (the same FFmpeg commit as the Windows
     /// one; see https://github.com/zburtle/Yaparr.FFmpeg): FFmpeg's shared libraries, with H.264 decoding on NVIDIA (NVDEC) and VA-API cards from ffmpeg-9 (libavcodec.so.63 and the others), which Yaparr
     /// loads into itself to encode. It runs on glibc 2.35 or newer and needs the computer's own libva.
     /// </summary>
     public static FfmpegPackage LinuxX64 { get; } = new(
-        "g17a4a474f4-yaparr-11-linux-x64",
-        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-11/ffmpeg-yaparr-g17a4a474f4-linux-x64.zip"),
-        "2239a14b67d977700812335c705f1e7522a3b0b0c82763837523267ba62f6033",
-        3_722_024,
+        "g17a4a474f4-yaparr-12-linux-x64",
+        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-12/ffmpeg-yaparr-g17a4a474f4-linux-x64.zip"),
+        "3a94246fd2a9c40b0ac34775618df668b4d4857a37a9c8e3a7182907ab50c962",
+        3_755_602,
         "ffmpeg-yaparr-g17a4a474f4-linux-x64/bin/libavcodec.so.63",
         "ffmpeg-yaparr-g17a4a474f4-linux-x64/LICENSE.txt",
         "ffmpeg-yaparr-g17a4a474f4-linux-x64");
 
     /// <summary>Yaparr's own Linux arm64 build, from the same release as <see cref="LinuxX64"/>.</summary>
     public static FfmpegPackage LinuxArm64 { get; } = new(
-        "g17a4a474f4-yaparr-11-linux-arm64",
-        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-11/ffmpeg-yaparr-g17a4a474f4-linux-arm64.zip"),
-        "3feda4c98bc660a2501962597980dafaeead1b78bb1bd04fb4917e0e17172245",
-        3_207_894,
+        "g17a4a474f4-yaparr-12-linux-arm64",
+        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-12/ffmpeg-yaparr-g17a4a474f4-linux-arm64.zip"),
+        "ddc71c77a477c0beb610231a41aeafee353c2f2bbbe46f81d6403130348a500c",
+        3_240_695,
         "ffmpeg-yaparr-g17a4a474f4-linux-arm64/bin/libavcodec.so.63",
         "ffmpeg-yaparr-g17a4a474f4-linux-arm64/LICENSE.txt",
         "ffmpeg-yaparr-g17a4a474f4-linux-arm64");

@@ -37,7 +37,7 @@ using Avalonia.Android;
 [assembly: UsesPermission(Android.Manifest.Permission.RequestInstallPackages)]
 #endif
 
-// The camera is only for reading a link QR code, and the app works without one.
+// The camera is for reading a link QR code and for video calls, and the app works without one.
 [assembly: UsesPermission(Android.Manifest.Permission.Camera)]
 [assembly: UsesFeature("android.hardware.camera", Required = false)]
 [assembly: UsesFeature("android.hardware.camera.autofocus", Required = false)]
@@ -312,6 +312,16 @@ public class MainActivity : AvaloniaMainActivity
     }
 
     private static TaskCompletionSource<bool>? s_cameraPermission;
+
+    /// <summary>Asks for the camera, for video calls, if it has not been allowed yet. False if the person says no.</summary>
+    public Task<bool> RequestCameraAsync()
+    {
+        if (CheckSelfPermission(Android.Manifest.Permission.Camera) == Permission.Granted) return Task.FromResult(true);
+        s_cameraPermission?.TrySetResult(false);
+        var asked = s_cameraPermission = new TaskCompletionSource<bool>();
+        RequestPermissions(new[] { Android.Manifest.Permission.Camera }, CameraPermissionRequest);
+        return asked.Task;
+    }
 
     private Task<(byte[] Bytes, string Name)?> OpenCameraAsync()
     {

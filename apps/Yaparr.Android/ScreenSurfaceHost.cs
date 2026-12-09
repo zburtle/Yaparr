@@ -33,7 +33,12 @@ internal sealed class ScreenSurfaceHost : NativeControlHost
 
     protected override void DestroyNativeControlCore(IPlatformHandle control)
     {
-        if (_view != null) _view.SurfaceTextureListener = null;
+        // Avalonia may have let go of the Android view already (a tile taken out of a list): it is then not touched again.
+        if (_view is { Handle: var handle } && handle != IntPtr.Zero)
+        {
+            try { _view.SurfaceTextureListener = null; }
+            catch (ObjectDisposedException) { }
+        }
         ReleaseSurface();
         base.DestroyNativeControlCore(control);
         _view = null;

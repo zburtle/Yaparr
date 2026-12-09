@@ -100,6 +100,15 @@ While this phone is in a room's call, the screens shared in that voice channel a
 - **When it ends.** When you stop it, when the sharer stops, and when this phone leaves the call (watching a screen goes with being in the call, as on the computer).
 - **Tried** on the emulator with a recorded H.264 stream played through the real decoder and surface (the list, the picture, stopping, watching again). Not tried against a live share from another device, with VP8, or with the sound.
 
+## Video calls
+
+While this phone is in a call, **Turn on camera** in the voice panel sends its camera to that voice channel (the camera permission is asked for the first time), and **Switch camera** moves between the front and back ones. The cameras of the others in the channel show as tiles in the voice panel, yours first and mirrored, each with the name under it; they come and go as cameras are turned on and off, and all of them stop when the phone leaves the call.
+
+- **Sending** (`CameraJob`). Camera2 gives the pictures as the sensor sees them, on their side for a phone held upright, so they go into an OpenGL texture and are drawn, turned the way the phone is held (Android's own formula from the sensor's orientation and the screen's rotation, looked at twice a second), onto the input surface of the phone's H.264 encoder; turning the phone builds the encoder again for the new shape. The camera size is the biggest that fits 1280 on its long side, wide ones first; 24 pictures a second at 1.2 Mbit/s. The frames go out like a screen share's (`H264FramePacker`, dropped until the next key frame when the upload falls behind), as a stream of the camera kind, so the computer shows it in a tile like any other. Your own tile is the same picture drawn mirrored onto it.
+- **In the background** Android does not let an app use the camera, so the camera stops when Yaparr is not in front, with a note; turn it on again when you are back.
+- **Watching** (`CameraTileView`): each tile has its own decoder (a `ScreenSurfaceHost` and a `ScreenDecoder`, as for a screen), and the picture keeps its shape inside the tile. A native view is drawn above the page, so the name is under the picture, not over it.
+- **Tried** on the emulator: the front camera's test pattern and the back camera's 3D room show upright in your tile, switching cameras, and turning the camera off. Not tried on a real phone, turned sideways, or with someone on the other end.
+
 ## Renaming a room
 
 **Rename the room** in a room's menu gives it a name of your own, for you only: the others keep the name they gave it, and a name you choose is kept with the room across restarts.

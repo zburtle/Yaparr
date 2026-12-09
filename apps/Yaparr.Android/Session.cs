@@ -255,6 +255,7 @@ public sealed partial class Session : IDisposable
             {
                 StopScreenShare();
                 StopWatching();
+                StopCamera();
             }
             GatewayChanged?.Invoke();
         });
@@ -601,6 +602,7 @@ public sealed partial class Session : IDisposable
         _callChat = null;
         _speaking.Clear();
         call?.Dispose();
+        if (chat != null && _cameraChat == chat) StopCamera();
         // Watching a screen goes with being in the call.
         if (chat != null && _watchChat == chat) StopWatching();
         if (chat != null)

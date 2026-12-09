@@ -89,6 +89,9 @@ public sealed class AppSettings
     /// <summary>Names of the microphone and speakers to use; empty means the system default.</summary>
     public string? VoiceInput { get; set; }
     public string? VoiceOutput { get; set; }
+
+    /// <summary>The camera last used in a video call (its device name, see Yaparr.Screen.Cameras); kept by each device on its own.</summary>
+    public string? Camera { get; set; }
     /// <summary>Loudness (0 to 100) the microphone has to reach before voice activation sends.</summary>
     public int VoiceSensitivity { get; set; } = 12;
     /// <summary>How loud everyone sounds to you, in percent (100 is as received, up to 300).</summary>
