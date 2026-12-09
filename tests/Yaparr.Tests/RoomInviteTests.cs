@@ -17,6 +17,19 @@ public class RoomInviteTests
         Assert.Equal(RoomKey.Parse(key).RoomId, back.RoomId);
     }
 
+    [Fact]
+    public void A_group_chat_invitation_says_so_and_a_room_one_does_not()
+    {
+        var key = NewKey();
+        Assert.True(RoomInvite.TryParse(new RoomInvite(key, "Ana, Ben and Cy", Group: true).ToText(), out var group));
+        Assert.True(group.Group);
+        Assert.Equal("Ana, Ben and Cy", group.Name);
+        Assert.True(RoomInvite.TryParse(new RoomInvite(key, "Friends").ToText(), out var room));
+        Assert.False(room.Group);
+        // A room invitation looks as it did before group chats, so older versions read it the same.
+        Assert.DoesNotContain("\"g\"", new RoomInvite(key, "Friends").ToText());
+    }
+
     [Theory]
     [InlineData("hello")]
     [InlineData("")]

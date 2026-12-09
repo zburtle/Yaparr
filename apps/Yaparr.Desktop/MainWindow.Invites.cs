@@ -76,6 +76,7 @@ public partial class MainWindow
             Sender = message.Sender,
             MessageKey = message.Key,
             Invite = invite.Key,
+            Group = invite.Group,
             Read = conv == _selected && IsActive,
         });
     }
@@ -86,7 +87,7 @@ public partial class MainWindow
         RoomKey key;
         try { key = RoomKey.Parse(invite.Key); }
         catch (FormatException) { StatusText.Text = "That invitation is not valid."; return false; }
-        return await JoinWithKeyAsync(key, fromLink: true, invitedBy: sender, roomName: invite.Name);
+        return await JoinWithKeyAsync(key, fromLink: true, invitedBy: sender, roomName: invite.Name, group: invite.Group);
     }
 
     // The invitations waiting for this room are answered by joining it.
@@ -113,7 +114,7 @@ public partial class MainWindow
     {
         e.Handled = true;
         if ((sender as Control)?.Tag is not string id || _notificationLog.Items.FirstOrDefault(n => n.Id == id) is not { IsOpenInvite: true } entry) return;
-        if (!await AcceptInviteAsync(new RoomInvite(entry.Invite!, entry.Title), entry.Sender)) return;
+        if (!await AcceptInviteAsync(new RoomInvite(entry.Invite!, entry.Title, entry.Group), entry.Sender)) return;
         MarkInvitesJoined(entry.Invite!);
         CloseNotificationList();
     }

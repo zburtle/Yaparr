@@ -69,7 +69,7 @@ public partial class MainWindow
 
     // Joins the room a key opens, after asking when it came from a link. The same room under a newer key just takes the key.
     // Returns whether you are in the room afterwards (joined now, or already in it). invitedBy and roomName say who asked and what the room is called, when a person invited you.
-    private async Task<bool> JoinWithKeyAsync(RoomKey key, bool fromLink, string? invitedBy = null, string? roomName = null)
+    private async Task<bool> JoinWithKeyAsync(RoomKey key, bool fromLink, string? invitedBy = null, string? roomName = null, bool group = false)
     {
         if (_settings.PrivateRooms.FirstOrDefault(r => r.Key == key.ToString() || RoomIdOf(r.Key) == key.RoomId) is { } have)
         {
@@ -88,6 +88,17 @@ public partial class MainWindow
                 StatusText.Text = "You are already in that room.";
             }
             else await Dialogs.MessageAsync(this, "Yaparr", "You are already in that room.");
+            return true;
+        }
+
+        if (group && invitedBy != null)
+        {
+            // A group chat: no name to choose (it is the people in it, and can be changed later like a room's).
+            if (!await Dialogs.ConfirmAsync(this, "Join group chat",
+                    $"{invitedBy} added you to a group chat: \"{roomName}\".\n\nOnce you join, the others in it can see your IP address, and anyone in it can invite more people. Only join if you trust them.", "Join", "Cancel"))
+                return false;
+            if (GroupChats.Mark(_settings, key.RoomId)) _data.SaveSettings(_settings);
+            await JoinKeyedRoomAsync(roomName is { Length: > 0 } ? roomName : "Group chat", key, persist: true, group: true);
             return true;
         }
 

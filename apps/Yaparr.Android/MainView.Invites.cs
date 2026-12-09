@@ -48,11 +48,14 @@ public partial class MainView
         if (_session is not { } session) return;
         try { RoomKey.Parse(invite.Key); }
         catch (FormatException) { ListStatus.Text = "That invitation is not valid."; done?.Invoke(false); return; }
-        Ask($"{sender} invited you to \"{invite.Name}\".\n\nOnce you join, the other members can see your IP address, and anyone with the invite can join too. Only join if you trust them.", "Join", async () =>
+        var question = invite.Group
+            ? $"{sender} added you to a group chat: \"{invite.Name}\".\n\nOnce you join, the others in it can see your IP address, and anyone in it can invite more people. Only join if you trust them."
+            : $"{sender} invited you to \"{invite.Name}\".\n\nOnce you join, the other members can see your IP address, and anyone with the invite can join too. Only join if you trust them.";
+        Ask(question, "Join", async () =>
         {
             try
             {
-                var chat = await session.JoinWithInviteAsync(invite.Name, invite.Key);
+                var chat = await session.JoinWithInviteAsync(invite.Name, invite.Key, invite.Group);
                 MarkInvitesJoined(invite.Key);
                 done?.Invoke(true);
                 for (int i = 0; AnyOverlay && i < 20 && GoBack(); i++) { }
@@ -65,6 +68,45 @@ public partial class MainView
                 done?.Invoke(false);
             }
         }, declined: () => done?.Invoke(false));
+    }
+
+    // A group chat (see GroupChats): pick the people, then it is made and each is sent an invitation. The sheet stays open while people are ticked.
+    private void ShowNewGroupChat()
+    {
+        if (_session is not { Started: true } session) { ListStatus.Text = "Still connecting. Try again in a moment."; return; }
+        var people = session.PeopleForGroup();
+        ActionTitle.Text = people.Count == 0 ? "No one to add yet: people you have met in a room or a direct chat show up here" : $"Who should be in it? (up to {GroupChats.MaxPeople - 1})";
+        ActionList.Children.Clear();
+        var boxes = new List<Avalonia.Controls.CheckBox>();
+        var make = new Avalonia.Controls.Button { Content = "Make group chat", Classes = { "primary" }, IsEnabled = false, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch, HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center, MinHeight = 48, Margin = new Avalonia.Thickness(16, 8) };
+        void Update()
+        {
+            int picked = boxes.Count(b => b.IsChecked == true);
+            make.IsEnabled = picked > 0;
+            foreach (var b in boxes) b.IsEnabled = b.IsChecked == true || picked < GroupChats.MaxPeople - 1;
+        }
+        foreach (var person in people)
+        {
+            var box = new Avalonia.Controls.CheckBox { Content = person.Name, FontSize = 17, MinHeight = 48, Margin = new Avalonia.Thickness(16, 0) };
+            box.IsCheckedChanged += (_, _) => Update();
+            boxes.Add(box);
+            ActionList.Children.Add(box);
+        }
+        make.Click += async (_, _) =>
+        {
+            var chosen = people.Where((_, i) => boxes[i].IsChecked == true).ToList();
+            ActionPanel.IsVisible = false;
+            ListStatus.Text = "Making the group chat...";
+            try
+            {
+                var (chat, notSent) = await session.NewGroupChatAsync(chosen);
+                ListStatus.Text = notSent == 0 ? "" : $"{notSent} of the invitations could not be sent; invite them from the group's people.";
+                OpenChat(chat);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException) { ListStatus.Text = "Could not make the group chat: " + ex.Message; }
+        };
+        if (people.Count > 0) ActionList.Children.Add(make);
+        ActionPanel.IsVisible = true;
     }
 
     // The invitations waiting for this room are answered by joining it.
@@ -93,7 +135,7 @@ public partial class MainView
     {
         e.Handled = true;
         if ((sender as Control)?.Tag is not string id || _session?.Notifications.Items.FirstOrDefault(n => n.Id == id) is not { IsOpenInvite: true } entry) return;
-        AcceptInvite(new RoomInvite(entry.Invite!, entry.Title), entry.Sender);
+        AcceptInvite(new RoomInvite(entry.Invite!, entry.Title, entry.Group), entry.Sender);
     }
 
     private void NotificationDeclineClicked(object? sender, RoutedEventArgs e)
