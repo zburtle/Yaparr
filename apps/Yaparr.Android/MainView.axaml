@@ -462,6 +462,13 @@
                     <CheckBox x:Name="UpdateCheck" Content="Look for updates when Yaparr opens" Click="UpdateCheckChanged" />
                     <TextBlock Text="Updates come from Yaparr's releases on GitHub and are checked before they are installed." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="Learn more about updates" Tag="updates" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <StackPanel x:Name="LogSection" Spacing="8" IsVisible="False">
+                        <CheckBox x:Name="SendLogsCheck" Content="Send logs to the developer" Click="SendLogsChanged" />
+                        <TextBlock Text="On unless you turn it off. Sent when a call or screen share ends, when something fails, when Yaparr is closed and after a crash. Logs say what the app did and how your connections went. Messages, voice and pictures are never included; keys are removed, and names and addresses are hidden or shortened." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                        <TextBox x:Name="LogNameBox" MaxLength="40" PlaceholderText="Your name on the logs (optional)" LostFocus="LogNameChanged" />
+                        <Button x:Name="SendLogsNowButton" HorizontalAlignment="Stretch" Content="Send logs now" Click="SendLogsNowClicked" />
+                        <TextBlock x:Name="SendLogsStatus" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Accent}" />
+                    </StackPanel>
                     <Button HorizontalAlignment="Stretch" Content="Copy what this phone is connected to" Click="DiagnosticsClicked" />
                     <TextBlock Text="Copies who this phone is connected to and what it has been doing, for a report of a problem." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
@@ -1180,6 +1187,18 @@
                     <Button x:Name="CodeCancelButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Cancel" Click="CodeCancelClicked" />
                 </StackPanel>
             </Border>
+        </Border>
+
+        <!-- After a call or a share, for a person who sends logs: a way to say that it did not go well (MainView.LogReports.cs). It leaves by itself. -->
+        <Border x:Name="ReportBar" IsVisible="False" Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="12,44,12,0" Padding="12" MaxWidth="440" VerticalAlignment="Top">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="ReportText" Text="Did everything work? Your logs are being sent to the developer." TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+                <TextBox x:Name="ReportComment" MaxLength="500" PlaceholderText="What went wrong? (optional)" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Button Content="Something was wrong" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ReportWrongClicked" />
+                    <Button Grid.Column="1" Content="Close" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ReportCloseClicked" />
+                </Grid>
+            </StackPanel>
         </Border>
 
         <!-- A question with two answers. -->

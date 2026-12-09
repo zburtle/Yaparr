@@ -16,6 +16,9 @@ public sealed class CrashLog
     private readonly string _marker;
     private bool _crashed;
 
+    /// <summary>The run before this one did not end by closing (known once <see cref="Start"/> has run).</summary>
+    public bool LastRunCrashed { get; private set; }
+
     public CrashLog(FileLog log, string markerPath)
     {
         _log = log;
@@ -28,7 +31,10 @@ public sealed class CrashLog
         try
         {
             if (File.Exists(_marker) && int.TryParse(File.ReadAllText(_marker).Split(' ')[0], out int pid) && pid != Environment.ProcessId && !IsRunning(pid))
+            {
+                LastRunCrashed = true;
                 _log.Write($"the last run (process {pid}) did not end by closing: it crashed, was killed or lost power. If it was a crash, nothing more was written about it.", important: true);
+            }
             File.WriteAllText(_marker, $"{Environment.ProcessId} {DateTime.Now:yyyy-MM-dd HH:mm:ss}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
@@ -71,12 +77,13 @@ public sealed class CrashLog
     private static CrashLog? _current;
 
     /// <summary>From here on exceptions go to the app's own log.</summary>
-    public static void Attach(FileLog log, string logFolder)
+    public static CrashLog Attach(FileLog log, string logFolder)
     {
         var crash = new CrashLog(log, Path.Combine(logFolder, ".running"));
         crash.Start();
         _current = crash;
         Dispatcher.UIThread.UnhandledException += (_, e) => crash.Report("exception on the interface thread", e.Exception, ending: true);
+        return crash;
     }
 
     private static void Current(string what, Exception? exception, bool ending)

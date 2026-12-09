@@ -11,6 +11,7 @@ Yaparr is a serverless chat, voice and screen sharing library for .NET with a de
 - [The desktop app](desktop-app.md): the chat app, its notifications, diagnostics and logs.
 - [Installer and updates](installer-and-updates.md): the Windows installer (and the MSI), the .deb and how the app updates itself.
 - [Devices and accounts](devices-and-accounts.md): changing your name, linking devices, backing up.
+- [Log reports](log-reports.md): sending logs to the developer, if you choose to: when, what is in them, and what the server has to accept.
 
 ## Features
 

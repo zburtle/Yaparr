@@ -526,6 +526,16 @@
             </Grid>
         </Border>
 
+        <!-- After a call or a share, for a person who sends logs: a way to say that it did not go well (MainWindow.LogReports.cs). It leaves by itself. -->
+        <Border x:Name="LogReportBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Accent}" IsVisible="False">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Text="Did everything work? Your logs are being sent to the developer." TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button Grid.Column="1" Content="Something was wrong" VerticalAlignment="Center" Click="SomethingWasWrong_Click" />
+                <Button Grid.Column="2" Classes="ghost" VerticalAlignment="Center" AutomationProperties.Name="Hide" ToolTip.Tip="Hide"
+                        Click="HideReportBar_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
+            </Grid>
+        </Border>
+
         <!-- Latest alert only (copied, exported, update problems…); hidden when there is none. -->
         <Border x:Name="AlertBar" DockPanel.Dock="Bottom" Margin="16,2,16,6" IsVisible="False">
             <TextBlock x:Name="StatusText" Classes="muted small" TextTrimming="CharacterEllipsis" />
@@ -1698,6 +1708,13 @@
                             <TextBlock x:Name="AboutText" TextWrapping="Wrap" />
                             <CheckBox x:Name="UpdateCheckItem" Content="Look for new versions when Yaparr starts and every few hours"
                                       ToolTip.Tip="This contacts GitHub, which sees the address Yaparr connects from. Help, then Check for updates, still works." />
+                            <StackPanel x:Name="LogReportSettings" Spacing="6" IsVisible="False">
+                                <CheckBox x:Name="SendLogsBox" Content="Send logs to the developer automatically" />
+                                <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                           Text="On unless you turn it off. Sent when a call or screen share ends, when something fails, when you close Yaparr and after a crash. Logs say what the app did and how your connections went. Messages, voice and pictures are never included; keys are removed, and names and addresses are hidden or shortened." />
+                                <TextBox x:Name="LogNameBox" MaxLength="40" PlaceholderText="Your name on the logs (optional)" AutomationProperties.Name="Your name on the logs" />
+                                <Button x:Name="SendLogsNowButton" Content="Send logs now…" Click="SendLogsNow_Click" />
+                            </StackPanel>
                             <Button Content="Copy diagnostics" Click="CopyDiagnostics_Click" />
                             <Button Content="Copy sharing diagnostics" Click="CopySharingDiagnostics_Click" ToolTip.Tip="For a problem with sharing a screen or watching one: how this computer shares, what the last share did and the log lines about it" />
                             <Button Content="Open log file" Click="OpenLog_Click" />

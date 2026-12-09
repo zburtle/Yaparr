@@ -24,7 +24,7 @@ Text to paste into the Play Console, written from what the app and the Yaparr Cl
 > • Your name, rooms and blocks are the same on all your devices (computer and phone)
 > • Works without an account. An optional Yaparr Cloud account keeps an encrypted backup and wakes your phone when someone writes
 > • Push notifications through UnifiedPush (an open standard), with Google's push only as a fallback
-> • No ads, no tracking, no analytics
+> • No ads, no tracking, no analytics. The app sends logs to help fix problems, and you can turn that off
 >
 > Rooms are private: only people with the invite link can join, and everything in a room is encrypted. You can block anyone, and room owners can ban people.
 
@@ -32,11 +32,11 @@ Text to paste into the Play Console, written from what the app and the Yaparr Cl
 
 ## Data safety form
 
-The form asks what is collected and shared. "Collected" means sent off the device to the developer or a service the developer runs. Messages and pictures go between the people's own devices; with a Yaparr Cloud account a locked copy of a room message also waits on the server for up to 7 days (the mailbox, `docs/mailbox.md`). The answers below are for the optional Yaparr Cloud only.
+The form asks what is collected and shared. "Collected" means sent off the device to the developer or a service the developer runs. Messages and pictures go between the people's own devices; with a Yaparr Cloud account a locked copy of a room message also waits on the server for up to 7 days (the mailbox, `docs/mailbox.md`). The answers below are for the two optional things: Yaparr Cloud, and sending logs to the developer (`docs/log-reports.md`).
 
 | Question | Answer | Why |
 |---|---|---|
-| Does the app collect or share any of the required user data types? | Yes (optional, only with a Yaparr Cloud account) | The account and the backup. |
+| Does the app collect or share any of the required user data types? | Yes (optional: with a Yaparr Cloud account, and the logs unless sending them is turned off) | The account and the backup; the logs. |
 | Is all of the data encrypted in transit? | Yes | Peer connections are encrypted; the server is https only. |
 | Do you provide a way for users to request that data be deleted? | Yes (the deletion page, `/account/delete`) | Required. |
 | **Personal info > Email address** | Collected, **not shared**; purpose: account management; **optional** | Names the Yaparr Cloud account, and is where the links the person asks for are sent (choose or reset a password); never marketing or notices. |
@@ -44,9 +44,10 @@ The form asks what is collected and shared. "Collected" means sent off the devic
 | **App activity / Messages** | **Collected (optional), not shared; purpose: app functionality; encrypted in transit and at rest** | With a Yaparr Cloud account, when someone the person knows is away, a copy of the room message or direct message they write, and of a picture they send, is left on the server for the other people (nothing when everyone known is connected; the person can turn it off), locked with a key that only they have (made from the room's secret, or from a secret shared by the two people in a direct chat), which the server never has: nobody at Yaparr can read it. Kept 7 days, then removed; removed with the account. Counted as collected because it is held on a service the developer runs, even though the developer cannot read it. If you prefer, answer "Other user-generated content" instead of "Messages". A backup is a file locked with a code only the person has; the server cannot read it either. |
 | **Files and docs** | Not collected | The backup is locked on the device; counted as not readable by the developer. If you prefer to be conservative, declare "Other user-generated content: collected, optional, app functionality, encrypted so the developer cannot read it". |
 | **Device or other IDs** | Collected, not shared; purpose: app functionality; optional | The push endpoint (a UnifiedPush address or a Firebase token) so the phone can be woken. |
-| Location, contacts, calendar, health, financial info, web browsing, photos and videos, audio, diagnostics | Not collected | The camera is used on the phone only to read a link QR code, and the microphone only for voice; neither goes to the developer. Diagnostics stay in a log file on the device that the person can choose to share. |
+| Location, contacts, calendar, health, financial info, web browsing, photos and videos, audio | Not collected | The camera is used on the phone only to read a link QR code, and the microphone only for voice; neither goes to the developer. |
+| **App info and performance > Crash logs, Diagnostics** | Collected (optional), not shared; purpose: app functionality, analytics (finding and fixing problems) | Sent unless the person turns off "Send logs to the developer": the app's log, how calls and shares went, and a name if they type one. Deleted after 14 days. |
 
-Everything above is optional: the app works with no account at all.
+Everything above is optional: the app works with no account at all, and sending logs can be turned off.
 
 ## Permissions and foreground services
 
@@ -72,7 +73,9 @@ Chat between people who join by invitation, with no moderation by the developer:
 >
 > **In short.** Yaparr sends your messages, pictures, voice and shared screens directly between you and the people you talk to. When someone is offline and you have a Yaparr Cloud account, a copy of your room messages also waits for them on Yaparr Cloud, locked so that we cannot read it. We do not use ads, trackers or analytics.
 >
-> **What stays on your devices.** Your messages, pictures, rooms, blocks and settings are stored on your devices. A diagnostics log is kept on the device; it leaves only if you share it.
+> **What stays on your devices.** Your messages, pictures, rooms, blocks and settings are stored on your devices. A diagnostics log is kept on the device; it leaves if you share it, or with the logs the app sends us (below), which you can turn off.
+>
+> **Sending logs (on unless you turn it off).** To help us fix problems, the app sends us its log when a call or screen share ends, when something fails, when you close it and after a crash. It holds what the app did, how your connections went, your device's system and version, anything you write about a problem, and your name if you type one for this. It never holds your messages, pictures, voice or screen. Keys are removed, and addresses and names are shortened or hidden before it is sent. We see the address it comes from. We use it only to fix problems and delete it after 14 days. Turn it off in Settings at any time.
 >
 > **What the people you talk to see.** Because the connection is direct, the people in a room can see the network address (IP address) your device connects from, as with any direct connection. They also see your name and picture, and a small cloud next to your name if you are signed in to Yaparr Cloud.
 >

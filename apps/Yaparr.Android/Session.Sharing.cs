@@ -79,6 +79,13 @@ public sealed partial class Session
         _shareGuard?.Dispose();
         _shareGuard = null;
         if (chat != null) chat.IsSharing = false;
+        // A share job only exists on Android 14 and newer; the check is what tells the compiler so.
+        if (OperatingSystem.IsAndroidVersionAtLeast(34))
+        {
+            if (job.LastError is { } error) NoteForReport(LogTrigger.ShareFailed, "sharing the screen went wrong: " + error);
+            NoteForReport(LogTrigger.ShareEnded, $"your share ended: {job.Dropped} frames dropped{(reason != null ? ", " + reason : "")}");
+            OfferReport();
+        }
         if (context != null && OperatingSystem.IsAndroidVersionAtLeast(34)) ScreenShareService.End(context);
         if (reason != null) Notice?.Invoke(reason);
     }
