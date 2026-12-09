@@ -1,10 +1,14 @@
+using System.Runtime.CompilerServices;
+
 namespace Yaparr.Screen;
 
 /// <summary>
 /// Blurs what is behind the person in a camera picture (NV12, as the capture hands it to the encoder), in place: the picture is shrunk to a small copy
 /// that <see cref="PersonMask"/> looks at, and to a smaller one (an eighth across) that is blurred; then each pixel is the sharp picture where the person
 /// is and the blurred one, stretched back, where they are not, with the mask's soft edge in between. All of it on the processor, a few milliseconds for
-/// a 1280x720 picture; used from the capture's thread only.
+/// a 1280x720 picture; used from the capture's thread only. The model is the slow part (about 15 ms), so it runs on a thread of its own: each picture is blended with the
+/// newest mask it has finished, which is one or two pictures old (a person does not move far in that), and a picture is only handed to the model when it is free. The
+/// capture is never held up by it, so a slow computer gets a mask that lags a little instead of a camera that lags a lot.
 /// </summary>
 public sealed unsafe class BackgroundBlur : IDisposable
 {
@@ -13,8 +17,15 @@ public sealed unsafe class BackgroundBlur : IDisposable
     private readonly PersonMask _model = new();
     private int _width, _height, _smallW, _smallH;
     private int[] _ySmall = [], _uvSmall = [], _tmp = [];
+    private int[] _wSmall = [], _yPlain = [], _uvPlain = [];   // how much of each small pixel is background (0 to 255), and the plain averages kept for where there is none
     private int[] _x0 = [], _xw = [], _cx0 = [], _cxw = [], _mx0 = [], _mxw = [];
     private int[] _yRow = [], _uvRow = [], _mRow = [];
+    private readonly byte[] _maskNow = new byte[PersonMask.Width * PersonMask.Height], _maskDone = new byte[PersonMask.Width * PersonMask.Height];
+    private readonly object _maskGate = new();
+    private readonly SemaphoreSlim _work = new(0);
+    private Thread? _worker;
+    private volatile bool _stop, _haveMask;
+    private int _busy;   // 1 while the model has a picture to look at
 
     /// <summary>Blurs the background of an NV12 picture in place, held in two arrays (the brightness, then the colour).</summary>
     public void Apply(Span<byte> y, int yStride, Span<byte> uv, int uvStride, int width, int height)
@@ -28,10 +39,46 @@ public sealed unsafe class BackgroundBlur : IDisposable
     {
         if (width < Shrink * 2 || height < Shrink * 2) return;
         if (width != _width || height != _height) Prepare(width, height);
-        FillModelInput(y, yStride, uv, uvStride);
-        var mask = _model.Run();
-        ShrinkAndBlur(y, yStride, uv, uvStride);
-        fixed (byte* m = mask) Blend(y, yStride, uv, uvStride, m);
+        if (!_haveMask)
+        {
+            // The first picture waits for the model, so that it does not go out all blurred.
+            FillModelInput(y, yStride, uv, uvStride);
+            lock (_maskGate) _model.Run().CopyTo(_maskDone);
+            _haveMask = true;
+        }
+        else if (Interlocked.CompareExchange(ref _busy, 1, 0) == 0)
+        {
+            FillModelInput(y, yStride, uv, uvStride);
+            if (_worker == null)
+            {
+                _worker = new Thread(Work) { IsBackground = true, Name = "Background blur" };
+                _worker.Start();
+            }
+            _work.Release();
+        }
+        lock (_maskGate) Array.Copy(_maskDone, _maskNow, _maskNow.Length);
+        fixed (byte* m = _maskNow)
+        {
+            ShrinkAndBlur(y, yStride, uv, uvStride, m);
+            Blend(y, yStride, uv, uvStride, m);
+        }
+    }
+
+    // The model's thread: looks at each picture it is given, and keeps the mask for the next pictures.
+    private void Work()
+    {
+        while (true)
+        {
+            _work.Wait();
+            if (_stop) return;
+            try
+            {
+                var mask = _model.Run();
+                lock (_maskGate) mask.CopyTo(_maskDone);
+            }
+            catch (Exception ex) when (ex is Microsoft.ML.OnnxRuntime.OnnxRuntimeException or ObjectDisposedException) { }
+            Volatile.Write(ref _busy, 0);
+        }
     }
 
     private void Prepare(int width, int height)
@@ -42,6 +89,9 @@ public sealed unsafe class BackgroundBlur : IDisposable
         _ySmall = new int[_smallW * _smallH];
         _uvSmall = new int[_smallW * _smallH * 2];
         _tmp = new int[_smallW * _smallH * 2];
+        _wSmall = new int[_smallW * _smallH];
+        _yPlain = new int[_smallW * _smallH];
+        _uvPlain = new int[_smallW * _smallH * 2];
         // For each column: which two columns of the small picture (and of the mask) it lies between, and how far along (0 to 256).
         (_x0, _xw) = Steps(width, _smallW);
         (_cx0, _cxw) = Steps(width / 2, _smallW);
@@ -66,7 +116,8 @@ public sealed unsafe class BackgroundBlur : IDisposable
         return (index, weight);
     }
 
-    // The model's input: the picture at 256x144 (the nearest pixel of each), as red, green and blue (BT.601).
+    // The model's input: the picture at 384x216 (the nearest pixel of each), as red, green and blue (BT.601).
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void FillModelInput(byte* y, int yStride, byte* uv, int uvStride)
     {
         var input = _model.Input;
@@ -91,7 +142,8 @@ public sealed unsafe class BackgroundBlur : IDisposable
     private static float Unit(float v) => v <= 0 ? 0 : v >= 255 ? 1 : v / 255f;
 
     // The small copies (each pixel the average of a block), blurred with a few box blurs.
-    private void ShrinkAndBlur(byte* y, int yStride, byte* uv, int uvStride)
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
+    private void ShrinkAndBlur(byte* y, int yStride, byte* uv, int uvStride, byte* mask)
     {
         Array.Clear(_ySmall);
         Array.Clear(_uvSmall);
@@ -135,10 +187,40 @@ public sealed unsafe class BackgroundBlur : IDisposable
                 _uvSmall[i * 2 + 1] = n <= 0 ? 128 : _uvSmall[i * 2 + 1] / n;
             }
         }
-        for (int pass = 0; pass < Passes; pass++) { BoxBlur(_ySmall, 1); BoxBlur(_uvSmall, 2); }
+        // Only the background is blurred: each small pixel counts as much as it is background (a pixel near the person counts for nothing), so that the person's hair, skin and
+        // shirt do not smear into the blurred picture around them (a dark halo), and the blur fills in from what is behind them instead.
+        for (int sy = 0; sy < _smallH; sy++)
+            for (int sx = 0; sx < _smallW; sx++)
+            {
+                int mx = Math.Min((int)((sx + 0.5f) * PersonMask.Width / _smallW), PersonMask.Width - 1);
+                int my = Math.Min((int)((sy + 0.5f) * PersonMask.Height / _smallH), PersonMask.Height - 1);
+                int near = 0;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                        near = Math.Max(near, mask[Math.Clamp(my + dy, 0, PersonMask.Height - 1) * PersonMask.Width + Math.Clamp(mx + dx, 0, PersonMask.Width - 1)]);
+                _wSmall[sy * _smallW + sx] = 255 - near;
+            }
+        Array.Copy(_ySmall, _yPlain, _ySmall.Length);
+        Array.Copy(_uvSmall, _uvPlain, _uvSmall.Length);
+        for (int i = 0; i < _wSmall.Length; i++)
+        {
+            _ySmall[i] *= _wSmall[i];
+            _uvSmall[i * 2] *= _wSmall[i];
+            _uvSmall[i * 2 + 1] *= _wSmall[i];
+        }
+        for (int pass = 0; pass < Passes; pass++) { BoxBlur(_ySmall, 1); BoxBlur(_uvSmall, 2); BoxBlur(_wSmall, 1); }
+        for (int i = 0; i < _wSmall.Length; i++)
+        {
+            int w = _wSmall[i];
+            if (w < 2) { _ySmall[i] = _yPlain[i]; _uvSmall[i * 2] = _uvPlain[i * 2]; _uvSmall[i * 2 + 1] = _uvPlain[i * 2 + 1]; continue; }
+            _ySmall[i] /= w;
+            _uvSmall[i * 2] /= w;
+            _uvSmall[i * 2 + 1] /= w;
+        }
     }
 
     // One box blur across and one down, of a small picture with this many values a pixel; the edges repeat the last pixel.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void BoxBlur(int[] picture, int channels)
     {
         int w = _smallW, h = _smallH, span = 2 * Radius + 1;
@@ -170,6 +252,7 @@ public sealed unsafe class BackgroundBlur : IDisposable
     }
 
     // Each pixel: the sharp picture where the person is, the blurred copy (stretched back smoothly) where they are not.
+    [MethodImpl(MethodImplOptions.AggressiveOptimization)]
     private void Blend(byte* y, int yStride, byte* uv, int uvStride, byte* mask)
     {
         int mH = PersonMask.Height, mW = PersonMask.Width;
@@ -206,6 +289,7 @@ public sealed unsafe class BackgroundBlur : IDisposable
         }
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static (int Index, int Weight) Between(int at, int size, int small)
     {
         float f = (at + 0.5f) * small / size - 0.5f;
@@ -214,7 +298,14 @@ public sealed unsafe class BackgroundBlur : IDisposable
         return (i, Math.Clamp((int)((f - i) * 256), 0, 256));
     }
 
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int Lerp(int a, int b, int weight) => a + (((b - a) * weight) >> 8);
 
-    public void Dispose() => _model.Dispose();
+    public void Dispose()
+    {
+        _stop = true;
+        _work.Release();
+        _worker?.Join(2000);
+        _model.Dispose();
+    }
 }

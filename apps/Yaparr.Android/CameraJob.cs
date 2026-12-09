@@ -23,7 +23,7 @@ namespace Yaparr.AndroidApp;
 /// camera stops (<see cref="Ended"/>) when the app goes to the background. Dispose it to stop.
 /// <para>
 /// With <see cref="BlurBackground"/> on, what is behind the person is blurred on both: the upright picture is also drawn small and blurred on the graphics card,
-/// and into a 256x144 picture that is read back for the person model (<see cref="PersonMask"/>, run on the processor once for each picture sent); the last
+/// and into a 384x216 picture that is read back for the person model (<see cref="PersonMask"/>, run on the processor once for each picture sent); the last
 /// drawing then takes the sharp picture where the person is and the blurred one where they are not.
 /// </para>
 /// </summary>
@@ -387,9 +387,11 @@ internal sealed class CameraJob : IDisposable
         GLES20.GlClear(GLES20.GlColorBufferBit);
         GLES20.GlViewport(x, y, w, h);
         Android.Opengl.Matrix.SetIdentityM(_posMatrix, 0);
+        // The mirror is across the upright picture, so it is applied after the turn (matrices multiply on the right: the last one made acts first). Made the other way round, a
+        // picture turned by 90 or 270 degrees (the front camera of a phone held upright) was mirrored top to bottom instead of left to right.
+        if (mirror) Android.Opengl.Matrix.ScaleM(_posMatrix, 0, -1, 1, 1);
         // A turn of the picture clockwise is a turn of the corners the other way in OpenGL's terms (counter-clockwise is positive).
         Android.Opengl.Matrix.RotateM(_posMatrix, 0, -_rotation, 0, 0, 1);
-        if (mirror) Android.Opengl.Matrix.ScaleM(_posMatrix, 0, -1, 1, 1);
         if (_blurWanted && _haveMask) DrawBlended(_posMatrix);
         else DrawCamera(_posMatrix);
     }
@@ -535,7 +537,7 @@ internal sealed class CameraJob : IDisposable
 
         if (updateMask)
         {
-            // The model's picture: the upright picture kept in shape inside 256x144 (a phone held upright fills the middle), read back top row first.
+            // The model's picture: the upright picture kept in shape inside 384x216 (a phone held upright fills the middle), read back top row first.
             Android.Opengl.Matrix.MultiplyMM(_modelMatrix, 0, _maskMatrix, 0, _upMatrix, 0);
             Target(2, PersonMask.Width, PersonMask.Height);
             GLES20.GlClearColor(0, 0, 0, 1);
@@ -622,7 +624,7 @@ internal sealed class CameraJob : IDisposable
             if (GLES20.GlCheckFramebufferStatus(GLES20.GlFramebuffer) != GLES20.GlFramebufferComplete) throw new InvalidOperationException("OpenGL could not draw the blurred picture.");
         }
         GLES20.GlBindFramebuffer(GLES20.GlFramebuffer, 0);
-        // Where the upright picture lies in the model's 256x144: as big as fits, in the middle.
+        // Where the upright picture lies in the model's 384x216: as big as fits, in the middle.
         double fit = Math.Min((double)PersonMask.Width / _width, (double)PersonMask.Height / _height);
         Android.Opengl.Matrix.SetIdentityM(_maskMatrix, 0);
         Android.Opengl.Matrix.ScaleM(_maskMatrix, 0, (float)(_width * fit / PersonMask.Width), (float)(_height * fit / PersonMask.Height), 1);

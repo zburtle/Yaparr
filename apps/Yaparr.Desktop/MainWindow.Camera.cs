@@ -96,6 +96,7 @@ public partial class MainWindow
         sharer.FrameEncoded += (frame, key) => frames.Push(frame, key);
         _camerasHidden = false;   // turning your camera on shows the cameras, you in them
         AddOwnCameraTile();
+        UpdateBlurButton();
         _log.Write($"camera on: {camera.Description}");
     }
 
@@ -106,16 +107,21 @@ public partial class MainWindow
             foreach (var item in menu.Items.OfType<MenuItem>()) item.IsChecked = _camera?.BlurBackground ?? _settings.BlurBackground;
     }
 
-    private async void BlurBackground_Click(object? sender, RoutedEventArgs e)
+    private async void BlurBackground_Click(object? sender, RoutedEventArgs e) => await SetBlurAsync(!(_camera?.BlurBackground ?? _settings.BlurBackground));
+
+    // The grid's Blur background switch is there while your camera is on, and shows whether it is blurred.
+    private void UpdateBlurButton() => _cameraWatch?.Control.ShowBlurButton(_camera != null, _camera?.BlurBackground ?? _settings.BlurBackground);
+
+    private async Task SetBlurAsync(bool blur)
     {
-        bool blur = !(_camera?.BlurBackground ?? _settings.BlurBackground);
         if (blur && PersonMask.WhyNotSupported is { } why) { await Dialogs.MessageAsync(this, "Background blur", why); return; }
         _settings.BlurBackground = blur;
         _data.SaveSettings(_settings);
         if (_camera == null) { StatusText.Text = blur ? "Your background will be blurred when you turn on your camera." : "Background blur is off."; return; }
         try { _camera.BlurBackground = blur; }
-        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException) { await Dialogs.MessageAsync(this, "Background blur", ex.Message); return; }
+        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException) { await Dialogs.MessageAsync(this, "Background blur", ex.Message); UpdateBlurButton(); return; }
         _log.Write("camera: background blur " + (blur ? "on" : "off"));
+        UpdateBlurButton();
     }
 
     private void StopCamera()
@@ -123,6 +129,7 @@ public partial class MainWindow
         var camera = _camera;
         _camera = null;
         _cameraFrames = null;
+        UpdateBlurButton();
         if (_cameraConv != null) _cameraConv.CameraOn = false;
         _cameraConv = null;
         RemoveCameraTile(MyCameraTile);
@@ -211,9 +218,11 @@ public partial class MainWindow
             });
         };
         _cameraGrid = grid;
+        control.BlurToggled += on => _ = SetBlurAsync(on);
         ShowWatch(new ShareVm(CamerasWatchId, "Cameras", isMine: false), conv, control,
             inWindow: _settings.WatchCamerasInWindow || _inlineWatch != null, remember: inWindow => _settings.WatchCamerasInWindow = inWindow);
         _cameraWatch = _screenViews.GetValueOrDefault(CamerasWatchId);
+        UpdateBlurButton();
         return true;
     }
 

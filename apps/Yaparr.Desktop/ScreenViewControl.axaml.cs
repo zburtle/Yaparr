@@ -28,6 +28,7 @@ public partial class ScreenViewControl : UserControl
         InitializeComponent();
         _playout = new PlayoutQueue<Picture>(picture => _viewer?.Return(picture));
         FullScreenButton.Click += (_, _) => FullScreenToggleRequested?.Invoke();
+        BlurButton.Click += (_, _) => { if (!_settingBlur) BlurToggled?.Invoke(BlurButton.IsChecked == true); };
         Picture.DoubleTapped += (_, _) => { _pauseClick.Stop(); FullScreenToggleRequested?.Invoke(); };
         Waiting.DoubleTapped += (_, _) => { _pauseClick.Stop(); FullScreenToggleRequested?.Invoke(); };
         // A click on the picture pauses the film (for the one who plays it), after a moment: a double-click, which is full screen, must not pause it twice on the way.
@@ -125,6 +126,20 @@ public partial class ScreenViewControl : UserControl
         StopButton.Click += (_, _) => StopRequested?.Invoke();
         Docked = true;
     }
+
+    /// <summary>Shows the Blur background switch among the buttons (the camera grid, while your camera is on), set to <paramref name="on"/>, or takes it away.</summary>
+    public void ShowBlurButton(bool visible, bool on = false)
+    {
+        BlurButton.IsVisible = visible;
+        _settingBlur = true;
+        BlurButton.IsChecked = on;
+        _settingBlur = false;
+    }
+
+    /// <summary>The blur switch was clicked: the value it now has.</summary>
+    public event Action<bool>? BlurToggled;
+
+    private bool _settingBlur;
 
     private LocalSound? _localSound;
 

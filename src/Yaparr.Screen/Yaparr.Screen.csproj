@@ -9,8 +9,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- MediaPipe's selfie segmentation model (landscape, 256x144; Apache 2.0, from huggingface.co/onnx-community), for background blur. -->
-    <EmbeddedResource Include="Models\selfie_segmentation_landscape.onnx" LogicalName="selfie_segmentation_landscape.onnx" />
+    <!-- Robust Video Matting's MobileNetV3 model (fp16; GPL-3.0, release v1.0.0 of github.com/PeterL1n/RobustVideoMatting), for background blur. -->
+    <EmbeddedResource Include="Models\rvm_mobilenetv3_fp16.onnx" LogicalName="rvm_mobilenetv3_fp16.onnx" />
   </ItemGroup>
 
   <ItemGroup>

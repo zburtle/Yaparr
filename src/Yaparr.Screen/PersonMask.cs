@@ -4,23 +4,29 @@ using Microsoft.ML.OnnxRuntime;
 namespace Yaparr.Screen;
 
 /// <summary>
-/// Finds the person in a camera picture, for background blur: MediaPipe's selfie segmentation model (the landscape one, Apache 2.0, built into this
-/// assembly) run by ONNX Runtime on the processor. It takes a 256x144 picture as three planes of red, green and blue from 0 to 1 (<see cref="Input"/>) and
-/// gives how sure it is that each of those pixels is the person, which is kept as 0 to 255 (<see cref="Mask"/>), smoothed over the last pictures so the
-/// edge does not flicker. A few milliseconds a picture; used from one thread at a time.
+/// Finds the person in a camera picture, for background blur: Robust Video Matting's MobileNetV3 model (GPL-3.0, built into this assembly) run by ONNX Runtime
+/// on the processor. It takes a 384x216 picture as three planes of red, green and blue from 0 to 1 (<see cref="Input"/>) and gives a soft alpha for each of those
+/// pixels (how much of it is the person, with fine detail in hair), kept as 0 to 255 (<see cref="Mask"/>). The model remembers the pictures before (its recurrent
+/// state, kept between calls), which is what keeps the edge steady, so it must see consecutive pictures of one camera. About 15 ms a picture; used from one thread at a time.
 /// </summary>
 public sealed class PersonMask : IDisposable
 {
-    public const int Width = 256, Height = 144;
-    private const string ModelResource = "selfie_segmentation_landscape.onnx";
+    public const int Width = 384, Height = 216;
+    private const string ModelResource = "rvm_mobilenetv3_fp16.onnx";
+    private const float DownsampleRatio = 0.5f;   // the model looks at the picture at this scale for the shape, and refines the edge at full size
 
     private readonly InferenceSession _session;
     private readonly RunOptions _run = new();
     private readonly float[] _input = new float[3 * Width * Height];
-    private readonly OrtValue _inputValue;
-    private readonly string[] _inputNames, _outputNames;
+    private readonly Float16[] _input16 = new Float16[3 * Width * Height];
+    private readonly OrtValue _inputValue, _ratioValue;
+    private readonly float[] _ratio = [DownsampleRatio];
+    private readonly string[] _inputNames = ["src", "r1i", "r2i", "r3i", "r4i", "downsample_ratio"];
+    private readonly string[] _outputNames = ["pha", "r1o", "r2o", "r3o", "r4o"];
     private readonly byte[] _mask = new byte[Width * Height];
-    private bool _haveMask;
+    private OrtValue[]? _state;                      // the four recurrent states from the last run; null before the first
+    private readonly OrtValue[] _zeroState;
+    private readonly Float16[] _zero = [new Float16(0)];
 
     [DllImport("libc", EntryPoint = "setenv")] private static extern int SetEnv(string name, string value, int overwrite);
 
@@ -50,9 +56,9 @@ public sealed class PersonMask : IDisposable
         }
         using var options = new SessionOptions { GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL, IntraOpNumThreads = 2, ExecutionMode = ExecutionMode.ORT_SEQUENTIAL };
         _session = new InferenceSession(model, options);
-        _inputNames = [.. _session.InputNames];
-        _outputNames = [.. _session.OutputNames];
-        _inputValue = OrtValue.CreateTensorValueFromMemory(_input, [1, 3, Height, Width]);
+        _inputValue = OrtValue.CreateTensorValueFromMemory(_input16, [1, 3, Height, Width]);
+        _ratioValue = OrtValue.CreateTensorValueFromMemory(_ratio, [1]);
+        _zeroState = [.. Enumerable.Range(0, 4).Select(_ => OrtValue.CreateTensorValueFromMemory(_zero, [1, 1, 1, 1]))];
     }
 
     /// <summary>Why the model cannot run here (ONNX Runtime's native library did not load), or null when it can. Tried once.</summary>
@@ -70,24 +76,41 @@ public sealed class PersonMask : IDisposable
     public ReadOnlySpan<byte> Mask => _mask;
 
     /// <summary>Runs the model on <see cref="Input"/> and updates <see cref="Mask"/>.</summary>
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveOptimization)]
     public ReadOnlySpan<byte> Run()
     {
-        using var outputs = _session.Run(_run, _inputNames, [_inputValue], _outputNames);
-        var alphas = outputs[0].GetTensorDataAsSpan<float>();
+        for (int i = 0; i < _input.Length; i++) _input16[i] = new Float16(BitConverter.HalfToUInt16Bits((Half)_input[i]));
+        var state = _state ?? _zeroState;
+        using var outputs = _session.Run(_run, _inputNames, [_inputValue, state[0], state[1], state[2], state[3], _ratioValue], _outputNames);
+        var alpha = outputs[0].GetTensorDataAsSpan<Float16>();
         for (int i = 0; i < _mask.Length; i++)
         {
-            // A steeper edge than the model's own (it is unsure over a few pixels around the person), then half of the last mask to keep it steady.
-            float a = (alphas[i] - 0.3f) * 2.5f;
-            int m = a <= 0 ? 0 : a >= 1 ? 255 : (int)(a * a * (3 - 2 * a) * 255);
-            _mask[i] = _haveMask ? (byte)((_mask[i] + m + 1) >> 1) : (byte)m;
+            float a = (float)BitConverter.UInt16BitsToHalf(alpha[i].value);
+            _mask[i] = (byte)(a <= 0 ? 0 : a >= 1 ? 255 : a * 255 + 0.5f);
         }
-        _haveMask = true;
+        // The states stay for the next picture: copied out of the outputs (which go with this call).
+        var next = new OrtValue[4];
+        for (int k = 0; k < 4; k++)
+        {
+            var info = outputs[k + 1].GetTensorTypeAndShape();
+            var data = outputs[k + 1].GetTensorDataAsSpan<Float16>().ToArray();
+            next[k] = OrtValue.CreateTensorValueFromMemory(data, info.Shape);
+            _keep.Add(data);
+        }
+        if (_state != null) foreach (var old in _state) old.Dispose();
+        while (_keep.Count > 4) _keep.RemoveAt(0);
+        _state = next;
         return _mask;
     }
 
+    private readonly List<Float16[]> _keep = [];   // the arrays the states are made over, held so that they are not collected while in use
+
     public void Dispose()
     {
+        if (_state != null) foreach (var s in _state) s.Dispose();
+        foreach (var z in _zeroState) z.Dispose();
         _inputValue.Dispose();
+        _ratioValue.Dispose();
         _run.Dispose();
         _session.Dispose();
     }
