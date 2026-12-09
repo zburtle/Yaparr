@@ -14,6 +14,7 @@ namespace Yaparr.Desktop;
 /// <summary>
 /// One person's camera in a call: the picture, with their name under it. It decodes a stream of the kind <see cref="ScreenSharer.CameraKind"/> (someone else's), or
 /// the frames this device is sending (your own, shown mirrored as a mirror would). The newest picture is drawn; there is no playout queue, since a face needs no more.
+/// Its size is set by the <see cref="CameraGrid"/> it is in.
 /// </summary>
 public sealed class CameraTile : Border
 {
@@ -32,12 +33,10 @@ public sealed class CameraTile : Border
     {
         Id = id;
         _view = frames as MediaView;
-        Width = 240;
-        Height = 135;
+        // The size is the grid's to give (see CameraGrid): the biggest the room allows.
         CornerRadius = new CornerRadius(8);
         ClipToBounds = true;
         Background = Brushes.Black;
-        Margin = new Thickness(0, 0, 8, 8);
         if (mine) _picture.RenderTransform = new ScaleTransform(-1, 1);
         var label = new Border
         {

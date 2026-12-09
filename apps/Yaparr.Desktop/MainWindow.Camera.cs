@@ -7,7 +7,8 @@ using Yaparr.Screen;
 
 namespace Yaparr.Desktop;
 
-// Video calls: your camera, sent to the voice channel you are in, and the cameras of the others there, as tiles above the chat. The camera goes through the same
+// Video calls: your camera, sent to the voice channel you are in, and the cameras of the others there, as a grid (CameraGrid) that is watched like a shared screen: inside
+// the main window over the chat, where a screen is shown, or popped out to a window of its own, with full screen and a button to hide it. The camera goes through the same
 // capture, encoders and stream tree as a shared screen (ScreenSharer.StartCamera), as a stream of its own kind, so a screen and a camera can be sent at once.
 public partial class MainWindow
 {
@@ -15,7 +16,12 @@ public partial class MainWindow
     private ConversationVm? _cameraConv;
     private LocalFrames? _cameraFrames;
     private readonly Dictionary<string, CameraTile> _cameraTiles = new();
-    private const string MyCameraTile = "mine";
+    private const string MyCameraTile = "mine", CamerasWatchId = "cameras";
+    private ScreenWatch? _cameraWatch;
+    private CameraGrid? _cameraGrid;          // the grid while it is shown (in the main window or a window of its own); null while hidden or when there are no cameras
+    private bool _camerasHidden;              // the person closed the grid (its Hide button, or its window): it stays closed until they ask for it again, or the call ends
+    private bool _closingCameras;             // the grid is being closed by the app (the last camera went), not by the person
+    private int _otherCameras;                // how many cameras of others are in the call
 
     private async void Camera_Click(object? sender, RoutedEventArgs e)
     {
@@ -67,7 +73,8 @@ public partial class MainWindow
         _cameraFrames = new LocalFrames();
         var frames = _cameraFrames;
         sharer.FrameEncoded += (frame, key) => frames.Push(frame, key);
-        AddCameraTile(new CameraTile(MyCameraTile, "You", frames, mine: true), first: true);
+        _camerasHidden = false;   // turning your camera on shows the cameras, you in them
+        AddOwnCameraTile();
         _log.Write($"camera on: {camera.Description}");
     }
 
@@ -110,6 +117,8 @@ public partial class MainWindow
         var wanted = ScreenGate.Instance.Blocked || channel == null ? [] : room.MediaGroups
             .Where(g => g.Kind == ScreenSharer.CameraKind && !_node.IsMyDevice(g.Root) && (g.Channel ?? RoomChannels.DefaultVoice) == channel)
             .ToList();
+        _otherCameras = wanted.Count;
+        if (_camerasHidden) { UpdateShowCameras(); return; }
         foreach (var id in _cameraTiles.Keys.Where(id => id != MyCameraTile && wanted.All(g => g.Id != id)).ToList()) RemoveCameraTile(id);
         foreach (var g in wanted.Where(g => !_cameraTiles.ContainsKey(g.Id)))
         {
@@ -117,25 +126,88 @@ public partial class MainWindow
             try { AddCameraTile(new CameraTile(g.Id, g.Name, _node.WatchMedia(room, g.Id), mine: false), first: false); }
             catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { _log.Write($"watching a camera ({g.Name}): {ex.Message}"); }
         }
+        UpdateShowCameras();
     }
 
+    // The button that brings the grid back shows while it is hidden and there is a camera in the call (yours or another's).
+    private void UpdateShowCameras()
+    {
+        if (_voiceConv is { } conv) conv.CanShowCameras = _camerasHidden && (_camera != null || _otherCameras > 0);
+    }
+
+    private void ShowCameras_Click(object? sender, RoutedEventArgs e)
+    {
+        if (!_camerasHidden || _voiceConv is not { } conv || _roomConversations.FirstOrDefault(kv => kv.Value == conv).Key is not { } room) return;
+        _camerasHidden = false;
+        AddOwnCameraTile();
+        RefreshCameras(conv, room);
+        UpdateShowCameras();
+    }
+
+    private void AddOwnCameraTile()
+    {
+        if (_camera == null || _cameraFrames == null || _cameraTiles.ContainsKey(MyCameraTile)) return;
+        AddCameraTile(new CameraTile(MyCameraTile, "You", _cameraFrames, mine: true), first: true);
+        _camera.RequestKeyFrame();   // the view starts decoding at a key frame
+    }
+
+    // Closes the grid because the call ended, the last camera went, or video was switched off by the network: not the person's choice, so it opens again when there is a camera.
     private void StopAllCameraTiles()
     {
-        foreach (var id in _cameraTiles.Keys.Where(id => id != MyCameraTile).ToList()) RemoveCameraTile(id);
+        _camerasHidden = false;
+        CloseCameraGrid();
+        UpdateShowCameras();
+    }
+
+    private void CloseCameraGrid()
+    {
+        if (_cameraWatch is not { } watch) return;
+        _closingCameras = true;
+        try { EndWatch(watch); }
+        finally { _closingCameras = false; }
+    }
+
+    // Makes the grid if it is not there: a view like a screen's, in the main window or in a window, as it was last left. It does not take the place over the chat from a screen being
+    // watched there (a screen matters more); it opens in a window then, and the person can move it in.
+    private bool EnsureCameraGrid()
+    {
+        if (_cameraGrid != null) return true;
+        if (_camerasHidden || ScreenGate.Instance.Blocked || _voiceConv is not { } conv) return false;
+        var grid = new CameraGrid();
+        var control = new ScreenViewControl("Cameras", grid, grid.DisposeTiles);
+        grid.TilesChanged += () => control.CaptionBlock.Text = grid.Count == 1 ? "1 camera" : $"{grid.Count} cameras";
+        control.Stopped += () =>
+        {
+            bool byApp = _closingCameras;   // read now: the rest runs on the UI thread a moment later
+            UI(() =>
+            {
+                if (_cameraGrid != grid) return;
+                _cameraGrid = null;
+                _cameraWatch = null;
+                _cameraTiles.Clear();   // the tiles were stopped with the grid
+                if (!byApp) _camerasHidden = true;
+                UpdateShowCameras();
+            });
+        };
+        _cameraGrid = grid;
+        ShowWatch(new ShareVm(CamerasWatchId, "Cameras", isMine: false), conv, control,
+            inWindow: _settings.WatchCamerasInWindow || _inlineWatch != null, remember: inWindow => _settings.WatchCamerasInWindow = inWindow);
+        _cameraWatch = _screenViews.GetValueOrDefault(CamerasWatchId);
+        return true;
     }
 
     private void AddCameraTile(CameraTile tile, bool first)
     {
+        if (!EnsureCameraGrid()) { tile.Stop(); return; }
         _cameraTiles[tile.Id] = tile;
-        if (first) CameraTiles.Children.Insert(0, tile); else CameraTiles.Children.Add(tile);
-        CameraTilesPanel.IsVisible = true;
+        _cameraGrid!.Add(tile, first);
     }
 
     private void RemoveCameraTile(string id)
     {
         if (!_cameraTiles.Remove(id, out var tile)) return;
-        tile.Stop();
-        CameraTiles.Children.Remove(tile);
-        CameraTilesPanel.IsVisible = CameraTiles.Children.Count > 0;
+        if (_cameraGrid is not { } grid) { tile.Stop(); return; }
+        grid.Remove(tile);
+        if (grid.Count == 0) CloseCameraGrid();   // nothing left to show: the grid goes, and comes back with the next camera
     }
 }

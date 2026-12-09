@@ -1074,6 +1074,14 @@ public sealed class ConversationVm : Observable
         set { if (_cameraOn == value) return; _cameraOn = value; Raise(); Raise(nameof(CameraTip)); }
     }
 
+    private bool _canShowCameras;
+    /// <summary>The grid of cameras was hidden and there is a camera in the call: the button that brings it back shows.</summary>
+    public bool CanShowCameras
+    {
+        get => _canShowCameras;
+        set { if (_canShowCameras == value) return; _canShowCameras = value; Raise(); }
+    }
+
     public string CameraTip => Yaparr.AppCore.ScreenGate.Instance.Reason ?? (_cameraOn ? "Turn off camera (right-click to blur the background)" : "Turn on camera (right-click to blur the background)");
     public bool CanStopSharing => _sharing;
 
