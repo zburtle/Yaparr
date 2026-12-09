@@ -552,7 +552,7 @@
                     <!-- The cameras of the others in the call (video calls). -->
                     <ItemsControl ItemsSource="{Binding Cameras}" IsVisible="{Binding HasCameras}">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><local:CameraGridPanel /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:ShareItem">

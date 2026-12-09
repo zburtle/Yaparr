@@ -17,28 +17,54 @@ internal sealed class CameraTileView : StackPanel
 
     private readonly ScreenSurfaceHost _host = new();
     private readonly TextBlock _name = new() { FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(2, 3, 2, 0) };
-    private const double TileWidth = 160, TileHeight = 90;
+    private double _boxWidth = 160, _boxHeight = 90;   // the picture's room, from the width the grid gives the tile
+    private (int Width, int Height) _picture;
+    private readonly Border _box;
     private IDisposable? _watch;
 
     public CameraTileView()
     {
-        Width = TileWidth;
-        Margin = new Thickness(0, 0, 8, 8);
+        HorizontalAlignment = HorizontalAlignment.Stretch;
         // The host needs a size of its own: without one Android leaves the native view as big as the page.
-        _host.Width = TileWidth;
-        _host.Height = TileHeight;
+        _host.Width = _boxWidth;
+        _host.Height = _boxHeight;
         _host.HorizontalAlignment = HorizontalAlignment.Center;
         _host.VerticalAlignment = VerticalAlignment.Center;
-        Children.Add(new Border { Width = TileWidth, Height = TileHeight, Background = Brushes.Black, CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = _host });
+        _box = new Border { Width = _boxWidth, Height = _boxHeight, Background = Brushes.Black, CornerRadius = new CornerRadius(6), ClipToBounds = true, Child = _host };
+        Children.Add(_box);
         Children.Add(_name);
         _host.SurfaceReady += surface => Dispatcher.UIThread.Post(() => Start(surface));
         _host.SurfaceLost += Stop;
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        // The grid gives the tile its width; the picture's room is 16 by 9 of it.
+        if (finalSize.Width > 0 && Math.Abs(finalSize.Width - _boxWidth) > 0.5)
+        {
+            _boxWidth = finalSize.Width;
+            _boxHeight = finalSize.Width * 9 / 16;
+            _box.Width = _boxWidth;
+            _box.Height = _boxHeight;
+            FitPicture();
+        }
+        return base.ArrangeOverride(finalSize);
+    }
+
+    private void FitPicture()
+    {
+        var (width, height) = _picture;
+        if (width <= 0 || height <= 0) { _host.Width = _boxWidth; _host.Height = _boxHeight; return; }
+        double scale = Math.Min(_boxWidth / width, _boxHeight / height);
+        _host.Width = width * scale;
+        _host.Height = height * scale;
     }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
         Stop();
+        _picture = default;
         _name.Text = (DataContext as ShareItem)?.Name ?? "";
         if (_host.CurrentSurface is { } surface) Start(surface);
     }
@@ -56,9 +82,8 @@ internal sealed class CameraTileView : StackPanel
         void Fit(int width, int height) => Dispatcher.UIThread.Post(() =>
         {
             if (width <= 0 || height <= 0) return;
-            double scale = Math.Min(TileWidth / width, TileHeight / height);
-            _host.Width = width * scale;
-            _host.Height = height * scale;
+            _picture = (width, height);
+            FitPicture();
         });
         try { _watch = open(camera, surface, Fit); }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { Android.Util.Log.Warn("Yaparr", "camera tile: " + ex.Message); }

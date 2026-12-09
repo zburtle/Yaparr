@@ -168,16 +168,34 @@ internal sealed class CameraJob : IDisposable
     }
 
     // How far to turn the camera's picture so that it is upright for the way the phone is held (Android's own formula for the camera's orientation).
-    private int CurrentRotation()
+    private int CurrentDisplayDegrees()
     {
         var window = _context.GetSystemService(Context.WindowService) as IWindowManager;
 #pragma warning disable CA1422 // Display.Rotation from the window manager: the way the screen is turned, on every version
-        int device = (window?.DefaultDisplay?.Rotation ?? SurfaceOrientation.Rotation0) switch
+        return (window?.DefaultDisplay?.Rotation ?? SurfaceOrientation.Rotation0) switch
 #pragma warning restore CA1422
         {
             SurfaceOrientation.Rotation90 => 90, SurfaceOrientation.Rotation180 => 180, SurfaceOrientation.Rotation270 => 270, _ => 0,
         };
+    }
+
+    private int CurrentRotation()
+    {
+        int device = CurrentDisplayDegrees();
         return _front ? (_sensorDegrees + device) % 360 : (_sensorDegrees - device + 360) % 360;
+    }
+
+    // How far the drawing itself must turn the picture. The shape of the picture (see Rebuild) follows CurrentRotation, but where the camera's transform matrix already holds the
+    // sensor's quarter turn (the camera service puts it into the buffers' transform on many phones, and on the emulator) the matrix does that turn, and turning by the sensor
+    // as well put the picture on its side: only the way the phone is held is left for the drawing.
+    private int GlTurn
+    {
+        get
+        {
+            if (!_matrixTurns) return _rotation;
+            int device = CurrentDisplayDegrees();
+            return _front ? device % 360 : (360 - device) % 360;
+        }
     }
 
     // ---- the camera ----
@@ -328,6 +346,8 @@ internal sealed class CameraJob : IDisposable
     }
 
     private long _nextRotationCheck;
+    private bool _saidTurn;
+    private volatile bool _matrixTurns;
 
     // On the camera's thread: a new picture from the camera. It is drawn onto the encoder (at most at the call's frame rate) and the preview.
     private void FrameArrived()
@@ -337,6 +357,14 @@ internal sealed class CameraJob : IDisposable
         {
             _texture.UpdateTexImage();
             _texture.GetTransformMatrix(_texMatrix);
+            _matrixTurns = Math.Abs(_texMatrix[0]) < 0.5f;   // the picture's x axis does not stay along x: the matrix holds a quarter turn
+            if (!_saidTurn)
+            {
+                // Once, in the phone's log (adb logcat -s Yaparr): what the camera says and how the picture is turned, for when a phone's picture is on its side.
+                _saidTurn = true;
+                string line = FormattableString.Invariant($"Camera: {(_front ? "front" : "back")}, sensor {_sensorDegrees}, display {CurrentDisplayDegrees()}, turned {_rotation}, texture [{_texMatrix[0]:0.#} {_texMatrix[1]:0.#} {_texMatrix[4]:0.#} {_texMatrix[5]:0.#}]");
+                Android.Util.Log.Info("Yaparr", line);
+            }
             long now = _texture.Timestamp;
             long tick = System.Environment.TickCount64;
             if (tick >= _nextRotationCheck)
@@ -391,7 +419,7 @@ internal sealed class CameraJob : IDisposable
         // picture turned by 90 or 270 degrees (the front camera of a phone held upright) was mirrored top to bottom instead of left to right.
         if (mirror) Android.Opengl.Matrix.ScaleM(_posMatrix, 0, -1, 1, 1);
         // A turn of the picture clockwise is a turn of the corners the other way in OpenGL's terms (counter-clockwise is positive).
-        Android.Opengl.Matrix.RotateM(_posMatrix, 0, -_rotation, 0, 0, 1);
+        Android.Opengl.Matrix.RotateM(_posMatrix, 0, -GlTurn, 0, 0, 1);
         if (_blurWanted && _haveMask) DrawBlended(_posMatrix);
         else DrawCamera(_posMatrix);
     }
@@ -513,7 +541,7 @@ internal sealed class CameraJob : IDisposable
         if (_blurBuiltFor != _width * 100_000 + _height) BuildBlurTargets();
 
         Android.Opengl.Matrix.SetIdentityM(_upMatrix, 0);
-        Android.Opengl.Matrix.RotateM(_upMatrix, 0, -_rotation, 0, 0, 1);
+        Android.Opengl.Matrix.RotateM(_upMatrix, 0, -GlTurn, 0, 0, 1);
 
         // The small picture, upright, then blurred twice each way between it and its twin.
         Target(0, _smallW, _smallH);
