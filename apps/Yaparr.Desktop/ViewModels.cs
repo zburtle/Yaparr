@@ -323,7 +323,9 @@ public sealed class MessageVm : Observable
     public Yaparr.Chat.RoomInvite? Invite { get; init; }
     public bool HasInvite => Invite != null;
     /// <summary>What the invitation says: who invited whom to what.</summary>
-    public string InviteText => Invite == null ? "" : IsMine ? $"You invited them to \"{Invite.Name}\"" : $"{Sender} invited you to \"{Invite.Name}\"";
+    public string InviteText => Invite == null ? "" : Invite.Group
+        ? IsMine ? $"You added them to a group chat: \"{Invite.Name}\"" : $"{Sender} added you to a group chat: \"{Invite.Name}\""
+        : IsMine ? $"You invited them to \"{Invite.Name}\"" : $"{Sender} invited you to \"{Invite.Name}\"";
     /// <summary>Only an invitation someone else sent can be accepted.</summary>
     public bool CanJoinInvite => Invite != null && !IsMine;
 
@@ -916,6 +918,26 @@ public sealed class ConversationVm : Observable
     }
     public bool IsDirect => !IsRoom;
 
+    private bool _isGroup;
+
+    /// <summary>A group chat: a room listed with the direct chats and shown without channels (see <c>AppSettings.GroupChats</c>).</summary>
+    public bool IsGroup
+    {
+        get => _isGroup;
+        set
+        {
+            if (_isGroup == value || !IsRoom) return;
+            _isGroup = value;
+            Raise();
+            Raise(nameof(InRoomList));
+            // Its channels are not shown; the call button of a room without channels joins its voice.
+            ShowChannels = _wantsChannels;
+        }
+    }
+
+    /// <summary>Listed with the rooms (a room that is not a group chat), rather than with the direct chats.</summary>
+    public bool InRoomList => IsRoom && !_isGroup;
+
     /// <summary>Full peer ID of the other person in a direct chat.</summary>
     public string? PeerId { get; init; }
     public bool HasPeerId => PeerId != null && !IsNotes;
@@ -1241,10 +1263,12 @@ public sealed class ConversationVm : Observable
     public string OpenGlyph => _channelsOpen ? "▲" : "▼";
 
     /// <summary>Rooms made with an owner have channels beyond the first; older rooms show none.</summary>
+    private bool _wantsChannels;
+
     public bool ShowChannels
     {
         get => _showChannels;
-        set { if (_showChannels == value) return; _showChannels = value; Raise(); Raise(nameof(CanJoinVoice)); Raise(nameof(ShowChannelList)); Raise(nameof(ShowLegacyVoice)); Raise(nameof(ShowVoiceMembersInRow)); Raise(nameof(ShowVoiceRow)); }
+        set { _wantsChannels = value; value &= !_isGroup; if (_showChannels == value) return; _showChannels = value; Raise(); Raise(nameof(CanJoinVoice)); Raise(nameof(ShowChannelList)); Raise(nameof(ShowLegacyVoice)); Raise(nameof(ShowVoiceMembersInRow)); Raise(nameof(ShowVoiceRow)); }
     }
 
     public bool CanManageChannels

@@ -78,6 +78,7 @@ public partial class MainWindow
         LeaveForAbsentCheck.IsChecked = _settings.LeaveForAbsent;
         GatewayCheck.IsChecked = _settings.GatewayWhenUdpBlocked;
         ApplyChannelLayoutEverywhere();
+        ApplyGroupKinds();
         ShowTimer();   // a timer another device chose
     }
 

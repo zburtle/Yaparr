@@ -113,6 +113,52 @@ public static class Dialogs
         return result;
     }
 
+    /// <summary>Asks for some of <paramref name="options"/> (check boxes), at most <paramref name="max"/>. Null when cancelled; the indexes picked otherwise (at least one).</summary>
+    public static async Task<IReadOnlyList<int>?> PickManyAsync(Window owner, string title, string text, IReadOnlyList<string> options, string accept, int max)
+    {
+        IReadOnlyList<int>? result = null;
+        var boxes = options.Select(o => new CheckBox { Content = o }).ToList();
+        var ok = new Button { Content = accept, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, IsEnabled = false };
+        ok.Classes.Add("primary");
+        var cancel = new Button { Content = "Cancel", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
+        var count = new TextBlock { Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
+        void Update()
+        {
+            int picked = boxes.Count(b => b.IsChecked == true);
+            ok.IsEnabled = picked > 0;
+            count.Text = picked == 0 ? "" : $"{picked} of at most {max}";
+            foreach (var b in boxes) b.IsEnabled = b.IsChecked == true || picked < max;
+        }
+        foreach (var b in boxes) b.IsCheckedChanged += (_, _) => Update();
+        var holder = new StackPanel { Spacing = 2 };
+        foreach (var b in boxes) holder.Children.Add(b);
+        var dialog = new Window
+        {
+            Title = title,
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            CanResize = false,
+            ShowInTaskbar = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            Content = new StackPanel
+            {
+                Margin = new Thickness(16),
+                Spacing = 12,
+                Children =
+                {
+                    new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                    new ScrollViewer { MaxHeight = 300, Content = holder },
+                    new DockPanel { Children = { count, new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Spacing = 8, Children = { ok, cancel } } } },
+                },
+            },
+        };
+        ok.Click += (_, _) => { result = boxes.Select((b, i) => (b, i)).Where(p => p.b.IsChecked == true).Select(p => p.i).ToList(); dialog.Close(); };
+        cancel.Click += (_, _) => dialog.Close();
+        dialog.KeyDown += (_, e) => { if (e.Key == Avalonia.Input.Key.Escape) { dialog.Close(); e.Handled = true; } };
+        await dialog.ShowCardAsync(owner);
+        return result;
+    }
+
     public static async Task<string?> ChoiceAsync(Window owner, string title, string text, params string[] buttons)
     {
         string? result = null;

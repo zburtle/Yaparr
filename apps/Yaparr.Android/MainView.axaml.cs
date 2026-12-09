@@ -1032,6 +1032,7 @@ public partial class MainView : UserControl
         ActionList.Children.Clear();
         AddAction("Room", ShowRoomChoice);
         AddAction("Direct chat", () => ShowAdd(AddMode.Direct));
+        AddAction("Group chat", ShowNewGroupChat);
         ActionPanel.IsVisible = true;
     }
 

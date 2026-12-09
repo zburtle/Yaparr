@@ -176,6 +176,9 @@ public sealed class AppSettings
     /// <summary>The phone app and the computer app: the rooms (by id) that never notify, not even for a mention or a reply (their messages still count as unread).</summary>
     public List<string> MutedRooms { get; set; } = new();
 
+    /// <summary>The rooms (by id) that are group chats: listed with the direct chats and shown without channels. Kept the same on every device.</summary>
+    public List<string> GroupChats { get; set; } = new();
+
     /// <summary>Text channels the person keeps at the top of their group in the room's list, each as the room's id, a slash and the channel's id (see <c>ChannelPrefs</c>). Kept the same on every device.</summary>
     public List<string> PinnedChannels { get; set; } = new();
 

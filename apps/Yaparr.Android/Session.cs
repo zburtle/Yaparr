@@ -326,9 +326,11 @@ public sealed partial class Session : IDisposable
     }
 
     /// <summary>Joins the room an invite is for, or opens it if you are in it already.</summary>
-    public async Task<Chat> JoinWithInviteAsync(string label, string invite)
+    public async Task<Chat> JoinWithInviteAsync(string label, string invite, bool group = false)
     {
         var key = RoomKey.Parse(invite);
+        // Joined from an invitation to a group chat: shown as one here and on your other devices (AppSettings.GroupChats).
+        if (group && GroupChats.Mark(_settings, key.RoomId)) _data.SaveSettings(_settings);
         if (_settings.PrivateRooms.FirstOrDefault(r => r.Key == key.ToString() || RoomIdOf(r.Key) == key.RoomId) is { } have
             && _rooms.Values.FirstOrDefault(c => c.Invite == have.Key) is { } existing)
             return existing;
@@ -1160,6 +1162,7 @@ public sealed partial class Session : IDisposable
             Sender = line.Who,
             MessageKey = m.Key,
             Invite = invite.Key,
+            Group = invite.Group,
             Read = _open == chat && AppHost.InForeground,
         });
     }
@@ -1167,8 +1170,53 @@ public sealed partial class Session : IDisposable
     /// <summary>Invites the person of a direct chat to a room by sending its key in that chat. They choose whether to join.</summary>
     public async Task SendInviteAsync(Chat chat, Chat room)
     {
-        if (_node is not { } node || chat.Direct is not { } direct || room.Invite is not { } key) return;
-        var invite = new RoomInvite(key, RoomInvite.CleanName(room.Title));
+        if (room.Invite is not { } key || room.Room is not { } inRoom) return;
+        await SendInviteTextAsync(chat, new RoomInvite(key, RoomInvite.CleanName(room.Title), GroupChats.Is(_settings, inRoom.RoomId)));
+    }
+
+    /// <summary>The people a group chat can be made with: those of your direct chats and the members of your rooms now, not blocked, not you; by name.</summary>
+    public IReadOnlyList<(PeerId Id, string Name)> PeopleForGroup()
+    {
+        if (_node is not { } node) return Array.Empty<(PeerId, string)>();
+        var all = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var room in _rooms.Keys)
+            foreach (var member in room.Members) all[member.Account.Value] = member.DisplayName;
+        foreach (var chat in _directs.Values)
+            if (chat.Direct is { IsNotes: false } direct) all[direct.PeerId.Value] = direct.DisplayName;
+        return all.Where(p => p.Key != node.AccountId.Value && !node.IsBlocked(new PeerId(p.Key)))
+            .Select(p => (new PeerId(p.Key), p.Value))
+            .OrderBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Makes a group chat with these people (see <see cref="GroupChats"/>): a room named after everyone in it, and an invitation to each in their direct chat. Returns the chat
+    /// and how many invitations could not be sent.
+    /// </summary>
+    public async Task<(Chat Chat, int NotSent)> NewGroupChatAsync(IReadOnlyList<(PeerId Id, string Name)> people)
+    {
+        var node = _node!;
+        var name = GroupChats.NameFor(node.DisplayName, people.Select(p => p.Name).ToList());
+        var key = RoomKey.Generate(node.AccountId);
+        if (GroupChats.Mark(_settings, key.RoomId)) _data.SaveSettings(_settings);
+        var chat = await JoinKeyedRoomAsync(name, key, persist: true);
+        chat.Room?.RecordStart();
+        var invite = new RoomInvite(key.ToString(), name, Group: true);
+        int notSent = 0;
+        foreach (var person in people)
+        {
+            try
+            {
+                var direct = await OpenDirectAsync(person.Id);
+                await SendInviteTextAsync(direct, invite);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or OperationCanceledException) { notSent++; }
+        }
+        return (chat, notSent);
+    }
+
+    private async Task SendInviteTextAsync(Chat chat, RoomInvite invite)
+    {
+        if (_node is not { } node || chat.Direct is not { } direct) return;
         var text = invite.ToText();
         var id = await direct.SendAsync(text);
         var line = new Line(ChatMessage.KeyOf(node.Id, id), node.DisplayName, "", DateTimeOffset.Now, mine: true, null, OwnMessage(chat, id, text, null, null)) { Invite = invite };
