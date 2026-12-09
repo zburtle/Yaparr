@@ -716,8 +716,14 @@
                             </StackPanel>
                             <Grid ColumnDefinitions="*,Auto" Margin="18,10,8,4">
                                 <TextBlock Text="DIRECT CHATS" Classes="muted small" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New direct chat" Click="DirectChat_Click">
+                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New direct chat or group chat">
                                     <Button.Content><Path Data="M0,6 H12 M6,0 V12" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" StrokeLineCap="Round" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" /></Button.Content>
+                                    <Button.Flyout>
+                                        <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                            <MenuItem Header="New _direct chat…" Click="NewDirectChatItem_Click" />
+                                            <MenuItem Header="New _group chat…" Click="NewGroupChat_Click" />
+                                        </MenuFlyout>
+                                    </Button.Flyout>
                                 </Button>
                             </Grid>
                             <ListBox x:Name="ChatList" Classes="flat" ItemTemplate="{StaticResource ConversationTemplate}"
@@ -735,8 +741,8 @@
                                     <MenuItem Tag="compare" Header="Compare _security code…" Click="CompareDirect_Click" />
                                     <MenuItem Tag="direct" Header="De_lete chat…" Click="DeleteChat_Click" />
                                     <Separator Tag="room" />
-                                    <MenuItem Tag="room" Header="Room _settings…" Click="RoomSettings_Click" />
-                                    <MenuItem Tag="room" Header="_Leave room" Click="LeaveRoom_Click" />
+                                    <MenuItem Tag="room" Header="Group chat _settings…" Click="RoomSettings_Click" />
+                                    <MenuItem Tag="room" Header="_Leave group chat" Click="LeaveRoom_Click" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>
                             </ListBox>

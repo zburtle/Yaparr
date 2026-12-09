@@ -78,7 +78,9 @@ public sealed partial class Line : Observable
     public Yaparr.Chat.RoomInvite? Invite { get; init; }
     public bool HasInvite => Invite != null;
     /// <summary>What the invitation says: who invited whom to what.</summary>
-    public string InviteText => Invite == null ? "" : Mine ? $"You invited them to \"{Invite.Name}\"" : $"{Who} invited you to \"{Invite.Name}\"";
+    public string InviteText => Invite == null ? "" : Invite.Group
+        ? Mine ? $"You added them to a group chat: \"{Invite.Name}\"" : $"{Who} added you to a group chat: \"{Invite.Name}\""
+        : Mine ? $"You invited them to \"{Invite.Name}\"" : $"{Who} invited you to \"{Invite.Name}\"";
     /// <summary>Only an invitation someone else sent can be accepted.</summary>
     public bool CanJoinInvite => Invite != null && !Mine;
 

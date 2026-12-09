@@ -133,8 +133,8 @@ public partial class MainWindow : Window
     private void SyncConversationLists(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
     {
         if (e.Action == System.Collections.Specialized.NotifyCollectionChangedAction.Reset) { _roomItems.Clear(); _chatItems.Clear(); return; }
-        foreach (var gone in e.OldItems?.OfType<ConversationVm>() ?? Enumerable.Empty<ConversationVm>()) (gone.IsRoom ? _roomItems : _chatItems).Remove(gone);
-        foreach (var added in e.NewItems?.OfType<ConversationVm>() ?? Enumerable.Empty<ConversationVm>()) (added.IsRoom ? _roomItems : _chatItems).Add(added);
+        foreach (var gone in e.OldItems?.OfType<ConversationVm>() ?? Enumerable.Empty<ConversationVm>()) { _roomItems.Remove(gone); _chatItems.Remove(gone); }
+        foreach (var added in e.NewItems?.OfType<ConversationVm>() ?? Enumerable.Empty<ConversationVm>()) (added.InRoomList ? _roomItems : _chatItems).Add(added);
     }
 
     // One conversation is open at a time, in whichever of the two lists it is; picking in one list clears the other.
@@ -143,11 +143,11 @@ public partial class MainWindow : Window
         _selecting = true;
         try
         {
-            if (conv == null || conv.IsRoom) ChatList.SelectedItem = null;
-            if (conv == null || !conv.IsRoom) RoomList.SelectedItem = null;
+            if (conv == null || conv.InRoomList) ChatList.SelectedItem = null;
+            if (conv == null || !conv.InRoomList) RoomList.SelectedItem = null;
         }
         finally { _selecting = false; }
-        (conv?.IsRoom == false ? ChatList : RoomList).SelectedItem = conv;
+        (conv is { InRoomList: false } ? ChatList : RoomList).SelectedItem = conv;
     }
 
     private static void SelectOnRightClick(ListBox list) =>
@@ -789,8 +789,9 @@ public partial class MainWindow : Window
     private async void LeaveRoom_Click(object? sender, RoutedEventArgs e)
     {
         if (_selected is not { IsRoom: true } conv) return;
-        var answer = await Dialogs.ConfirmAsync(this, "Leave room",
-            $"Leave \"{conv.Title}\"? You will stop receiving its messages. To come back you need the invite again.");
+        var what = conv.IsGroup ? "group chat" : "room";
+        var answer = await Dialogs.ConfirmAsync(this, conv.IsGroup ? "Leave group chat" : "Leave room",
+            $"Leave the {what} \"{conv.Title}\"? You will stop receiving its messages. To come back you need an invitation again.");
         if (!answer) return;
 
         await LeaveConversationAsync(conv);
@@ -826,7 +827,7 @@ public partial class MainWindow : Window
     }
 
     // created: the room was just made here, so its owner writes its start record (what makes the end of its history known for sure).
-    private async Task JoinKeyedRoomAsync(string label, RoomKey key, bool persist, bool created = false)
+    private async Task JoinKeyedRoomAsync(string label, RoomKey key, bool persist, bool created = false, bool group = false)
     {
         if (_node == null) return;
         var room = await _node.JoinRoomAsync(key, label);
@@ -837,6 +838,7 @@ public partial class MainWindow : Window
             _data.SaveSettings(_settings);
         }
         var conv = AddRoom(room, PrivatePrefix + label, invite: key.ToString());
+        if (group) { conv.Add(MessageVm.System(created ? "A group chat. The people you picked were sent an invitation and join when they accept. Anyone here can invite more people from the People panel." : "You joined this group chat.")); return; }
         if (persist) conv.Add(MessageVm.System("Share the invite with the people you want in this room: Copy invite, in the People panel or under ⋯ at the top, puts it on the clipboard. Anyone who has it can join."));
         if (persist && key.Owner != null && key.Owner == _node.AccountId)
             conv.Add(MessageVm.System("You own this room, and that cannot be handed over or taken back. If a computer or phone you use Yaparr on is lost or stolen, whoever has it can act as you here, including appointing admins. If that happens, make a new room."));
@@ -931,6 +933,7 @@ public partial class MainWindow : Window
             CountIfUnread(conv, room, vm);
         }
         RefreshReactions(conv);
+        conv.IsGroup = GroupChats.Is(_settings, room.RoomId);
         _conversations.Add(conv);
         RefreshPins();
         SelectConversation(conv);

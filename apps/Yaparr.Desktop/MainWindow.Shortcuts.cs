@@ -88,7 +88,7 @@ public partial class MainWindow
             return;
         }
         SelectConversation(next);
-        (next.IsRoom ? RoomList : ChatList).ScrollIntoView(next);
+        (next.InRoomList ? RoomList : ChatList).ScrollIntoView(next);
     }
 
     private void Shortcuts_Click(object? sender, RoutedEventArgs e) => _ = ShowShortcutsAsync();

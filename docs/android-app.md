@@ -102,6 +102,10 @@ While this phone is in a room's call, the screens shared in that voice channel a
 - **When it ends.** When you stop it, when the sharer stops, and when this phone leaves the call (watching a screen goes with being in the call, as on the computer).
 - **Tried** on the emulator with a recorded H.264 stream played through the real decoder and surface (the list, the picture, stopping, watching again). Not tried against a live share from another device, with VP8, or with the sound.
 
+## Group chats
+
+The **+** button offers **Group chat** next to **Room** and **Direct chat**: tick up to nine people (those of your direct chats and the people in your rooms), then **Make group chat**. Yaparr makes a small room named after everyone in it and sends each person an invitation in their direct chat; it opens straight away and the others join when they accept ("Zach added you to a group chat"). Joining asks for no name. Which rooms are group chats is kept the same on all your devices. See [desktop-app.md](desktop-app.md#group-chats) for how it works.
+
 ## Renaming a room
 
 **Rename the room** in a room's menu gives it a name of your own, for you only: the others keep the name they gave it, and a name you choose is kept with the room across restarts.
