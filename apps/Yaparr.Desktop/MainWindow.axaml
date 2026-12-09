@@ -782,6 +782,8 @@
                                 <Button Classes="icon" Classes.on="{Binding Deafened}" ToolTip.Tip="{Binding DeafenTip}"
                                         IsVisible="{Binding CanUseVoiceControls}" Click="DeafenVoice_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,10 V8 A6,6 0 0 1 14,8 V10 M2,9 H4 V13 H2 Z M14,9 H12 V13 H14 Z" /></Button>
                                 <Button Classes="icon" ToolTip.Tip="Soundboard" IsVisible="{Binding CanUseVoiceControls}" Click="Soundboard_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2.5,2.5 H6.5 V6.5 H2.5 Z M9.5,2.5 H13.5 V6.5 H9.5 Z M2.5,9.5 H6.5 V13.5 H2.5 Z M9.5,9.5 H13.5 V13.5 H9.5 Z" /></Button>
+                                <Button Classes="icon" Classes.on="{Binding CameraOn}" ToolTip.Tip="{Binding CameraTip}" IsVisible="{Binding CanUseVoiceControls}"
+                                        IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="Camera_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M1.5,4.5 H10.5 V11.5 H1.5 Z M10.5,7 L14.5,4.5 V11.5 L10.5,9" /></Button>
                                 <Button Classes="icon" ToolTip.Tip="{Binding ShareTip}" IsVisible="{Binding CanShare}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreen_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" /></Button>
                                 <Button Classes="icon on" ToolTip.Tip="Stop sharing" IsVisible="{Binding CanStopSharing}" Click="StopSharing_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" /></Button>
                                 <Button Content="Leave" Foreground="{DynamicResource Bad}" ToolTip.Tip="Leave voice" IsVisible="{Binding CanUseVoiceControls}" Click="LeaveVoice_Click" />
@@ -853,6 +855,10 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
+                        <!-- The cameras of the call you are in (yours first), as tiles. Filled in by MainWindow.Camera.cs. -->
+                        <ScrollViewer x:Name="CameraTilesPanel" IsVisible="False" Margin="14,8,14,0" MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
+                            <WrapPanel x:Name="CameraTiles" />
+                        </ScrollViewer>
                         <!-- Someone here is on a version without post-quantum key exchange. -->
                         <Border x:Name="NotUpdatedBanner" IsVisible="False" Margin="14,8,14,0" CornerRadius="6" Padding="10,8" BorderThickness="1"
                                 BorderBrush="{DynamicResource Warn}">

@@ -285,6 +285,17 @@ public sealed class Chat : Observable
         set { if (_sharing == value) return; _sharing = value; Raise(); Raise(nameof(CanShareScreen)); Raise(nameof(ShareHint)); }
     }
 
+    private bool _cameraOn;
+
+    /// <summary>This phone's camera is on in the room's call.</summary>
+    public bool CameraOn
+    {
+        get => _cameraOn;
+        set { if (_cameraOn == value) return; _cameraOn = value; Raise(); Raise(nameof(CameraLabel)); }
+    }
+
+    public string CameraLabel => _cameraOn ? "Turn off camera" : "Turn on camera";
+
     /// <summary>The phone's screen can be shared: Android 14 or newer, and one of your devices (this one or another) is in the room's call.</summary>
     public bool CanShareScreen => IsRoom && Session.CanShareHere && (_inVoice || _inVoiceElsewhere) && !_sharing;
 
@@ -362,6 +373,21 @@ public sealed class Chat : Observable
         Shares.Clear();
         foreach (var share in shares) Shares.Add(share);
         Raise(nameof(HasShares));
+    }
+
+    /// <summary>The cameras of the others in the voice channel this phone is in (video calls), shown as tiles.</summary>
+    public ObservableCollection<ShareItem> Cameras { get; } = new();
+
+    public bool HasCameras => Cameras.Count > 0;
+
+    /// <summary>Makes the tiles match <paramref name="cameras"/>, keeping the ones that are still there (each tile has its own decoder, which is not started again).</summary>
+    public void SetCameras(IReadOnlyList<ShareItem> cameras)
+    {
+        for (int i = Cameras.Count - 1; i >= 0; i--)
+            if (cameras.All(c => c.Id != Cameras[i].Id)) Cameras.RemoveAt(i);
+        foreach (var camera in cameras)
+            if (Cameras.All(c => c.Id != camera.Id)) Cameras.Add(camera);
+        Raise(nameof(HasCameras));
     }
 
     /// <summary>The room's voice channels, each with who is in it.</summary>

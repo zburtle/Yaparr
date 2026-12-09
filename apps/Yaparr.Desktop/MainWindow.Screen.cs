@@ -41,6 +41,7 @@ public partial class MainWindow
 
     private void RefreshShares(ConversationVm conv, ChatRoom room)
     {
+        RefreshCameras(conv, room);   // the cameras of the call come in the same list of streams
         // A sound when someone else starts sharing in the call you are in. Every share in the room counts as seen, whichever channel it is in, so
         // joining a call or moving to another channel does not announce the shares that were already going.
         if (!_shareCues.TryGetValue(conv, out var cues)) PrimeShareCues(conv, room);

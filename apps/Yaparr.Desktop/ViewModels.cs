@@ -1059,11 +1059,22 @@ public sealed class ConversationVm : Observable
     /// <summary>The tip of the share button changes when screens are turned off or on (see <c>ScreenGate</c>).</summary>
     public void RefreshShareTip()
     {
+        Raise(nameof(CameraTip));
         Raise(nameof(ShareTip));
         foreach (var member in VoiceMembers) member.RefreshWatchTip();
     }
 
     public string ShareTip => Yaparr.AppCore.ScreenGate.Instance.Reason ?? "Share";
+
+    private bool _cameraOn;
+    /// <summary>Your camera is being sent to this room's call.</summary>
+    public bool CameraOn
+    {
+        get => _cameraOn;
+        set { if (_cameraOn == value) return; _cameraOn = value; Raise(); Raise(nameof(CameraTip)); }
+    }
+
+    public string CameraTip => Yaparr.AppCore.ScreenGate.Instance.Reason ?? (_cameraOn ? "Turn off camera" : "Turn on camera");
     public bool CanStopSharing => _sharing;
 
     public string MuteGlyph => _muted ? "🔇" : "🎤";

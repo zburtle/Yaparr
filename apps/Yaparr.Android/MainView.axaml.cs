@@ -171,6 +171,7 @@ public partial class MainView : UserControl
         ShowOnly(ListPanel);
         // The session may already be there (the screen was closed and opened again while it stayed connected).
         var session = _session = AppHost.GetOrCreateSession();
+        CameraTileView.Opener = (camera, surface, size) => _current is { } shown ? session.WatchCamera(shown, camera, surface, size) : null;
         HookSession(session);
         session.GatewayChanged -= ShowGateway;
         session.GatewayChanged += ShowGateway;
@@ -1386,6 +1387,24 @@ public partial class MainView : UserControl
     }
 
     private void StopShareClicked(object? sender, RoutedEventArgs e) => _session?.StopScreenShare();
+
+    // The camera in a call: asks for the permission the first time, then turns it on (or off).
+    private async void CameraClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current is not { } chat || _session == null) return;
+        if (chat.CameraOn) { _session.StopCamera(); return; }
+        if (ScreenGate.Instance.Blocked || MainActivity.Instance is not { } activity) return;
+        if (!await activity.RequestCameraAsync()) { ListStatus.Text = "Yaparr needs the camera permission for video calls."; return; }
+        try { _session.StartCamera(chat, activity); }
+        catch (InvalidOperationException ex) { ListStatus.Text = ex.Message; }
+    }
+
+    private void SwitchCameraClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session == null || MainActivity.Instance is not { } activity) return;
+        try { _session.SwitchCamera(activity); }
+        catch (InvalidOperationException ex) { ListStatus.Text = ex.Message; }
+    }
 
     // ---- watching a shared screen ----
 

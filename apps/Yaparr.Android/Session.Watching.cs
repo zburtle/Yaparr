@@ -27,6 +27,10 @@ public sealed partial class Session
             : room.MediaGroups.Where(g => g.Kind == "screen" && (g.Channel ?? RoomChannels.DefaultVoice) == inChannel)
                 .Select(g => new ShareItem(g.Id, g.Name, _node.IsMyDevice(g.Root))).ToList();
         chat.SetShares(shares);
+        chat.SetCameras(inChannel == null || Yaparr.AppCore.ScreenGate.Instance.Blocked
+            ? new List<ShareItem>()
+            : OwnCameraTile(chat).Concat(room.MediaGroups.Where(g => g.Kind == ScreenSharer.CameraKind && !_node.IsMyDevice(g.Root) && (g.Channel ?? RoomChannels.DefaultVoice) == inChannel)
+                .Select(g => new ShareItem(g.Id, g.Name, false))).ToList());
         // A share that ended stops being watched.
         if (_watch != null && _watchChat == chat && shares.All(s => s.Id != _watch.Share.Id)) StopWatching();
     }
@@ -40,6 +44,25 @@ public sealed partial class Session
         _watch = watch;
         _watchChat = chat;
         return watch;
+    }
+
+    /// <summary>
+    /// Shows someone's camera (a stream of the kind <see cref="ScreenSharer.CameraKind"/>) on <paramref name="surface"/>, a tile of its own: several are shown at once,
+    /// each with its own decoder. Dispose what this gives to stop; null when the room is gone.
+    /// </summary>
+    internal IDisposable? WatchCamera(Chat chat, ShareItem camera, Surface surface, Action<int, int>? pictureSize = null)
+    {
+        if (camera.IsMine) return ShowOwnCamera(surface);
+        if (_node == null || chat.Room is not { } room || Yaparr.AppCore.ScreenGate.Instance.Blocked) return null;
+        var view = _node.WatchMedia(room, camera.Id);
+        var decoder = new ScreenDecoder(view, surface);
+        if (pictureSize != null) decoder.PictureSize += pictureSize;
+        return new CameraWatch(decoder, view);
+    }
+
+    private sealed class CameraWatch(ScreenDecoder decoder, MediaView view) : IDisposable
+    {
+        public void Dispose() { decoder.Dispose(); view.Dispose(); }
     }
 
     public void StopWatching()

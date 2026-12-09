@@ -679,6 +679,8 @@ public partial class MainWindow : Window
         if (ScreenGate.Instance.Update(gateway) && ScreenGate.Instance.Blocked)
         {
             if (_sharer != null) { StatusText.Text = ScreenGate.Why; StopSharingCore(); }
+            if (_camera != null) { StatusText.Text = ScreenGate.Why; StopCamera(); }
+            StopAllCameraTiles();
             if (_film != null) { StatusText.Text = ScreenGate.Why; StopFilm(); }
             StopAllWatches();
         }

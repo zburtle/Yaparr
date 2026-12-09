@@ -40,6 +40,8 @@ public sealed unsafe class InProcessCapture : IDisposable
     private AVFilterContext* _x11Source;    // and where they go into the graph
     private AVPixelFormat _x11Format;
     private int _x11Width, _x11Height;
+    private AVCodecContext* _cameraDecoder;  // with a camera: what turns its pictures (MJPEG, or raw) into frames; the device is _x11
+    private readonly ScreenOptions? _camera;
 
     /// <summary>The size of the pictures (known once the first has come; see <see cref="WaitForFirstAsync"/>).</summary>
     public int Width { get; private set; }
@@ -66,11 +68,14 @@ public sealed unsafe class InProcessCapture : IDisposable
     public InProcessCapture(ScreenOptions options, bool onCard = false)
     {
         OnCard = onCard;
-        bool x11 = OperatingSystem.IsLinux() && options.X11Display is { Length: > 0 };
-        if (!x11 && !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Capture in this program is for Windows Graphics Capture and, on Linux, for an X11 screen.");
+        bool camera = options.Camera != null;
+        if (camera && onCard) throw new InvalidOperationException("A camera's pictures are read from memory: there is no graphics card to keep them on.");
+        bool x11 = !camera && OperatingSystem.IsLinux() && options.X11Display is { Length: > 0 };
+        if (!camera && !x11 && !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Capture in this program is for Windows Graphics Capture and, on Linux, for an X11 screen.");
         if (x11 && onCard) throw new InvalidOperationException("An X11 screen is read from memory: there is no graphics card to keep its pictures on.");
         if (!FfmpegLibraries.TryLoad(out var why)) throw new PlatformNotSupportedException(why);
-        Graph = x11 ? X11GraphText(options)
+        Graph = camera ? CameraGraphText(options)
+              : x11 ? X11GraphText(options)
                     : (onCard ? FfmpegArgs.CaptureFilterOnCard(options) : FfmpegArgs.CaptureFilter(options))
                       ?? throw new InvalidOperationException("The size of the picture is not known, so it cannot be scaled on the graphics card.");
         _graph = ffmpeg.avfilter_graph_alloc();
@@ -79,7 +84,8 @@ public sealed unsafe class InProcessCapture : IDisposable
             AVFilterContext* sink = null;
             Check(ffmpeg.avfilter_graph_create_filter(&sink, ffmpeg.avfilter_get_by_name("buffersink"), "out", null, null, _graph), "creating the end of the capture graph");
             _sink = sink;
-            if (x11) BuildX11(options, sink);
+            if (camera) OpenCamera(options);
+            else if (x11) BuildX11(options, sink);
             else
             {
                 var inputs = ffmpeg.avfilter_inout_alloc();
@@ -110,8 +116,145 @@ public sealed unsafe class InProcessCapture : IDisposable
         }
         // Without this the wait for the next picture is a sleep of up to 15 ms, which is nearly a whole picture at 60 a second (Windows).
         if (OperatingSystem.IsWindows() && timeBeginPeriod(1) == 0) _timerRaised = true;
-        _thread = new Thread(x11 ? PullX11 : Pull) { IsBackground = true, Name = "Screen capture" };
+        if (camera) _camera = options;
+        _thread = new Thread(camera ? PullCamera : x11 ? PullX11 : Pull) { IsBackground = true, Name = camera ? "Camera capture" : "Screen capture" };
         _thread.Start();
+    }
+
+    // ---- A camera
+
+    private static string CameraGraphText(ScreenOptions o) => $"{o.Camera!.Format} -i \"{o.Camera.Url}\"  ->  decode  ->  {X11Scale(o)}";
+
+    // Opens the camera, asking for the box at the share's frame rate first, then the box at the camera's own rate (cameras often have 30 a second only), then
+    // whatever the camera gives (it is scaled to fit afterwards); and the
+    // decoder for what it sends. The graph after it is made when the first picture says what size and kind it is.
+    private void OpenCamera(ScreenOptions o)
+    {
+        ffmpeg.avdevice_register_all();
+        var camera = o.Camera!;
+        var format = ffmpeg.av_find_input_format(camera.Format);
+        if (format == null) throw new PlatformNotSupportedException("These FFmpeg libraries have no camera device. Update FFmpeg (Yaparr.FFmpeg ffmpeg-12 or newer).");
+        var c = System.Globalization.CultureInfo.InvariantCulture;
+        int opened = -1;
+        AVFormatContext* context = null;
+        foreach (var (size, rate) in new[] { (true, true), (true, false), (false, false) })
+        {
+            AVDictionary* options = null;
+            if (size) ffmpeg.av_dict_set(&options, "video_size", $"{o.MaxWidth}x{o.MaxHeight}", 0);
+            if (rate) ffmpeg.av_dict_set(&options, "framerate", o.Fps.ToString(c), 0);
+            if (camera.Format == "dshow") ffmpeg.av_dict_set(&options, "rtbufsize", "64M", 0);   // the default buffer drops pictures of a 720p camera
+            context = null;
+            opened = ffmpeg.avformat_open_input(&context, camera.Url, format, &options);
+            ffmpeg.av_dict_free(&options);
+            if (opened >= 0) break;
+        }
+        Check(opened, $"opening the camera ({camera.Description})");
+        _x11 = context;
+        if (context->nb_streams < 1) throw new InvalidOperationException("The camera gave no picture.");
+        var parameters = context->streams[0]->codecpar;
+        var decoder = ffmpeg.avcodec_find_decoder(parameters->codec_id);
+        if (decoder == null) throw new PlatformNotSupportedException($"These FFmpeg libraries cannot read what this camera sends ({ffmpeg.avcodec_get_name(parameters->codec_id)}).");
+        _cameraDecoder = ffmpeg.avcodec_alloc_context3(decoder);
+        Check(ffmpeg.avcodec_parameters_to_context(_cameraDecoder, parameters), "setting up the camera's decoder");
+        _cameraDecoder->time_base = context->streams[0]->time_base;
+        Check(ffmpeg.avcodec_open2(_cameraDecoder, decoder, null), "starting the camera's decoder");
+    }
+
+    // The graph after the camera, for pictures of this size and kind: scaled to fit the box and made NV12, as for an X11 screen.
+    private void BuildCameraGraph(AVFrame* first, ScreenOptions o)
+    {
+        var timeBase = _x11->streams[0]->time_base;
+        string args = $"video_size={first->width}x{first->height}:pix_fmt={first->format}:time_base={timeBase.num}/{timeBase.den}:pixel_aspect=1/1"
+                      + $":colorspace={(int)first->colorspace}:range={(int)first->color_range}";
+        AVFilterContext* source = null;
+        Check(ffmpeg.avfilter_graph_create_filter(&source, ffmpeg.avfilter_get_by_name("buffer"), "in", args, null, _graph), "creating the start of the camera graph");
+        _x11Source = source;
+        var inputs = ffmpeg.avfilter_inout_alloc();
+        var outputs = ffmpeg.avfilter_inout_alloc();
+        outputs->name = ffmpeg.av_strdup("in");
+        outputs->filter_ctx = source;
+        outputs->pad_idx = 0;
+        outputs->next = null;
+        inputs->name = ffmpeg.av_strdup("out");
+        inputs->filter_ctx = _sink;
+        inputs->pad_idx = 0;
+        inputs->next = null;
+        int parsed = ffmpeg.avfilter_graph_parse_ptr(_graph, X11Scale(o), &inputs, &outputs, null);
+        ffmpeg.avfilter_inout_free(&inputs);
+        ffmpeg.avfilter_inout_free(&outputs);
+        Check(parsed, "building the camera graph");
+        Check(ffmpeg.avfilter_graph_config(_graph, null), "starting the camera");
+        (_x11Width, _x11Height, _x11Format) = (first->width, first->height, (AVPixelFormat)first->format);
+    }
+
+    // The thread of a camera: reads what the camera sends, decodes it, puts each picture through the graph and keeps the newest.
+    private void PullCamera()
+    {
+        var packet = ffmpeg.av_packet_alloc();
+        var decoded = ffmpeg.av_frame_alloc();
+        var frame = ffmpeg.av_frame_alloc();
+        try
+        {
+            while (!_stop)
+            {
+                int result = ffmpeg.av_read_frame(_x11, packet);
+                if (result == ffmpeg.AVERROR(ffmpeg.EAGAIN)) { Interlocked.Increment(ref _emptyPolls); Thread.Sleep(1); continue; }
+                if (result < 0) { Finish("The camera stopped (it was unplugged, or another program took it)."); return; }
+                if (packet->stream_index != 0) { ffmpeg.av_packet_unref(packet); continue; }
+                int sent = ffmpeg.avcodec_send_packet(_cameraDecoder, packet);
+                ffmpeg.av_packet_unref(packet);
+                if (sent < 0 && sent != ffmpeg.AVERROR(ffmpeg.EAGAIN)) continue;   // one broken picture (a USB camera drops a few): the next one is fine
+                while (!_stop && ffmpeg.avcodec_receive_frame(_cameraDecoder, decoded) >= 0)
+                {
+                    if (_x11Source == null)
+                    {
+                        try { BuildCameraGraph(decoded, _camera!); }
+                        catch (InvalidOperationException ex) { ffmpeg.av_frame_unref(decoded); Finish(ex.Message); return; }
+                    }
+                    else if (decoded->width != _x11Width || decoded->height != _x11Height || decoded->format != (int)_x11Format)
+                    {
+                        ffmpeg.av_frame_unref(decoded);
+                        Finish("The camera changed the size or kind of its pictures.");
+                        return;
+                    }
+                    int added = ffmpeg.av_buffersrc_add_frame_flags(_x11Source, decoded, 0);
+                    ffmpeg.av_frame_unref(decoded);
+                    if (added < 0) { Finish("The camera stopped: " + Error(added)); return; }
+                    if (!Drain(frame)) return;
+                }
+            }
+        }
+        finally
+        {
+            var p = packet; ffmpeg.av_packet_free(&p);
+            var d = decoded; ffmpeg.av_frame_free(&d);
+            var f = frame; ffmpeg.av_frame_free(&f);
+        }
+    }
+
+    // Takes what the graph has made and keeps the newest; false when the capture has to stop.
+    private bool Drain(AVFrame* frame)
+    {
+        while (!_stop)
+        {
+            int result = ffmpeg.av_buffersink_get_frame(_sink, frame);
+            if (result == ffmpeg.AVERROR(ffmpeg.EAGAIN)) return true;
+            if (result < 0) { Finish("The capture stopped: " + Error(result)); return false; }
+            if (frame->format != (int)AVPixelFormat.AV_PIX_FMT_NV12) { ffmpeg.av_frame_unref(frame); Finish("The capture gave pictures that are not NV12."); return false; }
+            long at = Stopwatch.GetTimestamp();
+            lock (_gate)
+            {
+                if (_newest != null) { var old = _newest; ffmpeg.av_frame_free(&old); }
+                _newest = ffmpeg.av_frame_clone(frame);
+                _newestSeq++;
+                _newestAt = at;
+                if (Width == 0) { Width = frame->width; Height = frame->height; }
+            }
+            ffmpeg.av_frame_unref(frame);
+            Interlocked.Increment(ref _pictures);
+            _first.TrySetResult();
+        }
+        return true;
     }
 
     // ---- X11
@@ -317,6 +460,7 @@ public sealed unsafe class InProcessCapture : IDisposable
             if (_newest != null) { var f = _newest; ffmpeg.av_frame_free(&f); _newest = null; }
         }
         if (_graph != null && threadGone) { var g = _graph; ffmpeg.avfilter_graph_free(&g); _graph = null; }
+        if (_cameraDecoder != null && threadGone) { var d = _cameraDecoder; ffmpeg.avcodec_free_context(&d); _cameraDecoder = null; }
         if (_x11 != null && threadGone) { var x = _x11; ffmpeg.avformat_close_input(&x); _x11 = null; }
         if (_hardwareFrames != null && threadGone) { var h = _hardwareFrames; ffmpeg.av_buffer_unref(&h); _hardwareFrames = null; }
         if (_timerRaised) { _timerRaised = false; timeEndPeriod(1); }
