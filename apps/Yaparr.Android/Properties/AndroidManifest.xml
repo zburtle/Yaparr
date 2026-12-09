@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.yaparr.android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools" package="org.yaparr.android">
   <!-- Push notifications through UnifiedPush: Android only lets an app see the distributor apps (ntfy and others) it asks about here. -->
   <queries>
     <intent>
@@ -11,5 +11,8 @@
     <provider android:name="androidx.core.content.FileProvider" android:authorities="org.yaparr.android.photos" android:exported="false" android:grantUriPermissions="true">
       <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/photo_paths" />
     </provider>
+    <!-- ONNX Runtime (background blur's person model) brings a provider that starts its usage reporting over the internet when the app opens. Yaparr sends
+         nothing like that, so it is taken out; the model runs through ONNX Runtime's native library, which does not need it. -->
+    <provider android:name="ai.onnxruntime.TelemetryInitializer" android:authorities="${applicationId}.onnxruntime_telemetry_initializer" tools:node="remove" />
   </application>
 </manifest>

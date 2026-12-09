@@ -9,6 +9,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- MediaPipe's selfie segmentation model (landscape, 256x144; Apache 2.0, from huggingface.co/onnx-community), for background blur. -->
+    <EmbeddedResource Include="Models\selfie_segmentation_landscape.onnx" LogicalName="selfie_segmentation_landscape.onnx" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Yaparr.Tests" />
   </ItemGroup>
 
@@ -19,6 +24,9 @@
     <!-- .NET bindings to the FFmpeg libraries (MIT licence); they only load the libraries that sit next to the app when the in-process
          encoder is asked for (see InProcessEncoder), and nothing of FFmpeg itself is in the package. -->
     <PackageReference Include="FFmpeg.AutoGen" Version="9.0.1.1" />
+    <!-- Runs the small model that finds the person in a camera picture, for background blur (see PersonMask; MIT licence). The package
+         carries the native library for each platform, Android included; a published app keeps only its own. -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.32.0" />
   </ItemGroup>
 
   <!-- Capturing, encoding and decoding are done by FFmpeg, run as a separate program (see FfmpegLocator). The one exception is the

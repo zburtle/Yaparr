@@ -26,7 +26,8 @@ public sealed partial class Session
         if (_callChat != chat || chat.VoiceChannelId is not { } channel) throw new InvalidOperationException("Join the call on this phone first.");
         if (ScreenGate.Instance.Blocked) throw new InvalidOperationException(ScreenGate.Why);
         var source = _node.StartMedia(room, ScreenSharer.CameraKind, $"{_node.DisplayName}'s camera", signed: true, upstream: false, kbps: 1200, channel: channel);
-        var job = new CameraJob(context, source, _cameraFront);
+        var job = new CameraJob(context, source, _cameraFront) { BlurBackground = _settings.BlurBackground };
+        job.Note += text => UI(() => Notice?.Invoke(text));
         job.Ended += reason => UI(() =>
         {
             if (_cameraJob != job) return;
@@ -55,6 +56,15 @@ public sealed partial class Session
         if (chat != null) { chat.CameraOn = false; RefreshShares(chat); }
         try { job?.Dispose(); }
         catch (Exception ex) when (ex is not OutOfMemoryException) { Android.Util.Log.Warn("Yaparr", "stopping the camera: " + ex.Message); }
+    }
+
+    /// <summary>Turns background blur on or off: remembered by this phone, and changed at once when the camera is on.</summary>
+    internal void SetBlurBackground(bool on)
+    {
+        _settings.BlurBackground = on;
+        Chat.BlurSetting = on;
+        _data.SaveSettings(_settings);
+        if (_cameraJob != null) _cameraJob.BlurBackground = on;
     }
 
     /// <summary>Moves to the phone's other camera (front or back): the camera is started again with it, as a new stream.</summary>

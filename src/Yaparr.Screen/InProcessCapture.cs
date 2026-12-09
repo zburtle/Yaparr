@@ -42,6 +42,10 @@ public sealed unsafe class InProcessCapture : IDisposable
     private int _x11Width, _x11Height;
     private AVCodecContext* _cameraDecoder;  // with a camera: what turns its pictures (MJPEG, or raw) into frames; the device is _x11
     private readonly ScreenOptions? _camera;
+    private volatile BackgroundBlur? _blur;   // with a camera: blurs what is behind the person, while set
+
+    /// <summary>With a camera: what blurs the background of each picture before it goes to the encoder, or null to send the pictures as they are.</summary>
+    public BackgroundBlur? Blur { get => _blur; set => _blur = value; }
 
     /// <summary>The size of the pictures (known once the first has come; see <see cref="WaitForFirstAsync"/>).</summary>
     public int Width { get; private set; }
@@ -65,9 +69,10 @@ public sealed unsafe class InProcessCapture : IDisposable
     /// <summary>With the pictures on the card: the frames context to give the encoder (a reference is held here; the encoder takes its own).</summary>
     internal AVBufferRef* HardwareFrames => _hardwareFrames;
 
-    public InProcessCapture(ScreenOptions options, bool onCard = false)
+    public InProcessCapture(ScreenOptions options, bool onCard = false, BackgroundBlur? blur = null)
     {
         OnCard = onCard;
+        _blur = blur;
         bool camera = options.Camera != null;
         if (camera && onCard) throw new InvalidOperationException("A camera's pictures are read from memory: there is no graphics card to keep them on.");
         bool x11 = !camera && OperatingSystem.IsLinux() && options.X11Display is { Length: > 0 };
@@ -241,6 +246,8 @@ public sealed unsafe class InProcessCapture : IDisposable
             if (result == ffmpeg.AVERROR(ffmpeg.EAGAIN)) return true;
             if (result < 0) { Finish("The capture stopped: " + Error(result)); return false; }
             if (frame->format != (int)AVPixelFormat.AV_PIX_FMT_NV12) { ffmpeg.av_frame_unref(frame); Finish("The capture gave pictures that are not NV12."); return false; }
+            if (_camera != null && _blur is { } blur && ffmpeg.av_frame_make_writable(frame) >= 0)
+                blur.Apply(frame->data[0], frame->linesize[0], frame->data[1], frame->linesize[1], frame->width, frame->height);
             long at = Stopwatch.GetTimestamp();
             lock (_gate)
             {

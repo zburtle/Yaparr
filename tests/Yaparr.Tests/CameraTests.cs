@@ -78,4 +78,26 @@ public class CameraCaptureTests(Xunit.Abstractions.ITestOutputHelper output)
         try { await TestUtil.WaitFor(() => sharer.Frames >= 24, 30_000); }
         catch (TimeoutException) { output.WriteLine(sharer.Describe()); throw; }
     }
+
+    [Fact]
+    public async Task With_background_blur_turned_on_and_off_while_it_runs_the_camera_keeps_sending()
+    {
+        if (Cameras.WhyNotSupported != null || Cameras.List().FirstOrDefault() is not { } camera) { output.WriteLine("no camera here"); return; }
+        using var cluster = await MediaTreeTests.Cluster.StartAsync(2, fanout: 2, rootFanout: 2);
+        var options = new ScreenOptions { Camera = camera, X11Display = null, Fps = 24, Kbps = 1200, KeyFrameSeconds = 1, MaxWidth = 1280, MaxHeight = 720, BlurBackground = true };
+        using var sharer = ScreenSharer.StartCamera(cluster.Root, cluster.Rooms[0], "Test camera", options);
+        Assert.True(sharer.BlurBackground);
+        try
+        {
+            await TestUtil.WaitFor(() => sharer.Frames >= 24, 30_000);
+            sharer.BlurBackground = false;
+            long at = sharer.Frames;
+            await TestUtil.WaitFor(() => sharer.Frames >= at + 12, 15_000);
+            sharer.BlurBackground = true;
+            at = sharer.Frames;
+            await TestUtil.WaitFor(() => sharer.Frames >= at + 12, 15_000);
+        }
+        catch (TimeoutException) { output.WriteLine(sharer.Describe()); throw; }
+        Assert.True(sharer.BlurBackground);
+    }
 }

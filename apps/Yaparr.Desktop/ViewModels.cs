@@ -1074,7 +1074,7 @@ public sealed class ConversationVm : Observable
         set { if (_cameraOn == value) return; _cameraOn = value; Raise(); Raise(nameof(CameraTip)); }
     }
 
-    public string CameraTip => Yaparr.AppCore.ScreenGate.Instance.Reason ?? (_cameraOn ? "Turn off camera" : "Turn on camera");
+    public string CameraTip => Yaparr.AppCore.ScreenGate.Instance.Reason ?? (_cameraOn ? "Turn off camera (right-click to blur the background)" : "Turn on camera (right-click to blur the background)");
     public bool CanStopSharing => _sharing;
 
     public string MuteGlyph => _muted ? "🔇" : "🎤";

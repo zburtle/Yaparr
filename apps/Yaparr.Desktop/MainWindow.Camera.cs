@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Yaparr.AppCore;
@@ -41,7 +42,7 @@ public partial class MainWindow
         var options = new ScreenOptions
         {
             Camera = camera, Fps = 24, MaxWidth = 1280, MaxHeight = 720, Kbps = 1200,
-            AdaptQuality = true,
+            AdaptQuality = true, BlurBackground = _settings.BlurBackground,
         };
         try { _camera = ScreenSharer.StartCamera(_node, room, $"{_node.DisplayName}'s camera", options); }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -68,6 +69,25 @@ public partial class MainWindow
         sharer.FrameEncoded += (frame, key) => frames.Push(frame, key);
         AddCameraTile(new CameraTile(MyCameraTile, "You", frames, mine: true), first: true);
         _log.Write($"camera on: {camera.Description}");
+    }
+
+    // The camera button's right-click menu: background blur, on or off (remembered by this computer, and changed at once when the camera is on).
+    private void CameraMenu_Opening(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (sender is ContextMenu menu)
+            foreach (var item in menu.Items.OfType<MenuItem>()) item.IsChecked = _camera?.BlurBackground ?? _settings.BlurBackground;
+    }
+
+    private async void BlurBackground_Click(object? sender, RoutedEventArgs e)
+    {
+        bool blur = !(_camera?.BlurBackground ?? _settings.BlurBackground);
+        if (blur && PersonMask.WhyNotSupported is { } why) { await Dialogs.MessageAsync(this, "Background blur", why); return; }
+        _settings.BlurBackground = blur;
+        _data.SaveSettings(_settings);
+        if (_camera == null) { StatusText.Text = blur ? "Your background will be blurred when you turn on your camera." : "Background blur is off."; return; }
+        try { _camera.BlurBackground = blur; }
+        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException) { await Dialogs.MessageAsync(this, "Background blur", ex.Message); return; }
+        _log.Write("camera: background blur " + (blur ? "on" : "off"));
     }
 
     private void StopCamera()

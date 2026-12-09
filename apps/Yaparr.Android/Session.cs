@@ -60,6 +60,7 @@ public sealed partial class Session : IDisposable
     {
         _data = data;
         _settings = settings;
+        Chat.BlurSetting = settings.BlurBackground;
         _marks = new ReadMarks(settings.ReadMarks);
         Notifications = new NotificationLog(data.LoadNotifications());
         Notifications.Changed += SaveNotifications;

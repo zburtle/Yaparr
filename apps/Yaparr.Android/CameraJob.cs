@@ -9,6 +9,8 @@ using Android.Runtime;
 using Android.Views;
 using Yaparr.AppCore;
 using Yaparr.Chat;
+using CameraDevice = Android.Hardware.Camera2.CameraDevice;
+using PersonMask = Yaparr.Screen.PersonMask;
 using Size = Android.Util.Size;
 
 namespace Yaparr.AndroidApp;
@@ -19,6 +21,11 @@ namespace Yaparr.AndroidApp;
 /// to the room through a <see cref="MediaSource"/> like a shared screen's. The same picture is drawn, mirrored, on the person's own tile when there is one
 /// (<see cref="SetPreview"/>). Turning the phone builds the encoder again for the new shape. Android lets an app use the camera only while it is in front, so the
 /// camera stops (<see cref="Ended"/>) when the app goes to the background. Dispose it to stop.
+/// <para>
+/// With <see cref="BlurBackground"/> on, what is behind the person is blurred on both: the upright picture is also drawn small and blurred on the graphics card,
+/// and into a 256x144 picture that is read back for the person model (<see cref="PersonMask"/>, run on the processor once for each picture sent); the last
+/// drawing then takes the sharp picture where the person is and the blurred one where they are not.
+/// </para>
 /// </summary>
 internal sealed class CameraJob : IDisposable
 {
@@ -59,6 +66,19 @@ internal sealed class CameraJob : IDisposable
     private int _program, _textureId, _uPos, _uTex, _aPos, _aTex;
     private readonly float[] _texMatrix = new float[16];
     private readonly float[] _posMatrix = new float[16];
+    private EGLSurface? _pbuffer;
+
+    // Background blur, on the camera's thread.
+    private volatile bool _blurWanted;
+    private PersonMask? _model;
+    private bool _modelFailed, _haveMask;
+    private int _blurProgram, _bPos, _bTex, _bUp, _bMask, _bSharp, _bBlurred, _bMaskTex, _bAPos, _bATex;
+    private int _boxProgram, _xStep, _xTex, _xAPos;
+    private readonly int[] _fbo = new int[3], _fboTexture = new int[3];   // the small picture and its twin for blurring, and the model's picture
+    private int _maskTexture, _smallW, _smallH, _blurBuiltFor = -1;
+    private Java.Nio.ByteBuffer? _readBack, _maskUpload;
+    private byte[] _readBytes = [], _maskRows = [];
+    private readonly float[] _upMatrix = new float[16], _maskMatrix = new float[16], _modelMatrix = new float[16];
 
     /// <summary>The camera stopped, with the reason (null when it was asked for). Raised on another thread.</summary>
     public event Action<string?>? Ended;
@@ -76,6 +96,13 @@ internal sealed class CameraJob : IDisposable
     }
 
     public MediaSource Source => _source;
+
+    /// <summary>Blur what is behind the person, from the next picture on. Can be changed at any time.</summary>
+    public bool BlurBackground { get => _blurWanted; set => _blurWanted = value; }
+
+    /// <summary>Something the person should know that does not stop the camera (background blur could not start). Raised on the camera's thread.</summary>
+    public event Action<string>? Note;
+
     public long Frames => Interlocked.Read(ref _frames);
     public long Bytes => Interlocked.Read(ref _bytes);
 
@@ -237,6 +264,7 @@ internal sealed class CameraJob : IDisposable
         _eglContext = EGL14.EglCreateContext(_egl, _eglConfig, EGL14.EglNoContext, new[] { EGL14.EglContextClientVersion, 2, EGL14.EglNone }, 0);
         // A tiny surface of its own, so the context can be current before there is an encoder.
         var pbuffer = EGL14.EglCreatePbufferSurface(_egl, _eglConfig, new[] { EGL14.EglWidth, 1, EGL14.EglHeight, 1, EGL14.EglNone }, 0);
+        _pbuffer = pbuffer;
         EGL14.EglMakeCurrent(_egl, pbuffer, pbuffer, _eglContext);
 
         _program = Link(VertexShader, FragmentShader);
@@ -317,11 +345,14 @@ internal sealed class CameraJob : IDisposable
                 int rotation = CurrentRotation();
                 if (rotation != _rotation) Rebuild(rotation);
             }
-            if (_encoderEgl != null && now - _lastDrawnNs >= 1_000_000_000L / _fps * 9 / 10)
+            bool send = _encoderEgl != null && now - _lastDrawnNs >= 1_000_000_000L / _fps * 9 / 10;
+            if (_blurWanted && !_modelFailed && _width > 0) PrepareBlur(updateMask: send || !_haveMask);
+            else _haveMask = false;
+            if (send)
             {
                 _lastDrawnNs = now;
                 if (_needKey) RequestKeyFrame();
-                Draw(_encoderEgl, _width, _height, mirror: false, fit: false);
+                Draw(_encoderEgl!, _width, _height, mirror: false, fit: false);
                 EGLExt.EglPresentationTimeANDROID(_egl, _encoderEgl, now);
                 EGL14.EglSwapBuffers(_egl, _encoderEgl);
             }
@@ -355,12 +386,19 @@ internal sealed class CameraJob : IDisposable
         GLES20.GlClearColor(0, 0, 0, 1);
         GLES20.GlClear(GLES20.GlColorBufferBit);
         GLES20.GlViewport(x, y, w, h);
-        GLES20.GlUseProgram(_program);
         Android.Opengl.Matrix.SetIdentityM(_posMatrix, 0);
         // A turn of the picture clockwise is a turn of the corners the other way in OpenGL's terms (counter-clockwise is positive).
         Android.Opengl.Matrix.RotateM(_posMatrix, 0, -_rotation, 0, 0, 1);
         if (mirror) Android.Opengl.Matrix.ScaleM(_posMatrix, 0, -1, 1, 1);
-        GLES20.GlUniformMatrix4fv(_uPos, 1, false, _posMatrix, 0);
+        if (_blurWanted && _haveMask) DrawBlended(_posMatrix);
+        else DrawCamera(_posMatrix);
+    }
+
+    // The camera's picture, placed by this matrix, with the plain program.
+    private void DrawCamera(float[] position)
+    {
+        GLES20.GlUseProgram(_program);
+        GLES20.GlUniformMatrix4fv(_uPos, 1, false, position, 0);
         GLES20.GlUniformMatrix4fv(_uTex, 1, false, _texMatrix, 0);
         GLES20.GlActiveTexture(GLES20.GlTexture0);
         GLES20.GlBindTexture(GLES11Ext.GlTextureExternalOes, _textureId);
@@ -369,6 +407,235 @@ internal sealed class CameraJob : IDisposable
         GLES20.GlEnableVertexAttribArray(_aTex);
         GLES20.GlVertexAttribPointer(_aTex, 2, GLES20.GlFloat, false, 0, _texBuffer);
         GLES20.GlDrawArrays(GLES20.GlTriangleStrip, 0, 4);
+    }
+
+    // ---- background blur ----
+
+    // The last drawing with blur: where each corner of the picture is upright (vUp) says where to look in the blurred picture and in the mask.
+    private const string BlendVertex = """
+        uniform mat4 uPos;
+        uniform mat4 uTex;
+        uniform mat4 uUp;
+        uniform mat4 uMask;
+        attribute vec4 aPos;
+        attribute vec4 aTex;
+        varying vec2 vTex;
+        varying vec2 vUp;
+        varying vec2 vMask;
+        void main()
+        {
+            gl_Position = uPos * aPos;
+            vTex = (uTex * aTex).xy;
+            vec4 up = uUp * aPos;
+            vUp = up.xy * 0.5 + 0.5;
+            vMask = (uMask * up).xy * 0.5 + 0.5;
+        }
+        """;
+
+    private const string BlendFragment = """
+        #extension GL_OES_EGL_image_external : require
+        precision mediump float;
+        varying vec2 vTex;
+        varying vec2 vUp;
+        varying vec2 vMask;
+        uniform samplerExternalOES sTex;
+        uniform sampler2D sBlurred;
+        uniform sampler2D sMask;
+        void main()
+        {
+            float person = texture2D(sMask, vMask).r;
+            gl_FragColor = mix(texture2D(sBlurred, vUp), texture2D(sTex, vTex), person);
+        }
+        """;
+
+    // One direction of a Gaussian blur (9 pixels wide, in 5 reads), of a picture that fills what is drawn.
+    private const string BoxVertex = """
+        attribute vec4 aPos;
+        varying vec2 vTex;
+        void main() { gl_Position = aPos; vTex = aPos.xy * 0.5 + 0.5; }
+        """;
+
+    private const string BoxFragment = """
+        precision mediump float;
+        varying vec2 vTex;
+        uniform sampler2D sTex;
+        uniform vec2 uStep;
+        void main()
+        {
+            vec4 c = texture2D(sTex, vTex) * 0.2270270270;
+            c += (texture2D(sTex, vTex + uStep * 1.3846153846) + texture2D(sTex, vTex - uStep * 1.3846153846)) * 0.3162162162;
+            c += (texture2D(sTex, vTex + uStep * 3.2307692308) + texture2D(sTex, vTex - uStep * 3.2307692308)) * 0.0702702703;
+            gl_FragColor = c;
+        }
+        """;
+
+    private void DrawBlended(float[] position)
+    {
+        GLES20.GlUseProgram(_blurProgram);
+        GLES20.GlUniformMatrix4fv(_bPos, 1, false, position, 0);
+        GLES20.GlUniformMatrix4fv(_bTex, 1, false, _texMatrix, 0);
+        GLES20.GlUniformMatrix4fv(_bUp, 1, false, _upMatrix, 0);
+        GLES20.GlUniformMatrix4fv(_bMask, 1, false, _maskMatrix, 0);
+        GLES20.GlActiveTexture(GLES20.GlTexture0);
+        GLES20.GlBindTexture(GLES11Ext.GlTextureExternalOes, _textureId);
+        GLES20.GlUniform1i(_bSharp, 0);
+        GLES20.GlActiveTexture(GLES20.GlTexture1);
+        GLES20.GlBindTexture(GLES20.GlTexture2d, _fboTexture[0]);
+        GLES20.GlUniform1i(_bBlurred, 1);
+        GLES20.GlActiveTexture(GLES20.GlTexture2);
+        GLES20.GlBindTexture(GLES20.GlTexture2d, _maskTexture);
+        GLES20.GlUniform1i(_bMaskTex, 2);
+        GLES20.GlEnableVertexAttribArray(_bAPos);
+        GLES20.GlVertexAttribPointer(_bAPos, 2, GLES20.GlFloat, false, 0, _cornerBuffer);
+        GLES20.GlEnableVertexAttribArray(_bATex);
+        GLES20.GlVertexAttribPointer(_bATex, 2, GLES20.GlFloat, false, 0, _texBuffer);
+        GLES20.GlDrawArrays(GLES20.GlTriangleStrip, 0, 4);
+        GLES20.GlActiveTexture(GLES20.GlTexture0);
+    }
+
+    // Before the pictures of this frame are drawn: the small blurred picture, and (when a picture is about to be sent) a new mask from the model.
+    private void PrepareBlur(bool updateMask)
+    {
+        if (_model == null)
+        {
+            try { _model = new PersonMask(); }
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                _modelFailed = true;
+                Note?.Invoke("Background blur could not start: " + ex.Message);
+                return;
+            }
+        }
+        EGL14.EglMakeCurrent(_egl, _pbuffer, _pbuffer, _eglContext);
+        if (_blurProgram == 0) BuildBlurPrograms();
+        if (_blurBuiltFor != _width * 100_000 + _height) BuildBlurTargets();
+
+        Android.Opengl.Matrix.SetIdentityM(_upMatrix, 0);
+        Android.Opengl.Matrix.RotateM(_upMatrix, 0, -_rotation, 0, 0, 1);
+
+        // The small picture, upright, then blurred twice each way between it and its twin.
+        Target(0, _smallW, _smallH);
+        DrawCamera(_upMatrix);
+        GLES20.GlUseProgram(_boxProgram);
+        GLES20.GlEnableVertexAttribArray(_xAPos);
+        GLES20.GlVertexAttribPointer(_xAPos, 2, GLES20.GlFloat, false, 0, _cornerBuffer);
+        GLES20.GlUniform1i(_xTex, 0);
+        GLES20.GlActiveTexture(GLES20.GlTexture0);
+        for (int pass = 0; pass < 2; pass++)
+        {
+            Target(1, _smallW, _smallH);
+            GLES20.GlBindTexture(GLES20.GlTexture2d, _fboTexture[0]);
+            GLES20.GlUniform2f(_xStep, 1f / _smallW, 0);
+            GLES20.GlDrawArrays(GLES20.GlTriangleStrip, 0, 4);
+            Target(0, _smallW, _smallH);
+            GLES20.GlBindTexture(GLES20.GlTexture2d, _fboTexture[1]);
+            GLES20.GlUniform2f(_xStep, 0, 1f / _smallH);
+            GLES20.GlDrawArrays(GLES20.GlTriangleStrip, 0, 4);
+        }
+
+        if (updateMask)
+        {
+            // The model's picture: the upright picture kept in shape inside 256x144 (a phone held upright fills the middle), read back top row first.
+            Android.Opengl.Matrix.MultiplyMM(_modelMatrix, 0, _maskMatrix, 0, _upMatrix, 0);
+            Target(2, PersonMask.Width, PersonMask.Height);
+            GLES20.GlClearColor(0, 0, 0, 1);
+            GLES20.GlClear(GLES20.GlColorBufferBit);
+            DrawCamera(_modelMatrix);
+            _readBack!.Position(0);
+            GLES20.GlReadPixels(0, 0, PersonMask.Width, PersonMask.Height, GLES20.GlRgba, GLES20.GlUnsignedByte, _readBack);
+            _readBack.Position(0);
+            _readBack.Get(_readBytes);
+            var input = _model.Input;
+            const int plane = PersonMask.Width * PersonMask.Height;
+            for (int row = 0; row < PersonMask.Height; row++)
+            {
+                int from = (PersonMask.Height - 1 - row) * PersonMask.Width * 4, to = row * PersonMask.Width;
+                for (int x = 0; x < PersonMask.Width; x++, from += 4)
+                {
+                    input[to + x] = _readBytes[from] / 255f;
+                    input[plane + to + x] = _readBytes[from + 1] / 255f;
+                    input[2 * plane + to + x] = _readBytes[from + 2] / 255f;
+                }
+            }
+            var mask = _model.Run();
+            // Back to OpenGL's order (bottom row first), as a one-channel texture laid over the model's picture.
+            for (int row = 0; row < PersonMask.Height; row++)
+                mask.Slice(row * PersonMask.Width, PersonMask.Width).CopyTo(_maskRows.AsSpan((PersonMask.Height - 1 - row) * PersonMask.Width));
+            _maskUpload!.Position(0);
+            _maskUpload.Put(_maskRows);
+            _maskUpload.Position(0);
+            GLES20.GlBindTexture(GLES20.GlTexture2d, _maskTexture);
+            GLES20.GlPixelStorei(GLES20.GlUnpackAlignment, 1);
+            GLES20.GlTexImage2D(GLES20.GlTexture2d, 0, GLES20.GlLuminance, PersonMask.Width, PersonMask.Height, 0, GLES20.GlLuminance, GLES20.GlUnsignedByte, _maskUpload);
+            _haveMask = true;
+        }
+        GLES20.GlBindFramebuffer(GLES20.GlFramebuffer, 0);
+    }
+
+    private void Target(int index, int width, int height)
+    {
+        GLES20.GlBindFramebuffer(GLES20.GlFramebuffer, _fbo[index]);
+        GLES20.GlViewport(0, 0, width, height);
+    }
+
+    private void BuildBlurPrograms()
+    {
+        _blurProgram = Link(BlendVertex, BlendFragment);
+        _bPos = GLES20.GlGetUniformLocation(_blurProgram, "uPos");
+        _bTex = GLES20.GlGetUniformLocation(_blurProgram, "uTex");
+        _bUp = GLES20.GlGetUniformLocation(_blurProgram, "uUp");
+        _bMask = GLES20.GlGetUniformLocation(_blurProgram, "uMask");
+        _bSharp = GLES20.GlGetUniformLocation(_blurProgram, "sTex");
+        _bBlurred = GLES20.GlGetUniformLocation(_blurProgram, "sBlurred");
+        _bMaskTex = GLES20.GlGetUniformLocation(_blurProgram, "sMask");
+        _bAPos = GLES20.GlGetAttribLocation(_blurProgram, "aPos");
+        _bATex = GLES20.GlGetAttribLocation(_blurProgram, "aTex");
+        _boxProgram = Link(BoxVertex, BoxFragment);
+        _xStep = GLES20.GlGetUniformLocation(_boxProgram, "uStep");
+        _xTex = GLES20.GlGetUniformLocation(_boxProgram, "sTex");
+        _xAPos = GLES20.GlGetAttribLocation(_boxProgram, "aPos");
+        GLES20.GlGenFramebuffers(3, _fbo, 0);
+        GLES20.GlGenTextures(3, _fboTexture, 0);
+        var mask = new int[1];
+        GLES20.GlGenTextures(1, mask, 0);
+        _maskTexture = mask[0];
+        Texture(_maskTexture);
+        _readBytes = new byte[PersonMask.Width * PersonMask.Height * 4];
+        _maskRows = new byte[PersonMask.Width * PersonMask.Height];
+        _readBack = Java.Nio.ByteBuffer.AllocateDirect(_readBytes.Length).Order(Java.Nio.ByteOrder.NativeOrder()!);
+        _maskUpload = Java.Nio.ByteBuffer.AllocateDirect(_maskRows.Length);
+    }
+
+    // The pictures drawn into for the picture being sent now (its size changes when the phone is turned).
+    private void BuildBlurTargets()
+    {
+        _blurBuiltFor = _width * 100_000 + _height;
+        _smallW = Math.Max(_width / 8, 8);
+        _smallH = Math.Max(_height / 8, 8);
+        (int W, int H)[] sizes = [(_smallW, _smallH), (_smallW, _smallH), (PersonMask.Width, PersonMask.Height)];
+        for (int i = 0; i < 3; i++)
+        {
+            Texture(_fboTexture[i]);
+            GLES20.GlTexImage2D(GLES20.GlTexture2d, 0, GLES20.GlRgba, sizes[i].W, sizes[i].H, 0, GLES20.GlRgba, GLES20.GlUnsignedByte, null);
+            GLES20.GlBindFramebuffer(GLES20.GlFramebuffer, _fbo[i]);
+            GLES20.GlFramebufferTexture2D(GLES20.GlFramebuffer, GLES20.GlColorAttachment0, GLES20.GlTexture2d, _fboTexture[i], 0);
+            if (GLES20.GlCheckFramebufferStatus(GLES20.GlFramebuffer) != GLES20.GlFramebufferComplete) throw new InvalidOperationException("OpenGL could not draw the blurred picture.");
+        }
+        GLES20.GlBindFramebuffer(GLES20.GlFramebuffer, 0);
+        // Where the upright picture lies in the model's 256x144: as big as fits, in the middle.
+        double fit = Math.Min((double)PersonMask.Width / _width, (double)PersonMask.Height / _height);
+        Android.Opengl.Matrix.SetIdentityM(_maskMatrix, 0);
+        Android.Opengl.Matrix.ScaleM(_maskMatrix, 0, (float)(_width * fit / PersonMask.Width), (float)(_height * fit / PersonMask.Height), 1);
+        _haveMask = false;
+    }
+
+    private static void Texture(int id)
+    {
+        GLES20.GlBindTexture(GLES20.GlTexture2d, id);
+        GLES20.GlTexParameteri(GLES20.GlTexture2d, GLES20.GlTextureMinFilter, GLES20.GlLinear);
+        GLES20.GlTexParameteri(GLES20.GlTexture2d, GLES20.GlTextureMagFilter, GLES20.GlLinear);
+        GLES20.GlTexParameteri(GLES20.GlTexture2d, GLES20.GlTextureWrapS, GLES20.GlClampToEdge);
+        GLES20.GlTexParameteri(GLES20.GlTexture2d, GLES20.GlTextureWrapT, GLES20.GlClampToEdge);
     }
 
     /// <summary>Draws your own picture on <paramref name="surface"/> as well (mirrored, like a mirror), or stops drawing it with null.</summary>
@@ -567,6 +834,8 @@ internal sealed class CameraJob : IDisposable
         try { _session?.Close(); } catch (Java.Lang.Exception) { }
         try { _camera?.Close(); } catch (Java.Lang.Exception) { }
         _session = null; _camera = null;
+        _model?.Dispose();
+        _model = null;
         if (_egl != null)
         {
             if (_encoderEgl != null) EGL14.EglDestroySurface(_egl, _encoderEgl);
