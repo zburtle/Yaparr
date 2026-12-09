@@ -47,6 +47,8 @@
             <StackPanel Grid.Row="1" Grid.Column="2" Orientation="Horizontal" Spacing="6" Margin="8,4" VerticalAlignment="Center">
                 <!-- For the film you play: pick something else to play now (see ShowChangeButton). -->
                 <Button x:Name="ChangeButton" Content="Change…" Padding="10,4" IsVisible="False" ToolTip.Tip="Pick something else to play now" />
+                <!-- The camera grid only, and only while your camera is on (see ShowBlurButton). -->
+                <ToggleButton x:Name="BlurButton" Content="Blur background" Padding="10,4" CornerRadius="{DynamicResource RadiusMd}" BorderThickness="1" BorderBrush="{DynamicResource Line}" IsVisible="False" ToolTip.Tip="Blur what is behind you. It is done on this computer before anything is sent." />
                 <Button x:Name="FullScreenButton" Content="Full screen" Padding="10,4" ToolTip.Tip="Full screen (F11, or double-click the picture). Esc leaves it." />
                 <Button x:Name="DockButton" Content="Pop out" Padding="10,4" />
                 <Button x:Name="StopButton" Content="Stop watching" Padding="10,4" />
