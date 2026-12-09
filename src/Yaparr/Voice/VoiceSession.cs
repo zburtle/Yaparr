@@ -181,7 +181,7 @@ public sealed class VoiceSession : IDisposable
 
     public IReadOnlyCollection<PeerId> Speaking => _remotes.Values.Where(r => r.Speaking).Select(r => r.Id).ToList();
 
-    private volatile bool _automaticVolume, _levelSpeakers;
+    private volatile bool _automaticVolume, _levelSpeakers, _clickSuppression;
     private volatile int _bitrateKbps = DefaultBitrateKbps;
     private int _appliedBitrateKbps;   // only on the encoding thread
 
@@ -195,6 +195,18 @@ public sealed class VoiceSession : IDisposable
         set => _bitrateKbps = NormalizeBitrate(value);
     }
     private readonly SpeechLeveler _micLeveler = new();
+    private ClickSuppressor? _clicks;   // only on the microphone's thread
+
+    /// <summary>
+    /// Takes short, sharp clicks (keyboard and mouse) out of your microphone before the processor (echo cancellation and RNNoise)
+    /// sees them; see <see cref="ClickSuppressor"/>. It adds 10 ms of delay to your voice while it is on. Off by default.
+    /// </summary>
+    public bool ClickSuppression
+    {
+        get => _clickSuppression;
+        set => _clickSuppression = value;
+    }
+
     /// <summary>
     /// Automatic volume for your microphone: a quiet one is raised and a loud one lowered towards a normal speaking level (see
     /// <see cref="SpeechLeveler"/>). The gain changes only while you talk and is held in pauses, so it is never raised on the noise of the room. Off by default.
@@ -368,6 +380,9 @@ public sealed class VoiceSession : IDisposable
     private void CleanCapture(float[] frame)
     {
         _speechProbability = null;
+        // Before the processor, so that the clicks are gone before noise removal, echo cancellation and the speech judgement see them.
+        if (_clickSuppression) (_clicks ??= new ClickSuppressor()).Process(frame);
+        else _clicks = null;
         if (_processor is { } processor)
         {
             try

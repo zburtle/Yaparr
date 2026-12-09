@@ -119,6 +119,7 @@ public partial class MainWindow
         session.OutputGain = Math.Clamp(_settings.VoiceOutputVolume, 0, 300) / 100f;
         session.AutomaticVolume = _settings.VoiceAutomaticVolume;
         session.BitrateKbps = _settings.VoiceBitrateKbps;
+        session.ClickSuppression = _settings.VoiceClickSuppression;
         session.LevelSpeakers = _settings.VoiceLevelSpeakers;
     }
 

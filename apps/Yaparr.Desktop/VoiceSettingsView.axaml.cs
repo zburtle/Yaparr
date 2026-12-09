@@ -45,6 +45,7 @@ public partial class VoiceSettingsView : UserControl
         OutputVolumeBox.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) Commit(); };
         SensitivityBox.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) Commit(); };
         NoiseRemovalBox.IsCheckedChanged += (_, _) => Commit();
+        ClickBox.IsCheckedChanged += (_, _) => Commit();
         QualityBox.SelectionChanged += (_, _) => { ShowQuality(); Commit(); };
         EchoBox.IsCheckedChanged += (_, _) => Commit();
         LevelSpeakersBox.IsCheckedChanged += (_, _) => Commit();
@@ -107,6 +108,7 @@ public partial class VoiceSettingsView : UserControl
             _pushToTalkKey = _settings.VoicePushToTalkKey;
             PushToTalkSoundBox.IsChecked = _settings.VoicePushToTalkSound;
             NoiseRemovalBox.IsChecked = _settings.VoiceNoiseRemoval;
+            ClickBox.IsChecked = _settings.VoiceClickSuppression;
             QualityBox.SelectedItem = Qualities.First(q => q.Kbps == VoiceSession.NormalizeBitrate(_settings.VoiceBitrateKbps)).Label;
             ShowQuality();
             EchoBox.IsChecked = _settings.VoiceEchoCancellation;
@@ -139,6 +141,7 @@ public partial class VoiceSettingsView : UserControl
         _settings.VoiceLevelSpeakers = LevelSpeakersBox.IsChecked == true;
         _settings.VoiceAutomaticVolume = AutomaticVolumeBox.IsChecked == true;
         _settings.VoiceNoiseRemoval = NoiseRemovalBox.IsChecked == true;
+        _settings.VoiceClickSuppression = ClickBox.IsChecked == true;
         _settings.VoiceBitrateKbps = (Qualities.FirstOrDefault(q => q.Label == QualityBox.SelectedItem as string) ?? Qualities[0]).Kbps;
         _settings.VoiceSensitivity = (int)SensitivityBox.Value;
         _changed?.Invoke(devices);
