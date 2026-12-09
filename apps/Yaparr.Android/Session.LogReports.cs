@@ -5,7 +5,7 @@ using Yaparr.Voice;
 
 namespace Yaparr.AndroidApp;
 
-// Sending logs to the developer, for a person who turned it on (Settings > About). The making and sending of the reports is in Yaparr.AppCore
+// Sending logs to the developer, unless the person turned it off (Settings > About). The making and sending of the reports is in Yaparr.AppCore
 // (LogReporter), which the computer app uses too. A phone has no closing as such (Android ends an app when it likes), so "app closed" is sent
 // when the session ends: the app was swiped away with nothing asking it to stay connected.
 public sealed partial class Session

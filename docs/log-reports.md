@@ -2,7 +2,7 @@
 
 [Documentation](README.md)
 
-A person can have Yaparr send its logs to the developer, so that a problem with a call or a shared screen can be looked into without asking them to copy anything. It is **off until they turn it on**: **Settings > About > Send logs to the developer automatically** (computer), **Settings > About > Send logs to the developer** (phone). The setting is only there in a build that has somewhere to send them (`logServer` in `yaparr.release.json`).
+Yaparr sends its logs to the developer, so that a problem with a call or a shared screen can be looked into without asking them to copy anything. It is **on until the person turns it off**: **Settings > About > Send logs to the developer automatically** (computer), **Settings > About > Send logs to the developer** (phone). The setting is only there in a build that has somewhere to send them (`logServer` in `yaparr.release.json`).
 
 ## When a report is sent
 

@@ -45,7 +45,7 @@ public sealed record LogReport
 }
 
 /// <summary>
-/// Sends logs to the developer, for people who turned it on (off until they do). Things that happen (a call ends, a share fails, the app
+/// Sends logs to the developer, unless the person turned it off. Things that happen (a call ends, a share fails, the app
 /// crashed) are noted with <see cref="Note"/>; what happens close together becomes one report, made when <see cref="Flush"/> is called.
 /// A report is scrubbed (<see cref="LogScrubber"/>, and the names it is told about), written compressed to a folder, and sent from there
 /// by <see cref="SendAsync"/>, so one that cannot be sent now (the network is what broke) goes later. While it is turned off nothing is

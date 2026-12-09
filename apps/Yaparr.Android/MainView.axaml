@@ -464,7 +464,7 @@
                     <TextBlock Text="Learn more about updates" Tag="updates" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                     <StackPanel x:Name="LogSection" Spacing="8" IsVisible="False">
                         <CheckBox x:Name="SendLogsCheck" Content="Send logs to the developer" Click="SendLogsChanged" />
-                        <TextBlock Text="Sent when a call or screen share ends, when something fails, when Yaparr is closed and after a crash. Logs say what the app did and how your connections went. Messages, voice and pictures are never included; keys are removed, and names and addresses are hidden or shortened." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                        <TextBlock Text="On unless you turn it off. Sent when a call or screen share ends, when something fails, when Yaparr is closed and after a crash. Logs say what the app did and how your connections went. Messages, voice and pictures are never included; keys are removed, and names and addresses are hidden or shortened." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                         <TextBox x:Name="LogNameBox" MaxLength="40" PlaceholderText="Your name on the logs (optional)" LostFocus="LogNameChanged" />
                         <Button x:Name="SendLogsNowButton" HorizontalAlignment="Stretch" Content="Send logs now" Click="SendLogsNowClicked" />
                         <TextBlock x:Name="SendLogsStatus" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Accent}" />

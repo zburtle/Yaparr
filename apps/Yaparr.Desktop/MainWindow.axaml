@@ -1711,7 +1711,7 @@
                             <StackPanel x:Name="LogReportSettings" Spacing="6" IsVisible="False">
                                 <CheckBox x:Name="SendLogsBox" Content="Send logs to the developer automatically" />
                                 <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                           Text="Sent when a call or screen share ends, when something fails, when you close Yaparr and after a crash. Logs say what the app did and how your connections went. Messages, voice and pictures are never included; keys are removed, and names and addresses are hidden or shortened." />
+                                           Text="On unless you turn it off. Sent when a call or screen share ends, when something fails, when you close Yaparr and after a crash. Logs say what the app did and how your connections went. Messages, voice and pictures are never included; keys are removed, and names and addresses are hidden or shortened." />
                                 <TextBox x:Name="LogNameBox" MaxLength="40" PlaceholderText="Your name on the logs (optional)" AutomationProperties.Name="Your name on the logs" />
                                 <Button x:Name="SendLogsNowButton" Content="Send logs now…" Click="SendLogsNow_Click" />
                             </StackPanel>

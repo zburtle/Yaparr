@@ -8,7 +8,7 @@ using Yaparr.Voice;
 
 namespace Yaparr.Desktop;
 
-// Sending logs to the developer, for a person who turned it on (Settings > About): what is noted when, and the "Something was wrong" bar.
+// Sending logs to the developer, unless the person turned it off (Settings > About): what is noted when, and the "Something was wrong" bar.
 // The making and sending of the reports is in Yaparr.AppCore (LogReporter), which the phone app uses too.
 public partial class MainWindow
 {

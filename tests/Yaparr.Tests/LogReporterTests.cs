@@ -17,6 +17,15 @@ public sealed class LogReporterTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
     }
 
+    [Fact]
+    public void Sending_logs_is_on_until_the_person_turns_it_off()
+    {
+        Assert.True(new Yaparr.AppCore.AppSettings().SendLogs);
+        Assert.True(JsonSerializer.Deserialize<Yaparr.AppCore.AppSettings>("{}")!.SendLogs);
+        var off = JsonSerializer.Serialize(new Yaparr.AppCore.AppSettings { SendLogs = false });
+        Assert.False(JsonSerializer.Deserialize<Yaparr.AppCore.AppSettings>(off)!.SendLogs);
+    }
+
     private sealed class Server : HttpMessageHandler
     {
         public HttpStatusCode Answer = HttpStatusCode.NoContent;

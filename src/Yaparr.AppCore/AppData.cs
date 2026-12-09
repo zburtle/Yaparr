@@ -178,10 +178,10 @@ public sealed class AppSettings
     public bool GatewayWhenUdpBlocked { get; set; } = true;
 
     /// <summary>
-    /// Send logs to the developer when a call or a share ends, something fails, the app closes or it crashed (see <c>LogReporter</c>). Off until the
-    /// person turns it on. Belongs to the device: not one of the settings kept the same on every device.
+    /// Send logs to the developer when a call or a share ends, something fails, the app closes or it crashed (see <c>LogReporter</c>). On until the
+    /// person turns it off. Belongs to the device: not one of the settings kept the same on every device.
     /// </summary>
-    public bool SendLogs { get; set; }
+    public bool SendLogs { get; set; } = true;
 
     /// <summary>The name put on those logs, so the developer can tell whose they are. Optional.</summary>
     public string? LogReportName { get; set; }
