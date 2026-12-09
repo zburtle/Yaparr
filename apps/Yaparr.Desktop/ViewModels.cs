@@ -535,8 +535,17 @@ public sealed class MessageVm : Observable
     public string SenderInitial => AvatarPictures.Has(Account) ? "" : Avatars.Initial(Sender);
     public void AvatarChanged() { Raise(nameof(SenderAvatar)); Raise(nameof(SenderInitial)); }
 
+    private bool _seenByThem;
+
+    /// <summary>The newest of my messages the other person of a direct chat has read (read receipts): "Read" goes under it.</summary>
+    public bool SeenByThem
+    {
+        get => _seenByThem;
+        set { if (_seenByThem == value) return; _seenByThem = value; Raise(); Raise(nameof(Status)); Raise(nameof(HasStatus)); }
+    }
+
     /// <summary>Delivery line under one of my messages; empty once it is simply delivered.</summary>
-    public string Status => !IsMine || Delivery is not { } d ? "" : d.State switch
+    public string Status => !IsMine ? "" : _seenByThem && Delivery is null or { State: DeliveryState.Delivered or DeliveryState.PartlyDelivered } ? "Read" : Delivery is not { } d ? "" : d.State switch
     {
         DeliveryState.Sending => "Sending…",
         DeliveryState.Delivered => "Delivered",
@@ -1453,6 +1462,29 @@ public sealed class ConversationVm : Observable
         while (i > 0 && Messages[i - 1].Time > message.Time) i--;
         Messages.Insert(i, message);
         MarkDays(i);
+        if (_theyRead != null && message.IsMine) ShowTheyRead();
+    }
+
+    private DateTimeOffset? _theyRead;
+    private MessageVm? _readShownOn;
+
+    /// <summary>How far the other person of a direct chat has read it (read receipts), or null when that is not shown: "Read" goes under the newest of my messages up to then.</summary>
+    public void SetTheyRead(DateTimeOffset? upTo)
+    {
+        _theyRead = upTo;
+        ShowTheyRead();
+    }
+
+    private void ShowTheyRead()
+    {
+        MessageVm? target = null;
+        if (!IsRoom && _theyRead is { } upTo)
+            for (int i = Messages.Count - 1; i >= 0; i--)
+                if (Messages[i] is { IsMine: true, IsSystem: false } m && m.Time <= upTo) { target = m; break; }
+        if (target == _readShownOn) return;
+        if (_readShownOn != null) _readShownOn.SeenByThem = false;
+        _readShownOn = target;
+        if (target != null) target.SeenByThem = true;
     }
 }
 

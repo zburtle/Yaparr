@@ -659,7 +659,30 @@ public sealed class Chat : Observable
             Raise(nameof(LastTimeText));
             Preview = (line.Mine ? "You: " : IsRoom ? line.Who + ": " : "") + line.PreviewText;
         }
+        if (_theyRead != null && line.Mine) ShowTheyRead();
         return true;
+    }
+
+    private DateTimeOffset? _theyRead;
+    private Line? _readShownOn;
+
+    /// <summary>How far the other person of a direct chat has read it (read receipts), or null when that is not shown: "Read" goes on the newest of my messages up to then.</summary>
+    public void SetTheyRead(DateTimeOffset? upTo)
+    {
+        _theyRead = upTo;
+        ShowTheyRead();
+    }
+
+    private void ShowTheyRead()
+    {
+        Line? target = null;
+        if (!IsRoom && _theyRead is { } upTo)
+            for (int i = _all.Count - 1; i >= 0; i--)
+                if (_all[i].Mine && _all[i].When <= upTo) { target = _all[i]; break; }
+        if (target == _readShownOn) return;
+        if (_readShownOn != null) _readShownOn.SeenByThem = false;
+        _readShownOn = target;
+        if (target != null) target.SeenByThem = true;
     }
 
     /// <summary>Takes a message off the screen (it was deleted). Its id stays known, so the same message arriving again is not shown again.</summary>

@@ -2039,6 +2039,7 @@ public sealed partial class ChatNode : IDisposable
                 if (first) ResendTo(peer, o => o.DirectPeer == peer.AccountId || o.DirectPeer == peer.Id, o => o.DirectWire!);
                 if (first) SendAvatars(peer);
                 if (first) SendProfiles(peer);
+                if (first) SendReadReceiptOnConnect(peer);
                 foreach (var room in _rooms.Values)
                     if (peer.Declares(RefFrom(room, peer))) OnPeerEntersRoom(peer, room);
                 OfferRekeyTo(peer);
@@ -2182,6 +2183,12 @@ public sealed partial class ChatNode : IDisposable
                 if (peer.Name == null) break; // the hello comes first
                 if (!rate.AdmitTyping()) { Dropped(peer, rate, "sent too many typing beacons"); break; }
                 OnTyping(peer, wire);
+                break;
+
+            case Wire.ReadReceipt:
+                if (peer.Name == null) break;
+                if (!rate.AdmitTyping()) { Dropped(peer, rate, "sent too many read receipts"); break; }
+                OnReadReceipt(peer, wire);
                 break;
 
             case Wire.Voice when wire.Room != null && wire.Vox != null

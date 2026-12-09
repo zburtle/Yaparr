@@ -593,6 +593,7 @@ public partial class MainWindow : Window
         _node.PeerDisconnected += p => UI(() => { Remember(p); RefreshPeers(p.Account); UpdateStatus(); });
         _node.IncomingDirectChat += chat => _ = AddDirect(chat);
         _node.DirectChatDeleted += OnDirectChatDeleted;
+        SetUpReadReceipts(_node);
 
         ShowOwnName(name);
         ShowOwnProfile();
@@ -1147,6 +1148,8 @@ public partial class MainWindow : Window
             // Another of your devices read it: nothing here is new any more.
             chat.ReadChanged += () => UI(() => conv.Unread = 0);
             chat.TypingChanged += () => UI(() => conv.SetTyping(chat.IsTyping ? new[] { chat.DisplayName } : Array.Empty<string>()));
+            chat.TheyReadChanged += () => UI(() => conv.SetTheyRead(chat.TheyReadUpTo));
+            conv.SetTheyRead(chat.TheyReadUpTo);
             _directConversations[chat.PeerId] = conv;
         }
 

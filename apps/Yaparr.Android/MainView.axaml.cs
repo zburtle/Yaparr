@@ -545,6 +545,8 @@ public partial class MainView : UserControl
         NoiseRemovalCheck.IsChecked = _settings.VoiceNoiseRemoval;
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
         TypingCheck.IsChecked = _settings.TypingIndicators;
+        ReadReceiptsCheck.IsChecked = _session?.Node?.ReadReceipts == true;
+        ReadReceiptsCheck.IsEnabled = _session?.Node != null;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;
         NotifyCheck.IsChecked = _settings.NotifyMessages;
         BackgroundCheck.IsChecked = _settings.BackgroundConnection;
@@ -733,6 +735,14 @@ public partial class MainView : UserControl
         _settings.TypingIndicators = TypingCheck.IsChecked == true;
         _data.SaveSettings(_settings);
         if (_session?.Node is { } node) node.TypingIndicators = _settings.TypingIndicators;
+    }
+
+    // Read receipts are a setting of the account (ChatNode.ReadReceipts), not of this phone: the node keeps it and tells your other devices.
+    private void ReadReceiptsChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings || _session is not { Node: { } node } session) return;
+        node.SetReadReceipts(ReadReceiptsCheck.IsChecked == true);
+        session.RefreshTheyRead();
     }
 
     private void LinkPreviewChanged(object? sender, RoutedEventArgs e)

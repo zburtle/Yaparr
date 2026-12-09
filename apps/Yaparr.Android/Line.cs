@@ -123,6 +123,18 @@ public sealed partial class Line : Observable
     }
     public DateTimeOffset When { get; }
     public string Time { get; }
+
+    private bool _seenByThem;
+
+    /// <summary>The newest of my messages the other person of a direct chat has read (read receipts): "Read" goes after its time.</summary>
+    public bool SeenByThem
+    {
+        get => _seenByThem;
+        set { if (_seenByThem == value) return; _seenByThem = value; Raise(); Raise(nameof(TimeLine)); }
+    }
+
+    /// <summary>The time under the words, with "Read" after it on the newest of my messages they read.</summary>
+    public string TimeLine => _seenByThem ? Time + " · Read" : Time;
     public bool Mine { get; }
 
     /// <summary>The timer this message carries, if any (see <see cref="Disappearing"/>).</summary>

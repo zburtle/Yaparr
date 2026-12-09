@@ -990,6 +990,13 @@ public sealed partial class Session : IDisposable
         ChatRemoved?.Invoke(chat);
     });
 
+    /// <summary>Shows again how far each direct chat was read by the other person, after read receipts were turned on or off.</summary>
+    public void RefreshTheyRead()
+    {
+        foreach (var chat in _directs.Values)
+            if (chat.Direct is { } direct) chat.SetTheyRead(direct.TheyReadUpTo);
+    }
+
     private Chat AddDirect(DirectChat direct)
     {
         if (_directs.TryGetValue(direct.PeerId.Value, out var existing)) return existing;
@@ -999,6 +1006,8 @@ public sealed partial class Session : IDisposable
         direct.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
         direct.MessageEdited += key => UI(() => ApplyEdit(chat, key, direct.GetMessage(key)));
         direct.TypingChanged += () => UI(() => chat.SetTyping(direct.IsTyping ? new[] { direct.DisplayName } : Array.Empty<string>()));
+        direct.TheyReadChanged += () => UI(() => chat.SetTheyRead(direct.TheyReadUpTo));
+        chat.SetTheyRead(direct.TheyReadUpTo);
         direct.EarlierHistoryReceived += () => UI(() => OnEarlierArrived(chat));
         // History taken in from the account's kept copy: what is missing from the window is added (a direct message is never removed by it).
         direct.HistoryChanged += () => UI(() => { foreach (var m in direct.History) { var l = ToLine(m); if (chat.Add(l)) TrackFile(l); } DropDeletedNotes(chat); RefreshReactions(chat); });

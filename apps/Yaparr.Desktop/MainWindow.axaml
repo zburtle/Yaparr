@@ -1603,6 +1603,10 @@
                             <CheckBox x:Name="TypingItem" Content="Show when people are typing, and let them see when I am" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
                                        Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." />
+                            <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="ReadReceiptsItem" Content="In direct chats, let people see when I have read their messages, and see when they have read mine" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Off unless you turn it on, and the same on all your devices. You only see it from people who have it on too." />
                             <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,10,0,0" />
                             <CheckBox x:Name="LinkPreviewItem" Content="Show a preview under the links I send" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
