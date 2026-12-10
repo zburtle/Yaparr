@@ -169,19 +169,40 @@ public class UploadSpeedTests
     }
 
     // A speed test server on this machine: takes what is posted to it and answers with the given status.
+    [Fact]
+    public async Task An_upload_that_is_never_answered_is_tried_again()
+    {
+        using var server = new SpeedServer(status: 200, unanswered: 1);
+        var log = new List<string>();
+        Assert.NotNull(await WebUploadTest.MeasureAsync(server.Url, CancellationToken.None, log.Add, TimeSpan.FromSeconds(3)));
+        Assert.Contains("no answer", Assert.Single(log));
+    }
+
+    [Fact]
+    public async Task When_only_the_first_upload_gets_through_its_speed_is_used()
+    {
+        // Each try is two empty requests, a first upload and, on a fast line like this one, a bigger one: the bigger ones are lost.
+        using var server = new SpeedServer(status: 200, unanswered: new[] { 2, 4 });
+        var log = new List<string>();
+        Assert.NotNull(await WebUploadTest.MeasureAsync(server.Url, CancellationToken.None, log.Add, TimeSpan.FromSeconds(3)));
+        Assert.Equal(2, log.Count);
+    }
+
     private sealed class SpeedServer : IDisposable
     {
         private readonly System.Net.HttpListener _listener = new();
         private int _requests;
         private long _received;
 
-        public SpeedServer(int status)
+        /// <param name="unanswered">Which uploads (counting only those with something in them, from 1) are taken and never answered.</param>
+        public SpeedServer(int status, params int[] unanswered)
         {
             Url = new Uri($"http://localhost:{FreePort()}/");
             _listener.Prefixes.Add(Url.ToString());
             _listener.Start();
             _ = Task.Run(async () =>
             {
+                int uploads = 0;
                 try
                 {
                     while (true)
@@ -191,6 +212,7 @@ public class UploadSpeedTests
                         var body = new MemoryStream();
                         await context.Request.InputStream.CopyToAsync(body);
                         Interlocked.Add(ref _received, body.Length);
+                        if (body.Length > 0 && unanswered.Contains(++uploads)) continue;
                         context.Response.StatusCode = status;
                         context.Response.Close();
                     }
