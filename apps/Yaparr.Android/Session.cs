@@ -772,7 +772,7 @@ public sealed partial class Session : IDisposable
         foreach (var c in room.Channels.Where(c => c.Kind == ChannelKind.Voice).OrderBy(c => c.Order))
         {
             var names = participants.Where(p => p.Channel == c.Id).Select(p => p.IsSelf ? "You" : p.Peer.DisplayName).ToList();
-            channels.Add(new VoiceChannelVm(c.Id, c.Name) { MembersText = names.Count == 0 ? "No one" : string.Join(", ", names), InCall = inCall && chat.VoiceChannelId == c.Id, CanSwitchThere = other is { CanControl: true } && c.Id != other.Channel });
+            channels.Add(new VoiceChannelVm(c.Id, c.Name) { MembersText = names.Count == 0 ? "No one" : string.Join(", ", names), HasPeople = names.Count > 0, InCall = inCall && chat.VoiceChannelId == c.Id, CanSwitchThere = other is { CanControl: true } && c.Id != other.Channel });
         }
         chat.SetVoice(channels, mine);
         // Another of your devices is in the call and this one is not: this phone can still share its screen into it.

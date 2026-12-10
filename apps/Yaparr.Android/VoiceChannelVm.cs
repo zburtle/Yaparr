@@ -36,6 +36,9 @@ public sealed class VoiceChannelVm : Observable
 
     public bool CanJoin => !_inCall;
 
+    /// <summary>Someone is in the channel.</summary>
+    public bool HasPeople { get; set; }
+
     private bool _canSwitchThere;
 
     /// <summary>The call on your other device can be moved to this channel from here.</summary>

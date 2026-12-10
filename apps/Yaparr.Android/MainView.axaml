@@ -474,36 +474,33 @@
         <Grid x:Name="ChatPanel" x:DataType="local:Chat" IsVisible="False" RowDefinitions="Auto,Auto,*,Auto">
             <StackPanel Grid.Row="0">
             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,4,8">
-                <Grid ColumnDefinitions="Auto,*,Auto">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                     <Button Content="‹" FontSize="26" Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="BackClicked" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="17" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                         <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                     </StackPanel>
-                    <Button x:Name="MenuButton" Grid.Column="2" Content="⋮" FontSize="22" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Ink}" Click="MenuClicked" />
+                    <!-- The room's voice channels, in a sheet from the bottom. -->
+                    <Button Grid.Column="2" Padding="12,8" Background="Transparent" VerticalAlignment="Stretch" IsVisible="{Binding IsRoom}" Click="VoiceClicked" AutomationProperties.Name="Voice channels">
+                        <Path Width="22" Height="20" Stretch="Uniform" Fill="{DynamicResource Accent}"
+                              Data="M3,9 L7,9 L12,4 L12,20 L7,15 L3,15 Z M14,7.97 C15.48,8.71 16.5,10.23 16.5,12 C16.5,13.77 15.48,15.29 14,16.02 Z M14,3.23 C18.01,4.14 21,7.72 21,12 C21,16.28 18.01,19.86 14,20.77 L14,18.71 C16.89,17.85 19,15.17 19,12 C19,8.83 16.89,6.15 14,5.29 Z" />
+                    </Button>
+                    <Button x:Name="MenuButton" Grid.Column="3" Content="⋮" FontSize="22" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Ink}" Click="MenuClicked" />
                 </Grid>
             </Border>
 
-            <!-- Voice: join the room's voice channel; in it, who is there, and mute, deafen, speaker and leave. -->
-            <Border IsVisible="{Binding IsRoom}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="12,8">
+            <!-- Someone is in voice and you are not: one line to join them. Otherwise voice takes no room here (the speaker button above lists the channels). -->
+            <Border IsVisible="{Binding ShowJoinBar}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,6">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <TextBlock Text="{Binding JoinBarText}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+                    <Button Grid.Column="1" Classes="primary" Content="Join" Padding="16,4" Click="JoinBarClicked" />
+                </Grid>
+            </Border>
+
+            <!-- Voice, while you are in a call (here or on another device): who is there, and mute, deafen, speaker and leave. -->
+            <Border IsVisible="{Binding ShowCallPanel}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="12,8">
                 <StackPanel Spacing="8">
-                    <ItemsControl ItemsSource="{Binding VoiceChannels}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="local:VoiceChannelVm">
-                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
-                                    <StackPanel VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Ink}" />
-                                        <TextBlock Text="{Binding MembersText}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                        <Button Content="Switch there" Padding="14,6" IsVisible="{Binding CanSwitchThere}" Click="SwitchThereClicked" />
-                                        <Button Classes="primary" Content="Join voice" Padding="14,6" IsVisible="{Binding CanJoin}" Click="JoinVoiceClicked" />
-                                        <TextBlock Text="You're here" IsVisible="{Binding InCall}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
-                                    </StackPanel>
-                                </Grid>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <TextBlock Text="{Binding CallTitle}" IsVisible="{Binding InVoice}" FontWeight="SemiBold" FontSize="14" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                     <TextBlock Text="{Binding OtherCallText}" IsVisible="{Binding HasOtherCallText}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     <ItemsControl ItemsSource="{Binding VoiceMembers}" IsVisible="{Binding HasVoiceMembers}">
                         <ItemsControl.ItemsPanel>
@@ -950,6 +947,35 @@
                         <Button Grid.Column="1" Content="Close" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ShelfCloseClicked" />
                     </Grid>
                 </Grid>
+            </Border>
+        </Border>
+
+        <!-- The room's voice channels, each with who is in it. -->
+        <Border x:Name="VoicePanel" x:DataType="local:Chat" IsVisible="False" Background="#99000000" PointerPressed="OverlayBackdropPressed">
+            <Border Classes="sheet" CornerRadius="24,24,0,0" Padding="20,10,20,28" VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="6">
+                    <Border Width="40" Height="4" CornerRadius="2" Background="{DynamicResource Muted}" Opacity="0.5" HorizontalAlignment="Center" Margin="0,0,0,8" />
+                    <TextBlock Text="Voice channels" FontSize="14" Margin="0,0,0,6" Foreground="{DynamicResource Muted}" />
+                    <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding VoiceChannels}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="local:VoiceChannelVm">
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,12">
+                                        <StackPanel VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource Ink}" />
+                                            <TextBlock Text="{Binding MembersText}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
+                                            <Button Content="Switch there" Padding="14,6" IsVisible="{Binding CanSwitchThere}" Click="SwitchThereClicked" />
+                                            <Button Classes="primary" Content="Join voice" Padding="14,6" IsVisible="{Binding CanJoin}" Click="JoinVoiceClicked" />
+                                            <TextBlock Text="You're here" IsVisible="{Binding InCall}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
+                                        </StackPanel>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </StackPanel>
             </Border>
         </Border>
 

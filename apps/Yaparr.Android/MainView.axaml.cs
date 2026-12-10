@@ -106,7 +106,7 @@ public partial class MainView : UserControl
         foreach (var s in _screens) s.IsVisible = s == screen;
     }
 
-    private bool AnyOverlay => AddPanel.IsVisible || PeoplePanel.IsVisible || ConfirmPanel.IsVisible || RoutePanel.IsVisible || PicturePanel.IsVisible || ActionPanel.IsVisible || PromptPanel.IsVisible || BlockedPanel.IsVisible || NetworkPanel.IsVisible || SoundPanel.IsVisible || ShelfPanel.IsVisible || SharePanel.IsVisible || WatchPanel.IsVisible || ReactPanel.IsVisible || CodePanel.IsVisible || CloudAccountPanel.IsVisible || PollPanel.IsVisible || ChannelPanel.IsVisible;
+    private bool AnyOverlay => AddPanel.IsVisible || PeoplePanel.IsVisible || ConfirmPanel.IsVisible || RoutePanel.IsVisible || PicturePanel.IsVisible || ActionPanel.IsVisible || PromptPanel.IsVisible || BlockedPanel.IsVisible || NetworkPanel.IsVisible || SoundPanel.IsVisible || ShelfPanel.IsVisible || SharePanel.IsVisible || WatchPanel.IsVisible || ReactPanel.IsVisible || CodePanel.IsVisible || CloudAccountPanel.IsVisible || PollPanel.IsVisible || ChannelPanel.IsVisible || VoicePanel.IsVisible;
 
     // One step back; false when there is nothing to go back to and the phone may leave the app.
     private bool GoBack()
@@ -117,6 +117,7 @@ public partial class MainView : UserControl
         if (ChannelPanel.IsVisible) { ChannelPanel.IsVisible = false; return true; }
         if (PollPanel.IsVisible) { PollPanel.IsVisible = false; return true; }
         if (ActionPanel.IsVisible) { ActionPanel.IsVisible = false; return true; }
+        if (VoicePanel.IsVisible) { VoicePanel.IsVisible = false; return true; }
         if (ShelfPanel.IsVisible) { ShelfPanel.IsVisible = false; return true; }
         if (WatchPanel.IsVisible) { CloseWatch(); return true; }
         if (SharePanel.IsVisible) { SharePanel.IsVisible = false; return true; }
@@ -1246,8 +1247,24 @@ public partial class MainView : UserControl
 
     // ---- voice ----
 
-    private async void JoinVoiceClicked(object? sender, RoutedEventArgs e) =>
-        await JoinVoiceAsync((sender as Control)?.DataContext is VoiceChannelVm vm ? vm.Id : RoomChannels.DefaultVoice);
+    private void VoiceClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current is not { IsRoom: true } chat) return;
+        VoicePanel.DataContext = chat;
+        VoicePanel.IsVisible = true;
+    }
+
+    private async void JoinVoiceClicked(object? sender, RoutedEventArgs e)
+    {
+        var channel = (sender as Control)?.DataContext is VoiceChannelVm vm ? vm.Id : RoomChannels.DefaultVoice;
+        VoicePanel.IsVisible = false;
+        await JoinVoiceAsync(channel);
+    }
+
+    private async void JoinBarClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_current?.JoinBarChannel is { } channel) await JoinVoiceAsync(channel);
+    }
 
     // The call is on another of your devices: join the same channel here, which takes the call over (that device leaves it).
     private async void MoveHereClicked(object? sender, RoutedEventArgs e)
@@ -1258,6 +1275,7 @@ public partial class MainView : UserControl
     // ... and the call on the other device moves to this channel, from here.
     private void SwitchThereClicked(object? sender, RoutedEventArgs e)
     {
+        VoicePanel.IsVisible = false;
         if (_current != null && (sender as Control)?.DataContext is VoiceChannelVm vm) _session?.SwitchOtherChannel(_current, vm.Id);
     }
 
