@@ -36,15 +36,17 @@ public partial class MainWindow
 
     private async void SendFileButton_Click(object? sender, RoutedEventArgs e)
     {
-        var path = await Dialogs.PickOpenAsync(this, "Send a file", Dialogs.AllFiles);
-        if (path != null) await SendFileOfferAsync(path);
+        if (_selected is not { } chat) return;
+        var target = (chat, DraftChannel(chat));
+        var path = await Dialogs.PickOpenAsync(this, "Choose a file", Dialogs.AllFiles);
+        if (path != null) HoldFile(target, path);
     }
 
-    private async Task SendFileOfferAsync(string path)
+    // Offers a file, with words under it, to the chat (or the channel on show of the room) given. False when it could not be, which has been said.
+    private async Task<bool> SendFileOfferAsync(ConversationVm conv, string path, string caption)
     {
-        var conv = _selected;
-        if (conv == null || _node == null) return;
-        if (!_node.FileSharingAvailable) { await Dialogs.MessageAsync(this, "Yaparr", "Sharing files is not available right now."); return; }
+        if (_node == null) return false;
+        if (!_node.FileSharingAvailable) { await Dialogs.MessageAsync(this, "Yaparr", "Sharing files is not available right now."); return false; }
         try
         {
             var room = _roomConversations.FirstOrDefault(kv => kv.Value == conv).Key;
@@ -54,10 +56,8 @@ public partial class MainWindow
             var progress = new Progress<long>(done => StatusText.Text = $"Getting {name} ready… {(size > 0 ? done * 100 / size : 0)}%");
             StatusText.Text = $"Getting {name} ready…";
             var offer = await _node.ShareFileAsync(path, room, room == null && direct.Value == conv ? direct.Key : null, progress);
-            var caption = InputBox.Text?.Trim() ?? "";
             var timer = conv.DisappearFor(conv.IsRoom ? conv.CurrentChannel : null);
             var id = await conv.Send(offer.ToText(caption, timer));
-            InputBox.Text = "";
             StatusText.Text = $"{name} is offered. It is only sent to people who download it, from where it is on this computer.";
             var vm = new MessageVm(DateTimeOffset.Now, _node.DisplayName, caption, isMine: true, id: id)
             {
@@ -65,12 +65,14 @@ public partial class MainWindow
             };
             conv.Add(vm);
             TrackFile(vm);
-            ScrollToEnd();
+            if (conv == _selected) ScrollToEnd();
+            return true;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
         {
             StatusText.Text = ex.Message;
             await Dialogs.MessageAsync(this, "Yaparr", ex is ArgumentException ? ex.Message : "That file could not be read: " + ex.Message);
+            return false;
         }
     }
 

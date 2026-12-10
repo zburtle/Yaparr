@@ -42,7 +42,7 @@ public partial class MainWindow
         _draftBeforeEdit = null;
         InputBox.Text = now is { } at && _drafts.TryGetValue(at, out var saved) ? saved : "";
         InputBox.CaretIndex = InputBox.Text?.Length ?? 0;
-        ShowPastedPicture();
+        ShowWaiting();
 
         // A room's channel can change while the room stays open (a click on another channel, a quote, a search result): follow it.
         if (_draftWatched != _selected)

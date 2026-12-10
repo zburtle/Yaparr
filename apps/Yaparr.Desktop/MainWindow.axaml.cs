@@ -1289,13 +1289,15 @@ public partial class MainWindow : Window
 
     private async void Attach_Click(object? sender, RoutedEventArgs e)
     {
+        if (_selected is not { } chat) return;
+        var target = (chat, DraftChannel(chat));
         var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
         {
-            Title = "Send a picture or GIF",
+            Title = "Choose a picture or GIF",
             AllowMultiple = false,
             FileTypeFilter = new[] { new FilePickerFileType("Pictures") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp" } } },
         });
-        if (files.Count > 0) await SendFileAsync(files[0]);
+        if (files.Count > 0) await HoldFileAsync(files[0], target);
     }
 
     private static async Task<byte[]?> ReadLimitedAsync(Stream stream, int limit)
@@ -1392,19 +1394,6 @@ public partial class MainWindow : Window
     private static bool IsPictureName(string? name) =>
         name != null && PictureExtensions.Contains(Path.GetExtension(name), StringComparer.OrdinalIgnoreCase);
 
-    private async Task SendFileAsync(IStorageFile file)
-    {
-        try
-        {
-            await using var stream = await file.OpenReadAsync();
-            var bytes = await ReadLimitedAsync(stream, 40 * 1024 * 1024);
-            if (bytes == null) { StatusText.Text = "That file is too big to send as a picture."; return; }
-            await SendPictureAsync(bytes, file.Name);
-        }
-        catch (IOException ex) { StatusText.Text = ex.Message; }
-        catch (UnauthorizedAccessException ex) { StatusText.Text = ex.Message; }
-    }
-
     private bool _pasting;
 
     // Ctrl+V attaches a picture when that is what was copied (a picture file, a screenshot, a GIF, an image from a web page), to be sent
@@ -1445,7 +1434,7 @@ public partial class MainWindow : Window
         var files = (await clipboard.TryGetFilesAsync())?.OfType<IStorageFile>().ToList();
         if (files is { Count: > 0 })
         {
-            if (files.FirstOrDefault(f => IsPictureName(f.Name)) is { } file) { await HoldFileAsync(file); return true; }
+            if (files.FirstOrDefault(f => IsPictureName(f.Name)) is { } file) { if (_pasteTarget is { } at) await HoldFileAsync(file, at); return true; }
             await Dialogs.MessageAsync(this, "Yaparr", "Only pictures can be sent in a message: PNG, JPEG, GIF, WebP or BMP.");
             return true;
         }
@@ -1517,8 +1506,8 @@ public partial class MainWindow : Window
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (e.DataTransfer.TryGetFiles()?.OfType<IStorageFile>().FirstOrDefault(f => IsPictureName(f.Name)) is { } file)
-            await SendFileAsync(file);
+        if (_selected is { } chat && e.DataTransfer.TryGetFiles()?.OfType<IStorageFile>().FirstOrDefault(f => IsPictureName(f.Name)) is { } file)
+            await HoldFileAsync(file, (chat, DraftChannel(chat)));
     }
 
     // Ctrl+V (Command+V on a Mac, Shift+Insert) pastes a picture from anywhere in the window except another text box.
@@ -1546,7 +1535,7 @@ public partial class MainWindow : Window
         var conv = _selected;
         var text = InputBox.Text?.Trim() ?? "";
         if (conv == null || _node == null) return;
-        if (_editing == null && await SendPastedPictureAsync()) return;
+        if (_editing == null && await SendWaitingAsync()) return;
         if (text.Length == 0) return;
 
         if (_editing is { Key: { } editKey } editing)
