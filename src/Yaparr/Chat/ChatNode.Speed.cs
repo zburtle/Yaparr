@@ -162,7 +162,7 @@ public sealed partial class ChatNode
         long now = Environment.TickCount64;
         if (now - _serverTestFailedAt < (long)_options.SpeedProbeInterval.TotalMilliseconds) return null;
 
-        var rate = await WebUploadTest.MeasureAsync(url, ct).ConfigureAwait(false);
+        var rate = await WebUploadTest.MeasureAsync(url, ct, _options.Log).ConfigureAwait(false);
         if (rate == null)
         {
             _serverTestFailedAt = now;
