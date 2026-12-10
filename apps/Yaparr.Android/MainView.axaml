@@ -337,6 +337,22 @@
                     </Grid>
                     <TextBlock x:Name="SettingsNote" FontSize="12" Foreground="{DynamicResource Accent}" />
 
+                    <TextBlock Text="Your ID" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Send it to someone so they can start a chat with you. A direct chat shows each of you the other's IP address, so only give it to people you trust." TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <TextBlock x:Name="MyIdText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Ink}" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Classes="primary" Content="Share" Click="ShareMyIdClicked" />
+                        <Button x:Name="TapShareButton" Content="Tap to share" Click="TapShareClicked" />
+                        <Button Content="Copy ID" Click="CopyMyIdClicked" />
+                    </StackPanel>
+                    <Border x:Name="TapSharePanel" IsVisible="False" BorderThickness="1" BorderBrush="{DynamicResource Accent}" CornerRadius="10" Padding="14">
+                        <StackPanel Spacing="8">
+                            <TextBlock x:Name="TapShareText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
+                            <Button Content="Done" HorizontalAlignment="Left" Click="TapShareDoneClicked" />
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="MyIdNote" FontSize="12" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" />
+
                     <TextBlock Text="Status and about me" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="All optional, and shown to everyone in your rooms. The same on your other devices." TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">

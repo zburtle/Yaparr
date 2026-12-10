@@ -41,6 +41,10 @@ using Avalonia.Android;
 [assembly: UsesPermission(Android.Manifest.Permission.Camera)]
 [assembly: UsesFeature("android.hardware.camera", Required = false)]
 [assembly: UsesFeature("android.hardware.camera.autofocus", Required = false)]
+// Tap to share: this phone acts as an NFC tag holding your chat link.
+[assembly: UsesPermission(Android.Manifest.Permission.Nfc)]
+[assembly: UsesFeature("android.hardware.nfc", Required = false)]
+[assembly: UsesFeature("android.hardware.nfc.hce", Required = false)]
 
 namespace Yaparr.AndroidApp;
 
@@ -63,6 +67,8 @@ public class AndroidApp : AvaloniaAndroidApplication<App>
 // that people share. The https ones are claimed for the app only once yaparr.com vouches for it (a digital asset links file there); until then they open
 // in the browser, whose page hands them to the app.
 [IntentFilter(new[] { Intent.ActionView }, Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable }, DataScheme = "yaparr", DataHost = "join")]
+// A chat link read off another phone held against this one (tap to share).
+[IntentFilter(new[] { "android.nfc.action.NDEF_DISCOVERED" }, Categories = new[] { Intent.CategoryDefault }, DataScheme = "https", DataHost = "yaparr.com", DataPathPrefix = "/chat")]
 [IntentFilter(new[] { Intent.ActionView }, Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable }, DataScheme = "yaparr", DataHost = "chat")]
 // The button on a backup server's "You're in" page (yaparr://backup-signin/<code>/<server>), which signs this phone in once the person agrees.
 [IntentFilter(new[] { Intent.ActionView }, Categories = new[] { Intent.CategoryDefault, Intent.CategoryBrowsable }, DataScheme = "yaparr", DataHost = "backup-signin")]
@@ -79,7 +85,7 @@ public class AndroidApp : AvaloniaAndroidApplication<App>
     LaunchMode = LaunchMode.SingleTask,
     WindowSoftInputMode = SoftInput.AdjustResize,
     ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.ScreenLayout | ConfigChanges.UiMode | ConfigChanges.KeyboardHidden)]
-public class MainActivity : AvaloniaMainActivity
+public partial class MainActivity : AvaloniaMainActivity
 {
     protected override void OnCreate(Bundle? savedInstanceState)
     {
@@ -507,6 +513,18 @@ public class MainActivity : AvaloniaMainActivity
         catch (Exception ex) when (ex is Java.IO.IOException or IOException or Java.Lang.SecurityException) { return false; }
     }
 
+    /// <summary>Offers text to the phone's share sheet: messages, mail, whatever takes it. False when nothing does.</summary>
+    public bool ShareText(string text, string title)
+    {
+        try
+        {
+            var intent = new Intent(Intent.ActionSend).SetType("text/plain").PutExtra(Intent.ExtraText, text);
+            StartActivity(Intent.CreateChooser(intent, title));
+            return true;
+        }
+        catch (ActivityNotFoundException) { return false; }
+    }
+
     /// <summary>Opens a file (a content address) in whatever app on the phone handles its type. False when there is no such app or it cannot be read.</summary>
     public bool OpenFile(string address, string fileName)
     {
@@ -634,6 +652,12 @@ public class MainActivity : AvaloniaMainActivity
 
     protected override void OnPause()
     {
+        // Sharing is for while you are looking at it; Android also only lets the screen in front ask to be preferred.
+        if (NfcShareService.Link != null)
+        {
+            StopTapShare();
+            TapShareEnded?.Invoke();
+        }
         AppHost.InForeground = false;
         AppHost.Session?.RefreshWatch();
         try { if (_multicast is { IsHeld: true }) _multicast.Release(); }

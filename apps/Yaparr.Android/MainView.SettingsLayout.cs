@@ -54,6 +54,7 @@ public partial class MainView
         bool wide = SettingsWide;
         if (wide && _settingsSection == null) _settingsSection = SettingsKeys[0];
         bool page = _settingsSection != null;
+        if (_settingsSection != "you") EndTapShare();
         foreach (var key in SettingsKeys) if (SettingsPage(key) is { } panel) panel.IsVisible = key == _settingsSection;
         SettingsListScroll.IsVisible = wide || !page;
         SettingsPageScroll.IsVisible = page;
