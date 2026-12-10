@@ -43,6 +43,8 @@ public partial class MainView : UserControl
         ShowSecurityNotice();
         _ = CheckForUpdateAtStartAsync();
         LinkInbox.Arrived += OnLinkArrived;
+        NfcShareService.Shared += OnTapShared;
+        MainActivity.TapShareEnded += EndTapShare;
         ChatInbox.Arrived += OpenFromNotification;
         DetachedFromVisualTree += (_, _) => Unhook();
         // Messages are not picked from the list: a press does something (a long press opens the actions), and nothing stays highlighted.
@@ -60,6 +62,8 @@ public partial class MainView : UserControl
     private void Unhook()
     {
         LinkInbox.Arrived -= OnLinkArrived;
+        NfcShareService.Shared -= OnTapShared;
+        MainActivity.TapShareEnded -= EndTapShare;
         ChatInbox.Arrived -= OpenFromNotification;
         AppUpdater.InstallFailed -= OnUpdateInstallFailed;
         _keyboardUndo?.Invoke();
@@ -103,6 +107,7 @@ public partial class MainView : UserControl
 
     private void ShowOnly(Control screen)
     {
+        EndTapShare();
         foreach (var s in _screens) s.IsVisible = s == screen;
     }
 
@@ -593,6 +598,52 @@ public partial class MainView : UserControl
         MyPicture.Background = picture ?? Yaparr.AndroidApp.Theme.TintFor(name);
         MyPictureInitial.Text = picture != null || name.Length == 0 ? "" : new System.Globalization.StringInfo(name).SubstringByTextElements(0, 1).ToUpperInvariant();
         RemovePictureButton.IsVisible = _session?.MyAvatar != null;
+        MyIdText.Text = _session?.MyAccountId ?? "Shown once Yaparr has started.";
+        MyIdNote.Text = "";
+        TapShareButton.IsVisible = MainActivity.Instance?.CanTapShare == true;
+    }
+
+    private const string TapShareWaiting = "Ready. Hold the backs of the two phones together. Theirs needs to be unlocked with NFC on; it does not need Yaparr yet.";
+
+    private void TapShareClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session?.MyAccountId is not { } id || MainActivity.Instance is not { } activity) { MyIdNote.Text = "Wait until Yaparr is connected."; return; }
+        if (!activity.StartTapShare(DeepLink.ChatLink(id)))
+        {
+            MyIdNote.Text = "NFC is off. Turn it on, then come back and tap again.";
+            activity.OpenNfcSettings();
+            return;
+        }
+        MyIdNote.Text = "";
+        TapShareText.Text = TapShareWaiting;
+        TapSharePanel.IsVisible = true;
+    }
+
+    private void TapShareDoneClicked(object? sender, RoutedEventArgs e) => EndTapShare();
+
+    private void OnTapShared()
+    {
+        if (TapSharePanel.IsVisible) TapShareText.Text = "Sent. Their phone has your link.";
+    }
+
+    private void EndTapShare()
+    {
+        MainActivity.Instance?.StopTapShare();
+        TapSharePanel.IsVisible = false;
+    }
+
+    // A link, not the bare ID: whoever gets it can tap it to open Yaparr at a chat with you.
+    private void ShareMyIdClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session?.MyAccountId is not { } id || MainActivity.Instance is not { } activity) { MyIdNote.Text = "Wait until Yaparr is connected."; return; }
+        MyIdNote.Text = activity.ShareText($"Chat with me on Yaparr: {DeepLink.ChatLink(id)}", "Share your ID") ? "" : "No app on this phone can share it. Use Copy ID.";
+    }
+
+    private async void CopyMyIdClicked(object? sender, RoutedEventArgs e)
+    {
+        if (_session?.MyAccountId is not { } id || TopLevel.GetTopLevel(this)?.Clipboard is not { } clipboard) return;
+        await clipboard.SetTextAsync(id);
+        MyIdNote.Text = "Copied.";
     }
 
     private async void ChoosePictureClicked(object? sender, RoutedEventArgs e)

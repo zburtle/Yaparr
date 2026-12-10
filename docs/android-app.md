@@ -193,6 +193,10 @@ Not there yet: choosing the microphone or speakers (the route button in a call p
 
 Yaparr links open in the app: `yaparr://join/<invite>` and `yaparr://chat/<peer id>`, and the forms people share, `https://yaparr.com/join#<invite>` and `https://yaparr.com/chat#<peer id>`. A link never acts on its own: for a room the join sheet opens with the invite filled in, asking you to name the room and to confirm (joining lets the other members see your IP address); for a person a question asks first. If you are in the room or already chat with them, the link just shows it. In a room the menu has Copy invite link, and in a direct chat Copy chat link; the join sheet also takes a link instead of an invite.
 
+**Your own ID** is under Settings > You: **Share** opens Android's share sheet with a chat link to you (`https://yaparr.com/chat#<your id>`), for a text message or any other app that takes text, and **Copy ID** copies the bare ID.
+
+**Tap to share** (phones with NFC) makes your phone act as an NFC tag holding that same link, until you press Done or leave the screen. The other person holds their unlocked phone against yours and the link opens: in Yaparr if they have it, otherwise on the web page that offers the download. Nothing is paired and no Google Play services are involved. After installing, they go back to that page and tap **Open Yaparr** (or tap the phones again); Android passes nothing from a web page to an app installed from a downloaded file.
+
 The https links are claimed for the app only once yaparr.com vouches for it (an asset links file there, naming the certificate that signed the package); until then they open the web page, whose **Open Yaparr** button hands the link to the app. The page's button uses an `intent:` address that names the package, so no other app can pick the link up, which matters because an invite is a secret.
 
 ## Releases

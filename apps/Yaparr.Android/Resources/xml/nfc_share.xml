@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tap to share (NfcShareService): answer as an NFC Forum Type 4 tag, and only while the phone is unlocked. -->
+<host-apdu-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/nfc_share_description"
+    android:requireDeviceUnlock="true">
+  <aid-group android:category="other" android:description="@string/nfc_share_description">
+    <aid-filter android:name="D2760000850101" />
+  </aid-group>
+</host-apdu-service>
