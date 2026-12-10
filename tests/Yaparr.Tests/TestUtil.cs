@@ -26,7 +26,7 @@ internal static class TestUtil
     public static ChatNode NewNode(InMemoryDiscoveryHub hub, string name, bool relaying = true, bool relayCapable = true,
         TimeSpan? fallbackDelay = null, PeerNetworkOptions? network = null, IReadOnlyCollection<Yaparr.Identity.PeerId>? blocked = null,
         Yaparr.Identity.PeerIdentity? identity = null, string? accountStatePath = null, IReadOnlyList<AccountEntry>? accountEntries = null,
-        MediaOptions? media = null, string? soundboardDirectory = null, string? attachmentDirectory = null, TimeSpan? soundInterval = null, string? directHistoryDirectory = null, Yaparr.Identity.HistoryCipher? historyCipher = null, string? rolesDirectory = null, string? avatarDirectory = null, string? peerCachePath = null, TimeSpan? presenceInterval = null) => new(new ChatNodeOptions
+        MediaOptions? media = null, string? soundboardDirectory = null, string? attachmentDirectory = null, TimeSpan? soundInterval = null, string? directHistoryDirectory = null, Yaparr.Identity.HistoryCipher? historyCipher = null, string? rolesDirectory = null, string? avatarDirectory = null, string? peerCachePath = null, TimeSpan? presenceInterval = null, Uri? uploadTestUrl = null) => new(new ChatNodeOptions
     {
         PeerCachePath = peerCachePath,
         HistoryCipher = historyCipher,
@@ -50,6 +50,8 @@ internal static class TestUtil
         MediaAuditInterval = media?.Audit ?? TimeSpan.FromSeconds(10),
         MediaAnnounceInterval = media?.Announce ?? TimeSpan.FromSeconds(10),
         MeasureUpload = false,
+        UploadTestUrl = uploadTestUrl,
+        SpeedProbeLocalPeers = uploadTestUrl != null,
         VoiceAnnounceInterval = media?.Announce is { } announce && announce < TimeSpan.FromSeconds(1) ? announce : TimeSpan.FromSeconds(1),
         MediaBytesPerSecond = media?.BytesPerSecond ?? 384 * 1024,
         VoiceTreeThreshold = media?.VoiceThreshold ?? 9,
