@@ -241,7 +241,7 @@ public sealed class Chat : Observable
     public bool InVoice
     {
         get => _inVoice;
-        set { if (_inVoice == value) return; _inVoice = value; Raise(); Raise(nameof(CanJoinVoice)); Raise(nameof(CanShareScreen)); Raise(nameof(ShowShareHint)); Raise(nameof(CanSoundboard)); }
+        set { if (_inVoice == value) return; _inVoice = value; Raise(); RaiseVoiceBars(); Raise(nameof(CanJoinVoice)); Raise(nameof(CanShareScreen)); Raise(nameof(ShowShareHint)); Raise(nameof(CanSoundboard)); }
     }
 
     public bool Muted
@@ -275,14 +275,14 @@ public sealed class Chat : Observable
     public bool InVoiceElsewhere
     {
         get => _inVoiceElsewhere;
-        set { if (_inVoiceElsewhere == value) return; _inVoiceElsewhere = value; Raise(); Raise(nameof(CanShareScreen)); Raise(nameof(ShareHint)); }
+        set { if (_inVoiceElsewhere == value) return; _inVoiceElsewhere = value; Raise(); RaiseVoiceBars(); Raise(nameof(CanShareScreen)); Raise(nameof(ShareHint)); }
     }
 
     /// <summary>This phone's screen is being shared with the room.</summary>
     public bool IsSharing
     {
         get => _sharing;
-        set { if (_sharing == value) return; _sharing = value; Raise(); Raise(nameof(CanShareScreen)); Raise(nameof(ShareHint)); }
+        set { if (_sharing == value) return; _sharing = value; Raise(); RaiseVoiceBars(); Raise(nameof(CanShareScreen)); Raise(nameof(ShareHint)); }
     }
 
     private bool _cameraOn;
@@ -317,7 +317,7 @@ public sealed class Chat : Observable
     public string OtherCallText
     {
         get => _otherCallText;
-        set { if (_otherCallText == value) return; _otherCallText = value; Raise(); Raise(nameof(HasOtherCallText)); }
+        set { if (_otherCallText == value) return; _otherCallText = value; Raise(); Raise(nameof(HasOtherCallText)); RaiseVoiceBars(); }
     }
 
     public bool HasOtherCallText => _otherCallText.Length > 0;
@@ -328,7 +328,7 @@ public sealed class Chat : Observable
     public bool CanControlOther
     {
         get => _canControlOther;
-        set { if (_canControlOther == value) return; _canControlOther = value; Raise(); Raise(nameof(CanSoundboard)); }
+        set { if (_canControlOther == value) return; _canControlOther = value; Raise(); Raise(nameof(CanSoundboard)); RaiseVoiceBars(); }
     }
 
     /// <summary>The soundboard can be used: in this phone's call, or in the one on your other device (which plays it there).</summary>
@@ -413,6 +413,7 @@ public sealed class Chat : Observable
             {
                 VoiceChannels[i].Name = channels[i].Name;
                 VoiceChannels[i].MembersText = channels[i].MembersText;
+                VoiceChannels[i].HasPeople = channels[i].HasPeople;
                 VoiceChannels[i].InCall = channels[i].InCall;
                 VoiceChannels[i].CanSwitchThere = channels[i].CanSwitchThere;
             }
@@ -425,6 +426,31 @@ public sealed class Chat : Observable
         VoiceMembers.Clear();
         foreach (var m in mine) VoiceMembers.Add(m);
         Raise(nameof(HasVoiceMembers));
+        RaiseVoiceBars();
+    }
+
+    /// <summary>The call's controls are shown above the messages: this phone is in the call, or another of your devices is.</summary>
+    public bool ShowCallPanel => IsRoom && (_inVoice || _inVoiceElsewhere || _canControlOther || _sharing || HasOtherCallText);
+
+    // The first voice channel with someone in it.
+    private VoiceChannelVm? Busy => VoiceChannels.FirstOrDefault(c => c.HasPeople);
+
+    /// <summary>Someone is in voice and you are not (on any of your devices), so a line offers to join them.</summary>
+    public bool ShowJoinBar => IsRoom && !ShowCallPanel && Busy != null;
+
+    public string JoinBarText => Busy is { } busy ? busy.MembersText + " in " + busy.Name : "";
+
+    public string? JoinBarChannel => Busy?.Id;
+
+    /// <summary>The name of the voice channel this phone is in, over the call's controls.</summary>
+    public string CallTitle => VoiceChannels.FirstOrDefault(c => c.InCall)?.Name ?? "Voice";
+
+    private void RaiseVoiceBars()
+    {
+        Raise(nameof(ShowCallPanel));
+        Raise(nameof(ShowJoinBar));
+        Raise(nameof(JoinBarText));
+        Raise(nameof(CallTitle));
     }
 
     /// <summary>What a room is doing to get going ("Finding members..."), empty when it is ready.</summary>
