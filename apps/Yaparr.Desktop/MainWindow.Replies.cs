@@ -229,7 +229,7 @@ public partial class MainWindow
             return false;
         }
         if (e.Key == Key.Escape && (_replyTo != null || _editing != null)) { ClearReply(); return true; }
-        if (e.Key == Key.Escape && DropPastedPicture()) return true;
+        if (e.Key == Key.Escape && DropWaiting()) return true;
         return false;
     }
 

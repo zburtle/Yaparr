@@ -1122,11 +1122,15 @@
                             </StackPanel>
                         </DockPanel>
                     </Border>
-                    <!-- A pasted picture, waiting for Send. -->
+                    <!-- A picture or file, waiting for Send. -->
                     <Border x:Name="PasteBar" IsVisible="False" Margin="14,4,14,0" Padding="8" CornerRadius="12" Background="{DynamicResource BubbleOther}" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <Image x:Name="PastePreview" MaxHeight="120" MaxWidth="320" Stretch="Uniform" StretchDirection="DownOnly" />
-                            <Button Padding="8,6" Background="Transparent" VerticalAlignment="Top" ToolTip.Tip="Remove the picture (Esc)" AutomationProperties.Name="Remove the picture"
+                            <StackPanel x:Name="PasteFile" Orientation="Horizontal" Spacing="8" Margin="4,0" VerticalAlignment="Center">
+                                <Path Data="M4,1.5 H9.5 L12.5,4.5 V14.5 H4 Z M9.5,1.5 V4.5 H12.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" Width="16" Height="16" Stretch="Uniform" VerticalAlignment="Center" />
+                                <TextBlock x:Name="PasteFileName" MaxWidth="320" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <Button Padding="8,6" Background="Transparent" VerticalAlignment="Top" ToolTip.Tip="Remove it (Esc)" AutomationProperties.Name="Remove the attachment"
                                     Click="CancelPaste_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
                         </StackPanel>
                     </Border>
@@ -1209,7 +1213,7 @@
                                 </Style>
                             </Border.Styles>
                             <StackPanel>
-                                <Button x:Name="AttachButton" Classes="pick" Click="Attach_Click" ToolTip.Tip="Send a picture or GIF">
+                                <Button x:Name="AttachButton" Classes="pick" Click="Attach_Click" ToolTip.Tip="Add a picture or GIF">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M2,5 H4.5 L6,3 H10 L11.5,5 H14 V13 H2 Z M8,11.5 A2.7,2.7 0 1 0 8,6.1 A2.7,2.7 0 1 0 8,11.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Image" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="FileButton" Classes="pick" Click="SendFileButton_Click" ToolTip.Tip="Send a file of any size. It is only sent to people who download it, from where it is on your computer.">
