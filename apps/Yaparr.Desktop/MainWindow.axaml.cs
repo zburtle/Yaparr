@@ -1407,13 +1407,14 @@ public partial class MainWindow : Window
 
     private bool _pasting;
 
-    // Ctrl+V sends a picture when that is what was copied (a picture file, a screenshot, a GIF, an image from a web page) and pastes text
-    // otherwise. Some programs put a link or a caption next to the picture; that still counts as a picture, but a copied cell or a
+    // Ctrl+V attaches a picture when that is what was copied (a picture file, a screenshot, a GIF, an image from a web page), to be sent
+    // with Send, and pastes text otherwise. Some programs put a link or a caption next to the picture; that still counts as a picture, but a copied cell or a
     // paragraph of text is text.
     private async Task PasteAsync(bool inMessageBox)
     {
         if (_pasting || Clipboard is not { } clipboard || _selected == null) return;
         _pasting = true;
+        _pasteTarget = (_selected, DraftChannel(_selected));
         try
         {
             var text = await clipboard.TryGetTextAsync();
@@ -1438,13 +1439,13 @@ public partial class MainWindow : Window
                || line.StartsWith("file://", StringComparison.OrdinalIgnoreCase) || IsPictureName(line);
     }
 
-    // True if there was a picture to send, or a reason to tell the user why not.
+    // True if there was a picture to attach, or a reason to tell the user why not.
     private async Task<bool> PastePictureAsync(IClipboard clipboard)
     {
         var files = (await clipboard.TryGetFilesAsync())?.OfType<IStorageFile>().ToList();
         if (files is { Count: > 0 })
         {
-            if (files.FirstOrDefault(f => IsPictureName(f.Name)) is { } file) { await SendFileAsync(file); return true; }
+            if (files.FirstOrDefault(f => IsPictureName(f.Name)) is { } file) { await HoldFileAsync(file); return true; }
             await Dialogs.MessageAsync(this, "Yaparr", "Only pictures can be sent in a message: PNG, JPEG, GIF, WebP or BMP.");
             return true;
         }
@@ -1453,7 +1454,7 @@ public partial class MainWindow : Window
         if (data != null)
         {
             // Some programs put the GIF itself on the clipboard next to a still picture of it.
-            if (await ReadRawAsync(data, "GIF", "image/gif") is { } gif) { await SendPictureAsync(gif, "pasted.gif"); return true; }
+            if (await ReadRawAsync(data, "GIF", "image/gif") is { } gif) { HoldPicture(gif, "pasted.gif"); return true; }
 
             // A browser's Copy image of a GIF leaves only the first frame as a bitmap, plus the page's HTML, which names the GIF.
             if (await ReadRawAsync(data, "HTML Format", "text/html") is { } html
@@ -1461,15 +1462,15 @@ public partial class MainWindow : Window
             {
                 if (ClipboardPictures.IsGifDataUrl(src) && ClipboardPictures.FromDataUrl(src, Attachment.MaxBytes) is { } inline)
                 {
-                    await SendPictureAsync(inline, "pasted.gif");
+                    HoldPicture(inline, "pasted.gif");
                     return true;
                 }
                 if (ClipboardPictures.IsGifAddress(src, out var address))
                 {
                     StatusText.Text = "Getting the GIF from " + address.Host + "…";
                     var fetched = await ClipboardPictures.DownloadAsync(address, Attachment.MaxBytes, _cts.Token);
-                    if (fetched != null) { StatusText.Text = ""; await SendPictureAsync(fetched, Path.GetFileName(address.AbsolutePath) is { Length: > 0 } name ? name : "pasted.gif"); return true; }
-                    StatusText.Text = "Couldn't get the GIF from " + address.Host + ", so the still picture is sent instead.";
+                    if (fetched != null) { StatusText.Text = ""; HoldPicture(fetched, Path.GetFileName(address.AbsolutePath) is { Length: > 0 } name ? name : "pasted.gif"); return true; }
+                    StatusText.Text = "Couldn't get the GIF from " + address.Host + ", so the still picture is attached instead.";
                 }
             }
         }
@@ -1480,7 +1481,7 @@ public partial class MainWindow : Window
             {
                 using var ms = new MemoryStream();
                 bitmap.Save(ms, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
-                await SendPictureAsync(ms.ToArray(), "pasted.png");
+                HoldPicture(ms.ToArray(), "pasted.png");
             }
             return true;
         }
@@ -1544,7 +1545,9 @@ public partial class MainWindow : Window
     {
         var conv = _selected;
         var text = InputBox.Text?.Trim() ?? "";
-        if (conv == null || text.Length == 0 || _node == null) return;
+        if (conv == null || _node == null) return;
+        if (_editing == null && await SendPastedPictureAsync()) return;
+        if (text.Length == 0) return;
 
         if (_editing is { Key: { } editKey } editing)
         {
