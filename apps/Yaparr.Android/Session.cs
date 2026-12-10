@@ -225,6 +225,7 @@ public sealed partial class Session : IDisposable
             OpenSharedFile = MainActivity.OpenContent,
             SaveReceivedFile = MainActivity.WriteReceivedFile,
             Traversal = traversal,
+            UploadTestUrl = ChatNodeOptions.CloudflareUploadTest,
             RolesDirectory = Path.Combine(_data.Directory, "roles"),
             EnableLocalDiscovery = traversal.LocalDiscovery,
             PeerCachePath = Path.Combine(_data.Directory, "peers.json"),

@@ -79,14 +79,16 @@ internal static class UploadPlan
 }
 
 // How much this device can really send. Streams are passed on from member to member, so how many members one can serve depends on its upload,
-// which is not a thing the app can read off the machine. One member sends a short burst of packets to a peer who is far enough away to
-// say something about the internet connection, and the peer reports how fast they arrived. It costs about 130 KB now and then.
+// which is not a thing the app can read off the machine. It uploads a few megabytes to a speed test server where one is set (WebUploadTest).
+// Otherwise one member sends a short burst of packets to a peer who is far enough away to say something about the internet connection, and
+// the peer reports how fast they arrived. That costs about 130 KB now and then.
 public sealed partial class ChatNode
 {
     private const int SpeedPackets = 120, SpeedPacketBytes = 1100, SpeedMaxPackets = 200, SpeedMinPackets = 30;
     private static readonly TimeSpan SpeedWait = TimeSpan.FromSeconds(6);
 
     private long _measuredUpload;
+    private long _serverTestFailedAt = long.MinValue / 2;
     private readonly ConcurrentDictionary<string, TaskCompletionSource<WireSpeed>> _speedWaits = new();
     private readonly ConcurrentDictionary<string, SpeedTrain> _speedTrains = new();
     private readonly ConcurrentDictionary<PeerId, long> _speedLastServed = new();
@@ -126,8 +128,10 @@ public sealed partial class ChatNode
                 while (!_cts.IsCancellationRequested)
                 {
                     // A device that does not relay has no use for the number.
-                    if (IsRelayCapable) await MeasureOnceAsync(_cts.Token).ConfigureAwait(false);
-                    await Task.Delay(MeasuredUploadBytesPerSecond == null ? _options.SpeedProbeRetry : _options.SpeedProbeInterval, _cts.Token).ConfigureAwait(false);
+                    bool fromServer = IsRelayCapable && await MeasureOnceAsync(_cts.Token).ConfigureAwait(false);
+                    var wait = MeasuredUploadBytesPerSecond == null ? _options.SpeedProbeRetry
+                        : fromServer ? _options.UploadTestInterval : _options.SpeedProbeInterval;
+                    await Task.Delay(wait, _cts.Token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException) { }
@@ -135,8 +139,40 @@ public sealed partial class ChatNode
         });
     }
 
+    /// <summary>Measures the upload once: against the speed test server, or against members when that cannot be done. True if it was the server.</summary>
+    internal async Task<bool> MeasureOnceAsync(CancellationToken ct)
+    {
+        if (await MeasureAgainstServerAsync(ct).ConfigureAwait(false) is { } rate)
+        {
+            KeepMeasurement(rate, "the speed test server");
+            return true;
+        }
+        await MeasureAgainstMembersAsync(ct).ConfigureAwait(false);
+        return false;
+    }
+
+    private async Task<long?> MeasureAgainstServerAsync(CancellationToken ct)
+    {
+        if (_options.UploadTestUrl is not { } url) return null;
+        // Our own VPN and gateway carry only our UDP: a web upload would go round them, showing the server the real address and measuring another way out.
+        if (_options.Vpn != null || _tunnel != null || _gateway != null) return null;
+        // It fills the line for a few seconds, which a call or a stream would feel.
+        if (TakesPartInStream || _rooms.Values.Any(r => r.ActiveVoice != null)) return null;
+        // One that failed is not tried again every minute while there is no member to ask either.
+        long now = Environment.TickCount64;
+        if (now - _serverTestFailedAt < (long)_options.SpeedProbeInterval.TotalMilliseconds) return null;
+
+        var rate = await WebUploadTest.MeasureAsync(url, ct).ConfigureAwait(false);
+        if (rate == null)
+        {
+            _serverTestFailedAt = now;
+            _options.Log?.Invoke($"upload test against {url.Host} failed; asking members instead");
+        }
+        return rate;
+    }
+
     // Tests the connection to a couple of peers and keeps the best result: a slow peer says little about how fast we can send.
-    private async Task MeasureOnceAsync(CancellationToken ct)
+    private async Task MeasureAgainstMembersAsync(CancellationToken ct)
     {
         var peers = _peers.Values
             .Where(p => p.Connection.State == ConnectionState.Established && !p.Connection.IsRelayed && !IsMetered(p.Connection) && !IsSibling(p)
@@ -148,11 +184,15 @@ public sealed partial class ChatNode
             if (await MeasureUploadAsync(peer.Id, ct).ConfigureAwait(false) is { } rate) best = Math.Max(best, rate);
             await Task.Delay(500, ct).ConfigureAwait(false);
         }
-        if (best == 0) return;
+        if (best > 0) KeepMeasurement(best, "members");
+    }
+
+    private void KeepMeasurement(long rate, string against)
+    {
         long previous = Interlocked.Read(ref _measuredUpload);
-        long blended = previous > 0 ? (previous + best) / 2 : best;
+        long blended = previous > 0 ? (previous + rate) / 2 : rate;
         Interlocked.Exchange(ref _measuredUpload, blended);
-        _options.Log?.Invoke($"upload speed measured: about {blended * 8 / 1_000_000.0:0.0} Mbit/s; passing on {ForwardBytesPerSecond / 1024} KB/s of streams");
+        _options.Log?.Invoke($"upload speed measured against {against}: about {blended * 8 / 1_000_000.0:0.0} Mbit/s; passing on {ForwardBytesPerSecond / 1024} KB/s of streams");
     }
 
     private static bool IsLocalAddress(IPAddress a)
