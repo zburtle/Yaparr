@@ -488,8 +488,8 @@
                         <TextBlock Text="{Binding Status}" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                     </StackPanel>
                     <!-- The room's voice channels, in a sheet from the bottom. -->
-                    <Button Grid.Column="2" Padding="12,8" Background="Transparent" VerticalAlignment="Stretch" IsVisible="{Binding IsRoom}" Click="VoiceClicked" AutomationProperties.Name="Voice channels">
-                        <Path Width="22" Height="20" Stretch="Uniform" Fill="{DynamicResource Accent}"
+                    <Button Grid.Column="2" Padding="12,0" Background="Transparent" VerticalAlignment="Stretch" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" IsVisible="{Binding IsRoom}" Click="VoiceClicked" AutomationProperties.Name="Voice channels">
+                        <Path Width="22" Height="20" Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource Accent}"
                               Data="M3,9 L7,9 L12,4 L12,20 L7,15 L3,15 Z M14,7.97 C15.48,8.71 16.5,10.23 16.5,12 C16.5,13.77 15.48,15.29 14,16.02 Z M14,3.23 C18.01,4.14 21,7.72 21,12 C21,16.28 18.01,19.86 14,20.77 L14,18.71 C16.89,17.85 19,15.17 19,12 C19,8.83 16.89,6.15 14,5.29 Z" />
                     </Button>
                     <Button x:Name="MenuButton" Grid.Column="3" Content="⋮" FontSize="22" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Ink}" Click="MenuClicked" />
