@@ -199,7 +199,7 @@ public sealed class VoiceSession : IDisposable
 
     /// <summary>
     /// Takes short, sharp clicks (keyboard and mouse) out of your microphone before the processor (echo cancellation and RNNoise)
-    /// sees them; see <see cref="ClickSuppressor"/>. It adds 10 ms of delay to your voice while it is on. Off by default.
+    /// sees them; see <see cref="ClickSuppressor"/>. It adds 22 ms of delay to your voice while it is on. Off unless set.
     /// </summary>
     public bool ClickSuppression
     {

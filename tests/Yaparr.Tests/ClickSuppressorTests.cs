@@ -113,6 +113,39 @@ public class ClickSuppressorTests
         Assert.True(Db(together / alone) < -10, $"with the click suppressor the clicks only came down {-Db(together / alone):0.0} dB more than with RNNoise alone");
     }
 
+    // Recorded keys and mouse buttons ring for 10 ms and more, which the first version of this took for something other than a click.
+    [Fact]
+    public void A_click_that_rings_for_a_while_is_taken_out()
+    {
+        var rng = new Random(13);
+        var input = Hiss(2, 0.003, 8);
+        int at = Rate;
+        AddClick(input, at, 14 * Rate / 1000, 0.3, rng);
+
+        var output = Run(input);
+
+        int to = at + 10 * Rate / 1000;
+        double change = Db(Energy(output, at + Delay, to + Delay) / Energy(input, at, to));
+        Assert.True(change < -20, $"the ringing click only lost {-change:0.0} dB");
+    }
+
+    // A "t" starts as sharply and as brightly as a click, but the voice carries on after it.
+    [Fact]
+    public void A_sharp_consonant_that_runs_into_a_vowel_is_left_alone()
+    {
+        var rng = new Random(17);
+        var input = Hiss(2, 0.003, 9);
+        int at = Rate, burst = 6 * Rate / 1000, vowel = 200 * Rate / 1000;
+        AddClick(input, at, burst, 0.3, rng);
+        for (int j = 0; j < vowel; j++)
+            input[at + burst / 2 + j] += (float)(0.2 * Math.Sin(2 * Math.PI * 200 * j / Rate));
+
+        var output = Run(input);
+
+        double change = Db(Energy(output, at + Delay, at + burst + Delay) / Energy(input, at, at + burst));
+        Assert.True(change > -1, $"the consonant lost {-change:0.0} dB");
+    }
+
     [Fact]
     public void Sustained_sound_is_left_alone_even_with_a_sharp_start()
     {
@@ -141,7 +174,7 @@ public class ClickSuppressorTests
     }
 
     [Fact]
-    public void The_output_is_the_input_ten_milliseconds_later()
+    public void The_output_is_the_input_a_little_later()
     {
         var input = Hiss(1, 0.003, 5);
         var output = Run(input);

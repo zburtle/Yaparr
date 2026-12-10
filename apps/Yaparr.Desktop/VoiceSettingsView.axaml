@@ -25,7 +25,7 @@
                    Text="Takes fans, typing, traffic and other noise out of your microphone (RNNoise), and voice activation sends only what sounds like speech." />
         <CheckBox x:Name="ClickBox" Margin="0,6,0,0" Content="Take out keyboard and mouse clicks" />
         <TextBlock Classes="muted small" TextWrapping="Wrap"
-                   Text="Removes the sharp clicks of keys and mouse buttons that noise removal lets through. Adds about 10 ms of delay." />
+                   Text="Turns down most clicks of keys and mouse buttons. Adds about 20 ms of delay." />
         <TextBlock Text="Voice quality" FontWeight="SemiBold" Margin="0,8,0,0" />
         <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Voice quality" />
         <TextBlock x:Name="QualityNote" Classes="muted small" TextWrapping="Wrap" />
