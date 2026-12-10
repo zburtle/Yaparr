@@ -118,7 +118,7 @@ public sealed class AppSettings
     /// </summary>
     public bool VoiceNoiseRemoval { get; set; } = true;
     /// <summary>
-    /// Take short, sharp clicks (keyboard and mouse) out of your microphone, before noise removal. Adds 10 ms of delay to your voice. The computer
+    /// Take short, sharp clicks (keyboard and mouse) out of your microphone, before noise removal. Adds 22 ms of delay to your voice. The computer
     /// app. On by default, for everyone: it is saved under a new name, because every older settings file says false whether or not anyone chose that.
     /// </summary>
     [JsonPropertyName("VoiceClickRemoval")]

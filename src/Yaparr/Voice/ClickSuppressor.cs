@@ -2,39 +2,62 @@ namespace Yaparr.Voice;
 
 /// <summary>
 /// Takes short, sharp clicks out of the microphone: keyboard keys, mouse buttons and the like. RNNoise turns typing down
-/// but lets the sharp start of a loud key through, so this runs before it. This works on 1 ms blocks:
-/// a block is loud when it is well above a followed noise floor, and a run of loud blocks is a click only when it
-/// starts sharply, is no longer than <see cref="MaxClickBlocks"/>, and ends again. Such a run is turned down by
-/// <see cref="AttenuationDb"/>. Anything longer (speech, a cough) is left alone.
+/// but lets the sharp start of a loud key through, so this runs before it. It works on 1 ms blocks and calls something a
+/// click when four things are true, which tell recorded keys and mice apart from recorded speech:
+/// <list type="bullet">
+/// <item>the part above 3 kHz jumps by <see cref="OnsetDb"/> over what it was just before;</item>
+/// <item>the sound is bright: most of it is above 3 kHz (<see cref="BrightnessDb"/>), where a voice is mostly below;</item>
+/// <item>it stands <see cref="StandOutDb"/> over the 20 ms before it;</item>
+/// <item>it has died down by <see cref="DecayDb"/> some 15 ms later, where a consonant runs on into its vowel.</item>
+/// </list>
+/// A click is turned down by <see cref="AttenuationDb"/> until it has faded, for at most 20 ms. This does not catch every
+/// click: dull or long ringing ones get through.
 /// <para>
-/// To know whether a run ends in time, the output lags the input by 10 ms (<see cref="DelaySamples"/>); the voice session
-/// adds that delay only while this is switched on. Mono, 48 kHz, samples from -1 to 1, in frames that are a multiple of
-/// 1 ms (48 samples). Not thread safe: it is used by the microphone's thread only.
+/// To see how a sound goes on, the output lags the input by 22 ms (<see cref="DelaySamples"/>); the voice session adds that
+/// delay only while this is switched on. Mono, 48 kHz, samples from -1 to 1, in frames that are a multiple of 1 ms
+/// (48 samples). Not thread safe: it is used by the microphone's thread only.
 /// </para>
 /// </summary>
 public sealed class ClickSuppressor
 {
     public const int SampleRate = 48000;
     public const int BlockSamples = 48;                                 // 1 ms
-    public const int DelaySamples = 10 * BlockSamples;                  // 10 ms of lookahead
-    private const int LookaheadBlocks = 9;                              // a block is decided when this many blocks after it are in
-    public const int MaxClickBlocks = 8;                                // the longest loud run taken for a click (8 ms)
+    public const int DelaySamples = 22 * BlockSamples;                  // 22 ms of lookahead
 
-    public const float ThresholdDb = 15f;                               // how far above the noise floor a loud block is
-    public const float OnsetDb = 10f;                                   // how much louder the first block of a click is than the one before
+    public const double OnsetDb = 10;                                   // the jump above 3 kHz, over the 12 ms before
+    public const double BrightnessDb = -7;                              // how far under the whole sound the part above 3 kHz may be
+    public const double StandOutDb = 8;                                 // over most of the 20 ms before
+    public const double DecayDb = 10;                                   // how far it has fallen 12 to 18 ms after its peak
     public const float AttenuationDb = -30f;
-    private const float FloorRiseDbPerBlock = 0.002f;                   // the floor follows quiet blocks up slowly and down at once
-    private const float FloorMinDb = -70f;
+    private const double QuietestClickDb = -55;                         // anything fainter than this is not worth taking out
+    private const double TailDb = DecayDb + 6;                          // turned down until it is this far under its peak
 
+    private const int Wait = 20;                                        // blocks after a click's first one that are needed to judge it
+    private const int History = 20;                                     // blocks before it that are looked at
     private const int BlockRing = 64, SampleRing = 8192;
 
     private readonly float[] _samples = new float[SampleRing];
-    private readonly double[] _db = new double[BlockRing];
-    private readonly bool[] _loud = new bool[BlockRing];
-    private readonly float[] _target = Enumerable.Repeat(1f, BlockRing).ToArray();   // every block passes until it is decided
+    private readonly double[] _db = new double[BlockRing];              // loudness of each block
+    private readonly double[] _high = new double[BlockRing];            // and of its part above 3 kHz
+    private readonly float[] _target = Enumerable.Repeat(1f, BlockRing).ToArray();   // every block passes until a click is found in it
     private readonly float _attenuation = (float)Math.Pow(10, AttenuationDb / 20);
     private long _count;                                                // samples written so far
-    private double _floorDb = double.NaN;
+    private long _clickEnd = -1;                                        // the last block of the last click found
+    private float _gain = 1f;
+
+    // A second order high pass at 3 kHz, to hear the bright part on its own.
+    private readonly double _b0, _a1, _a2;
+    private double _z1, _z2;
+    private double _blockSum, _highSum;
+
+    public ClickSuppressor()
+    {
+        double k = Math.Tan(Math.PI * 3000 / SampleRate);
+        double norm = 1 / (1 + Math.Sqrt(2) * k + k * k);
+        _b0 = norm;
+        _a1 = 2 * (k * k - 1) * norm;
+        _a2 = (1 - Math.Sqrt(2) * k + k * k) * norm;
+    }
 
     /// <summary>Cleans a frame in place. The frame comes out <see cref="DelaySamples"/> later than it went in (silence at first).</summary>
     public void Process(Span<float> frame)
@@ -43,68 +66,77 @@ public sealed class ClickSuppressor
         for (int i = 0; i < frame.Length; i++)
         {
             long t = _count++;
-            _samples[t % SampleRing] = frame[i];
+            float x = frame[i];
+            _samples[t % SampleRing] = x;
+            double high = _b0 * x + _z1;
+            _z1 = -2 * _b0 * x - _a1 * high + _z2;
+            _z2 = _b0 * x - _a2 * high;
+            _blockSum += (double)x * x;
+            _highSum += high * high;
+
             if (t >= DelaySamples)
             {
                 long s = t - DelaySamples;
-                // The gain of a block is in place from its first sample: the click's onset is the loudest part, so a slow
-                // turn-down would let most of it through. Blocks next to a click are quiet, so the step is not heard.
-                frame[i] = _samples[s % SampleRing] * _target[(s / BlockSamples) % BlockRing];
+                float target = _target[(s / BlockSamples) % BlockRing];
+                // Down at once, because the start of a click is its loudest part; back up over a millisecond, so the return is not heard.
+                _gain = target < _gain ? target : Math.Min(target, _gain + 1f / BlockSamples);
+                frame[i] = _samples[s % SampleRing] * _gain;
             }
             else frame[i] = 0f;
 
             if ((t + 1) % BlockSamples == 0)
             {
                 long newest = t / BlockSamples;
-                Analyze(newest);
-                if (newest >= LookaheadBlocks) Decide(newest - LookaheadBlocks);
+                int slot = (int)(newest % BlockRing);
+                _db[slot] = Decibels(_blockSum / BlockSamples);
+                _high[slot] = Decibels(_highSum / BlockSamples);
+                _target[slot] = 1f;
+                _blockSum = _highSum = 0;
+                if (newest >= Wait + History) Look(newest - Wait);
             }
         }
     }
 
-    // Loudness of one block, and whether it is loud against the floor. The floor is only moved by quiet blocks.
-    private void Analyze(long block)
+    private static double Decibels(double power) => 10 * Math.Log10(power + 1e-12);
+    private double Level(long block) => _db[block % BlockRing];
+    private double High(long block) => _high[block % BlockRing];
+
+    // Whether a click starts at this block, and if so turns it down. The blocks up to Wait after it are in.
+    private void Look(long start)
     {
-        double sum = 0;
-        long first = block * BlockSamples;
-        for (int j = 0; j < BlockSamples; j++)
+        if (start <= _clickEnd || Level(start) < QuietestClickDb) return;
+
+        double highBefore = double.MinValue;
+        for (long b = start - 13; b < start - 1; b++) highBefore = Math.Max(highBefore, High(b));
+        if (High(start) - highBefore < OnsetDb) return;
+
+        long peak = start;
+        double highPeak = High(start);
+        for (long b = start + 1; b < start + 4; b++)
         {
-            double x = _samples[(first + j) % SampleRing];
-            sum += x * x;
+            if (Level(b) > Level(peak)) peak = b;
+            highPeak = Math.Max(highPeak, High(b));
         }
-        double db = 10 * Math.Log10(sum / BlockSamples + 1e-12);
-        if (double.IsNaN(_floorDb)) _floorDb = db;
-        bool loud = db > _floorDb + ThresholdDb;
-        if (!loud)
-            _floorDb = db < _floorDb ? Math.Max(db, FloorMinDb) : _floorDb + FloorRiseDbPerBlock;
+        double loudest = Level(peak);
+        if (highPeak - loudest < BrightnessDb) return;
 
-        int k = (int)(block % BlockRing);
-        _db[k] = db;
-        _loud[k] = loud;
-    }
+        double after = 0;
+        for (long b = peak + 12; b < peak + 18; b++) after += Math.Pow(10, Level(b) / 10);
+        if (loudest - Decibels(after / 6) < DecayDb) return;
 
-    private bool Loud(long block) => _loud[block % BlockRing];
+        // Most of what came before: the level that seven in ten of those blocks are under.
+        Span<double> before = stackalloc double[History - 1];
+        for (int j = 0; j < before.Length; j++) before[j] = Level(start - History + j);
+        before.Sort();
+        double rank = 0.7 * (before.Length - 1);
+        int low = (int)rank;
+        double usual = before[low] + (rank - low) * (before[low + 1] - before[low]);
+        if (loudest - usual < StandOutDb) return;
 
-    // Decides the gain of one block, once the blocks after it are known.
-    private void Decide(long block)
-    {
-        long newest = block + LookaheadBlocks;
-        _target[block % BlockRing] = IsClick(block, newest) ? _attenuation : 1f;
-    }
-
-    private bool IsClick(long block, long newest)
-    {
-        if (!Loud(block)) return false;
-
-        long start = block;
-        while (block - start < MaxClickBlocks && start - 1 >= 1 && Loud(start - 1)) start--;
-
-        long end = block;
-        while (end < newest && Loud(end + 1)) end++;
-        if (end >= newest) return false;                    // still loud at the newest block: too long to be a click
-        if (end - start + 1 > MaxClickBlocks) return false;
-        if (start < 1) return false;
-
-        return _db[start % BlockRing] - _db[(start - 1) % BlockRing] >= OnsetDb;
+        long end = peak + 1;
+        while (end < start + Wait && Level(end) > loudest - TailDb) end++;
+        // From a block early, for the start of the click that did not yet show in the loudness.
+        for (long b = start - 1; b <= end; b++) _target[b % BlockRing] = _attenuation;
+        _clickEnd = end;
     }
 }
