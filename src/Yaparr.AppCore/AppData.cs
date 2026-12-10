@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.IO.Compression;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Yaparr.Identity;
 
 namespace Yaparr.AppCore;
@@ -116,8 +117,12 @@ public sealed class AppSettings
     /// settings file are ignored.
     /// </summary>
     public bool VoiceNoiseRemoval { get; set; } = true;
-    /// <summary>Take short, sharp clicks (keyboard and mouse) out of your microphone, before noise removal. Adds 10 ms of delay to your voice. The computer app.</summary>
-    public bool VoiceClickSuppression { get; set; }
+    /// <summary>
+    /// Take short, sharp clicks (keyboard and mouse) out of your microphone, before noise removal. Adds 10 ms of delay to your voice. The computer
+    /// app. On by default, for everyone: it is saved under a new name, because every older settings file says false whether or not anyone chose that.
+    /// </summary>
+    [JsonPropertyName("VoiceClickRemoval")]
+    public bool VoiceClickSuppression { get; set; } = true;
     /// <summary>Raise a quiet microphone and lower a loud one towards a normal speaking level before it is sent.</summary>
     public bool VoiceAutomaticVolume { get; set; }
     /// <summary>How much data your voice takes: 32, 48 or 64 kilobits a second (64 unless chosen otherwise; it was 32 in older versions).</summary>
