@@ -120,4 +120,88 @@ public class UploadSpeedTests
         // Bob does not take part in another test so soon after.
         Assert.Null(await a.MeasureUploadAsync(b.Id, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task The_speed_test_server_is_measured_against_when_it_answers()
+    {
+        using var server = new SpeedServer(status: 200);
+        using var a = TestUtil.NewNode(new InMemoryDiscoveryHub(), "alice", uploadTestUrl: server.Url);
+
+        // No member anywhere, and there is still a number.
+        Assert.True(await a.MeasureOnceAsync(CancellationToken.None));
+        Assert.NotNull(a.MeasuredUploadBytesPerSecond);
+        Assert.True(server.Received >= WebUploadTest.FirstBytes, $"only {server.Received} bytes were sent");
+    }
+
+    [Fact]
+    public async Task Members_are_asked_when_the_speed_test_server_refuses()
+    {
+        using var server = new SpeedServer(status: 429);
+        var hub = new InMemoryDiscoveryHub();
+        using var a = TestUtil.NewNode(hub, "alice", uploadTestUrl: server.Url);
+        using var b = TestUtil.NewNode(hub, "bob");
+        var ra = await a.JoinRoomAsync("speed");
+        var rb = await b.JoinRoomAsync("speed");
+        await TestUtil.WaitFor(() => ra.MemberStates.Count == 1 && rb.MemberStates.Count == 1, 30_000);
+
+        Assert.False(await a.MeasureOnceAsync(CancellationToken.None));
+        Assert.NotNull(a.MeasuredUploadBytesPerSecond);
+        Assert.Equal(1, server.Requests);
+
+        // A server that has just failed is left alone for a while.
+        Assert.False(await a.MeasureOnceAsync(CancellationToken.None));
+        Assert.Equal(1, server.Requests);
+    }
+
+    [Fact]
+    public async Task A_speed_test_server_that_is_not_there_gives_no_number()
+    {
+        Assert.Null(await WebUploadTest.MeasureAsync(new Uri($"http://localhost:{FreePort()}/"), CancellationToken.None));
+    }
+
+    private static int FreePort()
+    {
+        var probe = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+        probe.Start();
+        int port = ((System.Net.IPEndPoint)probe.LocalEndpoint).Port;
+        probe.Stop();
+        return port;
+    }
+
+    // A speed test server on this machine: takes what is posted to it and answers with the given status.
+    private sealed class SpeedServer : IDisposable
+    {
+        private readonly System.Net.HttpListener _listener = new();
+        private int _requests;
+        private long _received;
+
+        public SpeedServer(int status)
+        {
+            Url = new Uri($"http://localhost:{FreePort()}/");
+            _listener.Prefixes.Add(Url.ToString());
+            _listener.Start();
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    while (true)
+                    {
+                        var context = await _listener.GetContextAsync();
+                        Interlocked.Increment(ref _requests);
+                        var body = new MemoryStream();
+                        await context.Request.InputStream.CopyToAsync(body);
+                        Interlocked.Add(ref _received, body.Length);
+                        context.Response.StatusCode = status;
+                        context.Response.Close();
+                    }
+                }
+                catch (Exception ex) when (ex is System.Net.HttpListenerException or ObjectDisposedException or InvalidOperationException) { }
+            });
+        }
+
+        public Uri Url { get; }
+        public int Requests => Volatile.Read(ref _requests);
+        public long Received => Interlocked.Read(ref _received);
+        public void Dispose() => _listener.Close();
+    }
 }

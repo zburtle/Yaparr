@@ -50,7 +50,7 @@ What is still to do is in the [backlog](BACKLOG.md).
 
 ## Privacy and security
 
-There is no account, no server of ours and no analytics. The app does [send logs to the developer](docs/log-reports.md) to help fix problems, which you can turn off in Settings > About. Other members of a room see your IP address, because they connect to you directly, and so does the BitTorrent DHT; STUN servers (Google's and Cloudflare's by default, changeable) learn it too. The app checks GitHub for updates when it starts. What is protected, what is not and what the app contacts are in [docs/security.md](docs/security.md). Yaparr has not had an independent security review, and the built-in WireGuard client is experimental. To report a problem privately, see [SECURITY.md](SECURITY.md).
+There is no account, no server of ours and no analytics. The app does [send logs to the developer](docs/log-reports.md) to help fix problems, which you can turn off in Settings > About. Other members of a room see your IP address, because they connect to you directly, and so does the BitTorrent DHT; STUN servers (Google's and Cloudflare's by default, changeable) learn it too, and so does Cloudflare's speed test, which the app uses now and then to measure your upload. The app checks GitHub for updates when it starts. What is protected, what is not and what the app contacts are in [docs/security.md](docs/security.md). Yaparr has not had an independent security review, and the built-in WireGuard client is experimental. To report a problem privately, see [SECURITY.md](SECURITY.md).
 
 ## Licence
 

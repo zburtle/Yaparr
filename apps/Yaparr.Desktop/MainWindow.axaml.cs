@@ -550,6 +550,7 @@ public partial class MainWindow : Window
             HistoryStore = _historyStore = _data.OpenHistoryStore(historyCipher, _log.Write),
             DirectHistoryDirectory = Path.Combine(_data.Directory, "direct"),
             Traversal = traversal,
+            UploadTestUrl = ChatNodeOptions.CloudflareUploadTest,
             AttachmentDirectory = Path.Combine(_data.Directory, "attachments"),
             FilesDirectory = Path.Combine(_data.Directory, "files"),
             SoundboardDirectory = Path.Combine(_data.Directory, "soundboards"),

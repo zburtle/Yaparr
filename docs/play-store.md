@@ -79,6 +79,8 @@ Chat between people who join by invitation, with no moderation by the developer:
 >
 > **What the people you talk to see.** Because the connection is direct, the people in a room can see the network address (IP address) your device connects from, as with any direct connection. They also see your name and picture, and a small cloud next to your name if you are signed in to Yaparr Cloud.
 >
+> **Speed test.** To know how much it can pass on to others, the app now and then uploads random data to Cloudflare's speed test. Cloudflare sees the address it comes from. Nothing about you or your messages is in it.
+>
 > **Yaparr Cloud (optional).** If you sign in to a Yaparr Cloud server (ours, at cloud.yaparr.com, or one you or a friend run), it keeps:
 > - **messages waiting for people who are away**: when someone you know is away, a locked copy of a message you write in a room or in a direct chat, and of a picture you send, for up to 7 days (nothing when everyone is connected, and you can turn it off in Settings). It is locked on your device with a key that only the room's members have, so the server cannot read it. We can see that your account left or fetched something, when, how big it was and from which address, and an opaque id that stands for the room, but not what is in it or who the room's members are;
 > - your **email address**, which names the account and is where Yaparr Cloud sends the links you ask for (to choose or reset a password; never marketing or notices, and delivered through SMTP2GO, which sees the address and the message), and a hash of your password;

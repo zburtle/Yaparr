@@ -93,10 +93,23 @@ public sealed class ChatNodeOptions
     public TimeSpan VoiceAnnounceInterval { get; init; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Whether to measure how much this device can send, by sending a short burst of packets to a peer now and then, and size what it passes on
-    /// for other members from the result. Until it has been measured the fixed numbers (<see cref="MediaFanout"/>, <see cref="MediaBytesPerSecond"/>) are used.
+    /// Whether to measure how much this device can send, by uploading to <see cref="UploadTestUrl"/> or, failing that, by sending a short burst of
+    /// packets to a peer now and then, and size what it passes on for other members from the result. Until it has been measured the fixed numbers (<see cref="MediaFanout"/>, <see cref="MediaBytesPerSecond"/>) are used.
     /// </summary>
     public bool MeasureUpload { get; init; } = true;
+
+    /// <summary>Cloudflare's speed test, which the apps measure against.</summary>
+    public static readonly Uri CloudflareUploadTest = new("https://speed.cloudflare.com/__up");
+
+    /// <summary>
+    /// A speed test server to measure the upload against first (it takes a POST of up to 10 MB and answers): usually closer to the truth than a
+    /// test against a member, which can be no faster than that member's download, and there when no member is. Members are asked when it is unset,
+    /// cannot be reached, or while this node's own VPN or gateway is on (a web upload would go round it) or a call or stream is on.
+    /// </summary>
+    public Uri? UploadTestUrl { get; init; }
+
+    /// <summary>How often the upload is measured again after <see cref="UploadTestUrl"/> has answered; it moves a few megabytes each time.</summary>
+    public TimeSpan UploadTestInterval { get; init; } = TimeSpan.FromHours(6);
 
     /// <summary>How long after starting the first measurement is made, so it does not compete with finding people.</summary>
     public TimeSpan SpeedProbeDelay { get; init; } = TimeSpan.FromSeconds(30);
