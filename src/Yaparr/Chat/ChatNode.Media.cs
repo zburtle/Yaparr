@@ -558,6 +558,25 @@ public sealed partial class ChatNode
         g.Room.Media.TryRemove(g.Id, out _);
     }
 
+    // We no longer pass streams on: those under us in other people's trees are told to look elsewhere. What we share ourselves is not touched.
+    private void DropStreamChildren()
+    {
+        foreach (var g in _rooms.Values.SelectMany(r => r.Media.Values).Where(g => !g.IsRoot))
+        {
+            List<PeerId> children;
+            lock (g.Gate)
+            {
+                children = g.Children.Keys.ToList();
+                g.Children.Clear();
+            }
+            foreach (var child in children)
+            {
+                SendMedia(child, g, new WireMedia { Op = "leave" });
+                ReportLink(g, child, add: false, 0);
+            }
+        }
+    }
+
     private List<PeerId> Neighbours(MediaGroup g)
     {
         var all = g.Children.Keys.ToList();
@@ -665,7 +684,8 @@ public sealed partial class ChatNode
             return;
         }
         lock (g.Gate) g.UnreachableSince = 0;
-        var reach = g.Room.MemberStates.Keys.Where(id => id != g.Info.Root && TryPeer(id, out _)).Take(MaxReach).Select(id => id.Value).ToArray();
+        // Only those we reach directly: through a member, a stream gets no more than that member relays, which is far less than a picture needs.
+        var reach = g.Room.MemberStates.Keys.Where(id => id != g.Info.Root && TryPeer(id, out var s) && !s.Connection.IsRelayed).Take(MaxReach).Select(id => id.Value).ToArray();
         SendMedia(g.Info.Root, g, new WireMedia { Op = "join", Cap = FanoutOf(g), Exclude = exclude.ToArray(), Reach = reach });
     }
 
@@ -1052,7 +1072,7 @@ public sealed partial class ChatNode
         lock (g.Gate)
         {
             var reach = (m.Reach ?? Array.Empty<string>()).Take(MaxReach).Where(IsValidPeerId).Select(x => new PeerId(x)).ToHashSet();
-            place = ChoosePlace(g, peer.Id, exclude, reach, FanoutOf(g));
+            place = ChoosePlace(g, peer.Id, exclude, reach, FanoutOf(g), rootRelayed: peer.Connection.IsRelayed);
             long now = Environment.TickCount64;
             g.JoinAsked[peer.Id] = (g.JoinAsked.TryGetValue(peer.Id, out var asked) ? asked.First : now, now);
             // No room, and the one asking can pass the stream on: if the sharer's own places are held by members who
@@ -1072,10 +1092,10 @@ public sealed partial class ChatNode
         SendMedia(peer.Id, g, new WireMedia { Op = "place", Parent = place?.Value ?? "" });
     }
 
-    // A member with a free place that the joiner is already connected to, and failing that any; the shallowest of those,
-    // or the root itself. Never someone under the joiner, which would make a loop. A joiner that cannot be reached from
+    // A member with a free place that the joiner is directly connected to, and failing that any; the shallowest of those,
+    // or the root itself, which counts as one the joiner is not connected to when it only reaches it through a member. Never someone under the joiner, which would make a loop. A joiner that cannot be reached from
     // outside (behind a symmetric router) otherwise spends many seconds trying to connect to a parent it was never in touch with.
-    internal static PeerId? ChoosePlace(MediaGroup g, PeerId joiner, HashSet<PeerId> exclude, HashSet<PeerId>? reach = null, int? rootPlaces = null)
+    internal static PeerId? ChoosePlace(MediaGroup g, PeerId joiner, HashSet<PeerId> exclude, HashSet<PeerId>? reach = null, int? rootPlaces = null, bool rootRelayed = false)
     {
         var barred = new HashSet<PeerId> { joiner };
         for (bool grew = true; grew;)
@@ -1103,7 +1123,8 @@ public sealed partial class ChatNode
             if (barred.Contains(id) || exclude.Contains(id) || depth < 0) return;
             int free = cap - g.Map.Values.Count(n => n.Parent == id);
             if (free <= 0) return;
-            var key = (reach != null && id != g.Info.Root && !reach.Contains(id) ? 1 : 0, depth, -free, id.Value);
+            bool unreached = id == g.Info.Root ? rootRelayed : reach != null && !reach.Contains(id);
+            var key = (unreached ? 1 : 0, depth, -free, id.Value);
             if (best == null || key.CompareTo(bestKey) < 0) { best = id; bestKey = key; }
         }
 

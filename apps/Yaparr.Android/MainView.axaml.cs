@@ -553,6 +553,7 @@ public partial class MainView : UserControl
         NoiseRemovalCheck.IsChecked = _settings.VoiceNoiseRemoval;
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
         TypingCheck.IsChecked = _settings.TypingIndicators;
+        RelayCheck.IsChecked = _settings.RelayForOthers;
         ReadReceiptsCheck.IsChecked = _session?.Node?.ReadReceipts == true;
         ReadReceiptsCheck.IsEnabled = _session?.Node != null;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;
@@ -782,6 +783,14 @@ public partial class MainView : UserControl
         _settings.RequirePostQuantum = RequirePostQuantumCheck.IsChecked == true;
         _data.SaveSettings(_settings);
         _session?.SetRequirePostQuantum(_settings.RequirePostQuantum);
+    }
+
+    private void RelayChanged(object? sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _settings.RelayForOthers = RelayCheck.IsChecked == true;
+        _data.SaveSettings(_settings);
+        if (_session?.Node is { } node) node.RelayForOthers = _settings.RelayForOthers;
     }
 
     private void TypingChanged(object? sender, RoutedEventArgs e)

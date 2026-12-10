@@ -7,6 +7,8 @@ internal sealed class SessionCrypto : IDisposable
 {
     public const int CounterLength = 8;
     public const int TagLength = 16;
+    /// <summary>What a data packet adds to its frame: the two bytes it starts with, the counter and the tag.</summary>
+    public const int Overhead = 2 + CounterLength + TagLength;
 
     private readonly AesGcm _send;
     private readonly AesGcm _recv;

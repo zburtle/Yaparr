@@ -118,7 +118,7 @@ internal static class MediaWire
     /// <summary>Set on a packet given again from a cache: the receiver may have seen its number before and should use it anyway.</summary>
     public const byte ReplayFlag = 0x40;
 
-    public static int MaxPayload(bool signed) => PeerConnection.MaxUnreliablePayload - HeaderSize - (signed ? SignatureSize : 0);
+    public static int MaxPayload(bool signed) => PeerConnection.MaxRelayablePayload - HeaderSize - (signed ? SignatureSize : 0);
 
     public static ulong Origin8(PeerId id) => BinaryPrimitives.ReadUInt64BigEndian(Convert.FromHexString(id.Value.AsSpan(0, 16)));
 

@@ -56,6 +56,36 @@ public class PeerRelayTests
     }
 
     [Fact]
+    public async Task A_member_who_has_turned_relaying_off_is_not_used_until_it_is_turned_on_again()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var relay = TestUtil.NewNode(hub, "relay");
+        relay.RelayForOthers = false;
+        using var a = TestUtil.NewNode(hub, "a");
+        using var b = TestUtil.NewNode(hub, "b");
+        Isolate(a, b);
+
+        await relay.JoinRoomAsync("mesh");
+        await a.JoinRoomAsync("mesh");
+        await b.JoinRoomAsync("mesh");
+        await TestUtil.WaitFor(() => a.Network.Get(relay.Id) != null && b.Network.Get(relay.Id) != null);
+        await Task.Delay(3000);
+        Assert.False(relay.IsRelayCapable);
+        Assert.Null(a.Network.Get(b.Id));
+        Assert.Equal(0, relay.RelayStats.ForwardedFrames);
+
+        relay.RelayForOthers = true;
+        await TestUtil.WaitFor(() => a.Network.Get(b.Id) is { IsRelayed: true } && b.Network.Get(a.Id) is { IsRelayed: true }, 20_000);
+
+        // Off again: nothing more is passed on.
+        relay.RelayForOthers = false;
+        await Task.Delay(500);
+        long forwarded = relay.RelayStats.ForwardedFrames;
+        await Task.Delay(5000);
+        Assert.Equal(forwarded, relay.RelayStats.ForwardedFrames);
+    }
+
+    [Fact]
     public async Task A_member_that_starts_to_relay_announces_it_and_is_used()
     {
         var hub = new InMemoryDiscoveryHub();
@@ -222,6 +252,11 @@ public class PeerRelayTests
     public void The_relay_budget_allows_a_burst_then_refuses_and_refills()
     {
         var budget = new RelayBudget(bytesPerSecond: 10_000, bytesPerSender: 4_000, maxPairs: 10, nowMs: 0);
+        // A stream paid for from its own allowance is not held to the caps and does not use them up; once that allowance says no, they apply.
+        var streams = new RelayBudget(bytesPerSecond: 10_000, bytesPerSender: 4_000, maxPairs: 10, nowMs: 0);
+        Assert.True(streams.TryForward("a", "b", 50_000, 0, _ => true));
+        Assert.True(streams.TryForward("a", "b", 4_000, 0, _ => false));
+        Assert.False(streams.TryForward("a", "b", 1_000, 0, _ => false));
         Assert.True(budget.TryForward("a", "b", 3_000, 0));
         Assert.False(budget.TryForward("a", "b", 3_000, 0)); // over a's share
         Assert.True(budget.TryForward("c", "d", 3_000, 0));  // someone else still gets through

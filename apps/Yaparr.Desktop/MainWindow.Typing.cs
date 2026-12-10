@@ -6,6 +6,18 @@ namespace Yaparr.Desktop;
 // "Is typing…" under a conversation's name in the list, and the beacon sent while you type (see ChatNode.TypingIndicators).
 public partial class MainWindow
 {
+    private void SetUpRelaying()
+    {
+        RelayItem.IsChecked = _settings.RelayForOthers;
+        RelayItem.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty) return;
+            _settings.RelayForOthers = RelayItem.IsChecked == true;
+            if (_node != null) _node.RelayForOthers = _settings.RelayForOthers;
+            _data.SaveSettings(_settings);
+        };
+    }
+
     private void SetUpTyping()
     {
         TypingItem.IsChecked = _settings.TypingIndicators;

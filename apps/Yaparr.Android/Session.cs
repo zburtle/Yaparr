@@ -211,6 +211,7 @@ public sealed partial class Session : IDisposable
         {
             DisplayName = name,
             TypingIndicators = _settings.TypingIndicators,
+            RelayForOthers = _settings.RelayForOthers,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,

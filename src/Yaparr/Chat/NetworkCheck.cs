@@ -195,11 +195,14 @@ public sealed partial class ChatNode
         if (_options.EnableRelaying && !_rooms.IsEmpty && TraversalEnabled)
         {
             var relayed = RelayStats;
-            items.Add(IsRelayCapable
+            items.Add(!RelayForOthers
+                ? new(CheckLevel.Info, "Relaying is off",
+                    "You do not pass anything on for others. Turn relaying back on in the network settings unless your internet has a data cap.")
+                : IsRelayCapable
                 ? new(CheckLevel.Ok, "You help others connect",
                     relayed.ForwardedFrames == 0
                         ? "Your connection is good enough to pass traffic between members of your rooms who cannot reach each other. Nothing needed it yet."
-                        : $"You have passed {relayed.ForwardedBytes / 1024} KB between members of your rooms (limited to about 2 Mbit/s).")
+                        : $"You have passed {relayed.ForwardedBytes / 1024} KB between members of your rooms.")
                 : new(CheckLevel.Info, "Others relay for you",
                     "Your router is too strict to help other people connect, so you do not relay for anyone."));
         }

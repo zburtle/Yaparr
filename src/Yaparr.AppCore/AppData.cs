@@ -178,6 +178,12 @@ public sealed class AppSettings
     public bool GatewayWhenUdpBlocked { get; set; } = true;
 
     /// <summary>
+    /// Pass calls, messages and screen shares on for people who cannot reach each other (see <c>ChatNode.RelayForOthers</c>). On unless the
+    /// person turns it off, as on a connection with a data cap. Belongs to the device: not one of the settings kept the same on every device.
+    /// </summary>
+    public bool RelayForOthers { get; set; } = true;
+
+    /// <summary>
     /// Send logs to the developer when a call or a share ends, something fails, the app closes or it crashed (see <c>LogReporter</c>). On until the
     /// person turns it off. Belongs to the device: not one of the settings kept the same on every device.
     /// </summary>

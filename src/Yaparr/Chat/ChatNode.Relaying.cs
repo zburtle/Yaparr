@@ -8,6 +8,23 @@ namespace Yaparr.Chat;
 public sealed partial class ChatNode
 {
     private int _announcedRelay = -1;
+    private volatile bool _relayForOthers;
+
+    /// <summary>
+    /// Whether this node passes things on for others (<see cref="ChatNodeOptions.RelayForOthers"/>). Turning it off tells everyone, stops
+    /// forwarding at once, and sends away those who get a stream through us so that they find another way.
+    /// </summary>
+    public bool RelayForOthers
+    {
+        get => _relayForOthers;
+        set
+        {
+            if (_relayForOthers == value) return;
+            _relayForOthers = value;
+            if (!value) DropStreamChildren();
+            AnnounceRelayCapability();
+        }
+    }
 
     /// <summary>For tests: pretend to have (or lack) the kind of connection that relays, whatever the network says.</summary>
     internal bool? RelayCapableOverride { get; set; }
@@ -20,7 +37,7 @@ public sealed partial class ChatNode
     {
         get
         {
-            if (!_options.EnableRelaying) return false;
+            if (!_options.EnableRelaying || !_relayForOthers) return false;
             if (RelayCapableOverride is { } forced) return forced;
             var status = NetworkStatus;
             return status.Mapping != null || status.Nat.Type is NatType.Open or NatType.EndpointIndependent;
@@ -68,6 +85,20 @@ public sealed partial class ChatNode
     private bool MaySharedRoomRelay(PeerConnection a, PeerConnection b) =>
         IsRelayCapable && a.RemoteId is { } x && b.RemoteId is { } y && !IsBlocked(x) && !IsBlocked(y) &&
         _rooms.Values.Any(r => r.MemberStates.ContainsKey(x) && r.MemberStates.ContainsKey(y));
+
+    // A shared screen or camera needs many times what is relayed for anyone. While someone shares one with a room, what we relay from them
+    // to another member of it comes out of what we give to passing streams on (two fifths of the measured upload, as if we were watching
+    // and forwarding it ourselves), so relaying never takes more of the connection than that. Only the sharer's own direction counts, and
+    // only for as long as the share is announced; everything else keeps the small caps.
+    private bool TakeRelayedStreamAllowance(PeerId from, PeerId to, int bytes) =>
+        IsSharingWith(from, to) && MediaBudget.TryTake(bytes, Environment.TickCount64);
+
+    internal bool IsSharingWith(PeerId sharer, PeerId viewer)
+    {
+        long now = Environment.TickCount64;
+        return _rooms.Values.Any(r => r.MemberStates.ContainsKey(sharer) && r.MemberStates.ContainsKey(viewer)
+            && r.Media.Values.Any(g => g.Info.Root == sharer && g.Info.Kind != "voice" && now - g.AnnSeenAt <= LifetimeMs(g)));
+    }
 
     /// <summary>Tells everyone we are connected to whether we relay and whether our router is strict, when either has changed since last time.</summary>
     internal void AnnounceRelayCapability()

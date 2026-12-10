@@ -1625,6 +1625,10 @@
                             </Border>
                             <local:NetworkCheckView x:Name="NetworkView" />
                             <local:NetworkHealthView x:Name="HealthView" />
+                            <TextBlock Text="Relaying" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="RelayItem" Content="Help others connect" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Lets people in your rooms who can't reach each other still chat, call and watch screens, by passing it through your connection. It stays encrypted, so you can't see it. Leave this on: without people helping, some can't connect at all. Only turn it off if your internet has a data cap." />
                             <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,10,0,0" />
                             <CheckBox x:Name="RequirePostQuantumItem" Content="Only connect with post-quantum encryption" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
