@@ -505,6 +505,7 @@ public partial class MainWindow : Window
         SetUpNotifications();
         SetUpLinkPreviews();
         SetUpTyping();
+        SetUpRelaying();
         SetUpSecurity();
         SetUpTray();
         SetUpLogReports(crash.LastRunCrashed);
@@ -539,6 +540,7 @@ public partial class MainWindow : Window
         {
             DisplayName = name,
             TypingIndicators = _settings.TypingIndicators,
+            RelayForOthers = _settings.RelayForOthers,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,

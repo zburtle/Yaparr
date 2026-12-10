@@ -9,6 +9,9 @@ public sealed class PeerNetwork : IDisposable
     public const byte RelayChannel = 2;
     private const byte RelayTo = 1, RelayFrom = 2;
     private const int IdLength = 32;
+
+    /// <summary>What goes in front of a datagram sent through a member: which way it goes, and the other end's id.</summary>
+    internal const int RelayWrapping = 1 + IdLength;
     private const int MaxTransportConnections = 256;
 
     // Connections started by a hello have to prove they hold their key before they count (see PeerConnection). Until then they are kept
@@ -108,6 +111,12 @@ public sealed class PeerNetwork : IDisposable
     }
 
     public Func<PeerConnection, PeerConnection, bool>? RelayForwardPolicy { get; set; }
+
+    /// <summary>
+    /// Asked for each frame to be forwarded (from, to, bytes): true takes it from an allowance outside the relay's own caps, which are far too
+    /// small for a picture. Unset, or false, and the caps apply.
+    /// </summary>
+    internal Func<PeerId, PeerId, int, bool>? RelayStreamAllowance { get; set; }
 
     public Func<PeerConnection, PeerId, bool>? RelayedAcceptPolicy { get; set; }
 
@@ -264,7 +273,8 @@ public sealed class PeerNetwork : IDisposable
             case RelayTo:
                 if (Get(peer) is { IsRelayed: false, State: ConnectionState.Established } dst
                     && RelayForwardPolicy?.Invoke(from, dst) == true
-                    && _budget.TryForward(fromId.Value, peer.Value, data.Length, Environment.TickCount64))
+                    && _budget.TryForward(fromId.Value, peer.Value, data.Length, Environment.TickCount64,
+                        RelayStreamAllowance is { } allowance ? bytes => allowance(fromId, peer, bytes) : null))
                 {
                     var frame = new byte[data.Length];
                     frame[0] = RelayFrom;

@@ -40,6 +40,13 @@ public sealed class ChatNodeOptions
     public bool EnableRelaying { get; init; } = true;
 
     /// <summary>
+    /// Whether this node passes things on for others: relays connections between members who cannot reach each other, and passes streams on
+    /// further down their tree. Off, it still connects through other people's relays itself. Can be changed while running
+    /// (<see cref="ChatNode.RelayForOthers"/>).
+    /// </summary>
+    public bool RelayForOthers { get; init; } = true;
+
+    /// <summary>
     /// Look for the other devices of this account on its topic and connect to them, so that devices with no room in common (a phone
     /// just linked with a QR code) still meet and share the account's settings. On by default; a test that counts the addresses a
     /// search contacts turns it off, so that its own search is the only one.
@@ -459,6 +466,7 @@ public sealed partial class ChatNode : IDisposable
     public ChatNode(ChatNodeOptions? options = null)
     {
         _options = options ?? new ChatNodeOptions();
+        _relayForOthers = _options.RelayForOthers;
         _typingIndicators = _options.TypingIndicators;
         _peerCache = new PeerCache(_options.PeerCachePath);
         _wakeBook = new WakeBook(_options.WakePeersPath);
@@ -501,6 +509,7 @@ public sealed partial class ChatNode : IDisposable
         if (_options.EnableRelaying)
         {
             Network.RelayForwardPolicy = MaySharedRoomRelay;
+            Network.RelayStreamAllowance = TakeRelayedStreamAllowance;
             Network.IsMetered = IsOnSharedServer;
             Network.RelayedAcceptPolicy = MayAcceptRelayed;
         }

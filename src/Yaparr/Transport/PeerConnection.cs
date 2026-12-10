@@ -84,6 +84,13 @@ public sealed class PeerConnection : IDisposable
 
     public const int MaxUnreliablePayload = 1100;
 
+    /// <summary>
+    /// The most an unreliable payload can be and still go through a member: there the whole datagram travels inside one to the member, with the
+    /// target's id in front (<see cref="PeerNetwork.RelayWrapping"/>), and a bigger one is not sent at all. Anything that may travel a relayed path,
+    /// directly or further down a stream's tree, has to fit in this.
+    /// </summary>
+    public const int MaxRelayablePayload = MaxUnreliablePayload - PeerNetwork.RelayWrapping - SessionCrypto.Overhead - 2;
+
     // Chat, relaying, files, voice and media use five; a peer asking for more is not playing by the rules.
     private const int MaxChannels = 16;
 

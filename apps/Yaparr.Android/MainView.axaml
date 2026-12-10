@@ -386,6 +386,9 @@
                         </StackPanel>
                     </Border>
                     <Button HorizontalAlignment="Stretch" Content="Check the connection" Click="NetworkClicked" />
+                    <TextBlock Text="Relaying" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="RelayCheck" Content="Help others connect" Click="RelayChanged" />
+                    <TextBlock Text="Lets people in your rooms who can't reach each other still chat, call and watch screens, by passing it through your connection. It stays encrypted, so you can't see it. Leave this on: without people helping, some can't connect at all. Only turn it off if your internet has a data cap." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
                         <StackPanel x:Name="Section_notifications" Spacing="10" IsVisible="False">
                     <TextBlock Text="Notifications" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />

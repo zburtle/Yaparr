@@ -22,8 +22,9 @@ public class UploadSpeedTests
         Assert.Equal(1, UploadPlan.Fanout(250 * 1024, 1000, 3));
         Assert.Equal(UploadPlan.MaxFanout, UploadPlan.Fanout(250 * 1024, 64, 3));
 
-        // 40 Mbit/s up (5 MB/s): two fifths of it, up to a limit, so a screen can go to several members.
-        Assert.Equal(UploadPlan.MaxForward, UploadPlan.ForwardBytesPerSecond(5 * 1024 * 1024, 384 * 1024));
+        // 40 Mbit/s up (5 MB/s): two fifths of it, so a screen can go to several members. A faster line gives more, with no ceiling.
+        Assert.Equal(2 * 1024 * 1024, UploadPlan.ForwardBytesPerSecond(5 * 1024 * 1024, 384 * 1024));
+        Assert.Equal(20_000_000, UploadPlan.ForwardBytesPerSecond(50_000_000, 384 * 1024));
         Assert.Equal(UploadPlan.MaxFanout, UploadPlan.Fanout(5 * 1024 * 1024, 1000, 3));
 
         // 8 Mbit/s up (1 MB/s) serves a screen to three.
@@ -75,9 +76,8 @@ public class UploadSpeedTests
         Assert.Equal(1, UploadPlan.RootFanout(1_250_000, 4000, 3));
         // The same line carries a 1 Mbit/s screen to three.
         Assert.Equal(3, UploadPlan.RootFanout(1_250_000, 1000, 3));
-        // A very fast line (25 MB/s) sends 1080p at 6 Mbit/s to three, which the 2 MB/s limit for members passing a stream on would not allow.
+        // A very fast line (25 MB/s) sends 1080p at 6 Mbit/s to three.
         Assert.Equal(3, UploadPlan.RootFanout(25_000_000, 6000, 3));
-        Assert.True(UploadPlan.Fanout(5 * 1024 * 1024, 6000, 3) < 3);
         // Never more than it was started with, and the dialog asks the same question.
         Assert.Equal(2, UploadPlan.RootFanout(25_000_000, 6000, 2));
         Assert.Equal(6, ChatNode.DirectViewersAt(25_000_000, 4000));   // a fast line uses more places than the default three

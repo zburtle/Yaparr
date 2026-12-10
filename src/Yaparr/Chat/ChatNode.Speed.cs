@@ -25,7 +25,7 @@ internal sealed class WireSpeed
 /// <summary>What the measured upload speed of a member means for the streams it passes on.</summary>
 internal static class UploadPlan
 {
-    public const int MinForward = 128 * 1024, MaxForward = 2 * 1024 * 1024, MaxFanout = 6;
+    public const int MinForward = 128 * 1024, MaxFanout = 6;
 
     /// <summary>
     /// How many members the sharer of a stream sends to directly: two fifths of its upload, as for others, but up to 8 MB/s, since the person sharing chose to and their
@@ -65,9 +65,9 @@ internal static class UploadPlan
         return Math.Min(burst, Math.Max(line, stream * 1.2));
     }
 
-    /// <summary>How much a member forwards for others: two fifths of what it can send, within limits. The configured number until it is measured.</summary>
+    /// <summary>How much a member forwards for others: two fifths of what it can send, however much that is, and at least <see cref="MinForward"/>. The configured number until it is measured.</summary>
     public static int ForwardBytesPerSecond(long? measured, int configured) =>
-        measured is > 0 ? (int)Math.Clamp(measured.Value * 2 / 5, MinForward, MaxForward) : configured;
+        measured is > 0 ? (int)Math.Clamp(measured.Value * 2 / 5, MinForward, int.MaxValue) : configured;
 
     /// <summary>How many members it can pass a stream of this bitrate on to. The configured number until it is measured.</summary>
     public static int Fanout(long? measured, int kbps, int configured)

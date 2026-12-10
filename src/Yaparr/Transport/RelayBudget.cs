@@ -63,8 +63,11 @@ internal sealed class RelayBudget
         return new RelayStats(Interlocked.Read(ref _frames), Interlocked.Read(ref _bytes), Interlocked.Read(ref _dropped), _pairs.Count);
     }
 
-    /// <summary>True if a frame of this size from one member to another may be forwarded now.</summary>
-    public bool TryForward(string from, string to, int bytes, long nowMs)
+    /// <summary>
+    /// True if a frame of this size from one member to another may be forwarded now. <paramref name="otherwisePaid"/> takes it from an
+    /// allowance of its own (a stream being shared); the frame then does not count against the caps here, which stay free for everyone else.
+    /// </summary>
+    public bool TryForward(string from, string to, int bytes, long nowMs, Func<int, bool>? otherwisePaid = null)
     {
         var pair = string.CompareOrdinal(from, to) < 0 ? (from, to) : (to, from);
         if (!_pairs.ContainsKey(pair))
@@ -72,11 +75,14 @@ internal sealed class RelayBudget
             Prune(nowMs);
             if (_pairs.Count >= _maxPairs) { Interlocked.Increment(ref _dropped); return false; }
         }
-        var sender = _senders.GetOrAdd(from, _ => new TokenBucket(_perSender, nowMs));
-        if (!sender.TryTake(bytes, nowMs) || !_all.TryTake(bytes, nowMs))
+        if (otherwisePaid?.Invoke(bytes) != true)
         {
-            Interlocked.Increment(ref _dropped);
-            return false;
+            var sender = _senders.GetOrAdd(from, _ => new TokenBucket(_perSender, nowMs));
+            if (!sender.TryTake(bytes, nowMs) || !_all.TryTake(bytes, nowMs))
+            {
+                Interlocked.Increment(ref _dropped);
+                return false;
+            }
         }
         _pairs[pair] = nowMs;
         Interlocked.Increment(ref _frames);

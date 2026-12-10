@@ -10,12 +10,22 @@ members of a room it shares with both, and only over direct connections (no rela
 trying direct, and a direct path replaces a relayed one as soon as it works. `PeerInfo.IsRelayed` tells you which
 you have. Relayed paths add latency and spend the relay's bandwidth. Disable with `EnableRelaying = false`.
 
-Who relays is not a choice. A node relays when its network allows it (a public address, an open port mapping, or a
+Relaying for others is on by default and can be turned off (Settings > Network > Relaying, "Help others connect",
+on the computer and the phone; `ChatNode.RelayForOthers`), which is meant for a connection with a data cap. Turned
+off, a device neither relays connections nor passes streams on to others, but is still relayed itself when it needs
+to be. Otherwise a node relays when its network allows it (a public address, an open port mapping, or a
 router that keeps the same public port for every destination: `ChatNode.IsRelayCapable`) and refuses otherwise,
 so members behind strict routers never carry anyone's traffic. Members announce this to the people they are
 connected to (`Rly` in the hello, and a `caps` message when it changes), and a peer only asks members that can
 relay. A relay's work is capped (`PeerNetworkOptions.RelayBytesPerSecond`, `RelayBytesPerSender` and
-`MaxRelayedPairs`, about 2 Mbit/s in total by default) and `ChatNode.RelayStats` shows what it has passed on. If a
+`MaxRelayedPairs`, about 2 Mbit/s in total and 750 kbit/s from one sender by default) and `ChatNode.RelayStats` shows what it has passed on.
+
+A shared screen or camera needs far more than that, so while someone shares one with a room, what a member relays
+**from the sharer** to another person in that room comes out of what the member gives to passing streams on (two fifths
+of its measured upload, at least 128 KB/s; 384 KB/s until measured), shared with any forwarding it does as a viewer.
+The caps above stay free for everyone else. It ends when the share does, and nothing else is let through faster: not
+the other direction, not people who share no stream, not voice channels. A member of the room who announces a share
+only to use it gets no more than that same slice of your upload; blocking them stops relaying for them. If a
 connection ends up on the shared TURN server and a capable member can carry it instead, it moves to that member
 and the server is left alone.
 
