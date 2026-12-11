@@ -10,7 +10,9 @@ It connects while the app is open, and keeps connected with the screen closed wh
 
 **Deleting a chat.** In a direct chat, the ⋮ menu has **Delete chat**. After you confirm, the chat and all its messages are removed from the phone and from your other devices (the computer app too, and devices that are off when they next connect), and it cannot be undone. The other person keeps their copy; a message from them afterwards brings the chat back with only what is new. Notes to self has no such item.
 
-**Settings** are a list of sections (You & appearance, Voice, Network, Notifications & links, Yaparr Cloud, Backup, About). On a phone the list and a section's page take turns, and back goes from the page to the list; when the window is at least 640 dp wide (a tablet, a phone on its side) they sit side by side, as on the computer. Your picture at the top left of the chat list is a shortcut to **You & appearance**; back from there returns to the chats.
+**The tab bar.** Along the bottom, on the chat list and on the three screens below, there are four tabs: **Chats** (the list of rooms and chats, with a round **+** button at the bottom right for a new room, direct chat or group chat, and search and notifications at the top), **Friends** (see Friends below; a number on the tab says how many requests wait for you), **Voice** (the voice channels of all your rooms: the ones with people in them first, then the quiet ones, each with **Join**; a room's own voice channel is listed by the room's name; a tap on a row opens the room), and **You** (your picture, which opens the Settings). The bar is hidden inside a chat and in forms. While you are in a voice call, a green bar above the tabs says where, with **Mute** and **Leave**, and a tap on it opens the room; it stays whichever tab you look at. Back from Friends, Voice or Settings goes to the chats.
+
+**Settings** are a list of sections (You & appearance, Voice, Network, Notifications & links, Yaparr Cloud, Backup, About). On a phone the list and a section's page take turns, and back goes from the page to the list; when the window is at least 640 dp wide (a tablet, a phone on its side) they sit side by side, as on the computer.
 
 ## Build and run
 
@@ -118,7 +120,7 @@ The **+** button offers **Group chat** next to **Room** and **Direct chat**: tic
 
 ## Friends
 
-A direct chat's ⋮ menu has **Add friend**: the other person is sent a request in that chat ("Zach wants to be friends") with **Accept** and **Decline** under it. The **+** button's **Friends** lists them (with how many are waiting for you): tap **Accept** or **Decline** on a request, tap a friend to open the chat (its ⋮ menu has **Remove friend**), or cancel a request you made. Friends are listed first when you pick people for a group chat. It is the same list as on the computer, kept the same on all your devices, and it changes nothing about who can write to you. See [desktop-app.md](desktop-app.md#friends) for how it works.
+A direct chat's ⋮ menu has **Add friend**: the other person is sent a request in that chat ("Zach wants to be friends") with **Accept** and **Decline** under it. The **Friends** tab lists them in three groups, requests first: tap **Accept** or **Decline** on a request, tap a friend to open the chat (its ⋮ menu has **Remove friend**), or **Cancel** a request you made. The person with a plus at the top of the tab asks someone by their ID: their chat opens and the request is sent. Friends are listed first when you pick people for a group chat. It is the same list as on the computer, kept the same on all your devices, and it changes nothing about who can write to you. See [desktop-app.md](desktop-app.md#friends) for how it works.
 
 ## Renaming a room
 
@@ -175,7 +177,7 @@ Tried on the emulator: a 25-second file (the start prompt, a start that does not
 
 ## Settings
 
-**Settings** at the top of the room list holds:
+**Settings** (the **You** tab) holds:
 
 - **You:** your name, as people see it. Saving it changes it on your other devices too.
 - **Appearance:** System (follows the phone), Light or Dark; it applies at once and is kept. Messages already on screen keep the colours they had until the chat is opened again.
