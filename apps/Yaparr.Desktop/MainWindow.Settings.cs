@@ -85,9 +85,49 @@ public partial class MainWindow
     private void RefreshDevices()
     {
         if (_node == null) return;
-        DeviceTable.ItemsSource = _node.MyDevices
-            .Select(d => d.IsThisDevice ? new DeviceRow("This device  ·  " + d.Id.Short, "this computer") : new DeviceRow(d.Id.Short, DescribeLink(d.Link)))
-            .ToList();
+        var now = DateTimeOffset.UtcNow;
+        TouchThisDevice(now);
+        var remembered = DeviceList.All(_settings).ToDictionary(d => d.Id);
+        string NameOf(string id) => remembered.TryGetValue(id, out var known) ? known.Name : id[..8];
+        var rows = new List<DeviceRow>();
+        var live = new HashSet<string>();
+        foreach (var d in _node.MyDevices)
+        {
+            live.Add(d.Id.Value);
+            rows.Add(d.IsThisDevice
+                ? new DeviceRow(d.Id.Value, NameOf(d.Id.Value), "this computer", IsThis: true)
+                : new DeviceRow(d.Id.Value, NameOf(d.Id.Value), DescribeLink(d.Link), IsThis: false));
+        }
+        // The ones that are off: remembered by name, with when they were last there.
+        foreach (var d in remembered.Values.Where(d => !live.Contains(d.Id)))
+            rows.Add(new DeviceRow(d.Id, d.Name, "off  ·  " + DeviceList.SeenText(d.Seen, now), IsThis: false, CanForget: true));
+        DeviceTable.ItemsSource = rows;
+    }
+
+    // This device is on the list, under the name of the computer until it is given another, and its last-seen time is brought up to date now and then.
+    private void TouchThisDevice(DateTimeOffset now)
+    {
+        if (_node != null && DeviceList.Touch(_settings, _node.Id.Value, Environment.MachineName, DeviceList.Computer, now)) _data.SaveSettings(_settings);
+    }
+
+    private async void RenameDevice_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.Tag is not string id) return;
+        var name = await PromptDialog.AskAsync(this, "What do you call this device?", DeviceList.NameOf(_settings, id) ?? "", title: "Name the device");
+        if (name == null || !DeviceList.Rename(_settings, id, name)) return;
+        _data.SaveSettings(_settings);
+        RefreshDevices();
+    }
+
+    private async void ForgetDevice_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.Tag is not string id) return;
+        var name = DeviceList.NameOf(_settings, id) ?? "this device";
+        if (!await Dialogs.ConfirmAsync(this, "Forget " + name + "?",
+                "It leaves the list on all your devices, and comes back if it is turned on again. This does not stop it from using your account: a device you link holds your account key, and nothing can take that back.",
+                "Forget", "Keep")) return;
+        if (DeviceList.Forget(_settings, id)) _data.SaveSettings(_settings);
+        RefreshDevices();
     }
 
     private static string DescribeLink(PeerLink link) => link switch
@@ -192,4 +232,4 @@ public partial class MainWindow
 }
 
 /// <summary>One line of the devices table in the settings.</summary>
-internal sealed record DeviceRow(string Device, string Connection);
+internal sealed record DeviceRow(string Id, string Device, string Connection, bool IsThis = false, bool CanForget = false);

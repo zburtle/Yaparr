@@ -1581,16 +1581,20 @@
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="One person can use Yaparr on several computers. Your name, rooms and blocks carry over to a linked device." />
                             <Border Classes="details" Padding="10,8">
                                 <StackPanel Spacing="4">
-                                    <Grid ColumnDefinitions="*,*">
+                                    <Grid ColumnDefinitions="*,*,Auto">
                                         <TextBlock Classes="label" Text="DEVICE" />
                                         <TextBlock Grid.Column="1" Classes="label" Text="CONNECTION" />
                                     </Grid>
                                     <ItemsControl x:Name="DeviceTable">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="local:DeviceRow">
-                                                <Grid ColumnDefinitions="*,*" Margin="0,2">
-                                                    <TextBlock Text="{Binding Device}" TextWrapping="Wrap" />
-                                                    <TextBlock Grid.Column="1" Text="{Binding Connection}" Classes="muted" TextWrapping="Wrap" />
+                                                <Grid ColumnDefinitions="*,*,Auto" Margin="0,2">
+                                                    <TextBlock Text="{Binding Device}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Connection}" Classes="muted" TextWrapping="Wrap" VerticalAlignment="Center" />
+                                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                                                        <Button Content="Rename" Padding="8,2" Tag="{Binding Id}" Click="RenameDevice_Click" />
+                                                        <Button Content="Forget" Padding="8,2" Tag="{Binding Id}" IsVisible="{Binding CanForget}" Click="ForgetDevice_Click" />
+                                                    </StackPanel>
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -1598,7 +1602,7 @@
                                 </StackPanel>
                             </Border>
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                       Text="Your other devices show here while they are on and connected to this one." />
+                                       Text="Your other devices are listed by name. One that is off shows when it was last there; Forget takes it off the list on all your devices." />
                             <Button Content="Link another device…" HorizontalAlignment="Left" Click="LinkDevice_Click" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap" Margin="0,8,0,0"
                                        Text="Removes your account, rooms and history from this computer. Your other devices keep the account." />

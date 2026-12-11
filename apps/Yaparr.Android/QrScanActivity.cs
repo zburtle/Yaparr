@@ -136,7 +136,7 @@ public sealed class QrScanActivity : AppCompatActivity, ImageAnalysis.IAnalyzer
             var source = new PlanarYUVLuminanceSource(bytes, rowStride, height, 0, 0, width, height, false);
             var result = _reader.Decode(source);
             if (result == null) return;
-            if (LinkQr.TryParse(result.Text, out _, out _)) RunOnUiThread(() => Succeed(result.Text));
+            if (Yaparr.Identity.LinkPairing.IsCode(result.Text) || LinkQr.TryParse(result.Text, out _, out _)) RunOnUiThread(() => Succeed(result.Text));
             else RunOnUiThread(() => { if (_hint != null) _hint.Text = "That is not a Yaparr link code. Show the one from Settings, Devices, Link another device."; });
         }
         finally { image.Close(); }

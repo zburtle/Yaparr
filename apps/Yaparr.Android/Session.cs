@@ -1643,8 +1643,20 @@ public sealed partial class Session : IDisposable
         catch (ArgumentException) { /* an address that is not a wake address is not given out */ }
     }
 
+    // This phone is on the list of your devices, under the phone's own name until it is given another, and its last-seen time is brought up to date now and then.
+    private void TouchThisDevice()
+    {
+        if (_node is not { } node) return;
+        var phone = Android.OS.Build.Model ?? "";
+        var maker = Android.OS.Build.Manufacturer ?? "";
+        var name = phone.StartsWith(maker, StringComparison.OrdinalIgnoreCase) || maker.Length == 0 ? phone : maker + " " + phone;
+        if (DeviceList.Touch(_settings, node.Id.Value, name, DeviceList.Phone, DateTimeOffset.UtcNow))
+            try { _data.SaveSettings(_settings); } catch (IOException) { }
+    }
+
     public void Save()
     {
+        TouchThisDevice();
         if (!_marks.Dirty && !_channelChoiceDirty) return;
         _marks.Saved();
         _channelChoiceDirty = false;

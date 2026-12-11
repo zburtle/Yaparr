@@ -197,6 +197,10 @@ internal sealed class Wire
     /// <summary>A message of the upload test between two members.</summary>
     public WireSpeed? Spd { get; set; }
 
+    /// <summary>Linking a device with a one-time code (see <c>ChatNode.OfferLink</c>).</summary>
+    public WireLink? Lnk { get; set; }
+    public const string Link = "link";
+
     /// <summary>Who wrote a direct message: the device's key, the account's key and its certificate for the device (if linked), and the signature. Absent from older versions.</summary>
     public string? Pub { get; set; }
     public string? Acct { get; set; }

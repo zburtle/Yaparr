@@ -212,6 +212,9 @@ public sealed class AppSettings
     /// <summary>The people (by account id) you are friends with, or have asked or been asked to be, as <see cref="Yaparr.AppCore.FriendStates"/>. Kept the same on every device (see <see cref="Yaparr.AppCore.Friends"/>).</summary>
     public Dictionary<string, string> Friends { get; set; } = new();
 
+    /// <summary>The devices of your account (by device id) with a name and when each was last seen, as <see cref="Yaparr.AppCore.DeviceList"/> writes them. Kept the same on every device, so one that is off is still named.</summary>
+    public Dictionary<string, string> Devices { get; set; } = new();
+
     /// <summary>Text channels the person keeps at the top of their group in the room's list, each as the room's id, a slash and the channel's id (see <c>ChannelPrefs</c>). Kept the same on every device.</summary>
     public List<string> PinnedChannels { get; set; } = new();
 
