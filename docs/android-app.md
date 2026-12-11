@@ -116,6 +116,10 @@ While this phone is in a call, **Turn on camera** in the voice panel sends its c
 
 The **+** button offers **Group chat** next to **Room** and **Direct chat**: tick up to nine people (those of your direct chats and the people in your rooms), then **Make group chat**. Yaparr makes a small room named after everyone in it and sends each person an invitation in their direct chat; it opens straight away and the others join when they accept ("Zach added you to a group chat"). Joining asks for no name. Which rooms are group chats is kept the same on all your devices. See [desktop-app.md](desktop-app.md#group-chats) for how it works.
 
+## Friends
+
+A direct chat's ⋮ menu has **Add friend**: the other person is sent a request in that chat ("Zach wants to be friends") with **Accept** and **Decline** under it. The **+** button's **Friends** lists them (with how many are waiting for you): tap **Accept** or **Decline** on a request, tap a friend to open the chat (its ⋮ menu has **Remove friend**), or cancel a request you made. Friends are listed first when you pick people for a group chat. It is the same list as on the computer, kept the same on all your devices, and it changes nothing about who can write to you. See [desktop-app.md](desktop-app.md#friends) for how it works.
+
 ## Renaming a room
 
 **Rename the room** in a room's menu gives it a name of your own, for you only: the others keep the name they gave it, and a name you choose is kept with the room across restarts.
@@ -191,11 +195,11 @@ Not there yet: choosing the microphone or speakers (the route button in a call p
 
 ## Links
 
-Yaparr links open in the app: `yaparr://join/<invite>` and `yaparr://chat/<peer id>`, and the forms people share, `https://yaparr.com/join#<invite>` and `https://yaparr.com/chat#<peer id>`. A link never acts on its own: for a room the join sheet opens with the invite filled in, asking you to name the room and to confirm (joining lets the other members see your IP address); for a person a question asks first. If you are in the room or already chat with them, the link just shows it. In a room the menu has Copy invite link, and in a direct chat Copy chat link; the join sheet also takes a link instead of an invite.
+Yaparr links open in the app: `yaparr://join/<invite>` and `yaparr://chat/<peer id>`, and the forms people share, `https://yaparr.com/join#<invite>` and `https://yaparr.com/chat#<peer id>`. A link never acts on its own: for a room the join sheet opens with the invite filled in, asking you to name the room and to confirm (joining lets the other members see your IP address); for a person it is **a friend request**: a question asks first, and once you say yes they are sent a request in a direct chat (see [Friends](#friends)). If you are in the room, or are friends with them already (or have asked), the link just shows it. In a room the menu has Copy invite link, and in a direct chat Copy friend link; the join sheet also takes a link instead of an invite.
 
-**Your own ID** is under Settings > You: **Share** opens Android's share sheet with a chat link to you (`https://yaparr.com/chat#<your id>`), for a text message or any other app that takes text, and **Copy ID** copies the bare ID.
+**Your own ID** is under Settings > You: **Share** opens Android's share sheet with a friend link to you ("Add me as a friend on Yaparr", `https://yaparr.com/chat#<your id>`), for a text message or any other app that takes text, and **Copy ID** copies the bare ID.
 
-**Tap to share** (phones with NFC) makes your phone act as an NFC tag holding that same link, until you press Done or leave the screen. The other person holds their unlocked phone against yours and the link opens: in Yaparr if they have it, otherwise on the web page that offers the download. Nothing is paired and no Google Play services are involved. After installing, they go back to that page and tap **Open Yaparr** (or tap the phones again); Android passes nothing from a web page to an app installed from a downloaded file.
+**Tap to share** (phones with NFC) makes your phone act as an NFC tag holding that same link, until you press Done or leave the screen. The other person holds their unlocked phone against yours and the link opens, as a friend request to you: in Yaparr if they have it, otherwise on the web page that offers the download. Nothing is paired and no Google Play services are involved. After installing, they go back to that page and tap **Open Yaparr** (or tap the phones again); Android passes nothing from a web page to an app installed from a downloaded file.
 
 The https links are claimed for the app only once yaparr.com vouches for it (an asset links file there, naming the certificate that signed the package); until then they open the web page, whose **Open Yaparr** button hands the link to the app. The page's button uses an `intent:` address that names the package, so no other app can pick the link up, which matters because an invite is a secret.
 

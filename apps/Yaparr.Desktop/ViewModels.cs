@@ -329,6 +329,19 @@ public sealed class MessageVm : Observable
     /// <summary>Only an invitation someone else sent can be accepted.</summary>
     public bool CanJoinInvite => Invite != null && !IsMine;
 
+    /// <summary>The friend request or answer this message is (it came in a direct chat), or null.</summary>
+    public Yaparr.Chat.FriendMessage? Friend { get; init; }
+    public bool HasFriend => Friend != null;
+    /// <summary>What it says: who asked whom, or who said yes.</summary>
+    public string FriendText => Friend == null ? "" : Yaparr.AppCore.Friends.Say(Friend.Kind, IsMine, Sender);
+    private bool _friendOpen;
+    /// <summary>A request from someone else that has not been answered: it has Accept and Decline.</summary>
+    public bool FriendOpen
+    {
+        get => _friendOpen;
+        set { if (_friendOpen == value) return; _friendOpen = value; Raise(); }
+    }
+
     /// <summary>Where the file is on this computer (the original that was sent, or where the download was saved), once it is here.</summary>
     public string? FilePath => _filePath;
 
@@ -442,6 +455,7 @@ public sealed class MessageVm : Observable
     {
         get
         {
+            if (Friend != null) return FriendText;
             if (File != null) return "📄 " + File.Name;
             if (Attachment != null) return HasText ? "📷 " + Flatten(Text) : "📷 Picture";
             return Flatten(Text);

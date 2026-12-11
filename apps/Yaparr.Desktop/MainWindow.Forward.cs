@@ -22,7 +22,7 @@ public partial class MainWindow
     /// someone else's message that is set to disappear: they chose that it should not be kept.
     /// </summary>
     internal static bool CanForward(MessageVm m) =>
-        !m.IsSystem && !m.IsMarker && m.Poll == null && m.Invite == null && m.File == null
+        !m.IsSystem && !m.IsMarker && m.Poll == null && m.Invite == null && m.Friend == null && m.File == null
         && (m.IsMine || m.DisappearAfter == null)
         && (m.HasPlainText || m.Image is { Length: > 0 });
 

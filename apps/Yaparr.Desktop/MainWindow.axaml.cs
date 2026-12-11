@@ -1052,9 +1052,10 @@ public partial class MainWindow : Window
         foreach (var conv in _directConversations.Values)
             conv.IsOnline = !conv.IsNotes && conv.PeerId is { } peer && live.ContainsKey(peer) && !blocked.Contains(peer);
 
-        // The list is the people of the room that is open. For a direct chat there is no list, and the panel is closed.
+        // The list is the people of the room that is open. For a direct chat there is no list, and the panel is closed (the friends take its place).
         var open = SelectedRoom;
         PeoplePanel.IsVisible = open != null;
+        RefreshFriendsPanel();
         UpdateSidebarPlaylist(open);
         if (open == null)
         {
@@ -1219,14 +1220,16 @@ public partial class MainWindow : Window
         bool mine = _node != null && _node.IsMyDevice(m.From.Id);
         var parts = m.Parts;
         var invite = m.Invite;
-        var vm = new MessageVm(m.Timestamp, m.From.DisplayName, invite != null ? "" : m.File != null ? m.FileCaption : parts.Body, m.IsCatchUp, isMine: mine, id: m.Id, attachment: m.Attachment)
+        var friend = m.Friend;
+        var vm = new MessageVm(m.Timestamp, m.From.DisplayName, invite != null || friend != null ? "" : m.File != null ? m.FileCaption : parts.Body, m.IsCatchUp, isMine: mine, id: m.Id, attachment: m.Attachment)
         {
-            Poll = parts.Poll, Invite = invite, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
+            Poll = parts.Poll, Invite = invite, Friend = friend, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && NamesMe(m),
             Channel = m.Channel,
         };
         if (m.Attachment != null) TrackAttachment(vm);
         if (m.File != null) TrackFile(vm);
+        vm.FriendOpen = friend is { Kind: FriendMessageKind.Ask } && !mine && Friends.StateOf(_settings, m.From.Account.Value) == FriendStates.AskedYou;
         return vm;
     }
 
@@ -1360,6 +1363,8 @@ public partial class MainWindow : Window
     // Messages that arrive while catching up on history are shown but never announced.
     private void OnMessage(ConversationVm conv, MessageVm message, bool announce)
     {
+        // That someone took you off their friends changes the list and nothing else: it is not shown, not counted and not announced.
+        if (message.Friend is { Kind: FriendMessageKind.Remove }) { ReceiveFriendMessage(conv, message); return; }
         conv.Add(message);
         RefreshPins();   // the conversation with the newest message goes first, below the pinned ones
         if (message.Channel != null && RoomFor(conv) is { } arrivedIn && ChannelPrefs.RecentFirst(_settings, arrivedIn.RoomId)) ApplyChannelLayout(conv, arrivedIn);
@@ -1375,6 +1380,7 @@ public partial class MainWindow : Window
         // What you wrote on another device needs no announcing.
         if (announce && !message.IsMine) NotifyMessage(conv, message);
         if (announce && !message.IsMine && message.Invite != null) RecordInvite(conv, message);
+        ReceiveFriendMessage(conv, message);
     }
 
     // A direct conversation you are looking at is read on all of your devices.

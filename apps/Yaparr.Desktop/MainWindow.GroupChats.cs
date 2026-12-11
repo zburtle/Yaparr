@@ -40,7 +40,7 @@ public partial class MainWindow
             : $"Made \"{name}\". {chosen.Count - sent} of the invitations could not be sent; invite them from the group's people list.";
     }
 
-    // The people who can be added: those met in a room or a direct chat, not blocked, not you.
+    // The people who can be added: those met in a room or a direct chat, not blocked, not you; friends first.
     private List<(PeerId Id, string Name)> PeopleToInvite(ChatNode node)
     {
         var all = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -50,7 +50,7 @@ public partial class MainWindow
         foreach (var (person, conv) in chats) if (!conv.IsNotes) all[person.Value] = conv.Name;
         return all.Where(p => p.Key != node.AccountId.Value && !node.IsBlocked(new PeerId(p.Key)))
             .Select(p => (new PeerId(p.Key), p.Value.Length > 0 ? p.Value : new PeerId(p.Key).Short))
-            .OrderBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+            .OrderBy(p => Friends.AreFriends(_settings, p.Item1.Value) ? 0 : 1).ThenBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     // Sends an invitation in the direct chat with someone (opened if there is none). False when it could not be.

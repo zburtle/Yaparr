@@ -10,7 +10,7 @@ namespace Yaparr.AppCore;
 /// </summary>
 public static class SettingsSync
 {
-    private const string Muted = "muted:", NotifyAll = "notify-all:", RoomSound = "room-sound:", Group = "group:";
+    private const string Muted = "muted:", NotifyAll = "notify-all:", RoomSound = "room-sound:", Group = "group:", Friend = "friend:";
     private const string PinnedChannel = "cp:", CollapsedCategory = "cc:", MutedChannel = "cm:", RecentFirst = "cr:", DisappearTimer = "dt:";
     private const string MessageSoundName = "message-sound", OnlyMentions = "only-mentions", NotifyMessages = "notify-messages", LinkPreviews = "link-previews", LeaveForAbsent = "leave-for-absent";
 
@@ -23,6 +23,7 @@ public static class SettingsSync
         foreach (var room in s.MutedRooms) all[Muted + room] = "1";
         foreach (var room in s.NotifyAllRooms) all[NotifyAll + room] = "1";
         foreach (var room in s.GroupChats) all[Group + room] = "1";
+        foreach (var (person, state) in s.Friends) all[Friend + person] = state;
         foreach (var (room, sound) in s.RoomSounds) all[RoomSound + room] = sound;
         foreach (var channel in s.PinnedChannels) all[PinnedChannel + channel] = "1";
         foreach (var category in s.CollapsedCategories) all[CollapsedCategory + category] = "1";
@@ -43,6 +44,7 @@ public static class SettingsSync
         if (name.StartsWith(Muted, StringComparison.Ordinal)) return Toggle(s.MutedRooms, name[Muted.Length..], value != null);
         if (name.StartsWith(NotifyAll, StringComparison.Ordinal)) return Toggle(s.NotifyAllRooms, name[NotifyAll.Length..], value != null);
         if (name.StartsWith(Group, StringComparison.Ordinal)) return Toggle(s.GroupChats, name[Group.Length..], value != null);
+        if (name.StartsWith(Friend, StringComparison.Ordinal)) return Friends.Apply(s, name[Friend.Length..], value);
         if (name.StartsWith(PinnedChannel, StringComparison.Ordinal)) return Toggle(s.PinnedChannels, name[PinnedChannel.Length..], value != null);
         if (name.StartsWith(CollapsedCategory, StringComparison.Ordinal)) return Toggle(s.CollapsedCategories, name[CollapsedCategory.Length..], value != null);
         if (name.StartsWith(MutedChannel, StringComparison.Ordinal)) return Toggle(s.MutedChannels, name[MutedChannel.Length..], value != null);

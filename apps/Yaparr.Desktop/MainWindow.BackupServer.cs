@@ -79,6 +79,7 @@ public partial class MainWindow
         GatewayCheck.IsChecked = _settings.GatewayWhenUdpBlocked;
         ApplyChannelLayoutEverywhere();
         ApplyGroupKinds();
+        RefreshFriendBubbles();
         ShowTimer();   // a timer another device chose
     }
 
