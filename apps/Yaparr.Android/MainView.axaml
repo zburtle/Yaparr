@@ -4,7 +4,8 @@
              xmlns:core="using:Yaparr.AppCore"
              x:Class="Yaparr.AndroidApp.MainView"
              x:DataType="local:MainView">
-    <Grid x:Name="Root" Background="{DynamicResource AppBg}">
+    <Grid x:Name="Shell" RowDefinitions="*,Auto" Background="{DynamicResource AppBg}">
+    <Grid x:Name="Root" Grid.Row="0" Background="{DynamicResource AppBg}">
 
         <!-- First start, step 1: has this person used Yaparr before? Someone who has brings their account here instead of making a new one. -->
         <ScrollViewer x:Name="WelcomePanel">
@@ -107,22 +108,15 @@
         <!-- The rooms and direct chats, the one with the newest message first. -->
         <Grid x:Name="ListPanel" IsVisible="False" RowDefinitions="Auto,Auto,*">
             <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,10">
-                <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
-                    <!-- Your picture, or your coloured initial: straight to your profile in the settings. -->
-                    <Button Width="40" Height="40" Padding="0" Margin="0,0,10,0" CornerRadius="20" Background="Transparent" VerticalAlignment="Center"
-                            HorizontalContentAlignment="Center" VerticalContentAlignment="Center" AutomationProperties.Name="Your profile" Click="ProfileShortcutClicked">
-                        <Border x:Name="ListPicture" Width="36" Height="36" CornerRadius="18">
-                            <TextBlock x:Name="ListPictureInitial" Foreground="White" FontWeight="SemiBold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                    </Button>
-                    <TextBlock Grid.Column="1" Text="Yaparr" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
+                <Grid ColumnDefinitions="*,Auto,Auto">
+                    <TextBlock Text="Chats" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
                     <!-- Search the messages this phone holds. -->
-                    <Button Grid.Column="2" Height="40" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
+                    <Button Grid.Column="1" Height="40" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
                             AutomationProperties.Name="Search messages" Click="SearchClicked">
                         <Path Classes="ic" Data="M7,2.5 A4.5,4.5 0 1 0 7,11.5 A4.5,4.5 0 1 0 7,2.5 M10.4,10.4 L13.5,13.5" />
                     </Button>
                     <!-- What you may have missed; the number is how many are not seen yet. -->
-                    <Button Grid.Column="3" Height="40" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
+                    <Button Grid.Column="2" Height="40" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
                             AutomationProperties.Name="Notifications" Click="NotificationsClicked">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Path Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" />
@@ -130,18 +124,6 @@
                                 <TextBlock x:Name="NotificationsBadgeText" Foreground="White" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </StackPanel>
-                    </Button>
-                    <Button Grid.Column="4" Height="40" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
-                            AutomationProperties.Name="Settings" Click="SettingsClicked">
-                        <Path Classes="ic" Data="M12.85,6.79 L14.73,7.05 L14.73,8.95 L12.85,9.21 L12.29,10.58 L13.43,12.09 L12.09,13.43 L10.58,12.29 L9.21,12.85 L8.95,14.73 L7.05,14.73 L6.79,12.85 L5.42,12.29 L3.91,13.43 L2.57,12.09 L3.71,10.58 L3.15,9.21 L1.27,8.95 L1.27,7.05 L3.15,6.79 L3.71,5.42 L2.57,3.91 L3.91,2.57 L5.42,3.71 L6.79,3.15 L7.05,1.27 L8.95,1.27 L9.21,3.15 L10.58,3.71 L12.09,2.57 L13.43,3.91 L12.29,5.42 Z M8,5.7 A2.3,2.3 0 1 0 8,10.3 A2.3,2.3 0 1 0 8,5.7" />
-                    </Button>
-                    <!-- The plus is drawn, not typed, so that its centre is the centre of the button whatever the font does with the character. -->
-                    <Button Grid.Column="5" Width="52" Height="40" Padding="0" VerticalAlignment="Center" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
-                            Background="Transparent" AutomationProperties.Name="Add" Click="AddClicked">
-                        <Panel Width="14" Height="14">
-                            <Border Height="2.5" CornerRadius="1.25" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
-                            <Border Width="2.5" CornerRadius="1.25" Background="{DynamicResource Accent}" HorizontalAlignment="Center" />
-                        </Panel>
                     </Button>
                 </Grid>
             </Border>
@@ -198,6 +180,91 @@
                 <TextBlock x:Name="EmptyHint" Text="No rooms yet. Tap + to make one, or to join one with an invite."
                            TextWrapping="Wrap" TextAlignment="Center" Margin="32" VerticalAlignment="Center"
                            Foreground="{DynamicResource Muted}" IsVisible="False" />
+                <!-- A new chat, room or group. The plus is drawn so that its centre is the centre of the button. -->
+                <Button Width="56" Height="56" Padding="0" CornerRadius="16" Margin="0,0,16,16" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                        HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Background="{DynamicResource Accent}" AutomationProperties.Name="New chat" Click="AddClicked">
+                    <Panel Width="18" Height="18">
+                        <Border Height="2.5" CornerRadius="1.25" Background="White" VerticalAlignment="Center" />
+                        <Border Width="2.5" CornerRadius="1.25" Background="White" HorizontalAlignment="Center" />
+                    </Panel>
+                </Button>
+            </Grid>
+        </Grid>
+
+        <!-- Friends: requests waiting for you, your friends, and the requests you sent. -->
+        <Grid x:Name="FriendsPanel" IsVisible="False" RowDefinitions="Auto,*">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,10">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Friends" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
+                    <Button Grid.Column="1" Height="40" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
+                            AutomationProperties.Name="Add a friend" Click="AddFriendClicked">
+                        <Path Classes="ic" Data="M6,7 A2.4,2.4 0 1 0 6,2.2 A2.4,2.4 0 1 0 6,7 M1.8,13.5 C1.8,10.8 3.6,9.2 6,9.2 C8.4,9.2 10.2,10.8 10.2,13.5 M12.5,5 V9 M10.5,7 H14.5" />
+                    </Button>
+                </Grid>
+            </Border>
+            <Grid Grid.Row="1">
+                <ListBox x:Name="FriendsTabList" Background="Transparent" SelectionChanged="FriendRowSelected" AutomationProperties.Name="Friends">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="local:FriendRowVm">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Header}" IsVisible="{Binding ShowHeader}" FontSize="12" Margin="4,10,0,4" Foreground="{DynamicResource Muted}" />
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,4">
+                                    <Panel Width="42" Height="42">
+                                        <Border CornerRadius="21" Background="{Binding Tint}">
+                                            <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        </Border>
+                                        <Border IsVisible="{Binding Online}" Width="13" Height="13" CornerRadius="7" Background="{DynamicResource Good}" BorderBrush="{DynamicResource AppBg}"
+                                                BorderThickness="2" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                    </Panel>
+                                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+                                        <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                        <Button Content="Accept" Classes="primary" Padding="12,6" IsVisible="{Binding IsRequest}" Tag="{Binding Id}" Click="FriendRowAcceptClicked" />
+                                        <Button Content="Decline" Padding="12,6" IsVisible="{Binding IsRequest}" Tag="{Binding Id}" Click="FriendRowDeclineClicked" />
+                                        <Button Content="Cancel" Padding="12,6" IsVisible="{Binding IsAsked}" Tag="{Binding Id}" Click="FriendRowCancelClicked" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="FriendsEmpty" Text="No friends yet. Tap the person with the plus to add one, or ask from a chat's menu."
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="32" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsVisible="False" />
+            </Grid>
+        </Grid>
+
+        <!-- Voice: the voice channels of all your rooms, the ones with people in them first. -->
+        <Grid x:Name="VoiceTabPanel" IsVisible="False" RowDefinitions="Auto,*">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,10">
+                <Grid Height="40">
+                    <TextBlock Text="Voice" FontSize="22" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
+                </Grid>
+            </Border>
+            <Grid Grid.Row="1">
+                <ListBox x:Name="VoiceTabList" Background="Transparent" SelectionChanged="VoiceRowSelected" AutomationProperties.Name="Voice channels">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="local:VoiceRowVm">
+                            <StackPanel>
+                                <TextBlock Text="{Binding Header}" IsVisible="{Binding ShowHeader}" FontSize="12" Margin="4,10,0,4" Foreground="{DynamicResource Muted}" />
+                                <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,4">
+                                    <Border Width="42" Height="42" CornerRadius="21" Background="{Binding Tint}">
+                                        <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold" FontSize="17" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
+                                        <TextBlock Text="{Binding Detail}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Content="Join" Padding="14,6" VerticalAlignment="Center" IsVisible="{Binding CanJoin}" Tag="{Binding}" Click="VoiceRowJoinClicked" />
+                                    <TextBlock Grid.Column="2" Text="You're here" IsVisible="{Binding InCall}" FontSize="13" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
+                                </Grid>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock x:Name="VoiceEmpty" Text="No voice channels yet. Rooms you are in show their voice channels here."
+                           TextWrapping="Wrap" TextAlignment="Center" Margin="32" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsVisible="False" />
             </Grid>
         </Grid>
 
@@ -1274,5 +1341,59 @@
                 </StackPanel>
             </Border>
         </Border>
+    </Grid>
+    <!-- Where you are in the app: Chats, Friends, Voice and You. Shown on those four screens only, and with the call you are in above it. -->
+    <StackPanel x:Name="TabArea" Grid.Row="1" IsVisible="False">
+        <Border x:Name="CallBar" IsVisible="False" Background="{DynamicResource Good}" Padding="14,6" PointerPressed="CallBarPressed">
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock x:Name="CallBarText" Foreground="White" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Button x:Name="CallBarMute" Grid.Column="1" Content="Mute" Padding="12,4" Click="CallBarMuteClicked" />
+                <Button Grid.Column="2" Content="Leave" Padding="12,4" Click="LeaveVoiceClicked" />
+            </Grid>
+        </Border>
+        <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
+            <Grid ColumnDefinitions="*,*,*,*">
+                <Button x:Name="TabChats" Tag="chats" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Chats">
+                    <StackPanel Spacing="2">
+                        <Panel Width="26" Height="24">
+                            <Path x:Name="TabChatsIcon" Classes="ic" Width="22" Height="22" Data="M2.5,3.5 H13.5 V10.5 H8 L5,13 V10.5 H2.5 Z" />
+                            <Ellipse x:Name="TabChatsDot" IsVisible="False" Width="9" Height="9" Fill="{DynamicResource Accent}" HorizontalAlignment="Right" VerticalAlignment="Top" />
+                        </Panel>
+                        <TextBlock x:Name="TabChatsLabel" Text="Chats" FontSize="11" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="TabFriends" Grid.Column="1" Tag="friends" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Friends">
+                    <StackPanel Spacing="2">
+                        <Panel Width="30" Height="24">
+                            <Path x:Name="TabFriendsIcon" Classes="ic" Width="22" Height="22" Data="M6,7 A2.2,2.2 0 1 0 6,2.6 A2.2,2.2 0 1 0 6,7 M2,13.5 C2,10.8 3.8,9.2 6,9.2 C8.2,9.2 10,10.8 10,13.5 M10.6,3 A2.2,2.2 0 0 1 10.6,7 M12,9.5 C13.3,10 14,11.3 14,13.5" />
+                            <Border x:Name="TabFriendsBadge" IsVisible="False" Background="{DynamicResource Accent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top">
+                                <TextBlock x:Name="TabFriendsBadgeText" Foreground="White" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Panel>
+                        <TextBlock x:Name="TabFriendsLabel" Text="Friends" FontSize="11" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="TabVoice" Grid.Column="2" Tag="voice" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Voice">
+                    <StackPanel Spacing="2">
+                        <Panel Width="26" Height="24">
+                            <Path x:Name="TabVoiceIcon" Classes="ic" Width="22" Height="22" Data="M8,1.8 A2,2 0 0 1 10,3.8 V7.5 A2,2 0 0 1 6,7.5 V3.8 A2,2 0 0 1 8,1.8 M3.8,7.2 A4.2,4.2 0 0 0 12.2,7.2 M8,11.4 V14 M5.5,14 H10.5" />
+                        </Panel>
+                        <TextBlock x:Name="TabVoiceLabel" Text="Voice" FontSize="11" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="TabYou" Grid.Column="3" Tag="you" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="You">
+                    <StackPanel Spacing="2">
+                        <Panel Width="26" Height="24">
+                            <!-- Your picture, or your coloured initial. -->
+                            <Border x:Name="ListPicture" Width="24" Height="24" CornerRadius="12" HorizontalAlignment="Center">
+                                <TextBlock x:Name="ListPictureInitial" Foreground="White" FontWeight="SemiBold" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </Panel>
+                        <TextBlock x:Name="TabYouLabel" Text="You" FontSize="11" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
+    </StackPanel>
     </Grid>
 </UserControl>

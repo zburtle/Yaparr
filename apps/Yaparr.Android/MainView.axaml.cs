@@ -33,7 +33,7 @@ public partial class MainView : UserControl
         Messages.TemplateApplied += MessagesTemplateApplied;
         // The box takes several lines (a pasted report, say); Enter still sends, so it is caught before the box turns it into a new line.
         InputBox.AddHandler(KeyDownEvent, InputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, ChatPanel, SettingsPanel, NotificationsPanel, SearchPanel };
+        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, FriendsPanel, VoiceTabPanel, ChatPanel, SettingsPanel, NotificationsPanel, SearchPanel };
         NameBox.Text = _settings.DisplayName ?? "";
         ApplyTheme();
         // A phone that has an account but no name (it was made, then closed before the name was typed) only needs the name; there is nothing to go back to.
@@ -110,6 +110,7 @@ public partial class MainView : UserControl
         EndTapShare();
         if (screen == ListPanel) ShowMyFace();
         foreach (var s in _screens) s.IsVisible = s == screen;
+        UpdateTabs(screen);
     }
 
     private bool AnyOverlay => AddPanel.IsVisible || PeoplePanel.IsVisible || ConfirmPanel.IsVisible || RoutePanel.IsVisible || PicturePanel.IsVisible || ActionPanel.IsVisible || PromptPanel.IsVisible || BlockedPanel.IsVisible || NetworkPanel.IsVisible || SoundPanel.IsVisible || ShelfPanel.IsVisible || SharePanel.IsVisible || WatchPanel.IsVisible || ReactPanel.IsVisible || CodePanel.IsVisible || CloudAccountPanel.IsVisible || PollPanel.IsVisible || ChannelPanel.IsVisible || VoicePanel.IsVisible;
@@ -139,6 +140,7 @@ public partial class MainView : UserControl
         if (SettingsPanel.IsVisible) { SettingsBackClicked(null, new RoutedEventArgs()); return true; }
         if (NotificationsPanel.IsVisible) { NotificationsBackClicked(null, new RoutedEventArgs()); return true; }
         if (SearchPanel.IsVisible) { SearchBackClicked(null, new RoutedEventArgs()); return true; }
+        if (FriendsPanel.IsVisible || VoiceTabPanel.IsVisible) { ShowOnly(ListPanel); return true; }
         if (ChatPanel.IsVisible) { BackToList(); return true; }
         if (LinkPanel.IsVisible) { LinkBackClicked(null, new RoutedEventArgs()); return true; }
         if (ServerRestorePanel.IsVisible) { ServerRestoreBackClicked(null, new RoutedEventArgs()); return true; }
@@ -1136,7 +1138,6 @@ public partial class MainView : UserControl
         AddAction("Room", ShowRoomChoice);
         AddAction("Direct chat", () => ShowAdd(AddMode.Direct));
         AddAction("Group chat", ShowNewGroupChat);
-        AddAction(FriendsLabel(), ShowFriends);
         ActionPanel.IsVisible = true;
     }
 
@@ -1153,6 +1154,8 @@ public partial class MainView : UserControl
     private void ShowAdd(AddMode mode)
     {
         _addMode = mode;
+        _addAsFriend = false;
+        PersonGoButton.Content = "Open the chat";
         AddStatus.Text = "";
         bool room = mode != AddMode.Direct;
         AddTitle.Text = mode switch { AddMode.Create => "Create a room", AddMode.Join => "Join a room", _ => "Direct chat" };
@@ -1219,7 +1222,11 @@ public partial class MainView : UserControl
             var chat = await session.OpenDirectAsync(new PeerId(text));
             PersonBox.Text = "";
             AddPanel.IsVisible = false;
+            bool ask = _addAsFriend;
+            _addAsFriend = false;
+            PersonGoButton.Content = "Open the chat";
             OpenChat(chat);
+            if (ask) AskToBeFriends(chat);
         }
         catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or TimeoutException)
         {
@@ -1420,10 +1427,11 @@ public partial class MainView : UserControl
 
     private void PersonCloseClicked(object? sender, RoutedEventArgs e) => PersonPanel.IsVisible = false;
 
-    private async Task JoinVoiceAsync(string channel)
+    private Task JoinVoiceAsync(string channel) => _current is { } chat ? JoinVoiceAsync(chat, channel) : Task.CompletedTask;
+
+    private async Task JoinVoiceAsync(Chat chat, string channel)
     {
-        if (_current == null || _session == null || MainActivity.Instance is not { } activity) return;
-        var chat = _current;
+        if (_session == null || MainActivity.Instance is not { } activity) return;
         // The microphone is asked for the first time someone joins; without it there is no call.
         if (!await activity.RequestMicrophoneAsync())
         {
