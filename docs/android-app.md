@@ -10,7 +10,7 @@ It connects while the app is open, and keeps connected with the screen closed wh
 
 **Deleting a chat.** In a direct chat, the ⋮ menu has **Delete chat**. After you confirm, the chat and all its messages are removed from the phone and from your other devices (the computer app too, and devices that are off when they next connect), and it cannot be undone. The other person keeps their copy; a message from them afterwards brings the chat back with only what is new. Notes to self has no such item.
 
-**Settings** are a list of sections (You & appearance, Voice, Network, Notifications & links, Yaparr Cloud, Backup, About). On a phone the list and a section's page take turns, and back goes from the page to the list; when the window is at least 640 dp wide (a tablet, a phone on its side) they sit side by side, as on the computer.
+**Settings** are a list of sections (You & appearance, Voice, Network, Notifications & links, Yaparr Cloud, Backup, About). On a phone the list and a section's page take turns, and back goes from the page to the list; when the window is at least 640 dp wide (a tablet, a phone on its side) they sit side by side, as on the computer. Your picture at the top left of the chat list is a shortcut to **You & appearance**; back from there returns to the chats.
 
 ## Build and run
 
