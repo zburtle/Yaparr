@@ -575,7 +575,7 @@ public partial class MainWindow : Window
         var emojiNode = _node;
         EmojiPictures.Reader = hash => emojiNode.ReadAttachment(hash);
         if (OperatingSystem.IsWindows()) Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
-        _linkTimer.Tick += (_, _) => { RefreshPeers(); WatchConnection(); SaveMarks(); };
+        _linkTimer.Tick += (_, _) => { RefreshPeers(); WatchConnection(); SaveMarks(); TouchThisDevice(DateTimeOffset.UtcNow); };
         SetUpConnectionWatch();
         _node.NetworkChanged += () => _call.NetworkChanged(Environment.TickCount64);
         _linkTimer.Start();

@@ -32,6 +32,13 @@ public partial class MainWindow
         if (start == "Restore from Yaparr Cloud") { await RestoreFromServerAsync(); return; }
         if (start != "Link this device") return;
 
+        var how = await Dialogs.ChoiceAsync(this, "Link this device",
+            "On your other device, open Settings, Devices, Link another device. It shows a code that works once; this computer then finds that device and becomes another device of the account. " +
+            "A link file made by an older version still works too.",
+            "Type a code", "Open an older link file…", "Cancel");
+        if (how == "Type a code") { await LinkWithCodeAsync(); return; }
+        if (how != "Open an older link file…") return;
+
         var clipboard = await Dialogs.ClipboardTextAsync(this);
         var initial = clipboard != null && clipboard.StartsWith("YLNK1.", StringComparison.Ordinal) ? clipboard : "";
         string? code = null;
@@ -67,6 +74,59 @@ public partial class MainWindow
                 await Dialogs.MessageAsync(this, "Yaparr", ex.Message);
                 initial = code;
                 code = null;
+            }
+        }
+    }
+
+    // The settings of the throwaway node that meets the device that made a code: the network settings of this computer, and nothing else.
+    private ChatNodeOptions MeetingOptions(PeerIdentity meeting)
+    {
+        var traversal = TraversalOptions.Load(Path.Combine(_data.Directory, "network.json"));
+        return new ChatNodeOptions
+        {
+            Identity = meeting,
+            DisplayName = "linking",
+            Traversal = traversal,
+            EnableLocalDiscovery = traversal.LocalDiscovery,
+            Dht = new Yaparr.Discovery.Dht.DhtOptions { NodeCachePath = Path.Combine(_data.Directory, "dht-nodes.txt") },
+            MeasureUpload = false,
+            FindOwnDevices = false,
+            Log = _log.Write,
+        };
+    }
+
+    // A one-time code typed in: this computer finds the device that made it and is given an identity of the account. True when it was linked.
+    private async Task<bool> LinkWithCodeAsync()
+    {
+        var clipboard = await Dialogs.ClipboardTextAsync(this);
+        string initial = LinkPairing.TryParseCode(clipboard, out var fromClipboard) && clipboard!.Trim().StartsWith(LinkPairing.Prefix, StringComparison.OrdinalIgnoreCase) ? fromClipboard : "";
+        while (true)
+        {
+            var typed = await PromptDialog.AskAsync(this, "Type the code from your other device (like K7QD-M3XF-9PLR-2WTE-HV8N):", initial, title: "Link this device");
+            if (string.IsNullOrWhiteSpace(typed)) return false;
+            if (!LinkPairing.TryParseCode(typed, out var code))
+            {
+                await Dialogs.MessageAsync(this, "Link this device", "That is not a link code. It is twenty letters and digits, in groups of four.");
+                initial = typed;
+                continue;
+            }
+            try
+            {
+                var linked = await WaitDialog.RunAsync(this, "Link this device", "Looking for your other device. It needs to be on and connected to the internet.",
+                    ct => LinkClient.LinkAsync(code, MeetingOptions, TimeSpan.FromMinutes(2), ct));
+                _data.SaveIdentity(linked.Identity);
+                linked.Identity.Dispose();
+                _settings.DisplayName = linked.DisplayName;
+                _data.SaveSettings(_settings);
+                _linkedEntries = linked.Entries;
+                _log.Write("linked this device to an existing account with a one-time code");
+                return true;
+            }
+            catch (OperationCanceledException) { return false; }
+            catch (Exception ex) when (ex is TimeoutException or CryptographicException or FormatException)
+            {
+                await Dialogs.MessageAsync(this, "Link this device", ex.Message);
+                initial = typed;
             }
         }
     }
@@ -148,55 +208,19 @@ public partial class MainWindow
         }
         var go = await Dialogs.ConfirmAsync(this, "Link another device",
             "This sets up another device of yours as you, with your account, your name and your rooms. Only do it for a device that is yours. " +
-            "It can be done with a QR code (quickest for a phone) or with a file you carry to the other device.",
+            "You get a code that works once: type it on the new device, or scan it with a phone. This computer has to stay on and connected until the new device has used it.",
             yes: "Continue", no: "Cancel");
         if (!go) return;
 
-        var node = _node;
-        var identity = _identity;
-        var passphrase = DeviceLink.GeneratePassphrase();
-        var name = node.DisplayName;
-
-        var choice = await Dialogs.ChoiceAsync(this, "Link another device",
-            "How do you want to move it to the new device? A QR code is quickest for a phone: the phone scans it and your rooms follow once it is connected. " +
-            "A file carries your rooms along with it, and is for moving to a computer.",
-            "Show a QR code", "Save to a file…", "Cancel");
-        if (choice == "Show a QR code")
+        _node.PostQuantumKeyEntries();   // made now if there is none, so the new device gets it from here
+        LinkOffer offer;
+        try { offer = _node.OfferLink(); }
+        catch (InvalidOperationException ex)
         {
-            // The code for a QR leaves the room list out: it would not fit. The rooms come from this device once the phone is connected.
-            // The post-quantum signing key is small, and goes along so the phone does not make one of its own.
-            var key = node.PostQuantumKeyEntries();
-            var qrCode = await Task.Run(() => DeviceLink.Create(identity, name, key, passphrase));
-            await LinkQrDialog.ShowAsync(this, LinkQr.Payload(qrCode, passphrase));
+            await Dialogs.MessageAsync(this, "Link another device", ex.Message);
             return;
         }
-        if (choice != "Save to a file…") return;
-
-        // The file has everything in it and nothing locks it, so the person is told what that means before it is made.
-        var understood = await Dialogs.ConfirmAsync(this, "Keep this file secure",
-            "This file is all that is needed to sign in as you on another device, and nothing protects it. Anyone who gets a copy can get into your rooms and act as you, " +
-            "and there is no way to take that back afterwards.\n\n" +
-            "So please:\n" +
-            "•  Move it straight to your own device, for example on a USB stick. Don't email it, put it in cloud storage or send it in a chat.\n" +
-            "•  Delete it as soon as the device is linked, and empty the recycle bin.\n\n" +
-            "It stops working after a day.",
-            yes: "I understand, save the file", no: "Cancel");
-        if (!understood) return;
-
-        node.PostQuantumKeyEntries();   // made now if there is none, so the file carries it
-        var entries = node.AccountEntries;
-        var code = await Task.Run(() => DeviceLink.Create(identity, name, entries, passphrase));
-        var path = await Dialogs.PickSaveAsync(this, "Save the link file", "yaparr-link.ylnk", Dialogs.LinkFile);
-        if (path == null) return;
-        try { await File.WriteAllTextAsync(path, LinkQr.Payload(code, passphrase) + Environment.NewLine); }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            await Dialogs.MessageAsync(this, "Link another device", "Couldn't save the file: " + ex.Message);
-            return;
-        }
-        await Dialogs.MessageAsync(this, "Link another device",
-            $"The link file was saved to {path}.\n\nOn the new device, start Yaparr, choose \"Link this device\" and open the file. " +
-            "That is all it needs.\n\nDelete the file once the device is linked.");
+        await LinkQrDialog.ShowAsync(this, offer);
     }
 
     // Removes the account from this computer and goes back to the first-start screen. The other devices of the account are not touched.

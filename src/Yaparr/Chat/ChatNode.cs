@@ -2283,6 +2283,10 @@ public sealed partial class ChatNode : IDisposable
                 OnSpeed(peer, wire.Spd);
                 break;
 
+            case Wire.Link when wire.Lnk != null:
+                if (wire.Lnk.Op == "req") OnLink(peer, wire.Lnk); else OnLinkAnswer(peer, wire.Lnk);
+                break;
+
             // One of your other devices joined voice in this room, so you are in voice there and not here.
             case Wire.Takeover when wire.Room != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } takeoverRoom:
                 OnVoiceTakeover(peer, takeoverRoom);

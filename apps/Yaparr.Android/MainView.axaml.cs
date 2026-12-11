@@ -261,6 +261,7 @@ public partial class MainView : UserControl
             return;
         }
         if (text == null) return;
+        if (LinkPairing.IsCode(text)) { CodeBox.Text = text.Trim(); await LinkWithCodeAsync(text); return; }
         if (!LinkQr.TryParse(text, out var code, out var passphrase))
         {
             LinkStatus.Text = "That is not a Yaparr link code.";
@@ -271,8 +272,55 @@ public partial class MainView : UserControl
         await LinkAsync(code, passphrase);
     }
 
-    private async void LinkClicked(object? sender, RoutedEventArgs e) =>
-        await LinkAsync((CodeBox.Text ?? "").Trim(), (PassphraseBox.Text ?? "").Trim());
+    private async void LinkClicked(object? sender, RoutedEventArgs e)
+    {
+        var typed = (CodeBox.Text ?? "").Trim();
+        // A one-time code (twenty letters and digits); an older code is long and needs its passphrase too.
+        if (string.IsNullOrWhiteSpace(PassphraseBox.Text) && LinkPairing.TryParseCode(typed, out _)) { await LinkWithCodeAsync(typed); return; }
+        await LinkAsync(typed, (PassphraseBox.Text ?? "").Trim());
+    }
+
+    // The settings of the throwaway node that meets the device that made a code: this phone's network settings, nothing else.
+    private ChatNodeOptions MeetingOptions(PeerIdentity meeting)
+    {
+        var traversal = TraversalOptions.Load(Path.Combine(_data.Directory, "network.json"));
+        return new ChatNodeOptions
+        {
+            Identity = meeting,
+            DisplayName = "linking",
+            Traversal = traversal,
+            EnableLocalDiscovery = traversal.LocalDiscovery,
+            Dht = new Yaparr.Discovery.Dht.DhtOptions { NodeCachePath = Path.Combine(_data.Directory, "dht-nodes.txt") },
+            MeasureUpload = false,
+            FindOwnDevices = false,
+        };
+    }
+
+    // A one-time code: this phone finds the device that made it, which gives it an identity of the account. It has to be on and connected.
+    private async Task LinkWithCodeAsync(string code)
+    {
+        LinkButton.IsEnabled = ScanButton.IsEnabled = false;
+        LinkStatus.Text = "Looking for your computer. It needs to be on and connected...";
+        try
+        {
+            var linked = await LinkClient.LinkAsync(code, MeetingOptions, TimeSpan.FromMinutes(2));
+            _data.SaveIdentity(linked.Identity);
+            linked.Identity.Dispose();
+            _settings.DisplayName = linked.DisplayName;
+            _data.SaveSettings(_settings);
+            AppHost.LinkedEntries = linked.Entries;
+            NameBox.Text = linked.DisplayName;
+            CodeBox.Text = PassphraseBox.Text = "";
+            await BeginAsync(linked.DisplayName);
+            _session?.BeginDeviceSearch();
+            ListStatus.Text = $"Linked: you are {linked.DisplayName} here too.";
+        }
+        catch (Exception ex) when (ex is CryptographicException or FormatException or TimeoutException)
+        {
+            LinkStatus.Text = ex.Message;
+        }
+        finally { LinkButton.IsEnabled = ScanButton.IsEnabled = true; }
+    }
 
     private async Task LinkAsync(string code, string passphrase)
     {

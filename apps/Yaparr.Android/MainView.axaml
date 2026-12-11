@@ -93,12 +93,13 @@
         <ScrollViewer x:Name="LinkPanel" IsVisible="False">
             <StackPanel Margin="20,56,20,24" Spacing="12" MaxWidth="480">
                 <TextBlock Text="Link with your computer" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
-                <TextBlock Text="On the computer, open Settings, Devices, Link another device, and choose Show a QR code. Then scan it here."
+                <TextBlock Text="On the computer, open Settings, Devices, Link another device. It shows a code that works once. Scan its QR code here, or type the code. The computer has to be on and connected."
                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 <Button x:Name="ScanButton" Classes="primary" HorizontalAlignment="Stretch" Content="Scan the QR code" Click="ScanClicked" />
-                <TextBlock Text="Or paste the code and its passphrase" Margin="0,12,0,0" Foreground="{DynamicResource Muted}" />
-                <TextBox x:Name="CodeBox" PlaceholderText="Link code" TextWrapping="Wrap" MaxHeight="120" />
-                <TextBox x:Name="PassphraseBox" PlaceholderText="Passphrase, like K7QD-M3XF-9PLR-2WTE-HV8N" />
+                <TextBlock Text="Or type the code" Margin="0,12,0,0" Foreground="{DynamicResource Muted}" />
+                <TextBox x:Name="CodeBox" PlaceholderText="Code, like K7QD-M3XF-9PLR-2WTE-HV8N" TextWrapping="Wrap" MaxHeight="120" />
+                <TextBlock Text="An older link code and its passphrase still work: paste the code above and its passphrase here." FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                <TextBox x:Name="PassphraseBox" PlaceholderText="Passphrase of an older code (not needed otherwise)" />
                 <Button x:Name="LinkButton" HorizontalAlignment="Stretch" Content="Link" Click="LinkClicked" />
                 <TextBlock x:Name="LinkStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 <Button Content="Back" HorizontalAlignment="Stretch" Click="LinkBackClicked" />
