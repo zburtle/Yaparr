@@ -62,6 +62,7 @@ public partial class MainWindow
 
     private void WireReading()
     {
+        Activated += (_, _) => MarkSeenAtEnd();
         AddHandler(KeyDownEvent, (object? _, KeyEventArgs e) =>
         {
             if (e.Key == Key.End && e.KeyModifiers == KeyModifiers.Control && _selected != null && JumpToLatestButton.IsVisible)
@@ -92,6 +93,23 @@ public partial class MainWindow
         if (message.IsMine || IsAtEnd()) { ScrollToEnd(); return; }
         _newBelow++;
         UpdateJumpButton();
+    }
+
+    /// <summary>
+    /// A chat on show, scrolled to its end in a window you are using, has been read. Opening a chat marks it read, but not the one that came back when the app started
+    /// (that was not you reading it), nor what came later; so without this a chat read to the end was unread again at the next start, and jumped back up to the
+    /// "New messages" line (and its last mention) every time.
+    /// </summary>
+    private void MarkSeenAtEnd()
+    {
+        if (_restoringRooms || !IsActive || _selected is not { } conv || _messageScroll is not { Viewport.Height: > 0 } || !IsAtEnd()) return;
+        var room = RoomFor(conv);
+        bool newestUnread = room != null && conv.Messages.LastOrDefault(m => !m.IsMine && m.Channel == conv.CurrentChannel) is { } last
+            && Marks.IsUnread(room.RoomId, conv.CurrentChannel, last.Time.ToUnixTimeMilliseconds());
+        if (!conv.HasUnreadHere && !newestUnread) return;
+        conv.ReadToEnd();
+        if (room != null) MarkChannelRead(room, conv.CurrentChannel); else MarkRead(conv);
+        MarkNotificationsRead(conv);
     }
 
     private void ResetJump()
