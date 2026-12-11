@@ -124,13 +124,23 @@ public partial class MainWindow
         }
         ConversationVm? existing;
         lock (_directConversations) _directConversations.TryGetValue(id, out existing);
-        if (existing != null) { SelectConversation(existing); return; }
-
-        if (!await Dialogs.ConfirmAsync(this, "Start a chat",
-                $"A link is asking you to start a direct chat with {id.Short}…\n\nThey will be able to see your IP address. Only continue if you trust whoever sent it.",
-                "Start chat", "Cancel"))
+        // A link to a person (or a tap of their phone) is a friend request: friends and those you have asked just open the chat.
+        var state = Friends.StateOf(_settings, id.Value);
+        if (state is FriendStates.Friends or FriendStates.Asked)
+        {
+            if (existing != null) SelectConversation(existing); else await OpenDirectAsync(id);
+            if (state == FriendStates.Asked) StatusText.Text = $"You have asked {FriendName(id.Value)} already; they have not answered yet.";
             return;
-        await OpenDirectAsync(id);
+        }
+        var name = FriendName(id.Value);
+        var question = state == FriendStates.AskedYou
+            ? $"{name} has asked to be your friend, and this link is for them.\n\nAccept and you are friends. They will be able to see your IP address."
+            : $"A link is asking you to send {name} a friend request.\n\nThey will be able to see your IP address, and you are friends once they accept. Only continue if you trust whoever sent it.";
+        if (!await Dialogs.ConfirmAsync(this, "Add friend", question, state == FriendStates.AskedYou ? "Accept" : "Send request", "Cancel"))
+            return;
+        await AskToBeFriendsAsync(id);
+        lock (_directConversations) _directConversations.TryGetValue(id, out existing);
+        if (existing != null) SelectConversation(existing);
     }
 
     // The room key on show copies when it is clicked, like the peer ID at the top left.
@@ -151,7 +161,7 @@ public partial class MainWindow
     {
         if (_selected?.PeerId is not { } id) return;
         StatusText.Text = await Dialogs.CopyAsync(this, DeepLink.ChatLink(id))
-            ? "A link to chat with them was copied to the clipboard."
+            ? "A link to add them as a friend was copied to the clipboard."
             : "Couldn't copy: another program is using the clipboard. Try again.";
     }
 }

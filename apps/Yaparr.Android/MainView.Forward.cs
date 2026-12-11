@@ -12,7 +12,7 @@ public partial class MainView
     /// that is set to disappear: they chose that it should not be kept.
     /// </summary>
     internal static bool CanForward(Line line) =>
-        !line.IsMarker && !line.HasPoll && line.Invite == null && !line.HasFile
+        !line.IsMarker && !line.HasPoll && line.Invite == null && line.Friend == null && !line.HasFile
         && (line.Mine || line.DisappearAfter == null)
         && (line.HasPlainText || line.HasPicture);
 

@@ -187,7 +187,7 @@ public partial class MainWindow
         bool show = room != null && _filmViewRooms.Any(kv => kv.Value == room && _screenViews.Values.FirstOrDefault(w => w.Control == kv.Key) is { Window: null });
         SidebarPlaylist.IsVisible = show;
         // The column is as wide as the room list while it holds the playlist, and as narrow as it was without.
-        PeoplePanel.Width = show ? 346 : 236;
+        PeopleColumn.Width = show ? 346 : 236;
         PeopleGrid.RowDefinitions[1].Height = show ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
     }
 

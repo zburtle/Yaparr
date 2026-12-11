@@ -341,14 +341,27 @@ public partial class MainView : UserControl
     {
         if (id == session.AccountId) { ListStatus.Text = "That link is for your own ID."; return; }
         var person = new PeerId(id);
-        if (session.FindDirect(person) is { } existing) { OpenChat(existing); return; }
+        // A link to a person (or a tap of their phone) is a friend request: friends and those you have asked just open the chat.
+        var state = session.FriendState(id);
+        if (state is FriendStates.Friends or FriendStates.Asked && session.FindDirect(person) is { } known)
+        {
+            OpenChat(known);
+            if (state == FriendStates.Asked) ShowChatNote(known, "You have asked them already; they have not answered yet");
+            return;
+        }
         if (_current != null) BackToList();
-        Ask($"A link is asking you to start a direct chat with {person.Short}... They will be able to see your IP address. Only continue if you trust whoever sent it.", "Start the chat", async () =>
+        var name = session.FindDirect(person)?.Title ?? person.Short;
+        var question = state == FriendStates.AskedYou
+            ? $"{name} has asked to be your friend, and this link is for them. Accept and you are friends. They will be able to see your IP address."
+            : $"A link is asking you to send {name} a friend request. They will be able to see your IP address, and you are friends once they accept. Only continue if you trust whoever sent it.";
+        Ask(question, state == FriendStates.AskedYou ? "Accept" : "Send request", async () =>
         {
             try
             {
                 ListStatus.Text = "Looking for them. This can take a minute if they just came online...";
-                OpenChat(await session.OpenDirectAsync(person));
+                var chat = await session.OpenDirectAsync(person);
+                ListStatus.Text = state is FriendStates.Friends or FriendStates.Asked ? "" : await session.AskToBeFriendsAsync(chat);
+                OpenChat(chat);
             }
             catch (Exception ex) when (ex is OperationCanceledException or InvalidOperationException or TimeoutException)
             {
@@ -640,7 +653,7 @@ public partial class MainView : UserControl
 
     private void OnTapShared()
     {
-        if (TapSharePanel.IsVisible) TapShareText.Text = "Sent. Their phone has your link.";
+        if (TapSharePanel.IsVisible) TapShareText.Text = "Sent. Their phone has your link and will offer to add you as a friend.";
     }
 
     private void EndTapShare()
@@ -649,11 +662,11 @@ public partial class MainView : UserControl
         TapSharePanel.IsVisible = false;
     }
 
-    // A link, not the bare ID: whoever gets it can tap it to open Yaparr at a chat with you.
+    // A link, not the bare ID: whoever gets it can tap it to open Yaparr and send you a friend request.
     private void ShareMyIdClicked(object? sender, RoutedEventArgs e)
     {
         if (_session?.MyAccountId is not { } id || MainActivity.Instance is not { } activity) { MyIdNote.Text = "Wait until Yaparr is connected."; return; }
-        MyIdNote.Text = activity.ShareText($"Chat with me on Yaparr: {DeepLink.ChatLink(id)}", "Share your ID") ? "" : "No app on this phone can share it. Use Copy ID.";
+        MyIdNote.Text = activity.ShareText($"Add me as a friend on Yaparr: {DeepLink.ChatLink(id)}", "Share your ID") ? "" : "No app on this phone can share it. Use Copy ID.";
     }
 
     private async void CopyMyIdClicked(object? sender, RoutedEventArgs e)
@@ -1123,6 +1136,7 @@ public partial class MainView : UserControl
         AddAction("Room", ShowRoomChoice);
         AddAction("Direct chat", () => ShowAdd(AddMode.Direct));
         AddAction("Group chat", ShowNewGroupChat);
+        AddAction(FriendsLabel(), ShowFriends);
         ActionPanel.IsVisible = true;
     }
 
@@ -1301,8 +1315,12 @@ public partial class MainView : UserControl
         }
         else
         {
+            if (!chat.IsNotes && chat.Direct is { } friendable && _session is { } friendSession && friendSession.FriendState(friendable.PeerId.Value) is null or FriendStates.AskedYou)
+                AddAction("Add friend", () => AskToBeFriends(chat));
+            if (!chat.IsNotes && chat.Direct is { } friend && _session is { } unfriendSession && unfriendSession.FriendState(friend.PeerId.Value) == FriendStates.Friends)
+                AddAction("Remove friend", () => RemoveFriendClicked(chat));
             if (!chat.IsNotes && chat.Direct != null) AddAction("Invite to a room", () => ChooseRoomToInvite(except: null, async room => await InviteAsync(chat, chat.Title, room)));
-            Add("Copy chat link", CopyChatLinkClicked);
+            Add("Copy friend link", CopyChatLinkClicked);
             Add("Copy their ID", CopyIdClicked);
             if (!chat.IsNotes && chat.Direct is { } direct && _session?.Node is { } node)
             {
@@ -2276,7 +2294,7 @@ public partial class MainView : UserControl
 
     private async void CopyChatLinkClicked(object? sender, RoutedEventArgs e)
     {
-        if (_current?.Direct is { } direct) await CopyAsync(DeepLink.ChatLink(direct.PeerId.Value), "A link to chat with them was copied.");
+        if (_current?.Direct is { } direct) await CopyAsync(DeepLink.ChatLink(direct.PeerId.Value), "A link to add them as a friend was copied.");
     }
 
     private async void CopyIdClicked(object? sender, RoutedEventArgs e)

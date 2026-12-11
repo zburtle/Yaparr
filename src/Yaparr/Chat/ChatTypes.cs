@@ -80,6 +80,9 @@ public sealed record ChatMessage(PeerInfo From, string? Room, string Id, string 
     /// <summary>The room this message invites to, or null. Only a direct chat (a message with no room) can invite; in a room the same text is plain words.</summary>
     public RoomInvite? Invite => Room == null && RoomInvite.TryParse(Text, out var invite) ? invite : null;
 
+    /// <summary>The friend request or answer this message is, or null. Only a direct chat can carry one; in a room the same text is plain words.</summary>
+    public FriendMessage? Friend => Room == null && FriendMessage.TryParse(Text, out var friend) ? friend : null;
+
     public Yaparr.Chat.Files.FileOffer? File => Yaparr.Chat.Files.FileOffer.TryParse(Text, out var offer, out _) ? offer : null;
 
     /// <summary>The words that go with an offered file.</summary>

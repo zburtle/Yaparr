@@ -83,7 +83,7 @@ public partial class MainWindow
     {
         var key = NotificationKeyOf(conv);
         if (key.Length == 0) return;
-        var body = message.HasFile ? "Sent a file: " + message.FileName : NotificationPolicy.Body(message.Text, message.HasAttachment, isGif: false);
+        var body = message.HasFriend ? Friends.Short(message.Friend!.Kind, false) : message.HasFile ? "Sent a file: " + message.FileName : NotificationPolicy.Body(message.Text, message.HasAttachment, isGif: false);
         _notificationLog.Add(new NotificationEntry
         {
             Time = message.Time.ToUnixTimeMilliseconds(),

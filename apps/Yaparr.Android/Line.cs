@@ -84,6 +84,19 @@ public sealed partial class Line : Observable
     /// <summary>Only an invitation someone else sent can be accepted.</summary>
     public bool CanJoinInvite => Invite != null && !Mine;
 
+    /// <summary>The friend request or answer this message is (it came in a direct chat), or null.</summary>
+    public Yaparr.Chat.FriendMessage? Friend { get; init; }
+    public bool HasFriend => Friend != null;
+    /// <summary>What it says: who asked whom, or who said yes.</summary>
+    public string FriendText => Friend == null ? "" : Yaparr.AppCore.Friends.Say(Friend.Kind, Mine, Who);
+    private bool _friendOpen;
+    /// <summary>A request from someone else that has not been answered: it has Accept and Decline.</summary>
+    public bool FriendOpen
+    {
+        get => _friendOpen;
+        set { if (_friendOpen == value) return; _friendOpen = value; Raise(); }
+    }
+
     /// <summary>Who wrote the message this one answers; empty until that message is found.</summary>
     public string ReplyWho
     {
@@ -102,7 +115,7 @@ public sealed partial class Line : Observable
     /// <summary>The words without their formatting marks (and with spoilers hidden), for one-line previews.</summary>
     private string Plain => Yaparr.AppCore.MessageFormat.Plain(Text);
 
-    public string Preview => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment != null ? (Text.Length == 0 ? "Picture" : "Picture: " + Plain) : Plain.Length > 120 ? Plain[..120] + "\u2026" : Plain;
+    public string Preview => Friend != null ? FriendText : Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment != null ? (Text.Length == 0 ? "Picture" : "Picture: " + Plain) : Plain.Length > 120 ? Plain[..120] + "\u2026" : Plain;
 
 
     public string Id { get; }
@@ -232,7 +245,7 @@ public sealed partial class Line : Observable
     private bool _thumbnailTried;
 
     /// <summary>The line for the chat list: the words, or that it is a picture.</summary>
-    public string PreviewText => Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment == null ? Plain : Text.Length == 0 ? "Picture" : "Picture: " + Plain;
+    public string PreviewText => Friend != null ? Yaparr.AppCore.Friends.Short(Friend.Kind, Mine) : Invite != null ? "Invitation to \"" + Invite.Name + "\"" : HasFile ? "File: " + FileName : Attachment == null ? Plain : Text.Length == 0 ? "Picture" : "Picture: " + Plain;
 
     public HorizontalAlignment Align => Mine ? HorizontalAlignment.Right : HorizontalAlignment.Left;
     public IBrush Fill => MentionsMe && !Mine ? Resource("Mention") : Resource(Mine ? "BubbleMine" : "BubbleOther");

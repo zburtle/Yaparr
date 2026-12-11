@@ -27,6 +27,7 @@ public partial class MainWindow
         DirectChatPersonItem.IsVisible = !person.Blocked;
         ComparePersonItem.IsVisible = !person.Blocked && _node?.GetSecurityCode(new PeerId(person.Id)) != null;
         InvitePersonItem.IsVisible = !person.Blocked && person.Id != _node?.AccountId.Value;
+        AddFriendPersonItem.IsVisible = !person.Blocked && person.Id != _node?.AccountId.Value && Friends.StateOf(_settings, person.Id) is null or FriendStates.AskedYou;
         BlockPersonItem.IsVisible = !person.Blocked;
         UnblockPersonItem.IsVisible = person.Blocked;
         bool canChange = CanChangeAdmin(person, out _);

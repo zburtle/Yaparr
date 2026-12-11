@@ -1074,9 +1074,12 @@ public sealed partial class Session : IDisposable
         bool mine = _node != null && _node.IsMyDevice(m.From.Id);
         var parts = m.Parts;
         var invite = m.Invite;
-        var line = new Line(m.Key, m.From.DisplayName, invite != null ? "" : m.File != null ? m.FileCaption : m.Attachment != null ? parts.Body : m.Body, m.Timestamp, mine, m.Channel, m)
+        var friend = m.Friend;
+        var line = new Line(m.Key, m.From.DisplayName, invite != null || friend != null ? "" : m.File != null ? m.FileCaption : m.Attachment != null ? parts.Body : m.Body, m.Timestamp, mine, m.Channel, m)
         {
             Invite = invite,
+            Friend = friend,
+            FriendOpen = friend is { Kind: FriendMessageKind.Ask } && !mine && Friends.StateOf(_settings, m.From.Account.Value) == FriendStates.AskedYou,
             SentHere = _node != null && m.From.Id == _node.Id, Edited = m.Edited,
             Poll = parts.Poll, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && !mine && (m.Room != null && _rooms.Keys.FirstOrDefault(r => r.Name == m.Room) is { } named
@@ -1090,9 +1093,11 @@ public sealed partial class Session : IDisposable
     private void AddHistoryLine(Chat chat, ChatMessage m, string roomId, bool counted = true)
     {
         var line = ToLine(m);
+        if (line.Friend is { Kind: FriendMessageKind.Remove }) { ReceiveFriendMessage(chat, line, m); return; }
         if (!chat.Add(line)) return;
         TrackPicture(line);
         TrackFile(line);
+        ReceiveFriendMessage(chat, line, m);
         if (!counted || line.Mine || m.Channel is not { } channel) return;
         if (_marks.IsUnread(roomId, channel, m.Timestamp.ToUnixTimeMilliseconds())) chat.NoteUnread(channel, line.MentionsMe);
     }
@@ -1100,6 +1105,8 @@ public sealed partial class Session : IDisposable
     private void OnMessage(Chat chat, ChatMessage m)
     {
         var line = ToLine(m);
+        // That someone took you off their friends changes the list and nothing else: it is not shown, not counted and not announced.
+        if (line.Friend is { Kind: FriendMessageKind.Remove }) { ReceiveFriendMessage(chat, line, m); return; }
         if (!chat.Add(line)) return;
         TrackPicture(line);
         TrackFile(line);
@@ -1108,6 +1115,7 @@ public sealed partial class Session : IDisposable
         else if (!line.Mine) chat.NoteUnread(m.Channel, line.MentionsMe);
         Resort(chat);
         if (chat.Room is { } arrivedIn && ChannelPrefs.RecentFirst(_settings, arrivedIn.RoomId)) chat.Relayout();
+        ReceiveFriendMessage(chat, line, m);
         Notify(chat, line, m);
     }
 
@@ -1155,7 +1163,7 @@ public sealed partial class Session : IDisposable
         // The list of notifications keeps what would have been one, whether or not Android is allowed to show it (the setting, the permission).
         if (!NotificationPolicy.ShouldNotify(facts, AppHost.InForeground, notificationsOn: true)) return;
         bool gif = line.Attachment?.Mime == "image/gif";
-        var body = line.Invite is { } invited ? $"Invited you to \"{invited.Name}\"" : line.HasFile ? "Sent a file: " + line.FileName : NotificationPolicy.Body(line.Text, line.Attachment != null, gif);
+        var body = line.Friend is { } friend ? Friends.Short(friend.Kind, false) : line.Invite is { } invited ? $"Invited you to \"{invited.Name}\"" : line.HasFile ? "Sent a file: " + line.FileName : NotificationPolicy.Body(line.Text, line.Attachment != null, gif);
         if (body.Length == 0) body = "New message";
         // An invitation has its own entry, with buttons (see RecordInvite).
         if (line.Invite == null) Notifications.Add(new NotificationEntry
@@ -1201,7 +1209,7 @@ public sealed partial class Session : IDisposable
         await SendInviteTextAsync(chat, new RoomInvite(key, RoomInvite.CleanName(room.Title), GroupChats.Is(_settings, inRoom.RoomId)));
     }
 
-    /// <summary>The people a group chat can be made with: those of your direct chats and the members of your rooms now, not blocked, not you; by name.</summary>
+    /// <summary>The people a group chat can be made with: those of your direct chats and the members of your rooms now, not blocked, not you; friends first, then by name.</summary>
     public IReadOnlyList<(PeerId Id, string Name)> PeopleForGroup()
     {
         if (_node is not { } node) return Array.Empty<(PeerId, string)>();
@@ -1212,7 +1220,7 @@ public sealed partial class Session : IDisposable
             if (chat.Direct is { IsNotes: false } direct) all[direct.PeerId.Value] = direct.DisplayName;
         return all.Where(p => p.Key != node.AccountId.Value && !node.IsBlocked(new PeerId(p.Key)))
             .Select(p => (new PeerId(p.Key), p.Value))
-            .OrderBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
+            .OrderBy(p => Friends.AreFriends(_settings, p.Item1.Value) ? 0 : 1).ThenBy(p => p.Item2, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
     /// <summary>
@@ -1695,6 +1703,7 @@ public sealed partial class Session : IDisposable
             _data.SaveSettings(_settings);
             node.MailboxLeaving = _settings.LeaveForAbsent;
             RelayoutAll();
+            RefreshFriendBubbles();
             foreach (var chat in Chats) chat.TimerChangedElsewhere();
         });
     }
