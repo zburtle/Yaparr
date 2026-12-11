@@ -12,6 +12,7 @@ public partial class MainView
     private const double SettingsListWidth = 260;
 
     private string? _settingsSection;
+    private bool _settingsFromShortcut;   // opened at one section from the chat list
 
     private bool SettingsWide => SettingsBody.Bounds.Width >= SettingsWideWidth;
 
@@ -33,6 +34,7 @@ public partial class MainView
     private void ResetSettingsSections()
     {
         _settingsSection = null;
+        _settingsFromShortcut = false;
         SettingsBody.SizeChanged -= SettingsBodySizeChanged;
         SettingsBody.SizeChanged += SettingsBodySizeChanged;
         SettingsLayout();
@@ -42,7 +44,11 @@ public partial class MainView
 
     private void SettingsSectionClicked(object? sender, RoutedEventArgs e)
     {
-        if (sender is not Control { Tag: string key }) return;
+        if (sender is Control { Tag: string key }) OpenSettingsSection(key);
+    }
+
+    private void OpenSettingsSection(string key)
+    {
         _settingsSection = key;
         SettingsPageScroll.Offset = default;
         SettingsLayout();

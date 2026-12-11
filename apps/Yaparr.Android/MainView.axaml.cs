@@ -108,6 +108,7 @@ public partial class MainView : UserControl
     private void ShowOnly(Control screen)
     {
         EndTapShare();
+        if (screen == ListPanel) ShowMyFace();
         foreach (var s in _screens) s.IsVisible = s == screen;
     }
 
@@ -189,6 +190,7 @@ public partial class MainView : UserControl
         {
             await AppHost.StartAsync(name);
             started = true;
+            ShowMyFace();       // your picture is only known once the session has started
             EmptyHint.IsVisible = session.Chats.Count == 0;
             _linksReady = true;
             OpenFromNotification();
@@ -586,18 +588,32 @@ public partial class MainView : UserControl
 
     private void SettingsBackClicked(object? sender, RoutedEventArgs e)
     {
-        if (SettingsBackToList()) return;
+        if (!_settingsFromShortcut && SettingsBackToList()) return;
         _data.SaveSettings(_settings);
         ShowOnly(ListPanel);
     }
 
-    // Your picture in the settings: the picture itself, or your coloured initial.
-    private void ShowMyPicture()
+    // Your picture at the top of the chat list and in the settings: the picture itself, or your coloured initial.
+    private void ShowMyFace()
     {
         var name = _settings.DisplayName ?? "";
         var picture = _session?.MyAvatar != null ? AvatarBrushes.For(_session.MyAccountId) : null;
-        MyPicture.Background = picture ?? Yaparr.AndroidApp.Theme.TintFor(name);
-        MyPictureInitial.Text = picture != null || name.Length == 0 ? "" : new System.Globalization.StringInfo(name).SubstringByTextElements(0, 1).ToUpperInvariant();
+        MyPicture.Background = ListPicture.Background = picture ?? Yaparr.AndroidApp.Theme.TintFor(name);
+        MyPictureInitial.Text = ListPictureInitial.Text =
+            picture != null || name.Length == 0 ? "" : new System.Globalization.StringInfo(name).SubstringByTextElements(0, 1).ToUpperInvariant();
+    }
+
+    // The picture on the chat list opens your profile. Back from there returns to the chats, not to the list of settings.
+    private void ProfileShortcutClicked(object? sender, RoutedEventArgs e)
+    {
+        SettingsClicked(sender, e);
+        _settingsFromShortcut = true;
+        OpenSettingsSection("you");
+    }
+
+    private void ShowMyPicture()
+    {
+        ShowMyFace();
         RemovePictureButton.IsVisible = _session?.MyAvatar != null;
         MyIdText.Text = _session?.MyAccountId ?? "Shown once Yaparr has started.";
         MyIdNote.Text = "";
