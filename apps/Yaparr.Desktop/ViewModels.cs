@@ -1343,6 +1343,19 @@ public sealed class ConversationVm : Observable
         Unread = Channels.Where(c => c.IsText && c.Id != CurrentChannel).Sum(c => c.Counted);
     }
 
+    /// <summary>Something is unread in what is on show: the channel on show of a room, or the whole chat.</summary>
+    public bool HasUnreadHere => Channels.Any(c => c.IsText) ? Channels.Any(c => c.IsText && c.Id == CurrentChannel && c.Unread > 0) : Unread > 0;
+
+    /// <summary>
+    /// What is on show has been read to its end: what was unread in it no longer counts. The "New messages" line stays where it is for this visit (see <see cref="Opened"/>,
+    /// which puts it there); it is gone the next time the chat is opened, because nothing is unread then.
+    /// </summary>
+    public void ReadToEnd()
+    {
+        foreach (var c in Channels.Where(c => c.Id == CurrentChannel)) { c.Unread = 0; c.Counted = 0; }
+        Unread = Channels.Where(c => c.IsText && c.Id != CurrentChannel).Sum(c => c.Counted);
+    }
+
     /// <summary>Everything here counts as read: every channel's count and the room's (or the chat's) go to nothing.</summary>
     public void MarkAllRead()
     {

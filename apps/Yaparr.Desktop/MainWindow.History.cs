@@ -31,6 +31,7 @@ public partial class MainWindow
     {
         MaybeLoadEarlier();
         UpdateJumpButton();
+        MarkSeenAtEnd();
     }
 
     /// <summary>Reads the next page of earlier messages when the top of the list is near (or when what is shown does not even fill it).</summary>
