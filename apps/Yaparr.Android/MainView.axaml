@@ -482,6 +482,23 @@
                     <TextBlock Text="Relaying" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="RelayCheck" Content="Help others connect" Click="RelayChanged" />
                     <TextBlock Text="Lets people in your rooms who can't reach each other still chat, call and watch screens, by passing it through your connection. It stays encrypted, so you can't see it. Leave this on: without people helping, some can't connect at all. Only turn it off if your internet has a data cap." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="TURN relay" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="A relay server of your own, or one someone shared with you, for when a direct connection does not work." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="TurnEnabledCheck" Content="Use this TURN relay" />
+                    <TextBox x:Name="TurnServerBox" PlaceholderText="turn.example.com:3478" />
+                    <TextBox x:Name="TurnUserBox" PlaceholderText="User name" />
+                    <TextBox x:Name="TurnPasswordBox" PlaceholderText="Password" PasswordChar="•" />
+                    <CheckBox x:Name="TurnAlwaysCheck" Content="Send everything through it" />
+                    <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save relay" Click="TurnSaveClicked" />
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Enter a relay code…" Click="TurnImportClicked" />
+                    <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Share this relay…" Click="TurnShareClicked" />
+                    <TextBlock x:Name="TurnStatus" IsVisible="False" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="VPN" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Send Yaparr's own traffic through a WireGuard VPN. Other apps are not affected." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock x:Name="VpnText" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Ink}" />
+                    <Button x:Name="VpnToggleButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Connect" Click="VpnToggleClicked" />
+                    <Button x:Name="VpnImportButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Import a configuration…" Click="VpnImportClicked" />
+                    <Button x:Name="VpnRemoveButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Remove the configuration" Click="VpnRemoveClicked" />
                         </StackPanel>
                         <StackPanel x:Name="Section_notifications" Spacing="10" IsVisible="False">
                     <TextBlock Text="Notifications" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />

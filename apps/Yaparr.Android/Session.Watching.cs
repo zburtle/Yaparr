@@ -28,12 +28,33 @@ public sealed partial class Session
             : room.MediaGroups.Where(g => g.Kind == "screen" && (g.Channel ?? RoomChannels.DefaultVoice) == inChannel)
                 .Select(g => new ShareItem(g.Id, g.Name, _node.IsMyDevice(g.Root))).ToList();
         chat.SetShares(shares);
+        NotifyShares(chat, shares);
         chat.SetCameras(inChannel == null || Yaparr.AppCore.ScreenGate.Instance.Blocked
             ? new List<ShareItem>()
             : OwnCameraTile(chat).Concat(room.MediaGroups.Where(g => g.Kind == ScreenSharer.CameraKind && !_node.IsMyDevice(g.Root) && (g.Channel ?? RoomChannels.DefaultVoice) == inChannel)
                 .Select(g => new ShareItem(g.Id, g.Name, false))).ToList());
         // A share that ended stops being watched.
         if (_watch != null && _watchChat == chat && shares.All(s => s.Id != _watch.Share.Id)) StopWatching();
+    }
+
+    private readonly Dictionary<string, Chat> _knownShares = new();
+
+    // A share that starts while you are in the call but looking elsewhere is worth a notification; one that ends takes its notification with it.
+    private void NotifyShares(Chat chat, IReadOnlyList<ShareItem> shares)
+    {
+        if (!OperatingSystem.IsAndroidVersionAtLeast(26)) return;
+        var context = Android.App.Application.Context;
+        foreach (var (id, of) in _knownShares.ToList())
+        {
+            if (of != chat || shares.Any(s => s.Id == id)) continue;
+            _knownShares.Remove(id);
+            Notifier.SharingEnded(context, id);
+        }
+        foreach (var share in shares)
+        {
+            if (!_knownShares.TryAdd(share.Id, chat) || share.IsMine || AppHost.InForeground) continue;
+            if (_settings.NotifyMessages && _node is not { DoNotDisturb: true } && !IsMuted(chat)) Notifier.Sharing(context, KeyOf(chat), share.Id, chat.Title, share.Name);
+        }
     }
 
     /// <summary>Starts watching a share, drawing on <paramref name="surface"/>. Throws <see cref="InvalidOperationException"/> if it cannot be watched.</summary>

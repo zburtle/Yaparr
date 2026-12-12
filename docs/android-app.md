@@ -118,6 +118,10 @@ While this phone is in a call, **Turn on camera** in the voice panel sends its c
 
 A direct chat has a phone button in its header. It makes a small group chat for the call, joins its voice and sends the person an invitation in your direct chat; you are shown the call's room with its voice controls while it rings, and **Leave** hangs up. The other phone (or computer) shows **Answer** and **Decline**; the phone rings with its ringtone while the invitation is fresh (45 seconds), and a call that arrives later shows as "Missed call from Ana" in the chat. The call ends when either of you leaves voice or the other has been gone for four seconds, and both leave its room, which is never saved or synced. See `DirectCalls` in AppCore and `Session.Calls.cs`. A call that comes in while the app is in the background or closed rings with a notification (the phone's ringtone, repeating, over the lock screen where Android allows it, using the full-screen notification permission); tap it to open the app and answer or decline. Answering or declining on one device stops the ringing on your others. Not tried on a real phone ringing locked or closed, or on the emulator (it has no microphone); the pieces are tested between two nodes (`DirectCallNodeTests`).
 
+## Channels
+
+An owner or admin of a room has **Manage channels** in the room's menu (⋮): **New text channel**, **New voice channel**, and every channel with **Rename**, **Move up**, **Move down** and **Delete** (after a question). The first text and voice channels can only be renamed. The rules are the computer's; the room refuses anyone else. Putting channels into categories is still done on the computer (`MainView.ManageChannels.cs`). Built, not tried on the emulator or a phone.
+
 ## Group chats
 
 The **+** button offers **Group chat** next to **Room** and **Direct chat**: tick up to nine people (those of your direct chats and the people in your rooms), then **Make group chat**. Yaparr makes a small room named after everyone in it and sends each person an invitation in their direct chat; it opens straight away and the others join when they accept ("Zach added you to a group chat"). Joining asks for no name. Which rooms are group chats is kept the same on all your devices. See [desktop-app.md](desktop-app.md#group-chats) for how it works.
@@ -165,7 +169,9 @@ Yaparr notifies of a new message when it is not on the screen, for **direct mess
 Messages only arrive while the phone is connected, so **Stay connected in the background** (Settings, off by default, Android 8 and newer) keeps the connection going when you leave the app or swipe it away. It runs as a foreground service of the "remote messaging" kind (the microphone kind is added during a call), which means Android shows a quiet notification while it is on, with **Turn off**, and the phone uses some battery. Some phones stop apps anyway; **Let Yaparr run in the background** opens Android's battery settings, where Yaparr can be allowed. With the setting off, the connection ends when the app is closed, and nothing arrives until it is opened again.
 
 - **Tried** on the emulator: the settings, the test notification (channel, lock screen version), the service starting and stopping with the setting, and the connection carrying on, and picked up again by the app, after a swipe away. The message trigger itself is covered by tests of its rules. **Not tried** with real messages (the emulator cannot be reached by another device), on a real phone, or with a phone's own battery limits.
-- Not there yet: a sound or vibration choice per room (Android's own channel settings apply), and a timed delay before a message notifies (it is already left out while another of your devices is showing that chat). The Reply box and Mute have not been tried yet, on the emulator or on a real phone.
+- **A room's own sound.** **Sound and vibration…** in a room's menu (Android 8 and newer) gives the room a notification channel of its own and opens Android's settings for it, where the sound, vibration and the rest are chosen; other rooms stay on "Messages". Leaving the room removes it.
+- **Someone starts sharing their screen.** While this phone is in a call and Yaparr is not on the screen, a share starting in that voice channel raises a notification (not for a muted room); a tap opens the room, where it can be watched. It goes when the share ends.
+- No timed delay before a message notifies, on purpose: it would only make messages late, since the phone cannot tell that you are busy elsewhere; a chat that another of your devices is showing is already left out. The Reply box and Mute have not been tried yet, on the emulator or on a real phone.
 
 ## Soundboard
 
@@ -197,7 +203,9 @@ Tried on the emulator: a 25-second file (the start prompt, a start that does not
 
 **From the sign-up page.** When someone signs up in a browser on the phone, the server's "You're in" page has an **Open Yaparr and sign in** button. It is an Android intent that names this app (`org.yaparr.android`), so no other app can take the one-time code in it; Yaparr asks "Sign in to the backup server …?" and, on **Sign in**, the phone is signed in and Settings opens, so the password is not typed twice. (The link is `yaparr://backup-signin/…`, which the app also registers.)
 
-Not there yet: choosing the microphone or speakers (the route button in a call picks where the sound goes), and the network options (the check is there, the settings are not).
+**Network options.** Under **Network**, as on the computer: a **TURN relay** (address, user name, password, "send everything through it"; **Enter a relay code** fills the fields from a code someone shared, and **Share this relay** copies yours) and a **VPN** for Yaparr's own traffic (**Import a configuration** takes a WireGuard `.conf`; **Connect**, **Disconnect** and **Remove**; the configuration is kept sealed, as on the computer, and reconnects at start while it is on). Built, not tried on the emulator or a phone, or against a real relay or VPN.
+
+**Microphone and speakers.** There is no list of devices: Android ties a call's microphone to where its sound goes, so the route button in a call (phone, speaker, Bluetooth, headset) chooses both, and a connected headset is used by itself.
 
 ## Links
 
@@ -242,6 +250,5 @@ In the app's private storage (`files/Yaparr`): the identity key, the name, the l
 ## Known limits
 
 - Tried on an emulator (Android 16): first start, making a room, sending a message, going back to the list, the room menu, and restarting the app (it comes back on the list with the room and its last message). Not tried with a second person, because a peer on the same Wi-Fi as the emulator cannot reach it (the emulator sits behind its own NAT, and the connection attempts time out). So receiving messages, the unread counts, direct chats, the list of people, channel buttons, and rooms arriving from a linked computer are written but not checked: test them with a real phone.
-- Not there yet: making a text or voice channel in a room (the computer makes them; the phone shows and joins them), watching someone else's screen from a notification. The smaller gaps are at the end of each section above.
 - Everything above was tried on an emulator, not with a second person on the other end (bans, mentions and received replies in particular) and not on a real phone.
 - Linking with a one-time code is tested between two nodes (`OneTimeLinkTests`); on the phone it is built but not tried on the emulator or a real phone. Before it, pasting the older code and passphrase was tried on the emulator, and so was scanning. The camera scan was tried on the emulator's virtual camera (the scene had the QR code on posters around the camera): it asked for the camera permission, read the code and linked. A real phone is not tried yet.

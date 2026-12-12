@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
+using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Vpn;
 

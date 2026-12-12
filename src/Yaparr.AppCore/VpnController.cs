@@ -1,10 +1,11 @@
-using System.IO;
+﻿using System.IO;
 using Yaparr.Chat;
 using Yaparr.Identity;
 using Yaparr.Vpn;
 
-namespace Yaparr.Desktop;
+namespace Yaparr.AppCore;
 
+/// <summary>The WireGuard configuration Yaparr's own traffic can go through: kept (sealed) in the app's data, imported, connected, disconnected and removed. Used by both apps.</summary>
 public sealed class VpnController
 {
     private readonly AppData _data;
@@ -30,9 +31,11 @@ public sealed class VpnController
 
     public WireGuardConfig? LoadConfigIfEnabled() => _settings.VpnEnabled ? LoadConfig() : null;
 
-    public void Import(string path)
+    public void Import(string path) => ImportText(File.ReadAllText(path));
+
+    /// <summary>Keeps this configuration; throws <see cref="FormatException"/> if it is not one.</summary>
+    public void ImportText(string text)
     {
-        var text = File.ReadAllText(path);
         WireGuardConfig.Parse(text);
         SecretStore.WriteAllText(_data.VpnConfigPath, text);
     }

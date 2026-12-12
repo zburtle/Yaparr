@@ -49,6 +49,52 @@ internal static class Notifier
         return manager;
     }
 
+    // A room with a sound of its own (see OwnSound) has a channel of its own; every other chat uses "Messages".
+    private static string ChannelFor(NotificationManager manager, string chatKey) =>
+        manager.GetNotificationChannel("room_" + chatKey) != null ? "room_" + chatKey : ChannelId;
+
+    /// <summary>
+    /// Gives a room a notification channel of its own, if it has none, and opens Android's settings for it, where its sound, vibration and the rest are chosen. It starts
+    /// like "Messages" does.
+    /// </summary>
+    public static void OwnSound(Context context, string chatKey, string title)
+    {
+        if (Manager(context) is not { } manager) return;
+        var id = "room_" + chatKey;
+        if (manager.GetNotificationChannel(id) == null)
+            manager.CreateNotificationChannel(new NotificationChannel(id, title, NotificationImportance.High) { Description = "Messages of this room." });
+        context.StartActivity(new Intent(Android.Provider.Settings.ActionChannelNotificationSettings)
+            .PutExtra(Android.Provider.Settings.ExtraAppPackage, context.PackageName)
+            .PutExtra(Android.Provider.Settings.ExtraChannelId, id)
+            .AddFlags(ActivityFlags.NewTask));
+    }
+
+    /// <summary>The room was left: its channel goes.</summary>
+    public static void ForgetSound(Context context, string chatKey) =>
+        ((NotificationManager?)context.GetSystemService(Context.NotificationService))?.DeleteNotificationChannel("room_" + chatKey);
+
+    private static int ShareIdOf(string shareId) => IdOf("share:" + shareId);
+
+    /// <summary>Someone started sharing their screen in the voice channel this phone is in, while the app is not on the screen. A tap opens the room, where it can be watched.</summary>
+    public static void Sharing(Context context, string chatKey, string shareId, string roomTitle, string who)
+    {
+        if (!Allowed(context) || Manager(context) is not { } manager) return;
+        int id = ShareIdOf(shareId);
+        var open = PendingIntent.GetActivity(context, id, OpenChat(context, chatKey), PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent)!;
+        manager.Notify(id, new Notification.Builder(context, ChannelFor(manager, chatKey))
+            .SetSmallIcon(Icon.CreateWithResource(context, context.ApplicationInfo!.Icon)!)
+            .SetContentTitle(roomTitle)
+            .SetContentText(who + " is sharing their screen. Tap to watch.")
+            .SetAutoCancel(true)
+            .SetContentIntent(open)
+            .SetVisibility(NotificationVisibility.Private)
+            .Build()!);
+    }
+
+    /// <summary>The share ended: its notification goes.</summary>
+    public static void SharingEnded(Context context, string shareId) =>
+        ((NotificationManager?)context.GetSystemService(Context.NotificationService))?.Cancel(ShareIdOf(shareId));
+
     /// <summary>Shows (or updates) the notification of a chat for a new message.</summary>
     public static void Message(Context context, string chatKey, string chatTitle, string sender, string body, bool isDirect, string? channel = null)
     {
@@ -73,13 +119,14 @@ internal static class Notifier
         var icon = Icon.CreateWithResource(context, context.ApplicationInfo!.Icon)!;
 
         // What shows on the lock screen: who and where, not the words.
-        var publicVersion = new Notification.Builder(context, ChannelId)
+        var channelId = ChannelFor(manager, chatKey);
+        var publicVersion = new Notification.Builder(context, channelId)
             .SetSmallIcon(icon)
             .SetContentTitle(where)
             .SetContentText(summary)
             .Build()!;
 
-        var builder = new Notification.Builder(context, ChannelId)
+        var builder = new Notification.Builder(context, channelId)
             .SetSmallIcon(icon)
             .SetContentTitle(chatTitle)
             .SetContentText(latest[^1])
@@ -135,8 +182,9 @@ internal static class Notifier
         lock (s_lines) latest = s_lines.TryGetValue(chatKey, out var lines) ? lines.ToArray() : Array.Empty<string>();
         var open = PendingIntent.GetActivity(context, id, OpenChat(context, chatKey), PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent)!;
         var icon = Icon.CreateWithResource(context, context.ApplicationInfo!.Icon)!;
-        var publicVersion = new Notification.Builder(context, ChannelId).SetSmallIcon(icon).SetContentTitle("Yaparr").SetContentText(note).Build()!;
-        manager.Notify(id, new Notification.Builder(context, ChannelId)
+        var channelId = ChannelFor(manager, chatKey);
+        var publicVersion = new Notification.Builder(context, channelId).SetSmallIcon(icon).SetContentTitle("Yaparr").SetContentText(note).Build()!;
+        manager.Notify(id, new Notification.Builder(context, channelId)
             .SetSmallIcon(icon)
             .SetContentTitle(chatTitle)
             .SetContentText(note)
