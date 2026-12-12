@@ -786,9 +786,9 @@
                                     <TextBlock Grid.Column="1" Classes="chevron" Margin="8,0,0,0" />
                                 </Grid>
                             </ToggleButton>
-                            <Button Grid.Column="2" x:DataType="local:ConversationVm" Classes="primary" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding CanCall}" Click="CallDirect_Click"><StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" /><TextBlock Text="Call" VerticalAlignment="Center" /></StackPanel></Button>
+                            <Button x:Name="CallButton" Grid.Column="2" x:DataType="local:ConversationVm" Classes="primary" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding CanCall, FallbackValue=False}" Click="CallDirect_Click"><StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" /><TextBlock Text="Call" VerticalAlignment="Center" /></StackPanel></Button>
                             <StackPanel x:Name="VoiceBar" Grid.Column="2" x:DataType="local:ConversationVm" Orientation="Horizontal" Spacing="6"
-                                        Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsRoom}">
+                                        Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsRoom, FallbackValue=False}">
                                 <Button Classes="primary" IsVisible="{Binding CanJoinVoice}" Click="JoinVoice_Click"><StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" /><TextBlock Text="Join voice" VerticalAlignment="Center" /></StackPanel></Button>
                                 <TextBlock Classes="muted small" VerticalAlignment="Center" Text="{Binding PushToTalkHint}" IsVisible="{Binding HasPushToTalkHint}" />
                                 <Button Classes="icon" Classes.on="{Binding Muted}" ToolTip.Tip="{Binding MuteTip}"
