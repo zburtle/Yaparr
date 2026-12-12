@@ -1122,7 +1122,7 @@ public sealed partial class Session : IDisposable
         Resort(chat);
         if (chat.Room is { } arrivedIn && ChannelPrefs.RecentFirst(_settings, arrivedIn.RoomId)) chat.Relayout();
         ReceiveFriendMessage(chat, line, m);
-        ReceiveRing(chat, line, m);
+        if (ReceiveRing(chat, line, m)) return;
         Notify(chat, line, m);
     }
 

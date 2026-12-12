@@ -21,6 +21,7 @@ public partial class MainView
         {
             if (_ring?.RoomId == roomId) { EndRinging(); ListStatus.Text = "Missed call"; }
         }));
+        if (session.PendingRing is { } waiting) ShowIncomingCall(waiting.Chat, waiting.Ring);   // the app was opened by the ringing
         On<Action<Chat, string?>>(h => session.CallEnded += h, h => session.CallEnded -= h, (room, notice) => Dispatcher.UIThread.Post(() =>
         {
             if (_current == room) BackToList();
@@ -53,6 +54,7 @@ public partial class MainView
     private void ShowIncomingCall(Chat chat, RoomInvite ring)
     {
         if (_ring != null) return;
+        if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.CancelRing(Android.App.Application.Context);   // the screen rings now
         _ringChat = chat;
         _ring = ring;
         IncomingCallName.Text = chat.Title + " is calling";
@@ -73,6 +75,7 @@ public partial class MainView
     private void RingTimedOut(object? sender, EventArgs e)
     {
         if (_ring == null) return;
+        _session?.StopRingingFor(_ring.RoomId);
         EndRinging();
         ListStatus.Text = "Missed call";
     }

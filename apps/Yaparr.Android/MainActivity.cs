@@ -18,6 +18,7 @@ using Avalonia.Android;
 
 // The microphone is for voice channels, asked for the first time you join one.
 [assembly: UsesPermission(Android.Manifest.Permission.RecordAudio)]
+[assembly: UsesPermission("android.permission.USE_FULL_SCREEN_INTENT")]   // a call that comes in with the phone locked or the app closed shows over the lock screen
 [assembly: UsesPermission(Android.Manifest.Permission.ModifyAudioSettings)]
 [assembly: UsesFeature("android.hardware.microphone", Required = false)]
 
