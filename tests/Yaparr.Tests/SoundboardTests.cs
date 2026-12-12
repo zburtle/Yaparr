@@ -357,11 +357,13 @@ public class SoundboardTests
         await TestUtil.WaitFor(() => bob.AccountOf(phone.Id) == bob.AccountOf(alice.Id), 30_000);
 
         // Alice is in voice on her phone (one device at a time: joining on another makes the first leave), and it is the phone that adds the sound.
-        var tone = rp.AddSound("tone", SoundClip.FromPcm(Tone(440, 1)));
-        await TestUtil.WaitFor(() => rb.Sounds.Any(x => x.Available), 20_000);
         using var vp = rp.JoinVoice();
         using var vb = rb.JoinVoice();
         await TestUtil.WaitFor(() => rb.VoiceParticipants.Count == 2 && rp.VoiceParticipants.Count == 2, 20_000);
+        var tone = rp.AddSound("tone", SoundClip.FromPcm(Tone(440, 1)));
+        // Bob is in voice already: someone who is not asks for a sound's file only when it is announced, so one attempt that fails (it happens on a busy
+        // build agent) leaves it missing, while someone in voice asks again every 15 seconds.
+        await TestUtil.WaitFor(() => rb.Sounds.Any(x => x.Available), 45_000);
 
         // Bob mutes the soundboard of alice's laptop: the sounds from her phone are silenced too, because it is alice who is muted.
         vb.SetSoundboardMute(alice.Id, true);
