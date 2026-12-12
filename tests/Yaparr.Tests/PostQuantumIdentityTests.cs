@@ -72,8 +72,8 @@ public class PostQuantumIdentityTests
         // The same ECDSA identity with none of its account state: an old backup restored, or someone who has only that key.
         using var again = TestUtil.NewNode(hub, "b2", identity: PeerIdentity.Import(export));
         await Meet(a, again);
-        await TestUtil.WaitFor(() => Of(a, again) == PostQuantumIdentity.Changed, 15_000);
-        lock (changed) Assert.Contains(again.Id, changed);
+        // The notification comes a moment after the status says so (what was shown is saved in between).
+        await TestUtil.WaitFor(() => { lock (changed) return Of(a, again) == PostQuantumIdentity.Changed && changed.Contains(again.Id); }, 15_000);
         Assert.Equal(firstKey, Remembered(a, again).Single().Value);
 
         Assert.True(a.TrustNewPostQuantumKey(again.Id));
