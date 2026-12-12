@@ -129,6 +129,9 @@ public sealed class PeerNetwork : IDisposable
     /// <summary>What this node has forwarded for other members, and what it refused to because of its limits.</summary>
     public RelayStats RelayStats => _budget.Stats(Environment.TickCount64);
 
+    /// <summary>Sizes what is forwarded for others, in all and for any one member, in bytes per second.</summary>
+    internal void SetRelayLimits(int bytesPerSecond, int bytesPerSender) => _budget.SetRates(bytesPerSecond, bytesPerSender);
+
     /// <summary>Who answered when we last connected straight to this address, if anyone did.</summary>
     public PeerId? OwnerOf(IPEndPoint endPoint) => _endpointOwner.TryGetValue(endPoint, out var owner) ? owner : null;
 

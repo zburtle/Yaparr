@@ -54,6 +54,22 @@ public sealed class PeerLimits
     public int TypingBurst { get; init; } = 20;
     public double TypingPerSecond { get; init; } = 2;
 
+    /// <summary>
+    /// Voice packets sent straight to us. A speaker sends about 50 a second; the burst takes what was held up while a connection stalled. What is over is
+    /// dropped, and nothing more: a call is not cut off over a limit.
+    /// </summary>
+    public int VoiceBurst { get; init; } = 500;
+    public double VoicePerSecond { get; init; } = 200;
+
+    /// <summary>
+    /// What one neighbour in a stream's tree may send of that stream: <see cref="MediaHeadroom"/> times the bitrate the stream was announced with (key frames,
+    /// repairs and pacing all come on top of it), and never less than <see cref="MediaBytesPerSecond"/> and <see cref="MediaPacketsPerSecond"/>, with two
+    /// seconds' worth at once. What is over is dropped before it is checked or passed on.
+    /// </summary>
+    public double MediaHeadroom { get; init; } = 4;
+    public long MediaBytesPerSecond { get; init; } = 2 * 1024 * 1024;
+    public double MediaPacketsPerSecond { get; init; } = 8000;
+
     /// <summary>A peer that has this many frames dropped within <see cref="DropWindow"/> is disconnected.</summary>
     public int DropsBeforeClose { get; init; } = 500;
     public TimeSpan DropWindow { get; init; } = TimeSpan.FromSeconds(10);
@@ -100,6 +116,28 @@ internal sealed class TokenBucket
             return true;
         }
     }
+}
+
+/// <summary>What one neighbour in a stream's tree may send of it (see <see cref="PeerLimits.MediaHeadroom"/>).</summary>
+internal sealed class MediaAllowance
+{
+    private const double BurstSeconds = 2;
+    private readonly TokenBucket _bytes, _packets;
+
+    /// <summary>The stream's announced bitrate the allowance was sized for.</summary>
+    public int Kbps { get; }
+
+    public MediaAllowance(PeerLimits limits, int kbps)
+    {
+        Kbps = kbps;
+        double bytes = Math.Max(limits.MediaBytesPerSecond, kbps * 125.0 * limits.MediaHeadroom);
+        // Video packets are about a kilobyte, voice a tenth or two of that.
+        double packets = Math.Max(limits.MediaPacketsPerSecond, bytes / 400);
+        _bytes = new(bytes * BurstSeconds, bytes);
+        _packets = new(packets * BurstSeconds, packets);
+    }
+
+    public bool Admit(int bytes, long? now = null) => _packets.TryTake(1, now) && _bytes.TryTake(bytes, now);
 }
 
 /// <summary>The allowances of one peer.</summary>

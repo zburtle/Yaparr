@@ -47,6 +47,17 @@ public sealed class DhtOptions
 
     /// <summary>How many queries a lookup keeps in flight at once.</summary>
     public int Alpha { get; init; } = 10;
+
+    /// <summary>
+    /// How many questions from one address are answered, when this node answers any (see <see cref="ReadOnly"/>): a rate and what may come at once. An
+    /// address on this computer is only held to the total. What is over gets no answer.
+    /// </summary>
+    public double QueriesPerSecondPerAddress { get; init; } = 20;
+    public int QueryBurstPerAddress { get; init; } = 60;
+
+    /// <summary>The same for everyone together, since an address can be made up.</summary>
+    public double QueriesPerSecond { get; init; } = 200;
+    public int QueryBurst { get; init; } = 400;
 }
 
 public sealed class DhtNode : IDisposable
@@ -113,6 +124,7 @@ public sealed class DhtNode : IDisposable
         _mux = mux;
         _options = options ?? new DhtOptions();
         Id = DhtId.Random();
+        _queryLimit = new DhtQueryLimiter(_options);
         _mux.AddHandler(HandlePacket);
     }
 
@@ -533,11 +545,18 @@ public sealed class DhtNode : IDisposable
         return true;
     }
 
+    private readonly DhtQueryLimiter _queryLimit;
+
+    /// <summary>How many questions have gone unanswered as over a limit (for tests and the diagnostics).</summary>
+    internal long QueriesDropped => _queryLimit.Dropped;
+
     private void HandleQuery(BDict msg, IPEndPoint from)
     {
         var tid = msg.Bytes("t");
         var args = msg.Dict("a");
         if (tid == null || args?.Bytes("id") is not { Length: DhtId.Length } senderId) return;
+        // Before it goes in the table or costs a signature check.
+        if (!_queryLimit.Allow(from.Address, Environment.TickCount64)) return;
 
         if (msg.Int("ro") != 1) _table.Add(new DhtContact(new DhtId(senderId), from));
 

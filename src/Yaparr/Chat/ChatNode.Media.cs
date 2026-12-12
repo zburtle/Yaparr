@@ -46,6 +46,9 @@ internal sealed class MediaGroup
     public readonly HashSet<PeerId> Exclude = new();
     public long ExcludeSince;
     public readonly Dictionary<PeerId, ChildLink> Children = new();
+    // What each neighbour may still send of this stream, and who has already been logged for going over.
+    public readonly Dictionary<PeerId, MediaAllowance> Allowances = new();
+    public readonly HashSet<PeerId> OverLimitLogged = new();
     /// <summary>Root only: who sits under whom, learned from the reports that travel up the tree.</summary>
     public readonly Dictionary<PeerId, MapNode> Map = new();
     /// <summary>Root only: when the map was last checked against the members, and where in it that check has got to.</summary>
@@ -1523,6 +1526,27 @@ public sealed partial class ChatNode
         });
     }
 
+    private long _mediaOverLimit;
+
+    /// <summary>How many stream packets have been dropped as over a neighbour's limit (for tests and the diagnostics).</summary>
+    internal long MediaPacketsOverLimit => Interlocked.Read(ref _mediaOverLimit);
+
+    // Before anything is done with a packet: checking its signature, keeping it and passing it on all cost more than it cost to send.
+    private bool AdmitMedia(MediaGroup g, PeerId from, int bytes)
+    {
+        bool first;
+        lock (g.Gate)
+        {
+            if (!g.Allowances.TryGetValue(from, out var allowance) || allowance.Kbps != g.Info.Kbps)
+                g.Allowances[from] = allowance = new MediaAllowance(_options.Limits, g.Info.Kbps);
+            if (allowance.Admit(bytes)) return true;
+            first = g.OverLimitLogged.Add(from);
+        }
+        Interlocked.Increment(ref _mediaOverLimit);
+        if (first) _options.Log?.Invoke($"{from.Short} sends a stream far faster than it was announced; dropping what is over the limit");
+        return false;
+    }
+
     private void OnMediaData(PeerConnection conn, byte channel, ReadOnlyMemory<byte> data, bool reliable)
     {
         if (reliable || conn.RemoteId is not { } from) return;
@@ -1539,6 +1563,7 @@ public sealed partial class ChatNode
             if (g.Parent != from && !g.Children.ContainsKey(from)) return;
             if (oneWay && origin != MediaWire.Origin8(g.Info.Root)) return;
         }
+        if (!AdmitMedia(g, from, span.Length)) return;
         if (g.Info.Signed)
         {
             var signed = MediaWire.SignedBytes(span[..(span.Length - tail)]);

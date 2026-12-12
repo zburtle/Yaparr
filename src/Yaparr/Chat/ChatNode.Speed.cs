@@ -69,6 +69,17 @@ internal static class UploadPlan
     public static int ForwardBytesPerSecond(long? measured, int configured) =>
         measured is > 0 ? (int)Math.Clamp(measured.Value * 2 / 5, MinForward, int.MaxValue) : configured;
 
+    /// <summary>
+    /// What it forwards for members who cannot reach each other (not streams, which have the allowance above): a fifth of a measured upload, between
+    /// 64 KB/s and 4 MB/s. Any one member gets the same share of that as of the configured caps, and at least 32 KB/s.
+    /// </summary>
+    public static (int Total, int PerSender) RelayLimits(long measured, int configuredTotal, int configuredPerSender)
+    {
+        int total = (int)Math.Clamp(measured / 5, 64 * 1024, 4 * 1024 * 1024);
+        long share = (long)total * configuredPerSender / Math.Max(1, configuredTotal);
+        return (total, (int)Math.Clamp(share, 32 * 1024, total));
+    }
+
     /// <summary>How many members it can pass a stream of this bitrate on to. The configured number until it is measured.</summary>
     public static int Fanout(long? measured, int kbps, int configured)
     {
@@ -192,6 +203,8 @@ public sealed partial class ChatNode
         long previous = Interlocked.Read(ref _measuredUpload);
         long blended = previous > 0 ? (previous + rate) / 2 : rate;
         Interlocked.Exchange(ref _measuredUpload, blended);
+        var (relayTotal, relayPerSender) = UploadPlan.RelayLimits(blended, _options.Network.RelayBytesPerSecond, _options.Network.RelayBytesPerSender);
+        Network.SetRelayLimits(relayTotal, relayPerSender);
         _options.Log?.Invoke($"upload speed measured against {against}: about {blended * 8 / 1_000_000.0:0.0} Mbit/s; passing on {ForwardBytesPerSecond / 1024} KB/s of streams");
     }
 

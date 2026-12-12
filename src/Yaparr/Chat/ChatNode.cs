@@ -310,6 +310,12 @@ public sealed partial class ChatNode : IDisposable
         public volatile PostQuantumIdentity PostQuantumIdentity;
         public volatile bool TakesContentPq;
 
+        private TokenBucket? _voice;
+        /// <summary>Set once voice packets over the limit have been logged.</summary>
+        public bool VoiceOverLogged;
+        public TokenBucket Voice(PeerLimits limits) =>
+            Volatile.Read(ref _voice) ?? Interlocked.CompareExchange(ref _voice, new TokenBucket(limits.VoiceBurst, limits.VoicePerSecond), null) ?? _voice!;
+
         private PeerRate? _rate;
         public PeerRate Rate(PeerLimits limits) =>
             Volatile.Read(ref _rate) ?? Interlocked.CompareExchange(ref _rate, new PeerRate(limits), null) ?? _rate!;
