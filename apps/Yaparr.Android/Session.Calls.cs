@@ -22,6 +22,21 @@ public sealed partial class Session
     }
 
     private DirectCall? _directCall;
+    private (Chat Chat, RoomInvite Ring, DateTimeOffset Until)? _pendingRing;
+
+    /// <summary>The call that is ringing now and has not been answered or ended, if any (what the screen shows when it opens while one rings).</summary>
+    public (Chat Chat, RoomInvite Ring)? PendingRing =>
+        _pendingRing is { } p && p.Until > DateTimeOffset.UtcNow ? (p.Chat, p.Ring) : null;
+
+    /// <summary>The screen's ring ran out.</summary>
+    public void StopRingingFor(string roomId) => StopRinging(roomId);
+
+    private void StopRinging(string? roomId = null)
+    {
+        if (roomId != null && _pendingRing?.Ring.RoomId != roomId) return;
+        _pendingRing = null;
+        if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.CancelRing(Android.App.Application.Context);
+    }
     private DispatcherTimer? _callTimer;
 
     /// <summary>Someone is calling: the direct chat with them and the invitation (ring until <see cref="CallRingEnded"/>).</summary>
@@ -75,7 +90,9 @@ public sealed partial class Session
         if (_node == null || direct.Direct is not { } person) throw new InvalidOperationException("That call is not valid.");
         if (_directCall != null) throw new InvalidOperationException("Finish the call you are in first.");
         var key = RoomKey.Parse(ring.Key);
+        StopRinging(ring.RoomId);
         GroupChats.Mark(_settings, key.RoomId);
+        _ = SendCallEndAsync(person.PeerId, CallMessageKind.Answer, ring.RoomId);   // so your other devices stop ringing
         var room = await JoinKeyedRoomAsync(ring.Name, key, persist: false);
         _directCall = new DirectCall { Room = room, RoomId = key.RoomId, Person = person.PeerId, Name = direct.Title, Outgoing = false, Answered = true };
         try { JoinVoice(room, context); }
@@ -88,6 +105,7 @@ public sealed partial class Session
     public async Task DeclineCallAsync(Chat direct, RoomInvite ring)
     {
         if (direct.Direct is not { } person) return;
+        StopRinging(ring.RoomId);
         await SendCallEndAsync(person.PeerId, CallMessageKind.Decline, ring.RoomId);
     }
 
@@ -145,19 +163,29 @@ public sealed partial class Session
     public event Action<Chat, string?>? CallEnded;
 
     // A call came in live: ring for it, if it is fresh.
-    private void ReceiveRing(Chat chat, Line line, ChatMessage m)
+    // Returns whether it rang (the call has its own notification then, so the message needs none).
+    private bool ReceiveRing(Chat chat, Line line, ChatMessage m)
     {
-        if (m.Ring is not { } ring || line.Mine || chat.IsRoom || !DirectCalls.IsRinging(m.Timestamp, DateTimeOffset.UtcNow)) return;
-        if (_directCall != null) { _ = DeclineCallAsync(chat, ring); return; }
+        if (m.Ring is not { } ring || line.Mine || chat.IsRoom || m.IsCatchUp || !DirectCalls.IsRinging(m.Timestamp, DateTimeOffset.UtcNow)) return false;
+        if (_directCall != null || _pendingRing != null) { _ = DeclineCallAsync(chat, ring); return true; }
+        _pendingRing = (chat, ring, m.Timestamp + DirectCalls.RingFor);
+        if (!AppHost.InForeground && _settings.NotifyMessages && _node is not { DoNotDisturb: true } && OperatingSystem.IsAndroidVersionAtLeast(26))
+            Notifier.Ring(Android.App.Application.Context, KeyOf(chat), chat.Title, m.Timestamp + DirectCalls.RingFor - DateTimeOffset.UtcNow);
         IncomingCall?.Invoke(chat, ring);
+        return true;
     }
 
     // The caller hung up before an answer, or the person called said no.
     private void ReceiveCallEnd(Chat chat, ChatMessage m, CallMessage end)
     {
         if (m.IsCatchUp || chat.IsRoom) return;
-        if (_node is { } node && node.IsMyDevice(m.From.Id)) return;
-        if (end.Kind == CallMessageKind.Cancel) CallRingEnded?.Invoke(end.RoomId);
+        // Answered or declined on another of your devices: stop ringing here.
+        if (_node is { } node && node.IsMyDevice(m.From.Id))
+        {
+            if (end.Kind != CallMessageKind.Cancel) { StopRinging(end.RoomId); CallRingEnded?.Invoke(end.RoomId); }
+            return;
+        }
+        if (end.Kind == CallMessageKind.Cancel) { StopRinging(end.RoomId); CallRingEnded?.Invoke(end.RoomId); }
         else if (_directCall is { Outgoing: true, Answered: false } call && call.RoomId == end.RoomId)
             _ = EndCallAsync($"{call.Name} declined the call.", cancel: false);
     }

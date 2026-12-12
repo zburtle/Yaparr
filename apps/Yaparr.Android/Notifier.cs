@@ -190,6 +190,47 @@ internal static class Notifier
             .Build()!);
     }
 
+    private const string CallChannelId = "calls";
+    private const int RingId = 4997;
+
+    /// <summary>
+    /// A call is coming in and the app is not on the screen: a notification that rings with the phone's ringtone until it is answered, ended or <paramref name="ringFor"/> has passed, and
+    /// that comes up over the lock screen where Android allows it. A tap opens the app, which shows the call to answer or decline.
+    /// </summary>
+    public static void Ring(Context context, string chatKey, string who, TimeSpan ringFor)
+    {
+        if (!Allowed(context) || (NotificationManager?)context.GetSystemService(Context.NotificationService) is not { } manager) return;
+        if (manager.GetNotificationChannel(CallChannelId) == null)
+        {
+            var channel = new NotificationChannel(CallChannelId, "Calls", NotificationImportance.High) { Description = "Someone is calling you." };
+            channel.SetSound(Android.Media.RingtoneManager.GetDefaultUri(Android.Media.RingtoneType.Ringtone),
+                new Android.Media.AudioAttributes.Builder()!.SetUsage(Android.Media.AudioUsageKind.NotificationRingtone)!.SetContentType(Android.Media.AudioContentType.Sonification)!.Build());
+            channel.EnableVibration(true);
+            channel.LockscreenVisibility = NotificationVisibility.Public;
+            manager.CreateNotificationChannel(channel);
+        }
+        var open = PendingIntent.GetActivity(context, RingId, OpenChat(context, chatKey), PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent)!;
+        var icon = Icon.CreateWithResource(context, context.ApplicationInfo!.Icon)!;
+        var notification = new Notification.Builder(context, CallChannelId)
+            .SetSmallIcon(icon)
+            .SetContentTitle(who)
+            .SetContentText("Is calling you")
+            .SetCategory(Notification.CategoryCall)
+            .SetOngoing(true)
+            .SetOnlyAlertOnce(false)
+            .SetTimeoutAfter((long)ringFor.TotalMilliseconds)
+            .SetContentIntent(open)
+            .SetFullScreenIntent(open, true)
+            .SetVisibility(NotificationVisibility.Public)
+            .Build()!;
+        notification.Flags |= NotificationFlags.Insistent;   // the ringtone repeats until the notification goes
+        manager.Notify(RingId, notification);
+    }
+
+    /// <summary>The call stopped ringing (answered, declined, hung up by the caller or timed out): its notification, and its ringing, go.</summary>
+    public static void CancelRing(Context context) =>
+        ((NotificationManager?)context.GetSystemService(Context.NotificationService))?.Cancel(RingId);
+
     /// <summary>A notification that is only there to show that they work: from the settings, so that the permission and the lock screen can be tried.</summary>
     public static bool Test(Context context)
     {

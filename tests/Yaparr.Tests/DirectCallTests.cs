@@ -28,7 +28,7 @@ public class DirectCallTests
     public void A_call_ends_with_a_decline_or_a_cancel_that_names_the_room_and_nothing_else_passes_for_one()
     {
         var room = RoomKey.Generate().RoomId;
-        foreach (var kind in new[] { CallMessageKind.Decline, CallMessageKind.Cancel })
+        foreach (var kind in new[] { CallMessageKind.Decline, CallMessageKind.Cancel, CallMessageKind.Answer })
         {
             Assert.True(CallMessage.TryParse(new CallMessage(kind, room).ToText(), out var read));
             Assert.Equal(kind, read.Kind);

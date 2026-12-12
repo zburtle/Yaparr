@@ -156,6 +156,7 @@ public partial class MainWindow
         try { key = RoomKey.Parse(ring.Key); }
         catch (FormatException) { StatusText.Text = "That call is not valid."; return; }
         GroupChats.Mark(_settings, key.RoomId);
+        _ = SendCallEndAsync(caller, CallMessageKind.Answer, ring.RoomId);   // so your other devices stop ringing
         try { await JoinKeyedRoomAsync(ring.Name, key, persist: false, group: true, call: true); }
         catch (Exception ex) when (ex is InvalidOperationException or IOException) { StatusText.Text = "Couldn't join the call: " + ex.Message; return; }
         if (FindRoom(key) is not { } conv || _roomConversations.FirstOrDefault(kv => kv.Value == conv).Key is not { } room) return;
@@ -170,7 +171,13 @@ public partial class MainWindow
     // The caller hung up before an answer, or the person called said no.
     private void ReceiveCallEnd(ConversationVm conv, MessageVm message, CallMessage end)
     {
-        if (message.IsMine || message.IsCatchUp) return;
+        if (message.IsCatchUp) return;
+        // Answered or declined on another of your devices: stop ringing here.
+        if (message.IsMine)
+        {
+            if (end.Kind != CallMessageKind.Cancel && _ringing != null && _ringingRoomId == end.RoomId) _ringing.Over();
+            return;
+        }
         if (end.Kind == CallMessageKind.Cancel && _ringing != null && _ringingRoomId == end.RoomId)
         {
             _ringing.Over();
