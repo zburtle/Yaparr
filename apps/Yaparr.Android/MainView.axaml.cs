@@ -97,7 +97,15 @@ public partial class MainView : UserControl
         // The on-screen keyboard covers the bottom of the app, so the message box is lifted above it.
         if (top.InputPane is { } pane)
         {
-            pane.StateChanged += (_, e) => Root.Margin = new Avalonia.Thickness(0, 0, 0, e.NewState == InputPaneState.Open ? e.EndRect.Height : 0);
+            // Making the page shorter does not scroll it, so the box being typed in can be left out of sight below the keyboard: it is brought into view
+            // when the keyboard opens, and when another box is picked while it is open. After a moment, once the shorter page has been laid out.
+            void ShowTyped() => DispatcherTimer.RunOnce(() => (top.FocusManager?.GetFocusedElement() as TextBox)?.BringIntoView(), TimeSpan.FromMilliseconds(150));
+            pane.StateChanged += (_, e) =>
+            {
+                Root.Margin = new Avalonia.Thickness(0, 0, 0, e.NewState == InputPaneState.Open ? e.EndRect.Height : 0);
+                if (e.NewState == InputPaneState.Open) ShowTyped();
+            };
+            AddHandler(InputElement.GotFocusEvent, (_, e) => { if (e.Source is TextBox && pane.State == InputPaneState.Open) ShowTyped(); });
             // Switching to another app with the keyboard open can close it without this ever being told, which left the space it took empty.
             // So when the app comes back, and when going back to the list, what Android says about the keyboard decides.
             void Sync()
