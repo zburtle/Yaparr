@@ -226,6 +226,7 @@ public sealed partial class Session : IDisposable
             OpenSharedFile = MainActivity.OpenContent,
             SaveReceivedFile = MainActivity.WriteReceivedFile,
             Traversal = traversal,
+            Vpn = new VpnController(_data, _settings, () => _node).LoadConfigIfEnabled(),
             UploadTestUrl = ChatNodeOptions.CloudflareUploadTest,
             RolesDirectory = Path.Combine(_data.Directory, "roles"),
             EnableLocalDiscovery = traversal.LocalDiscovery,
@@ -955,6 +956,7 @@ public sealed partial class Session : IDisposable
         }
         if (_open == chat) { _open = null; RefreshWatch(); }
         Notifications.RemoveChat(KeyOf(chat));
+        if (chat.IsRoom && OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.ForgetSound(Android.App.Application.Context, KeyOf(chat));
         Chats.Remove(chat);
     }
 

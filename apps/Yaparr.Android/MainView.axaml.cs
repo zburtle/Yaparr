@@ -620,6 +620,7 @@ public partial class MainView : UserControl
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
         TypingCheck.IsChecked = _settings.TypingIndicators;
         RelayCheck.IsChecked = _settings.RelayForOthers;
+        LoadNetworkOptions();
         ReadReceiptsCheck.IsChecked = _session?.Node?.ReadReceipts == true;
         ReadReceiptsCheck.IsEnabled = _session?.Node != null;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;
@@ -1349,6 +1350,7 @@ public partial class MainView : UserControl
             Add("People", PeopleClicked);
             AddAction("Pinned messages", () => ShowPinnedMessages(chat));
             Add("Rename the room", RenameClicked);
+            if (CanManageChannels(chat)) AddAction("Manage channels", () => ShowManageChannels(chat));
             if (_session != null)
                 AddAction(_session.NotifiesAll(chat) ? "Notify only for mentions and replies" : "Notify for every message", () =>
                 {
@@ -1364,6 +1366,8 @@ public partial class MainView : UserControl
                     _session.SetMuted(chat, muted);
                     ShowChatNote(chat, muted ? "Nothing here will notify you, not even a mention. Messages still count as unread." : "You will be notified here again");
                 });
+            if (OperatingSystem.IsAndroidVersionAtLeast(26))
+                AddAction("Sound and vibration…", () => { if (OperatingSystem.IsAndroidVersionAtLeast(26)) Notifier.OwnSound(Android.App.Application.Context, Session.KeyOf(chat), chat.Title); });
             Add("Blocked and banned", BlockedClicked);
             Add("Copy invite link", CopyInviteLinkClicked);
             Add("Copy invite", CopyInviteClicked);
