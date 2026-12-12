@@ -27,6 +27,14 @@ the ID can overwrite the record; readers therefore trust only the inner signatur
 key and ignore anything else. Records are republished when the addresses change and every 40 minutes. Add addresses
 the node cannot discover itself (for example a forwarded port) with `ChatNodeOptions.AdvertisedEndPoints`.
 
+A person's other devices have ids of their own, so the account id (the first device's id) finds only the first device's
+record. A device that is not the first therefore also adds itself to a list of the account's devices, a second mutable item
+under the account's key with its own salt (`DeviceIndex`): each entry is a device key with the account's certificate for it,
+which readers check one by one, so a forged or overwritten list can hide a device until its next refresh but never add one
+that is not the person's. `IPeerRecords.LookupAccountAsync` reads the list and then each device's own record, and a lookup
+by id (`ChatNode.LookupRecordAsync`) does both. Two devices writing the list at once can lose one entry, which comes back at
+its next refresh; the list holds up to six devices.
+
 ## Same network
 
 The DHT only reports a peer's *public* address, and most home routers cannot loop traffic back

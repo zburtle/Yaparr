@@ -589,6 +589,25 @@ public class LimitedMeshTests
     });
 
     [Fact]
+    public async Task A_person_on_two_devices_uses_one_slot_of_the_limit()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var bobId = Yaparr.Identity.PeerIdentity.Generate();
+        using var bobPhone = bobId.CreateDevice();
+        // Zed takes at most two people. Bob (two devices) and Carol are two people, so all three connections stay.
+        using var zed = Node(hub, "zed", target: 2, max: 2);
+        using var bob1 = TestUtil.NewNode(hub, "bob", identity: bobId);
+        using var bob2 = TestUtil.NewNode(hub, "bob", identity: bobPhone);
+        using var carol = TestUtil.NewNode(hub, "carol");
+        foreach (var n in new[] { zed, bob1, bob2, carol }) n.Start();
+        await Task.WhenAll(new[] { zed, bob1, bob2, carol }.Select(n => n.JoinRoomAsync("lobby")));
+
+        await TestUtil.WaitFor(() => zed.ConnectedPeers.Count == 3, 30_000);
+        await Task.Delay(4000);
+        Assert.Equal(3, zed.ConnectedPeers.Count);
+    }
+
+    [Fact]
     public async Task A_large_room_stays_within_the_connection_limit_and_still_delivers_to_everyone()
     {
         const int count = 24, target = 4, max = 6;

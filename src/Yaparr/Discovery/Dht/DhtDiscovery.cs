@@ -46,7 +46,39 @@ public sealed class DhtDiscovery : IPeerDiscovery, IPeerRecords
 
         var value = PeerRecord.Encode(_identity, endpoints, now);
         var (seed, publicKey) = PeerRecord.DeriveKey(_identity.Id);
-        return await _node.PutMutableAsync(seed, publicKey, PeerRecord.SaltBytes, seq, value, ct).ConfigureAwait(false);
+        int stored = await _node.PutMutableAsync(seed, publicKey, PeerRecord.SaltBytes, seq, value, ct).ConfigureAwait(false);
+        if (stored > 0) await PublishDeviceIndexAsync(ct).ConfigureAwait(false);
+        return stored;
+    }
+
+    // A device that is not the first of its account adds itself to the list of the account's devices, so that others who know only the account id can find it too.
+    // The list is read, this device put in it and written back; two devices doing that at once can lose one entry, which comes back at its next refresh.
+    private async Task PublishDeviceIndexAsync(CancellationToken ct)
+    {
+        if (_identity?.DeviceCertificate is not { } certificate) return;
+        try
+        {
+            var (seed, publicKey) = PeerRecord.DeriveKey(_identity.AccountId);
+            var existing = await _node.GetMutableAsync(publicKey, DeviceIndex.SaltBytes, ct).ConfigureAwait(false);
+            var devices = new List<DeviceIndex.Entry> { new(_identity.Id, _identity.PublicKey, certificate) };
+            if (existing != null) devices.AddRange(DeviceIndex.Decode(_identity.AccountId, existing.Value).Where(e => e.Id != _identity.Id));
+            long seq = Math.Max(Math.Max(existing?.Seq + 1 ?? 0, DateTimeOffset.UtcNow.ToUnixTimeSeconds()), Interlocked.Read(ref _lastIndexSeq) + 1);
+            Interlocked.Exchange(ref _lastIndexSeq, seq);
+            await _node.PutMutableAsync(seed, publicKey, DeviceIndex.SaltBytes, seq, DeviceIndex.Encode(_identity.AccountPublicKey, devices), ct).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException and (ArgumentException or InvalidOperationException or IOException or System.Net.Sockets.SocketException)) { }
+    }
+
+    private long _lastIndexSeq;
+
+    public async Task<IReadOnlyList<IPEndPoint>> LookupAccountAsync(PeerId account, CancellationToken ct = default)
+    {
+        var (_, publicKey) = PeerRecord.DeriveKey(account);
+        var item = await _node.GetMutableAsync(publicKey, DeviceIndex.SaltBytes, ct).ConfigureAwait(false);
+        if (item == null) return Array.Empty<IPEndPoint>();
+        var devices = DeviceIndex.Decode(account, item.Value);
+        var found = await Task.WhenAll(devices.Select(d => LookupAsync(d.Id, ct))).ConfigureAwait(false);
+        return found.SelectMany(x => x).Distinct().ToList();
     }
 
     public async Task<IReadOnlyList<IPEndPoint>> LookupAsync(PeerId peer, CancellationToken ct = default)

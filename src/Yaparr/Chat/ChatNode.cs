@@ -1305,7 +1305,14 @@ public sealed partial class ChatNode : IDisposable
         var all = new List<IPEndPoint>();
         foreach (var records in _discoveries.OfType<IPeerRecords>())
         {
-            try { all.AddRange(await records.LookupAsync(peer, ct).ConfigureAwait(false)); }
+            try
+            {
+                // The device whose id this is, and, if it is a person's account id, their other devices too.
+                var own = records.LookupAsync(peer, ct);
+                var others = records.LookupAccountAsync(peer, ct);
+                all.AddRange(await own.ConfigureAwait(false));
+                all.AddRange(await others.ConfigureAwait(false));
+            }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _options.Log?.Invoke($"address lookup for {peer.Short} failed: {ex.Message}");
@@ -1687,7 +1694,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire
             {
-                Type = Wire.Links, Room = RefTo(room, member), Deg = _peers.Count,
+                Type = Wire.Links, Room = RefTo(room, member), Deg = People(_peers.Values),
                 Peers = direct.Where(p => p.Id != member.Id.Value).ToArray(),
             });
     }
@@ -1961,7 +1968,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = _peers.Count + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -2539,9 +2546,15 @@ public sealed partial class ChatNode : IDisposable
     {
         int target = _options.TargetConnections;
         if (target <= 0) return true;
-        if (room.MemberStates.Count >= target) return false;
-        return _options.MaxConnections <= 0 || _peers.Count < _options.MaxConnections;
+        if (People(room.MemberStates.Values) >= target) return false;
+        return _options.MaxConnections <= 0 || People(_peers.Values) < _options.MaxConnections;
     }
+
+    /// <summary>
+    /// How many people these connections are: a person on three devices is one, and your own other devices are none (they connect for syncing, not to spread the room).
+    /// The connection limits are in people, so a person's devices do not use up slots meant for others.
+    /// </summary>
+    private int People(IEnumerable<PeerState> peers) => peers.Where(p => p.AccountId != AccountId).Select(p => p.AccountId).Distinct().Count();
 
     private Candidate AddCandidate(IPEndPoint endPoint, PeerId? id, PeerId? via)
     {
@@ -2615,8 +2628,8 @@ public sealed partial class ChatNode : IDisposable
         if (_options.TargetConnections <= 0) return;
         long now = Environment.TickCount64;
         int pending = _candidates.Values.Count(c => c.LastDial != 0 && now - c.LastDial < RedialMs && !IsConnectedTo(c.EndPoint));
-        int need = _options.TargetConnections - room.MemberStates.Count - pending;
-        if (_options.MaxConnections > 0) need = Math.Min(need, _options.MaxConnections - _peers.Count - pending);
+        int need = _options.TargetConnections - People(room.MemberStates.Values) - pending;
+        if (_options.MaxConnections > 0) need = Math.Min(need, _options.MaxConnections - People(_peers.Values) - pending);
         if (need <= 0) return;
         // Known members first (best remembered first), then the rest in random order so no one address is favoured.
         var wave = _candidates.Values.Where(IsDialable)
@@ -2647,17 +2660,18 @@ public sealed partial class ChatNode : IDisposable
     private bool EnforceCap(PeerState peer)
     {
         int max = _options.MaxConnections;
-        if (max <= 0 || _peers.Count <= max || IsPinned(peer)) return true;
+        // People, not devices, are counted, but a person cannot use any number of devices to get around the limit: there is a ceiling on connections too.
+        if (max <= 0 || (People(_peers.Values) <= max && _peers.Count <= max * 2) || IsPinned(peer)) return true;
 
         // In a stream's tree, members we have not heard of yet connect to ask where to attach, or to attach to us.
         // They are let in over the limit for a moment; the ones that become our neighbours are pinned and stay.
-        if (TakesPartInStream && _peers.Count <= max + MediaGraceConnections)
+        if (TakesPartInStream && People(_peers.Values) <= max + MediaGraceConnections)
         {
             _ = Task.Run(async () =>
             {
                 try { await Task.Delay(MediaGraceMs, _cts.Token).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }
-                if (_peers.TryGetValue(peer.Id, out var current) && ReferenceEquals(current, peer) && _peers.Count > max && !IsPinned(current)) Drop(current);
+                if (_peers.TryGetValue(peer.Id, out var current) && ReferenceEquals(current, peer) && People(_peers.Values) > max && !IsPinned(current)) Drop(current);
             });
             return true;
         }
