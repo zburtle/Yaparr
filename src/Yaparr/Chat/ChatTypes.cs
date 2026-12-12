@@ -83,6 +83,12 @@ public sealed record ChatMessage(PeerInfo From, string? Room, string Id, string 
     /// <summary>The friend request or answer this message is, or null. Only a direct chat can carry one; in a room the same text is plain words.</summary>
     public FriendMessage? Friend => Room == null && FriendMessage.TryParse(Text, out var friend) ? friend : null;
 
+    /// <summary>The end of a call this message is (declined, or the caller gave up), or null. Only a direct chat can carry one.</summary>
+    public CallMessage? CallEnd => Room == null && CallMessage.TryParse(Text, out var end) ? end : null;
+
+    /// <summary>The call this message rings for (an invitation to a call), or null.</summary>
+    public RoomInvite? Ring => Invite is { Call: true } call ? call : null;
+
     public Yaparr.Chat.Files.FileOffer? File => Yaparr.Chat.Files.FileOffer.TryParse(Text, out var offer, out _) ? offer : null;
 
     /// <summary>The words that go with an offered file.</summary>

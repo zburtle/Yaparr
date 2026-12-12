@@ -941,6 +941,9 @@ public sealed class ConversationVm : Observable
     }
     public bool IsDirect => !IsRoom;
 
+    /// <summary>A person you can call: a direct chat that is not the notes to yourself.</summary>
+    public bool CanCall => IsDirect && !IsNotes;
+
     private bool _isGroup;
 
     /// <summary>A group chat: a room listed with the direct chats and shown without channels (see <c>AppSettings.GroupChats</c>).</summary>

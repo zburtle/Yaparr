@@ -588,6 +588,11 @@
                         <Path Width="22" Height="20" Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource Accent}"
                               Data="M3,9 L7,9 L12,4 L12,20 L7,15 L3,15 Z M14,7.97 C15.48,8.71 16.5,10.23 16.5,12 C16.5,13.77 15.48,15.29 14,16.02 Z M14,3.23 C18.01,4.14 21,7.72 21,12 C21,16.28 18.01,19.86 14,20.77 L14,18.71 C16.89,17.85 19,15.17 19,12 C19,8.83 16.89,6.15 14,5.29 Z" />
                     </Button>
+                    <!-- A direct chat: call the person. -->
+                    <Button Grid.Column="2" Padding="12,0" Background="Transparent" VerticalAlignment="Stretch" VerticalContentAlignment="Center" HorizontalContentAlignment="Center" IsVisible="{Binding CanCall}" Click="CallClicked" AutomationProperties.Name="Call">
+                        <Path Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Center" Fill="{DynamicResource Accent}"
+                              Data="M6.62,10.79 C8.06,13.62 10.38,15.93 13.21,17.38 L15.41,15.18 C15.68,14.91 16.08,14.82 16.43,14.94 C17.55,15.31 18.76,15.51 20,15.51 C20.55,15.51 21,15.96 21,16.51 L21,20 C21,20.55 20.55,21 20,21 C10.61,21 3,13.39 3,4 C3,3.45 3.45,3 4,3 L7.5,3 C8.05,3 8.5,3.45 8.5,4 C8.5,5.25 8.7,6.45 9.07,7.57 C9.18,7.92 9.1,8.31 8.82,8.59 Z" />
+                    </Button>
                     <Button x:Name="MenuButton" Grid.Column="3" Content="⋮" FontSize="22" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Ink}" Click="MenuClicked" />
                 </Grid>
             </Border>
@@ -1092,6 +1097,17 @@
         </Border>
 
         <!-- What can be done with a message, a chat, the + button or the ⋮ menu: a sheet from the bottom, with big rows to hit with a thumb. -->
+        <!-- Someone is calling: rings (the phone's ringtone) until answered, declined, or the caller gives up. -->
+        <Border x:Name="IncomingCallPanel" IsVisible="False" Background="#CC000000">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="28" Margin="24">
+                <TextBlock x:Name="IncomingCallName" FontSize="26" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap" Foreground="White" />
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                    <Button Grid.Column="0" Content="Decline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,14" Foreground="{DynamicResource Bad}" Click="DeclineCallClicked" />
+                    <Button Grid.Column="1" Classes="primary" Content="Answer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,14" Click="AnswerCallClicked" />
+                </Grid>
+            </StackPanel>
+        </Border>
+
         <Border x:Name="ActionPanel" IsVisible="False" Background="#99000000" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="24,24,0,0" Padding="12,10,12,28" VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="2">

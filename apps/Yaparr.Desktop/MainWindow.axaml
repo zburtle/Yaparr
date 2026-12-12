@@ -747,6 +747,7 @@
                                     <MenuItem Tag="up" Header="Move _up" Click="MovePinUp_Click" />
                                     <MenuItem Tag="down" Header="Move _down" Click="MovePinDown_Click" />
                                     <Separator Tag="direct" />
+                                    <MenuItem Tag="call" Header="_Call" Click="CallDirect_Click" />
                                     <MenuItem Tag="direct" Header="_Invite to a room…" Click="InviteDirect_Click" />
                                     <MenuItem Tag="friend" Header="Add _friend" Click="AddFriendDirect_Click" />
                                     <MenuItem Tag="unfriend" Header="Remove _friend" Click="RemoveFriendDirect_Click" />
@@ -785,6 +786,7 @@
                                     <TextBlock Grid.Column="1" Classes="chevron" Margin="8,0,0,0" />
                                 </Grid>
                             </ToggleButton>
+                            <Button Grid.Column="2" x:DataType="local:ConversationVm" Classes="primary" Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding CanCall}" Click="CallDirect_Click"><StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" /><TextBlock Text="Call" VerticalAlignment="Center" /></StackPanel></Button>
                             <StackPanel x:Name="VoiceBar" Grid.Column="2" x:DataType="local:ConversationVm" Orientation="Horizontal" Spacing="6"
                                         Margin="8,0,0,0" VerticalAlignment="Center" IsVisible="{Binding IsRoom}">
                                 <Button Classes="primary" IsVisible="{Binding CanJoinVoice}" Click="JoinVoice_Click"><StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" /><TextBlock Text="Join voice" VerticalAlignment="Center" /></StackPanel></Button>

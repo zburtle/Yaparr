@@ -836,7 +836,7 @@ public partial class MainWindow : Window
     }
 
     // created: the room was just made here, so its owner writes its start record (what makes the end of its history known for sure).
-    private async Task JoinKeyedRoomAsync(string label, RoomKey key, bool persist, bool created = false, bool group = false)
+    private async Task JoinKeyedRoomAsync(string label, RoomKey key, bool persist, bool created = false, bool group = false, bool call = false)
     {
         if (_node == null) return;
         var room = await _node.JoinRoomAsync(key, label);
@@ -847,6 +847,7 @@ public partial class MainWindow : Window
             _data.SaveSettings(_settings);
         }
         var conv = AddRoom(room, PrivatePrefix + label, invite: key.ToString());
+        if (call) return;   // a call is a room for one conversation: it has nothing to explain
         if (group) { conv.Add(MessageVm.System(created ? "A group chat. The people you picked were sent an invitation and join when they accept. Anyone here can invite more people from the People panel." : "You joined this group chat.")); return; }
         if (persist) conv.Add(MessageVm.System("Share the invite with the people you want in this room: Copy invite, in the People panel or under ⋯ at the top, puts it on the clipboard. Anyone who has it can join."));
         if (persist && key.Owner != null && key.Owner == _node.AccountId)
@@ -1218,6 +1219,12 @@ public partial class MainWindow : Window
     {
         Remember(m.From);
         bool mine = _node != null && _node.IsMyDevice(m.From.Id);
+        // A call is a line in the chat ("Ana is calling", "Missed call from Ana"), not an invitation to a room.
+        if (m.Ring != null)
+        {
+            bool missed = !DirectCalls.IsRinging(m.Timestamp, DateTimeOffset.UtcNow);
+            return new MessageVm(m.Timestamp, "", DirectCalls.Line(mine, m.From.DisplayName, missed), m.IsCatchUp, isSystem: true, id: m.Id) { Source = m, Key = m.Key };
+        }
         var parts = m.Parts;
         var invite = m.Invite;
         var friend = m.Friend;
@@ -1365,6 +1372,8 @@ public partial class MainWindow : Window
     {
         // That someone took you off their friends changes the list and nothing else: it is not shown, not counted and not announced.
         if (message.Friend is { Kind: FriendMessageKind.Remove }) { ReceiveFriendMessage(conv, message); return; }
+        // The end of a call (declined, or the caller gave up) only stops the ringing.
+        if (message.Source?.CallEnd is { } callEnd) { ReceiveCallEnd(conv, message, callEnd); return; }
         conv.Add(message);
         RefreshPins();   // the conversation with the newest message goes first, below the pinned ones
         if (message.Channel != null && RoomFor(conv) is { } arrivedIn && ChannelPrefs.RecentFirst(_settings, arrivedIn.RoomId)) ApplyChannelLayout(conv, arrivedIn);
@@ -1378,6 +1387,7 @@ public partial class MainWindow : Window
         }
         else if (!message.IsMine) conv.NoteUnread(message.Channel, message.Highlight);
         // What you wrote on another device needs no announcing.
+        if (announce && !message.IsMine && message.Source?.Ring is { } ring) { ReceiveRing(conv, message, ring); return; }
         if (announce && !message.IsMine) NotifyMessage(conv, message);
         if (announce && !message.IsMine && message.Invite != null) RecordInvite(conv, message);
         ReceiveFriendMessage(conv, message);

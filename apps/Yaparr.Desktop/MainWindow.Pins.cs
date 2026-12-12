@@ -103,6 +103,9 @@ public partial class MainWindow
                 case "room":
                     item.IsVisible = conv.IsRoom;
                     break;
+                case "call":
+                    item.IsVisible = conv.IsDirect && !conv.IsNotes;
+                    break;
                 case "unfriend":
                     item.IsVisible = conv.IsDirect && !conv.IsNotes && conv.PeerId is { } known && Friends.AreFriends(_settings, known);
                     break;

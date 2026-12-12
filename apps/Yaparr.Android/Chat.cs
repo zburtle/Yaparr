@@ -149,6 +149,9 @@ public sealed class Chat : Observable
 
     public bool IsRoom => Room != null;
 
+    /// <summary>A person you can call: a direct chat that is not the notes to yourself.</summary>
+    public bool CanCall => Room == null && Direct is { IsNotes: false };
+
     /// <summary>What a pin of this chat is kept under: the room's id, or the other person's id in a direct chat.</summary>
     public string? PinId => Room?.RoomId ?? Direct?.PeerId.Value;
 
