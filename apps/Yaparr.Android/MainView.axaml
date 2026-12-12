@@ -1373,7 +1373,7 @@
                 <Button x:Name="TabChats" Tag="chats" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Chats">
                     <StackPanel Spacing="2">
                         <Panel Width="26" Height="24">
-                            <Path x:Name="TabChatsIcon" Classes="ic" Width="22" Height="22" Data="M2.5,3.5 H13.5 V10.5 H8 L5,13 V10.5 H2.5 Z" />
+                            <Path x:Name="TabChatsIcon" Classes="ic" Width="16" Height="16" Data="M2.5,3.5 H13.5 V10.5 H8 L5,13 V10.5 H2.5 Z" />
                             <Ellipse x:Name="TabChatsDot" IsVisible="False" Width="9" Height="9" Fill="{DynamicResource Accent}" HorizontalAlignment="Right" VerticalAlignment="Top" />
                         </Panel>
                         <TextBlock x:Name="TabChatsLabel" Text="Chats" FontSize="11" HorizontalAlignment="Center" />
@@ -1382,7 +1382,7 @@
                 <Button x:Name="TabFriends" Grid.Column="1" Tag="friends" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Friends">
                     <StackPanel Spacing="2">
                         <Panel Width="30" Height="24">
-                            <Path x:Name="TabFriendsIcon" Classes="ic" Width="22" Height="22" Data="M6,7 A2.2,2.2 0 1 0 6,2.6 A2.2,2.2 0 1 0 6,7 M2,13.5 C2,10.8 3.8,9.2 6,9.2 C8.2,9.2 10,10.8 10,13.5 M10.6,3 A2.2,2.2 0 0 1 10.6,7 M12,9.5 C13.3,10 14,11.3 14,13.5" />
+                            <Path x:Name="TabFriendsIcon" Classes="ic" Width="16" Height="16" Data="M6,7 A2.2,2.2 0 1 0 6,2.6 A2.2,2.2 0 1 0 6,7 M2,13.5 C2,10.8 3.8,9.2 6,9.2 C8.2,9.2 10,10.8 10,13.5 M10.6,3 A2.2,2.2 0 0 1 10.6,7 M12,9.5 C13.3,10 14,11.3 14,13.5" />
                             <Border x:Name="TabFriendsBadge" IsVisible="False" Background="{DynamicResource Accent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0" HorizontalAlignment="Right" VerticalAlignment="Top">
                                 <TextBlock x:Name="TabFriendsBadgeText" Foreground="White" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
@@ -1393,7 +1393,7 @@
                 <Button x:Name="TabVoice" Grid.Column="2" Tag="voice" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Voice">
                     <StackPanel Spacing="2">
                         <Panel Width="26" Height="24">
-                            <Path x:Name="TabVoiceIcon" Classes="ic" Width="22" Height="22" Data="M8,1.8 A2,2 0 0 1 10,3.8 V7.5 A2,2 0 0 1 6,7.5 V3.8 A2,2 0 0 1 8,1.8 M3.8,7.2 A4.2,4.2 0 0 0 12.2,7.2 M8,11.4 V14 M5.5,14 H10.5" />
+                            <Path x:Name="TabVoiceIcon" Classes="ic" Width="16" Height="16" Data="M8,1.8 A2,2 0 0 1 10,3.8 V7.5 A2,2 0 0 1 6,7.5 V3.8 A2,2 0 0 1 8,1.8 M3.8,7.2 A4.2,4.2 0 0 0 12.2,7.2 M8,11.4 V14 M5.5,14 H10.5" />
                         </Panel>
                         <TextBlock x:Name="TabVoiceLabel" Text="Voice" FontSize="11" HorizontalAlignment="Center" />
                     </StackPanel>
