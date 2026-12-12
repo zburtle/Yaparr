@@ -43,18 +43,34 @@ public sealed partial class ChatNode
     }
 
     // You are one person in a voice channel, however many devices you have: the others hear of it and leave (see OnVoiceTakeover).
+    // The time of the join goes along, so a device that was not connected then and meets this one later can tell which of the two joined last: that one stays.
     private void TellDevicesYouJoinedVoice(ChatRoom room)
     {
         foreach (var sibling in _peers.Values.Where(IsSibling))
-            if (sibling.Connection.SessionId != null) Send(sibling.Connection, new Wire { Type = Wire.Takeover, Room = RefTo(room, sibling) });
+            TellDeviceYouAreInVoice(sibling, room);
     }
 
-    private void OnVoiceTakeover(PeerState sibling, ChatRoom room)
+    private void TellDeviceYouAreInVoice(PeerState sibling, ChatRoom room)
+    {
+        if (room.ActiveVoice is not { } session || sibling.Connection.SessionId == null) return;
+        Send(sibling.Connection, new Wire { Type = Wire.Takeover, Room = RefTo(room, sibling), Ts = session.JoinedAtUnixMs });
+    }
+
+    // A device of yours that was off or out of reach when this one joined voice has just connected: it may still be in the call, so say so (the one that joined last stays).
+    private void TellNewDeviceAboutVoice(PeerState sibling)
+    {
+        foreach (var room in _rooms.Values.Where(r => r.ActiveVoice != null).ToArray()) TellDeviceYouAreInVoice(sibling, room);
+    }
+
+    private void OnVoiceTakeover(PeerState sibling, ChatRoom room, long joinedAt)
     {
         var session = room.ActiveVoice;
         if (session == null) return;
-        // Both joined at the very same moment and each told the other: the one with the lower id stays.
-        if (Environment.TickCount64 - session.JoinedAt < 1500 && string.CompareOrdinal(Id.Value, sibling.Id.Value) < 0) return;
+        // Joined clearly after the other one (it only just heard of it): this device stays. Clearly before: it leaves.
+        // Within a moment of each other (or an older device that sends no time), each told the other: the one with the lower id stays, whatever the clocks say.
+        long mine = session.JoinedAtUnixMs;
+        bool close = joinedAt <= 0 || Math.Abs(mine - joinedAt) < 1500;
+        if (close ? string.CompareOrdinal(Id.Value, sibling.Id.Value) < 0 : mine > joinedAt) return;
         _options.Log?.Invoke($"you joined voice in '{room.Name}' on another of your devices ({sibling.Id.Short}); leaving it here");
         session.Leave();
         room.RaiseVoiceTakenOver(sibling.Id);
