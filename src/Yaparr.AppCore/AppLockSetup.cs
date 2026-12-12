@@ -24,7 +24,8 @@ public static class AppLockSetup
     {
         if (!CanUseSyncKey(data)) return "Sign in to Yaparr Cloud first: the Sync key can only be used while signed in.";
         var syncKey = data.LoadBackupServer().RecoveryCode;
-        if (RecoveryCode.Normalize(typed) != RecoveryCode.Normalize(syncKey)) return "That is not your Sync key. Show Sync key, under Yaparr Cloud, shows it.";
+        // Normalize gives null for what is no key at all, which must not count as two of them being the same.
+        if (RecoveryCode.Normalize(typed) is not { } key || key != RecoveryCode.Normalize(syncKey)) return "That is not your Sync key. Show Sync key, under Yaparr Cloud, shows it.";
         return Set(data, current, syncKey, syncKey: true);
     }
 
