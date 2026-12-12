@@ -2,10 +2,22 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="using:Yaparr.AndroidApp"
              xmlns:core="using:Yaparr.AppCore"
+             xmlns:identity="clr-namespace:Yaparr.Identity;assembly=Yaparr"
              x:Class="Yaparr.AndroidApp.MainView"
              x:DataType="local:MainView">
     <Grid x:Name="Shell" RowDefinitions="*,Auto" Background="{DynamicResource AppBg}">
     <Grid x:Name="Root" Grid.Row="0" Background="{DynamicResource AppBg}">
+
+        <!-- The app lock: shown instead of everything until the passphrase is in. -->
+        <ScrollViewer x:Name="LockPanel" IsVisible="False">
+            <StackPanel Margin="20,56,20,24" Spacing="12" MaxWidth="480">
+                <TextBlock Text="Yaparr is locked" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
+                <TextBox x:Name="UnlockBox" PasswordChar="•" PlaceholderText="Passphrase" />
+                <CheckBox x:Name="UnlockShow" Content="Show what I type" IsCheckedChanged="UnlockShowChanged" />
+                <Button x:Name="UnlockButton" Classes="primary" Content="Unlock" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="UnlockClicked" />
+                <TextBlock x:Name="UnlockStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
+            </StackPanel>
+        </ScrollViewer>
 
         <!-- First start, step 1: has this person used Yaparr before? Someone who has brings their account here instead of making a new one. -->
         <ScrollViewer x:Name="WelcomePanel">
@@ -455,6 +467,20 @@
                     </Grid>
                     <TextBlock Text="Your devices" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <StackPanel x:Name="MyDeviceList" Spacing="8" />
+                    <TextBlock Text="App lock" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="{x:Static identity:AppLock.Explanation}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <TextBox x:Name="LockOldBox" PasswordChar="•" PlaceholderText="Current passphrase" />
+                    <RadioButton x:Name="LockOwnChoice" GroupName="lock" Content="A passphrase of its own" IsChecked="True" IsCheckedChanged="LockChoiceChanged" />
+                    <RadioButton x:Name="LockSyncChoice" GroupName="lock" Content="My Sync key" />
+                    <TextBlock x:Name="LockSyncNote" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <TextBox x:Name="LockNewBox" PasswordChar="•" PlaceholderText="New passphrase" />
+                    <TextBox x:Name="LockAgainBox" PasswordChar="•" PlaceholderText="New passphrase again" />
+                    <TextBox x:Name="LockSyncBox" PlaceholderText="Type your Sync key to confirm" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button x:Name="LockSetButton" Content="Turn on" Click="LockSetClicked" />
+                        <Button x:Name="LockOffButton" Content="Turn off" Click="LockOffClicked" />
+                    </StackPanel>
+                    <TextBlock x:Name="LockStatus" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
                         <StackPanel x:Name="Section_voice" Spacing="10" IsVisible="False">
                     <TextBlock Text="Voice" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />

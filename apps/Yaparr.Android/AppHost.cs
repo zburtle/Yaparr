@@ -1,6 +1,7 @@
 using Android.Content;
 using Yaparr.AppCore;
 using Yaparr.Chat;
+using Yaparr.Identity;
 
 namespace Yaparr.AndroidApp;
 
@@ -23,10 +24,26 @@ internal static class AppHost
     private static AppData OpenData()
     {
         var data = new AppData(AppData.DefaultDirectory);
+        if (!AppLock.IsLocked(data.Directory)) Check(data);
+        return data;
+    }
+
+    private static void Check(AppData data)
+    {
         var report = ProfileCheck.Run(data);
         foreach (var line in report.Log) Android.Util.Log.Warn("Yaparr", "startup check: " + line);
         s_repairs = report.Message;
-        return data;
+    }
+
+    /// <summary>True until the app lock's passphrase has been entered in this process: nothing of the profile can be read before that.</summary>
+    public static bool Locked => AppLock.IsLocked(Data.Directory);
+
+    /// <summary>Opens the app lock, and then looks the files over as at any start. False if the passphrase is wrong. Slow on purpose.</summary>
+    public static bool Unlock(string passphrase)
+    {
+        if (!AppLock.TryUnlock(Data.Directory, passphrase)) return false;
+        Check(Data);
+        return true;
     }
 
     /// <summary>What the check at startup has to tell the person, once; null when there is nothing (or it was already told).</summary>
@@ -36,7 +53,7 @@ internal static class AppHost
     public static AutoBackup Auto { get; } = new(Data, log: line => Android.Util.Log.Info("Yaparr", line));
 
     /// <summary>The settings, read once; the screen and the session share this object, so a change made in one is seen by the other.</summary>
-    public static AppSettings Settings => s_settings ??= Data.LoadSettings();
+    public static AppSettings Settings => Locked ? new AppSettings() : s_settings ??= Data.LoadSettings();
 
     /// <summary>The rooms of the account that this phone was linked to, from the link, until the session has taken them.</summary>
     public static IReadOnlyList<AccountEntry> LinkedEntries { get; set; } = Array.Empty<AccountEntry>();
@@ -79,7 +96,7 @@ internal static class AppHost
     }
 
     /// <summary>Whether this phone has an account with a name, so the session can start without anyone typing anything.</summary>
-    public static bool CanStartWithoutScreen => Data.HasIdentity && !string.IsNullOrWhiteSpace(Settings.DisplayName);
+    public static bool CanStartWithoutScreen => !Locked && Data.HasIdentity && !string.IsNullOrWhiteSpace(Settings.DisplayName);
 
     /// <summary>Whether the connection is wanted when the screen is closed: the person asked for it, or a call is going on.</summary>
     public static bool KeepRunning => Settings.BackgroundConnection || s_session?.VoiceChat != null || Environment.TickCount64 < WakeUntil;

@@ -1,5 +1,6 @@
 ﻿<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:identity="clr-namespace:Yaparr.Identity;assembly=Yaparr"
         xmlns:local="using:Yaparr.Desktop"
         xmlns:core="using:Yaparr.AppCore"
         x:Class="Yaparr.Desktop.MainWindow"
@@ -1612,6 +1613,20 @@
                                        Text="Removes your account, rooms and history from this computer. Your other devices keep the account." />
                                        <local:LearnMoreLink Topic="logout" Text="Learn more about logging out" Foreground="{DynamicResource Accent}" />
                             <Button Content="Log out…" HorizontalAlignment="Left" Foreground="{DynamicResource Bad}" Click="LogOut_Click" />
+                            <TextBlock Text="App lock" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="{x:Static identity:AppLock.Explanation}" />
+                            <TextBox x:Name="LockOldBox" PasswordChar="•" PlaceholderText="Current passphrase" Width="360" HorizontalAlignment="Left" />
+                            <RadioButton x:Name="LockOwnChoice" GroupName="lock" Content="A passphrase of its own" IsChecked="True" IsCheckedChanged="LockChoice_Changed" />
+                            <RadioButton x:Name="LockSyncChoice" GroupName="lock" Content="My Sync key" />
+                            <TextBlock x:Name="LockSyncNote" Classes="muted small" TextWrapping="Wrap" />
+                            <TextBox x:Name="LockNewBox" PasswordChar="•" PlaceholderText="New passphrase" Width="360" HorizontalAlignment="Left" />
+                            <TextBox x:Name="LockAgainBox" PasswordChar="•" PlaceholderText="New passphrase again" Width="360" HorizontalAlignment="Left" />
+                            <TextBox x:Name="LockSyncBox" PlaceholderText="Type your Sync key to confirm" Width="360" HorizontalAlignment="Left" />
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <Button x:Name="LockSetButton" Content="Turn on" Click="LockSet_Click" />
+                                <Button x:Name="LockOffButton" Content="Turn off" Click="LockOff_Click" />
+                            </StackPanel>
+                            <TextBlock x:Name="LockStatus" Classes="muted small" TextWrapping="Wrap" />
                         </StackPanel>
                         <StackPanel x:Name="SectionAppearance" Spacing="10" IsVisible="False">
                             <TextBlock Text="Appearance" FontSize="15" FontWeight="SemiBold" />

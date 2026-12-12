@@ -36,6 +36,6 @@ internal static class DeliveryDialog
             Content = panel,
         };
         close.Click += (_, _) => window.Close();
-        return window.ShowDialog(owner);
+        return window.ShowCardAsync(owner);
     }
 }

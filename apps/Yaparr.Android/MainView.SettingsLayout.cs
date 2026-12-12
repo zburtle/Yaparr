@@ -44,6 +44,7 @@ public partial class MainView
 
     private void SettingsSectionClicked(object? sender, RoutedEventArgs e)
     {
+        ShowLockState();   // signing in to Yaparr Cloud since the last look adds the Sync key choice
         if (sender is Control { Tag: string key }) OpenSettingsSection(key);
     }
 

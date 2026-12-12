@@ -60,6 +60,7 @@ public partial class MainWindow
         if (key == "devices")
         {
             RefreshDevices();
+            ShowLockState();   // signing in to Yaparr Cloud since the last look adds the Sync key choice
             _devicesTimer.Tick += DevicesTimer_Tick;
             _devicesTimer.Start();
         }

@@ -22,18 +22,22 @@ public partial class MainWindow
         StartAutoBackup();
         StartViewing();
         if (Program.StartupLink is { } first) _waitingLinks.Enqueue(first);
-        _links = LinkChannel.Listen(LinkChannel.NameFor(_data.Directory), line =>
+        ListenForOtherCopies();
+    }
+
+    // Also while the app lock is asking, so that a second start brings this window up instead of running beside it.
+    private void ListenForOtherCopies() =>
+        _links ??= LinkChannel.Listen(LinkChannel.NameFor(_data.Directory), line =>
         {
             if (line == LinkChannel.ShowLine) UI(ShowFromTray);
             else if (line.StartsWith(LinkChannel.VersionPrefix, StringComparison.Ordinal))
             {
                 // The copy that was just started is newer than this one: an update was installed while this one ran.
                 if (Version.TryParse(line[LinkChannel.VersionPrefix.Length..].Trim(), out var started) && started > Updater.CurrentVersion)
-                    UI(() => _ = OfferRestartAsync($"Yaparr {started} was installed, but this window is still the older {Updater.CurrentVersion.ToString(3)}."));
+                    UI(() => { if (_settings != null) _ = OfferRestartAsync($"Yaparr {started} was installed, but this window is still the older {Updater.CurrentVersion.ToString(3)}."); });
             }
             else if (DeepLink.Parse(line) is { } link) UI(() => { QueueLink(link); });
         });
-    }
 
     private void QueueLink(DeepLink link)
     {

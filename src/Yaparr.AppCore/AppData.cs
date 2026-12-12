@@ -485,6 +485,9 @@ public sealed class AppData
 
     public void SaveBackupServer(BackupServerState state)
     {
+        // An app lock that opens with the Sync key follows it when it is replaced.
+        if (state.RecoveryCode.Length > 0 && Yaparr.Identity.AppLock.UsesSyncKey(Directory) && LoadBackupServer().RecoveryCode != state.RecoveryCode)
+            Yaparr.Identity.AppLock.SyncKeyChanged(Directory, state.RecoveryCode);
         SecretStore.WriteAllText(BackupServerPath, JsonSerializer.Serialize(state, Json));
         MakePrivate(BackupServerPath);
     }
