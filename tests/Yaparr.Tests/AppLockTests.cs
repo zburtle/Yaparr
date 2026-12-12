@@ -55,6 +55,18 @@ public sealed class AppLockTests : IDisposable
         Assert.Equal(before, SecretStore.ReadAllBytes(copy));
     }
 
+    [Theory]
+    [InlineData("wrong")]
+    [InlineData("")]
+    public void A_stored_sync_key_that_is_not_a_key_is_not_matched_by_something_else_that_is_not(string typed)
+    {
+        var data = new AppData(_dir);
+        data.SaveBackupServer(new BackupServerState { Url = "https://cloud.example", Token = "token", RecoveryCode = "ABCD-EFGH" });
+
+        Assert.Contains("not your Sync key", AppLockSetup.UseSyncKey(data, "", typed));
+        Assert.False(AppLock.IsEnabled(_dir));
+    }
+
     [Fact]
     public void The_lock_can_use_the_sync_key_once_it_is_typed_and_follows_a_new_one()
     {

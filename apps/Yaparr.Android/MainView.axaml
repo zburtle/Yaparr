@@ -12,7 +12,7 @@
         <ScrollViewer x:Name="LockPanel" IsVisible="False">
             <StackPanel Margin="20,56,20,24" Spacing="12" MaxWidth="480">
                 <TextBlock Text="Yaparr is locked" FontSize="26" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
-                <TextBox x:Name="UnlockBox" PasswordChar="•" PlaceholderText="Passphrase" />
+                <TextBox x:Name="UnlockBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PasswordChar="•" PlaceholderText="Passphrase" />
                 <CheckBox x:Name="UnlockShow" Content="Show what I type" IsCheckedChanged="UnlockShowChanged" />
                 <Button x:Name="UnlockButton" Classes="primary" Content="Unlock" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="UnlockClicked" />
                 <TextBlock x:Name="UnlockStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
@@ -94,7 +94,7 @@
                 <TextBlock Text="Server address" Margin="0,8,0,0" Foreground="{DynamicResource Muted}" />
                 <TextBox x:Name="RestoreServerBox" PlaceholderText="https://cloud.yaparr.com" />
                 <TextBlock Text="Sync key" Foreground="{DynamicResource Muted}" />
-                <TextBox x:Name="RestoreCodeBox" PlaceholderText="K7QD-M3XF-9PLR-2WTE-HV8N-C4YB" />
+                <TextBox x:Name="RestoreCodeBox" TextInputOptions.IsSensitive="True" PlaceholderText="K7QD-M3XF-9PLR-2WTE-HV8N-C4YB" />
                 <Button x:Name="ServerRestoreButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Sign in and restore" Click="ServerRestoreClicked" />
                 <TextBlock x:Name="ServerRestoreStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 <Button Content="Back" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ServerRestoreBackClicked" />
@@ -109,9 +109,9 @@
                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 <Button x:Name="ScanButton" Classes="primary" HorizontalAlignment="Stretch" Content="Scan the QR code" Click="ScanClicked" />
                 <TextBlock Text="Or type the code" Margin="0,12,0,0" Foreground="{DynamicResource Muted}" />
-                <TextBox x:Name="CodeBox" PlaceholderText="Code, like K7QD-M3XF-9PLR-2WTE-HV8N" TextWrapping="Wrap" MaxHeight="120" />
+                <TextBox x:Name="CodeBox" TextInputOptions.IsSensitive="True" PlaceholderText="Code, like K7QD-M3XF-9PLR-2WTE-HV8N" TextWrapping="Wrap" MaxHeight="120" />
                 <TextBlock Text="An older link code and its passphrase still work: paste the code above and its passphrase here." FontSize="12" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
-                <TextBox x:Name="PassphraseBox" PlaceholderText="Passphrase of an older code (not needed otherwise)" />
+                <TextBox x:Name="PassphraseBox" TextInputOptions.IsSensitive="True" PlaceholderText="Passphrase of an older code (not needed otherwise)" />
                 <Button x:Name="LinkButton" HorizontalAlignment="Stretch" Content="Link" Click="LinkClicked" />
                 <TextBlock x:Name="LinkStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 <Button Content="Back" HorizontalAlignment="Stretch" Click="LinkBackClicked" />
@@ -469,13 +469,13 @@
                     <StackPanel x:Name="MyDeviceList" Spacing="8" />
                     <TextBlock Text="App lock" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="{x:Static identity:AppLock.Explanation}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
-                    <TextBox x:Name="LockOldBox" PasswordChar="•" PlaceholderText="Current passphrase" />
+                    <TextBox x:Name="LockOldBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PasswordChar="•" PlaceholderText="Current passphrase" />
                     <RadioButton x:Name="LockOwnChoice" GroupName="lock" Content="A passphrase of its own" IsChecked="True" IsCheckedChanged="LockChoiceChanged" />
                     <RadioButton x:Name="LockSyncChoice" GroupName="lock" Content="My Sync key" />
                     <TextBlock x:Name="LockSyncNote" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
-                    <TextBox x:Name="LockNewBox" PasswordChar="•" PlaceholderText="New passphrase" />
-                    <TextBox x:Name="LockAgainBox" PasswordChar="•" PlaceholderText="New passphrase again" />
-                    <TextBox x:Name="LockSyncBox" PlaceholderText="Type your Sync key to confirm" />
+                    <TextBox x:Name="LockNewBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PasswordChar="•" PlaceholderText="New passphrase" />
+                    <TextBox x:Name="LockAgainBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PasswordChar="•" PlaceholderText="New passphrase again" />
+                    <TextBox x:Name="LockSyncBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PlaceholderText="Type your Sync key to confirm" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button x:Name="LockSetButton" Content="Turn on" Click="LockSetClicked" />
                         <Button x:Name="LockOffButton" Content="Turn off" Click="LockOffClicked" />
@@ -515,7 +515,7 @@
                     <CheckBox x:Name="TurnEnabledCheck" Content="Use this TURN relay" />
                     <TextBox x:Name="TurnServerBox" PlaceholderText="turn.example.com:3478" />
                     <TextBox x:Name="TurnUserBox" PlaceholderText="User name" />
-                    <TextBox x:Name="TurnPasswordBox" PlaceholderText="Password" PasswordChar="•" />
+                    <TextBox x:Name="TurnPasswordBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PlaceholderText="Password" PasswordChar="•" />
                     <CheckBox x:Name="TurnAlwaysCheck" Content="Send everything through it" />
                     <Button Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Save relay" Click="TurnSaveClicked" />
                     <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Enter a relay code…" Click="TurnImportClicked" />
