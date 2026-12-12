@@ -593,6 +593,7 @@ public partial class MainWindow : Window
         _node.PinsChanged += () => UI(RefreshPins);
         StartSettingsSync(_node);
         _node.DisplayNameChanged += OnDisplayNameChanged;
+        _node.RemovedFromAccount += () => UI(ShowRemovedFromAccount);
         _node.PeerConnected += p => UI(() => { Remember(p); RefreshPeers(); UpdateStatus(); });
         _node.PeerDisconnected += p => UI(() => { Remember(p); RefreshPeers(p.Account); UpdateStatus(); });
         _node.IncomingDirectChat += chat => _ = AddDirect(chat);
@@ -603,6 +604,7 @@ public partial class MainWindow : Window
         ShowOwnProfile();
         ReconcileFromAccount();
         _node.Start();
+        if (_node.IsRemovedFromAccount) ShowRemovedFromAccount();
         StartSyncIndicator();
         StartLinks();
         UpdateStatus();

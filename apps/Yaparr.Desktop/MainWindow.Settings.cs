@@ -89,6 +89,7 @@ public partial class MainWindow
         TouchThisDevice(now);
         var remembered = DeviceList.All(_settings).ToDictionary(d => d.Id);
         string NameOf(string id) => remembered.TryGetValue(id, out var known) ? known.Name : id[..8];
+        var removed = _node.MyRevokedDevices.Select(d => d.Value).ToHashSet();
         var rows = new List<DeviceRow>();
         var live = new HashSet<string>();
         foreach (var d in _node.MyDevices)
@@ -96,11 +97,11 @@ public partial class MainWindow
             live.Add(d.Id.Value);
             rows.Add(d.IsThisDevice
                 ? new DeviceRow(d.Id.Value, NameOf(d.Id.Value), "this computer", IsThis: true)
-                : new DeviceRow(d.Id.Value, NameOf(d.Id.Value), DescribeLink(d.Link), IsThis: false));
+                : new DeviceRow(d.Id.Value, NameOf(d.Id.Value), DescribeLink(d.Link), IsThis: false, CanRemove: true));
         }
         // The ones that are off: remembered by name, with when they were last there.
-        foreach (var d in remembered.Values.Where(d => !live.Contains(d.Id)))
-            rows.Add(new DeviceRow(d.Id, d.Name, "off  ·  " + DeviceList.SeenText(d.Seen, now), IsThis: false, CanForget: true));
+        foreach (var d in remembered.Values.Where(d => !live.Contains(d.Id) && !removed.Contains(d.Id)))
+            rows.Add(new DeviceRow(d.Id, d.Name, "off  ·  " + DeviceList.SeenText(d.Seen, now), IsThis: false, CanForget: true, CanRemove: true));
         DeviceTable.ItemsSource = rows;
     }
 
@@ -124,8 +125,19 @@ public partial class MainWindow
         if ((sender as Control)?.Tag is not string id) return;
         var name = DeviceList.NameOf(_settings, id) ?? "this device";
         if (!await Dialogs.ConfirmAsync(this, "Forget " + name + "?",
-                "It leaves the list on all your devices, and comes back if it is turned on again. This does not stop it from using your account: a device you link holds your account key, and nothing can take that back.",
+                "It leaves the list on all your devices, and comes back if it is turned on again. This does not stop it from using your account; for a lost or stolen device use Remove.",
                 "Forget", "Keep")) return;
+        if (DeviceList.Forget(_settings, id)) _data.SaveSettings(_settings);
+        RefreshDevices();
+    }
+
+    private async void RemoveDevice_Click(object? sender, RoutedEventArgs e)
+    {
+        if ((sender as Control)?.Tag is not string id || _node == null) return;
+        var name = DeviceList.NameOf(_settings, id) ?? "this device";
+        if (!await Dialogs.ConfirmAsync(this, "Remove " + name + "?", DeviceList.RemoveWarning, "Remove", "Keep")) return;
+        try { _node.RevokeDevice(new Yaparr.Identity.PeerId(id)); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException) { StatusText.Text = ex.Message; return; }
         if (DeviceList.Forget(_settings, id)) _data.SaveSettings(_settings);
         RefreshDevices();
     }
@@ -232,4 +244,4 @@ public partial class MainWindow
 }
 
 /// <summary>One line of the devices table in the settings.</summary>
-internal sealed record DeviceRow(string Id, string Device, string Connection, bool IsThis = false, bool CanForget = false);
+internal sealed record DeviceRow(string Id, string Device, string Connection, bool IsThis = false, bool CanForget = false, bool CanRemove = false);

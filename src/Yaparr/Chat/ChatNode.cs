@@ -495,6 +495,7 @@ public sealed partial class ChatNode : IDisposable
         _identity = _options.Identity ?? PeerIdentity.Generate();
         LoadAccountState();
         LoadOwnDevices();
+        LoadRevocations();
         LoadAvatars();
         LoadProfiles();
         foreach (var blocked in _options.BlockedPeers) _blocked[blocked] = 0;
@@ -1630,7 +1631,7 @@ public sealed partial class ChatNode : IDisposable
             if (level == PqLevel.Refused) m = m with { Unverified = true };
             received.Add(m.Id);
             // Acknowledged so the sender stops trying, but a banned author's message, or one an admin deleted, goes no further.
-            if (IsBannedIn(room, new PeerId(m.From)) || IsMessageDeleted(room, m)) continue;
+            if (IsBannedIn(room, new PeerId(m.From)) || IsMessageDeleted(room, m) || IsFromRevoked(new PeerId(m.From), m.Ts)) continue;
             if (live) _clocks.Observe(m.From, m.Ts, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
             bool fresh = live && m.Ts >= DateTimeOffset.UtcNow.Subtract(LiveWindow).ToUnixTimeMilliseconds();
             // From a mailbox: a message from the last few minutes is news (it is how a device that was asleep hears), an older one is shown as missed.
@@ -1769,13 +1770,13 @@ public sealed partial class ChatNode : IDisposable
             // A member's own signed announcement of their name beats what a neighbour says, which can be out of date after a rename.
             long cutoff = Environment.TickCount64 - (long)PresenceLifetime.TotalMilliseconds;
             foreach (var (id, entry) in room.Presence)
-                if (!entry.Beacon.Gone && entry.SeenAt >= cutoff && id != Id && !room.MemberStates.ContainsKey(id) && !IsBlocked(id) && !IsBannedIn(room, id))
+                if (!entry.Beacon.Gone && entry.SeenAt >= cutoff && id != Id && !room.MemberStates.ContainsKey(id) && !_removedHere && !IsBlocked(id) && !IsRevoked(id) && !IsBannedIn(room, id))
                     reachable.TryAdd(id, entry.Beacon.Name);
             foreach (var member in room.MemberStates.Values)
                 foreach (var kv in member.Links(room.Key))
                 {
                     var id = new PeerId(kv.Key);
-                    if (id != Id && !room.MemberStates.ContainsKey(id) && !IsBlocked(id) && !IsBannedIn(room, id)) reachable.TryAdd(id, kv.Value);
+                    if (id != Id && !room.MemberStates.ContainsKey(id) && !_removedHere && !IsBlocked(id) && !IsRevoked(id) && !IsBannedIn(room, id)) reachable.TryAdd(id, kv.Value);
                 }
 
             foreach (var id in room.Indirect.Keys.ToList())
@@ -1957,6 +1958,13 @@ public sealed partial class ChatNode : IDisposable
         LearnAccount(conn);
         if (conn.IsPostQuantum) ForgetRefused(conn.RemoteId!.Value);   // it has updated
         if (IsBlocked(conn.RemoteId!.Value)) { conn.Close(notifyPeer: true); return; }
+        if (_removedHere) { conn.Close(notifyPeer: true); return; }
+        if (IsRevoked(conn.RemoteId!.Value))
+        {
+            SendRevocations(conn);   // so that the app on it learns that it is out
+            CloseSoon(conn);
+            return;
+        }
         if (_floodBans.IsBanned(conn.RemoteId!.Value, Environment.TickCount64, out var banLeft))
         {
             _options.Log?.Invoke($"refusing {conn.RemoteId.Value.Short}: it was disconnected for flooding, {banLeft.TotalSeconds:0} s of the ban are left");
@@ -2009,7 +2017,7 @@ public sealed partial class ChatNode : IDisposable
                 if (name == null && room.Presence.TryGetValue(id, out var entry) && !entry.Beacon.Gone
                     && entry.SeenAt >= Environment.TickCount64 - (long)PresenceLifetime.TotalMilliseconds)
                     name = entry.Beacon.Name;
-                if (name != null) room.Indirect[id] = gone.Info with { EndPoint = null, IsRelayed = true };
+                if (name != null && !_removedHere && !IsRevoked(id)) room.Indirect[id] = gone.Info with { EndPoint = null, IsRelayed = true };
             }
             if (name == null) room.RaiseLeft(gone.Info);
             AfterMembershipChange(room);
@@ -2067,6 +2075,7 @@ public sealed partial class ChatNode : IDisposable
                 // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
                 if (first) ResendTo(peer, o => o.DirectPeer == peer.AccountId || o.DirectPeer == peer.Id, o => o.DirectWire!);
                 if (first) SendAvatars(peer);
+                if (first) SendRevocations(peer.Connection);
                 if (first) SendProfiles(peer);
                 if (first) SendReadReceiptOnConnect(peer);
                 foreach (var room in _rooms.Values)
@@ -2076,6 +2085,10 @@ public sealed partial class ChatNode : IDisposable
 
             case Wire.Avatar when wire.Avs != null:
                 OnAvatarClaims(peer, wire.Avs, ReadPqKeys(wire.PqK));
+                break;
+
+            case Wire.Revocation when wire.Rvs != null:
+                OnRevocations(peer, wire.Rvs, ReadPqKeys(wire.PqK));
                 break;
 
             case Wire.Profile when wire.Pfs != null:
@@ -2512,6 +2525,7 @@ public sealed partial class ChatNode : IDisposable
                 wire.Pls = wire.Pls?.Select(p => p with { Pq = null }).ToArray();
                 wire.Avs = wire.Avs?.Select(a => a with { Pq = null }).ToArray();
                 wire.Pfs = wire.Pfs?.Select(a => a with { Pq = null }).ToArray();
+                wire.Rvs = wire.Rvs?.Select(a => a with { Pq = null }).ToArray();
                 if (wire.Pl != null) wire.Pl = wire.Pl with { Pq = null };
                 if (wire.Ask != null) wire.Ask = wire.Ask with { Pq = null };
                 wire.Vox = wire.Vox?.Select(v => v with { Pq = null }).ToArray();
@@ -2536,6 +2550,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var p in wire.Pls ?? Array.Empty<StoredPlaylist>()) yield return p.Pq;
         foreach (var a in wire.Avs ?? Array.Empty<StoredAvatar>()) yield return a.Pq;
         foreach (var a in wire.Pfs ?? Array.Empty<StoredProfile>()) yield return a.Pq;
+        foreach (var a in wire.Rvs ?? Array.Empty<StoredRevocation>()) yield return a.Pq;
         foreach (var v in wire.Vox ?? Array.Empty<StoredVoice>()) yield return v.Pq;
         yield return wire.Pl?.Pq;
         yield return wire.Ask?.Pq;
@@ -2590,7 +2605,7 @@ public sealed partial class ChatNode : IDisposable
         if (c.EndPoint.Port == _mux.LocalPort && IPAddress.IsLoopback(c.EndPoint.Address)) return false;
         if (_peerCache.IsSelf(c.EndPoint)) return false;
         if (IsBackedOff(c.EndPoint.ToString(), now)) return false;
-        if (c.Id is { } id && (IsBackedOff(id.Value, now) || _peers.ContainsKey(id) || IsBlocked(id))) return false;
+        if (_removedHere || c.Id is { } id && (IsBackedOff(id.Value, now) || _peers.ContainsKey(id) || IsBlocked(id) || IsRevoked(id))) return false;
         if (IsRedundantServerPath(c.EndPoint, c.Id)) return false;
         return !IsConnectedTo(c.EndPoint);
     }

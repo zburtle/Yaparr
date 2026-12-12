@@ -453,6 +453,8 @@
                         <Button x:Name="ThemeLight" Grid.Column="1" Content="Light" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="Light" />
                         <Button x:Name="ThemeDark" Grid.Column="2" Content="Dark" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="Dark" />
                     </Grid>
+                    <TextBlock Text="Your devices" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <StackPanel x:Name="MyDeviceList" Spacing="8" />
                         </StackPanel>
                         <StackPanel x:Name="Section_voice" Spacing="10" IsVisible="False">
                     <TextBlock Text="Voice" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />

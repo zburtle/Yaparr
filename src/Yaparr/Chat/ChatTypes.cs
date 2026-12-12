@@ -228,8 +228,10 @@ internal sealed class Wire
 
     /// <summary>Signed profile statements (bio and links), see <see cref="StoredProfile"/>.</summary>
     public StoredProfile[]? Pfs { get; set; }
+    public StoredRevocation[]? Rvs { get; set; }
 
     public const string Profile = "pf";
+    public const string Revocation = "rv";
 
     public const string Direct = "dm", DirectSync = "dmsync", DmKey = "dmkey", DmKey2 = "dmkey2", DmKey2Taken = "dmkey2ok", Cloud = "cld";
 

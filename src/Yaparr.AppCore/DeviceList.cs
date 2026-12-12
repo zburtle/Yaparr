@@ -16,6 +16,14 @@ public static class DeviceList
     public const int Max = 50, MaxName = 40;
     public const string Computer = "computer", Phone = "phone";
 
+    /// <summary>What a person is asked before a device is removed from their account (see <c>ChatNode.RevokeDevice</c>).</summary>
+    public const string RemoveWarning =
+        "Use this for a lost or stolen device. It is disconnected, and your devices and the people you talk to stop taking connections from it. This cannot be undone; a device you get back can be linked again as a new one.\n\n" +
+        "It stops someone using Yaparr on that device as it is. It does not stop someone who takes your account key out of it, and it keeps what is already on it. If it is signed in to Yaparr Cloud, remove it under Storage and devices too.";
+
+    /// <summary>What a device says once another of your devices has removed it.</summary>
+    public const string RemovedNotice = "This device was removed from your account on another of your devices. Yaparr no longer connects to anyone from it.";
+
     /// <summary>A device writes "seen" about itself at most this often, so that being on does not keep sending settings around.</summary>
     public static readonly TimeSpan SeenEvery = TimeSpan.FromHours(6);
 
