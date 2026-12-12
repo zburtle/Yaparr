@@ -1,4 +1,4 @@
-using Yaparr.AppCore;
+﻿using Yaparr.AppCore;
 using Yaparr.Discovery;
 using Yaparr.Chat;
 using Yaparr.Identity;
@@ -71,10 +71,13 @@ public class DirectCallTests
         Assert.Contains("Missed call", DirectCalls.Line(mine: false, "Ana", missed: true));
         Assert.Contains("No answer", DirectCalls.Line(mine: true, "", missed: true));
     }
+}
 
+[Trait(TestTraits.Category, TestTraits.Integration)]
+public class DirectCallNodeTests
+{
     // The parts a call is made of, between two nodes: the ring is a message in the direct chat, answering joins the room it names and its voice, and the decline comes back as a message.
     [Fact]
-    [Trait(TestTraits.Category, TestTraits.Integration)]
     public async Task A_call_rings_in_the_direct_chat_and_both_end_up_in_the_voice_of_the_room_it_names()
     {
         var hub = new InMemoryDiscoveryHub();
