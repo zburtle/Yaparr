@@ -1075,7 +1075,10 @@ public sealed partial class Session : IDisposable
         var parts = m.Parts;
         var invite = m.Invite;
         var friend = m.Friend;
-        var line = new Line(m.Key, m.From.DisplayName, invite != null || friend != null ? "" : m.File != null ? m.FileCaption : m.Attachment != null ? parts.Body : m.Body, m.Timestamp, mine, m.Channel, m)
+        // A call is a line in the chat ("Ana is calling", "Missed call from Ana"), not an invitation to a room.
+        string? callLine = m.Ring != null ? DirectCalls.Line(mine, m.From.DisplayName, missed: !DirectCalls.IsRinging(m.Timestamp, DateTimeOffset.UtcNow)) : null;
+        if (callLine != null) invite = null;
+        var line = new Line(m.Key, m.From.DisplayName, callLine ?? (invite != null || friend != null ? "" : m.File != null ? m.FileCaption : m.Attachment != null ? parts.Body : m.Body), m.Timestamp, mine, m.Channel, m)
         {
             Invite = invite,
             Friend = friend,
@@ -1094,6 +1097,7 @@ public sealed partial class Session : IDisposable
     {
         var line = ToLine(m);
         if (line.Friend is { Kind: FriendMessageKind.Remove }) { ReceiveFriendMessage(chat, line, m); return; }
+        if (m.CallEnd != null) return;   // the end of a call is not shown
         if (!chat.Add(line)) return;
         TrackPicture(line);
         TrackFile(line);
@@ -1107,6 +1111,8 @@ public sealed partial class Session : IDisposable
         var line = ToLine(m);
         // That someone took you off their friends changes the list and nothing else: it is not shown, not counted and not announced.
         if (line.Friend is { Kind: FriendMessageKind.Remove }) { ReceiveFriendMessage(chat, line, m); return; }
+        // The end of a call (declined, or the caller gave up) only stops the ringing: it is not shown, counted or announced.
+        if (m.CallEnd is { } callEnd) { ReceiveCallEnd(chat, m, callEnd); return; }
         if (!chat.Add(line)) return;
         TrackPicture(line);
         TrackFile(line);
@@ -1116,6 +1122,7 @@ public sealed partial class Session : IDisposable
         Resort(chat);
         if (chat.Room is { } arrivedIn && ChannelPrefs.RecentFirst(_settings, arrivedIn.RoomId)) chat.Relayout();
         ReceiveFriendMessage(chat, line, m);
+        ReceiveRing(chat, line, m);
         Notify(chat, line, m);
     }
 
@@ -1163,7 +1170,7 @@ public sealed partial class Session : IDisposable
         // The list of notifications keeps what would have been one, whether or not Android is allowed to show it (the setting, the permission).
         if (!NotificationPolicy.ShouldNotify(facts, AppHost.InForeground, notificationsOn: true)) return;
         bool gif = line.Attachment?.Mime == "image/gif";
-        var body = line.Friend is { } friend ? Friends.Short(friend.Kind, false) : line.Invite is { } invited ? $"Invited you to \"{invited.Name}\"" : line.HasFile ? "Sent a file: " + line.FileName : NotificationPolicy.Body(line.Text, line.Attachment != null, gif);
+        var body = line.Source?.Ring != null ? "Is calling you" : line.Friend is { } friend ? Friends.Short(friend.Kind, false) : line.Invite is { } invited ? $"Invited you to \"{invited.Name}\"" : line.HasFile ? "Sent a file: " + line.FileName : NotificationPolicy.Body(line.Text, line.Attachment != null, gif);
         if (body.Length == 0) body = "New message";
         // An invitation has its own entry, with buttons (see RecordInvite).
         if (line.Invite == null) Notifications.Add(new NotificationEntry

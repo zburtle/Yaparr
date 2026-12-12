@@ -9,8 +9,10 @@ namespace Yaparr.Chat;
 /// Receiving one asks for nothing and joins nothing; the person decides (see the notification list).
 /// <para><paramref name="Group"/> says the room is a group chat: a small room made to talk with a few people, which the apps list with the direct chats and show without
 /// channels. It is only how the room is shown; an older version takes the invitation as one to a room.</para>
+/// <para><paramref name="Call"/> says the invitation is a call: a group chat of two made for one conversation, which the apps ring for instead of listing it as an invitation, and which
+/// both leave when it ends (see <c>Yaparr.AppCore.DirectCalls</c>). An older version shows it as an invitation to a group chat.</para>
 /// </summary>
-public sealed record RoomInvite(string Key, string Name, bool Group = false)
+public sealed record RoomInvite(string Key, string Name, bool Group = false, bool Call = false)
 {
     private const string Marker = "\u0001yaparr-invite1\u0001";
 
@@ -18,7 +20,7 @@ public sealed record RoomInvite(string Key, string Name, bool Group = false)
     public const int MaxName = 60;
 
     /// <summary>The message text that carries this invitation.</summary>
-    public string ToText() => Marker + JsonSerializer.Serialize(new Dto { K = Key, N = Name, G = Group ? true : null }, Json);
+    public string ToText() => Marker + JsonSerializer.Serialize(new Dto { K = Key, N = Name, G = Group ? true : null, C = Call ? true : null }, Json);
 
     /// <summary>The room's id, which names it the same whatever key it is under (see <see cref="RoomKey.RoomId"/>).</summary>
     public string RoomId => RoomKey.Parse(Key).RoomId;
@@ -33,7 +35,7 @@ public sealed record RoomInvite(string Key, string Name, bool Group = false)
             var dto = JsonSerializer.Deserialize<Dto>(text.AsSpan(Marker.Length), Json);
             if (dto?.K is not { Length: > 0 and <= 400 } key) return false;
             RoomKey.Parse(key.Trim());
-            invite = new RoomInvite(key.Trim(), CleanName(dto.N), dto.G == true);
+            invite = new RoomInvite(key.Trim(), CleanName(dto.N), dto.G == true || dto.C == true, dto.C == true);
             return true;
         }
         catch (Exception ex) when (ex is JsonException or FormatException) { return false; }
@@ -54,5 +56,6 @@ public sealed record RoomInvite(string Key, string Name, bool Group = false)
         public string? K { get; set; }
         public string? N { get; set; }
         public bool? G { get; set; }
+        public bool? C { get; set; }
     }
 }

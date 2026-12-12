@@ -41,6 +41,9 @@ internal sealed class UiSounds
     private static readonly float[] ShareEndedClip = Notes((988, 70), (740, 70), (587, 160));
     private static readonly float[] ViewerJoinedClip = Notes((1175, 50), (1568, 90));
     private static readonly float[] ViewerLeftClip = Notes((1568, 50), (1175, 90));
+    // A call: the person called hears two notes up and a longer one, over and over; the caller hears one soft, lower note while waiting.
+    private static readonly float[] RingClip = Notes((784, 150), (0, 60), (1047, 150), (0, 60), (1319, 260));
+    private static readonly float[] RingBackClip = Notes((587, 220), (0, 80), (587, 220));
     private static readonly float[] YouLeftClip = Notes((784, 80), (659, 80), (523, 130));
 
     private readonly Func<string?> _output;
@@ -75,6 +78,10 @@ internal sealed class UiSounds
     {
         if (MessageClips.TryGetValue(style, out var clip)) Play(clip, throttled: false, force: true);
     }
+    /// <summary>Someone is calling you. It has a setting of its own (the call can be answered or not), so it plays even when the other sounds are off.</summary>
+    public void Ring() => Play(RingClip, throttled: false, force: true);
+    /// <summary>You are calling someone who has not answered yet.</summary>
+    public void RingBack() => Play(RingBackClip, throttled: false, force: true);
     public void SomeoneJoined() => Play(JoinedClip, throttled: false);
     public void SomeoneLeft() => Play(LeftClip, throttled: false);
     public void YouJoined() => Play(YouJoinedClip, throttled: false);

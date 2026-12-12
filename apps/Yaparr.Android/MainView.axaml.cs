@@ -219,6 +219,7 @@ public partial class MainView : UserControl
         On<System.Collections.Specialized.NotifyCollectionChangedEventHandler>(h => session.Chats.CollectionChanged += h, h => session.Chats.CollectionChanged -= h,
             (_, _) => EmptyHint.IsVisible = session.Started && session.Chats.Count == 0);
         On<Action<string>>(h => session.Notice += h, h => session.Notice -= h, text => ListStatus.Text = text);
+        HookCalls(session);
         On<Action>(h => session.ReportOffered += h, h => session.ReportOffered -= h, ShowReportBar);
         On<Action>(h => session.Notifications.Changed += h, h => session.Notifications.Changed -= h, () => Dispatcher.UIThread.Post(RefreshNotificationList));
         RefreshNotificationList();

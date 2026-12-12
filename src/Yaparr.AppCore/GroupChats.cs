@@ -22,6 +22,9 @@ public static class GroupChats
         return true;
     }
 
+    /// <summary>Notes that a room is not a group chat (any more). True if it was.</summary>
+    public static bool Unmark(AppSettings s, string roomId) => s.GroupChats.Remove(roomId);
+
     /// <summary>The name a new group chat starts with: the people in it, you first ("Ana, Ben and Cy"), cut to fit an invitation.</summary>
     public static string NameFor(string me, IReadOnlyList<string> others)
     {
