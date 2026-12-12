@@ -2054,7 +2054,7 @@ public sealed partial class ChatNode : IDisposable
                 LogPeerEvent(peer.Id, $"hello from {peer.Id.Short} ({peer.Name}): declares {wire.Rooms?.Length ?? 0} room(s); we are in {_rooms.Count}");
                 if (first && !EnforceCap(peer)) break;
                 if (first) PeerConnected?.Invoke(peer.Info);
-                if (first && IsSibling(peer)) { SendAccountState(peer); SendDirectSync(peer); SendViewing(peer); SendWatches(peer); }
+                if (first && IsSibling(peer)) { SendAccountState(peer); SendDirectSync(peer); SendViewing(peer); SendWatches(peer); TellNewDeviceAboutVoice(peer); }
                 if (first) SendDmKeyIfKnown(peer);
                 if (first) SendPqProof(peer);
                 // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
@@ -2289,7 +2289,7 @@ public sealed partial class ChatNode : IDisposable
 
             // One of your other devices joined voice in this room, so you are in voice there and not here.
             case Wire.Takeover when wire.Room != null && IsSibling(peer) && ResolveRoom(peer, wire.Room) is { } takeoverRoom:
-                OnVoiceTakeover(peer, takeoverRoom);
+                OnVoiceTakeover(peer, takeoverRoom, wire.Ts);
                 break;
 
             case Wire.Play when wire.Room != null && wire.Pl != null
