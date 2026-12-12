@@ -621,6 +621,7 @@ public partial class MainView : UserControl
         TypingCheck.IsChecked = _settings.TypingIndicators;
         RelayCheck.IsChecked = _settings.RelayForOthers;
         LoadNetworkOptions();
+        ShowMyDevices();
         ReadReceiptsCheck.IsChecked = _session?.Node?.ReadReceipts == true;
         ReadReceiptsCheck.IsEnabled = _session?.Node != null;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;

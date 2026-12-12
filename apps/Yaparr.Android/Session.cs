@@ -254,6 +254,7 @@ public sealed partial class Session : IDisposable
         // A network that does not let UDP out: signed in to Yaparr Cloud, messages go through its gateway (if the person allows it).
         _ = new GatewayFallback(node, () => GatewayFallback.AccountOf(_data.LoadBackupServer()), () => _settings.GatewayWhenUdpBlocked, Log);
         node.DisplayNameChanged += OnDisplayNameChanged;
+        node.RemovedFromAccount += () => UI(() => Notice?.Invoke(DeviceList.RemovedNotice));
         node.IncomingDirectChat += chat => UI(() => AddDirect(chat));
         node.DirectChatDeleted += OnDirectChatDeleted;
         node.GatewayStateChanged += _ => UI(() =>
@@ -273,6 +274,7 @@ public sealed partial class Session : IDisposable
         node.RequirePostQuantum = _settings.RequirePostQuantum;   // before anyone can connect
         node.RefusedPeersChanged += () => UI(UpdateSync);
         node.Start();
+        if (node.IsRemovedFromAccount) Notice?.Invoke(DeviceList.RemovedNotice);
         if (OperatingSystem.IsAndroidVersionAtLeast(24)) _networkWatch = NetworkWatch.Start(Android.App.Application.Context, node.NotifyNetworkChanged);
         _saveTimer.Start();
         _syncTimer.Tick += (_, _) => UpdateSync();
