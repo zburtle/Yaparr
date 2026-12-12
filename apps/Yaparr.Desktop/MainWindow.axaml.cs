@@ -774,6 +774,12 @@ public partial class MainWindow : Window
         if (_selected is { Retry: { } retry } && MessageList.SelectedItem is MessageVm { CanRetry: true, Id: { } id }) retry(id);
     }
 
+    // Everyone the message was for, however many, and who has confirmed it (the tooltip names only so many).
+    private async void DeliveryDetails_Click(object? sender, RoutedEventArgs e)
+    {
+        if (MessageList.SelectedItem is MessageVm { Recipients.Count: > 0 } message) await DeliveryDialog.ShowAsync(this, message.Recipients);
+    }
+
     private async void ConnectionGuide_Click(object? sender, RoutedEventArgs e) => await ShowConnectionGuideAsync();
 
     private void CheckNetwork_Click(object? sender, RoutedEventArgs e) => ShowSettings("network");

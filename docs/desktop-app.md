@@ -19,6 +19,8 @@ The **People** list on the right is the people of the room that is open: those w
 
 Right-click anywhere on a message, its words included, or point at it and click **⋯** in the small row of buttons beside it: the same menu opens either way, with only what can be done to that message (React…, Reply, Edit for your own words, Pin, **Copy** for the words you selected, **Copy text** for the whole message, Delete and so on). The row also has a smiley (React…) and an arrow (Reply). In an empty message box, **Up** starts editing your last message, as Edit does (`MainWindow.MessageActions.cs`).
 
+**Delivery details…**, on your own message, lists everyone it was sent to, those still to confirm it first, however many there are (the tooltip on the status line names only twenty). Yaparr watches for confirmations for about ten minutes after sending, and the list stays until the app is closed.
+
 **Forward…** in that menu sends a copy of a message's words or picture to another room's text channel or another chat, picked by typing a few letters of its name, as with Ctrl+K. The copy is your message, with a first line saying whose it was ("↪ Forwarded from Ana"); that chat or channel then opens, and what you were writing in either place stays where it was. Polls, invites, file offers and notices cannot be forwarded, nor someone else's message that is set to disappear (`MainWindow.Forward.cs`).
 
 A long message (more than 15 lines, or more than about 1,500 letters) shows its first 15 lines with **Show more** under it; **Show less** folds it again (`MessageVm.IsLong`).

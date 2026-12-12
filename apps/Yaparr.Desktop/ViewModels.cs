@@ -477,6 +477,9 @@ public sealed class MessageVm : Observable
         set { if (_deliveryDetail == value) return; _deliveryDetail = value; Raise(); }
     }
 
+    /// <summary>Everyone the message was sent to and whether they have confirmed it, as last known (kept while the app runs). Empty for others' messages and ones from before.</summary>
+    public IReadOnlyList<DeliveryRecipient> Recipients { get; set; } = Array.Empty<DeliveryRecipient>();
+
     public DeliveryStatus? Delivery
     {
         get => _delivery;
@@ -869,6 +872,7 @@ public sealed class ConversationVm : Observable
 
     private readonly Dictionary<string, DeliveryStatus> _delivery = new();
     private readonly Dictionary<string, string> _deliveryDetail = new();
+    private readonly Dictionary<string, IReadOnlyList<DeliveryRecipient>> _deliveryRecipients = new();
 
     public ConversationVm(string title, bool isRoom, Func<string, Task<string>> send, Action<string>? retry = null)
     {
@@ -1131,11 +1135,13 @@ public sealed class ConversationVm : Observable
     public void ApplyDelivery(DeliveryStatus status, IReadOnlyList<DeliveryRecipient>? recipients = null)
     {
         _delivery[status.MessageId] = status;
+        if (recipients is { Count: > 0 }) _deliveryRecipients[status.MessageId] = recipients;
+        else _deliveryRecipients.TryGetValue(status.MessageId, out recipients);
         var detail = DescribeRecipients(recipients);
         if (detail.Length > 0) _deliveryDetail[status.MessageId] = detail;
         else _deliveryDetail.TryGetValue(status.MessageId, out detail!);
         foreach (var m in Messages.Concat(_stored.Values.SelectMany(l => l)))
-            if (m.Id == status.MessageId) { m.DeliveryDetail = detail ?? ""; m.Delivery = status; }
+            if (m.Id == status.MessageId) { m.Recipients = recipients ?? m.Recipients; m.DeliveryDetail = detail ?? ""; m.Delivery = status; }
     }
 
     private static string DescribeRecipients(IReadOnlyList<DeliveryRecipient>? recipients)
@@ -1521,6 +1527,7 @@ public sealed class ConversationVm : Observable
         if (message.Id != null && _delivery.TryGetValue(message.Id, out var status))
         {
             if (_deliveryDetail.TryGetValue(message.Id, out var detail)) message.DeliveryDetail = detail;
+            if (_deliveryRecipients.TryGetValue(message.Id, out var recipients)) message.Recipients = recipients;
             message.Delivery = status;
         }
         if (IsRoom && message.Channel is { } channel)

@@ -46,6 +46,7 @@ public partial class MainWindow
         ReplyItem.IsVisible = ReactItem.IsVisible = message is { Key: not null, IsSystem: false };
         SavePictureItem.IsVisible = AddToShelfItem.IsVisible = message is { Image: not null };
         RetryItem.IsVisible = message is { CanRetry: true };
+        DeliveryItem.IsVisible = message is { IsMine: true, Recipients.Count: > 0 };
         BlockSenderItem.IsVisible = message != null && BlockedIdOf(message) is { } id && _node?.IsBlocked(new PeerId(id)) == false;
         var room = SelectedRoom;
         var source = message?.Source;
@@ -62,7 +63,7 @@ public partial class MainWindow
         // A note in Notes to self is deleted for good on all your devices.
         DeleteNoteItem.IsVisible = SelectedNotes != null && message is { Id: not null, IsSystem: false };
         BanSenderItem.IsVisible = source != null && !message!.IsMine && CanBan(source.From.Account.Value, room?.RoleOf(source.From.Account) ?? RoomRole.Member) && room?.IsBanned(source.From.Account) == false;
-        if (!CopyTextItem.IsVisible && !ReplyItem.IsVisible && !SavePictureItem.IsVisible && !RetryItem.IsVisible && !BlockSenderItem.IsVisible && !DeleteMessageItem.IsVisible && !EditMessageItem.IsVisible && !PinMessageItem.IsVisible && !UnpinMessageItem.IsVisible && !DeleteNoteItem.IsVisible && !BanSenderItem.IsVisible) e.Cancel = true;
+        if (!CopyTextItem.IsVisible && !ReplyItem.IsVisible && !SavePictureItem.IsVisible && !RetryItem.IsVisible && !DeliveryItem.IsVisible && !BlockSenderItem.IsVisible && !DeleteMessageItem.IsVisible && !EditMessageItem.IsVisible && !PinMessageItem.IsVisible && !UnpinMessageItem.IsVisible && !DeleteNoteItem.IsVisible && !BanSenderItem.IsVisible) e.Cancel = true;
     }
 
     // Everyone blocked, by name where it is known, so that someone met only in a direct chat can be unblocked too.
