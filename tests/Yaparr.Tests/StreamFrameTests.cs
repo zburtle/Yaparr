@@ -325,9 +325,12 @@ public class StreamFrameTests
             c.Nodes[first].Mux.OutboundFilter = (_, to) => to.Port != c.Nodes[second].LocalPort || !Volatile.Read(ref blocked);
             for (int n = 91; n <= 190; n++) { await source.SendFrameAsync(Frame(n, 8000), false); await Task.Delay(30); }
             Volatile.Write(ref blocked, false);
-            for (int n = 191; n <= 240; n++) { await source.SendFrameAsync(Frame(n, 8000), false); await Task.Delay(30); }
+            // The frames go on, as a sharer's do. The viewer gave its silent parent up during the loss (the edge timeout is shorter than that) and gets back a few
+            // seconds after the link does; sent a fixed number of frames, it could get back after the last one, with nothing left to show it what it had missed.
+            bool Restarted() => Volatile.Read(ref asked) >= 1 && got.Any(f => f.IsKey && f.Id > 91);
+            for (int n = 191; n <= 1200 && !Restarted(); n++) { await source.SendFrameAsync(Frame(n, 8000), false); await Task.Delay(30); }
 
-            await TestUtil.WaitFor(() => asked >= 1 && got.Any(f => f.IsKey && f.Id > 91), 20_000);
+            await TestUtil.WaitFor(Restarted, 20_000);
             var all = got.ToArray();
             AssertDecodable(all);
         }
