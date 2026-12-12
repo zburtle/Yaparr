@@ -19,6 +19,7 @@ public partial class MainWindow
         LockOwnChoice.IsVisible = LockSyncChoice.IsVisible = offer;
         if (!offer) LockOwnChoice.IsChecked = true;
         LockSyncNote.Text = byKey ? "Yaparr opens with your Sync key." : "";
+        LockSyncNote.IsVisible = byKey;
         LockOldBox.Text = LockNewBox.Text = LockAgainBox.Text = LockSyncBox.Text = "";
         ShowLockChoice();
     }
