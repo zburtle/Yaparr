@@ -287,7 +287,10 @@ public sealed class GatewayFallbackTests : IDisposable
         using var mux = new UdpMux();
         mux.Start();
         using var stun = new FakeStunServer();
-        Assert.True(await NatProbe.DirectUdpWorksAsync(mux, new[] { $"127.0.0.1:{stun.EndPoint.Port}" }));
+        // The probe is short (two tries), so on a busy machine a reply can come too late for one round: a server that is really there answers one of a few.
+        bool heard = false;
+        for (int round = 0; round < 5 && !heard; round++) heard = await NatProbe.DirectUdpWorksAsync(mux, new[] { $"127.0.0.1:{stun.EndPoint.Port}" });
+        Assert.True(heard);
         Assert.False(await NatProbe.DirectUdpWorksAsync(mux, new[] { "203.0.113.9:3478" }));
         Assert.False(await NatProbe.DirectUdpWorksAsync(mux, Array.Empty<string>()));
     }

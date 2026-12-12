@@ -359,7 +359,9 @@ public class HistoryTests
         b.Dispose();
         await TestUtil.WaitFor(() => ra.Members.Count == 1 && rc.Members.Count == 1);
 
+        // Messages are ordered by their time in milliseconds, and two with the same time by a hash, so each is sent a moment after the last or the order would be left to chance.
         await ra.SendAsync("while away 1");
+        await Task.Delay(5);
         await ra.SendAsync("while away 2");
         await Task.Delay(5);
         await rc.SendAsync("while away 3");

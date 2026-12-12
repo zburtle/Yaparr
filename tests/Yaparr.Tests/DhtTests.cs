@@ -82,8 +82,17 @@ public class DhtTests
             ["a"] = new BDict { ["id"] = new byte[20], ["info_hash"] = new byte[20], ["port"] = 1234L, ["token"] = "bogus" },
         };
         var bytes = Bencode.Encode(msg);
-        await raw.SendAsync(bytes, new IPEndPoint(IPAddress.Loopback, serverMux.LocalPort));
-        var reply = (BDict)Bencode.Decode((await raw.ReceiveAsync().WaitAsync(TimeSpan.FromSeconds(3))).Buffer);
+        // A busy machine can be slow to answer, and a datagram can be lost: ask again every few seconds, for as long as a loaded test run needs.
+        var target = new IPEndPoint(IPAddress.Loopback, serverMux.LocalPort);
+        await raw.SendAsync(bytes, target);   // the first send also binds the socket, which listening needs
+        var receive = raw.ReceiveAsync();
+        var deadline = Environment.TickCount64 + 30_000L * TestUtil.Patience;
+        while (await Task.WhenAny(receive, Task.Delay(3000)) != receive)
+        {
+            Assert.True(Environment.TickCount64 < deadline, "the node did not answer");
+            await raw.SendAsync(bytes, target);
+        }
+        var reply = (BDict)Bencode.Decode((await receive).Buffer);
         Assert.Equal("e", reply.Str("y"));
     }
 }
