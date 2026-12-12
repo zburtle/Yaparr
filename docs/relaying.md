@@ -19,6 +19,7 @@ so members behind strict routers never carry anyone's traffic. Members announce 
 connected to (`Rly` in the hello, and a `caps` message when it changes), and a peer only asks members that can
 relay. A relay's work is capped (`PeerNetworkOptions.RelayBytesPerSecond`, `RelayBytesPerSender` and
 `MaxRelayedPairs`, about 2 Mbit/s in total and 750 kbit/s from one sender by default) and `ChatNode.RelayStats` shows what it has passed on.
+Once its upload has been measured, the total is a fifth of it instead, between about 0.5 and 34 Mbit/s, and one sender gets the same share of it as before (at least 260 kbit/s).
 
 A shared screen or camera needs far more than that, so while someone shares one with a room, what a member relays
 **from the sharer** to another person in that room comes out of what the member gives to passing streams on (two fifths

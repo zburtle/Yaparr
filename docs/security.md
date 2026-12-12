@@ -56,6 +56,13 @@ What it does not do:
 
 ## Limits on what a peer can do
 
-Each connection has allowances for frames, bytes, messages, sound plays and sound lists, and a peer that keeps going past them is disconnected (`PeerLimits`) and refused when it connects again: for a minute the first time, twice as long each time it floods again soon after the ban ended (up to an hour), starting over once it has stayed away for as long as the last ban (`FloodBans`; `PeerLimits.BanFirst` and `BanLongest`, zero turns it off). It is the device that is refused, only while the program runs, and your own devices are never banned; someone who comes back with a new identity starts fresh, as before. Still open in [#30](https://github.com/zburtle/Yaparr/issues/30): limits on voice and media packets and on DHT requests, and relay limits scaled to the relay's measured upload. A reliable message is capped at 4 MB, a connection at 16 channels, 256 connections are kept, and silent connections are closed.
+Each connection has allowances for frames, bytes, messages, sound plays and sound lists, and a peer that keeps going past them is disconnected (`PeerLimits`) and refused when it connects again: for a minute the first time, twice as long each time it floods again soon after the ban ended (up to an hour), starting over once it has stayed away for as long as the last ban (`FloodBans`; `PeerLimits.BanFirst` and `BanLongest`, zero turns it off). It is the device that is refused, only while the program runs, and your own devices are never banned; someone who comes back with a new identity starts fresh, as before. A reliable message is capped at 4 MB, a connection at 16 channels, 256 connections are kept, and silent connections are closed.
+
+Voice and stream packets, DHT questions and relaying have limits too. These drop what is over and do nothing else: nobody is disconnected for them, so a limit that turns out too tight cannot cut a call off.
+
+- **Voice** sent straight to you: 200 packets a second from a connection (a speaker sends about 50), 500 at once.
+- **Streams**: from one neighbour in a stream's tree, four times the bitrate the stream was announced with, and never less than 2 MB/s and 8,000 packets a second, with two seconds' worth at once. What is over is dropped before its signature is checked or it is passed on.
+- **DHT**, when this device answers others: 20 questions a second from one address (60 at once) and 200 from all of them together (400 at once). What is over gets no answer.
+- **Relaying** grows and shrinks with the measured upload (see [Relaying](relaying.md)).
 
 Updates are checked before they are installed; see [Installer and updates](installer-and-updates.md). What is still open is in the [backlog](../BACKLOG.md).

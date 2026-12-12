@@ -236,9 +236,20 @@ public sealed partial class ChatNode
         }
     }
 
+    private long _voiceOverLimit;
+
+    /// <summary>How many voice packets have been dropped as over a peer's limit (for tests and the diagnostics).</summary>
+    internal long VoicePacketsOverLimit => Interlocked.Read(ref _voiceOverLimit);
+
     private void OnVoiceData(PeerConnection conn, byte channel, ReadOnlyMemory<byte> data, bool reliable)
     {
         if (reliable || conn.RemoteId is not { } from || IsBlocked(from)) return;
+        if (_peers.TryGetValue(from, out var peer) && !peer.Voice(_options.Limits).TryTake())
+        {
+            Interlocked.Increment(ref _voiceOverLimit);
+            if (!peer.VoiceOverLogged) { peer.VoiceOverLogged = true; _options.Log?.Invoke($"{from.Short} sends voice faster than anyone speaks; dropping what is over the limit"); }
+            return;
+        }
         foreach (var room in _rooms.Values)
         {
             var session = room.ActiveVoice;

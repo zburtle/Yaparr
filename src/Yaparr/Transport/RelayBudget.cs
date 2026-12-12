@@ -8,8 +8,8 @@ public sealed record RelayStats(long ForwardedFrames, long ForwardedBytes, long 
 /// <summary>A bucket that refills at a steady rate and holds at most one second's worth.</summary>
 internal sealed class TokenBucket
 {
-    private readonly double _perMs;
-    private readonly double _capacity;
+    private double _perMs;
+    private double _capacity;
     private double _tokens;
     private long _at;
     private readonly object _gate = new();
@@ -20,6 +20,16 @@ internal sealed class TokenBucket
         _capacity = bytesPerSecond;
         _tokens = _capacity;
         _at = nowMs;
+    }
+
+    public void SetRate(int bytesPerSecond)
+    {
+        lock (_gate)
+        {
+            _perMs = bytesPerSecond / 1000.0;
+            _capacity = bytesPerSecond;
+            _tokens = Math.Min(_tokens, _capacity);
+        }
     }
 
     public bool TryTake(int bytes, long nowMs)
@@ -43,7 +53,8 @@ internal sealed class RelayBudget
 {
     private const long PairLifetimeMs = 60_000;
 
-    private readonly int _total, _perSender, _maxPairs;
+    private readonly int _maxPairs;
+    private int _perSender;
     private readonly TokenBucket _all;
     private readonly ConcurrentDictionary<string, TokenBucket> _senders = new();
     private readonly ConcurrentDictionary<(string, string), long> _pairs = new();
@@ -51,10 +62,17 @@ internal sealed class RelayBudget
 
     public RelayBudget(int bytesPerSecond, int bytesPerSender, int maxPairs, long nowMs)
     {
-        _total = bytesPerSecond;
         _perSender = bytesPerSender;
         _maxPairs = maxPairs;
         _all = new TokenBucket(bytesPerSecond, nowMs);
+    }
+
+    /// <summary>Changes the two caps while running (once the upload has been measured).</summary>
+    public void SetRates(int bytesPerSecond, int bytesPerSender)
+    {
+        Volatile.Write(ref _perSender, bytesPerSender);
+        _all.SetRate(bytesPerSecond);
+        foreach (var sender in _senders.Values) sender.SetRate(bytesPerSender);
     }
 
     public RelayStats Stats(long nowMs)
