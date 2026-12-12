@@ -37,11 +37,12 @@ public class VoiceRootFailoverTests
             var watch = Stopwatch.StartNew();
 
             var alive = Enumerable.Range(0, n).Where(i => i != rootIndex).ToList();
-            await TestUtil.WaitFor(() => alive.All(i => rooms[i].Media.Values.Any(g => g.Kind == "voice" && g.Id != firstGroup && g.Attached && g.Joined)), 60_000);
+            // Everyone is on a new tree, and it is the same one: for a moment two members can each have started a tree of their own, and one gives way to the other.
+            IEnumerable<string> NewTrees() => alive.Select(i => rooms[i].Media.Values.Where(g => g.Kind == "voice" && g.Id != firstGroup && g.Attached && g.Joined).Select(g => g.Id).SingleOrDefault() ?? "");
+            await TestUtil.WaitFor(() => NewTrees().All(id => id != "") && NewTrees().Distinct().Count() == 1, 60_000);
 
-            // It used to take the whole half minute the old tree's announcements stay valid.
-            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15), $"took {watch.Elapsed.TotalSeconds:0.0} s");
-            Assert.Single(alive.Select(i => rooms[i].Media.Values.Single(g => g.Kind == "voice" && g.Id != firstGroup && g.Joined).Id).Distinct());
+            // It used to take the whole half minute the old tree's announcements stay valid. A slow machine is given longer.
+            Assert.True(watch.Elapsed < TimeSpan.FromSeconds(15 * TestUtil.Patience), $"took {watch.Elapsed.TotalSeconds:0.0} s");
         }
         finally
         {

@@ -25,15 +25,29 @@ public class LargeRoomTests
         var views = await c.WatchAllAsync(source.Info.Id);
         try
         {
+            // A viewer counts as attached as soon as it has a parent, but the parent may not have taken it on as a child yet (on a busy machine that takes a while), and a live stream
+            // does not give the packets that went by before. So send a few throwaway packets until every viewer has had one: from then on the tree reaches everyone.
+            var fed = new bool[views.Count];
+            for (int i = 0; i < views.Count; i++) { int n = i; views[i].Received += _ => fed[n] = true; }
+            var warmUpEnds = Environment.TickCount64 + 30_000L * TestUtil.Patience;
+            while (!fed.All(f => f))
+            {
+                Assert.True(Environment.TickCount64 < warmUpEnds, "the stream did not reach every viewer, not even the first packets: " + string.Join(",", fed.Select((f, i) => f ? "" : "n" + (i + 1)).Where(s => s != "")));
+                source.Send("warm-up"u8.ToArray());
+                await Task.Delay(100);
+            }
+
             var received = views.Select(MediaTreeTests.Collect).ToList();
             await MediaTreeTests.SendRange(source, 0, 40);
-            try { await TestUtil.WaitFor(() => received.All(q => q.Count >= 36), 20_000); }
+            try { await TestUtil.WaitFor(() => received.All(q => q.Count(s => s.StartsWith('p')) >= 36), 20_000); }
             catch (TimeoutException)
             {
                 var report = string.Join("; ", views.Select((v, i) =>
                 {
                     var st = v.Status;
-                    return $"n{i + 1}: got {received[i].Count} parent={st.Parent?.Short ?? "-"} kids={st.Children.Count} dropped={st.Dropped} dup={st.Duplicates} rec={st.Recovered} resent={st.Retransmitted}";
+                    var have = received[i].ToHashSet();
+                    var lost = Enumerable.Range(0, 40).Where(n => !have.Contains("p" + n)).ToList();
+                    return $"n{i + 1}: got {received[i].Count(s => s.StartsWith('p'))} lost=[{string.Join(",", lost)}] parent={st.Parent?.Short ?? "-"} kids={st.Children.Count} dropped={st.Dropped} dup={st.Duplicates} rec={st.Recovered} resent={st.Retransmitted}";
                 }));
                 var root = source.Status;
                 Assert.Fail($"root kids={root.Children.Count} dropped={root.Dropped} forwarded={root.Forwarded}; " + report);
