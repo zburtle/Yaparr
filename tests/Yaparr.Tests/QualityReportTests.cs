@@ -128,7 +128,16 @@ public class QualityReportTests
             {
                 // Which way the chain went when it did not add up (this has timed out on a busy build agent and never on a desk).
                 var shape = string.Join("; ", views.Select((v, i) => $"viewer {i + 1}: attached {v.Status.Attached}, parent {(v.Status.Parent == c.Root.Id ? "sharer" : v.Status.Parent?.ToString() ?? "none")}, {v.Status.Children.Count} children"));
-                throw new TimeoutException($"The sharer heard {source.Room.Viewers} of 3 viewers ({shape}).");
+                // And what each believes about the tree: it once stayed short by a viewer that was never given a place, which the line above cannot explain.
+                string Who(Yaparr.Identity.PeerId? p) => p is not { } id ? "none" : "n" + c.Nodes.FindIndex(x => x.Id == id);
+                var beliefs = string.Join("; ", c.Rooms.Select((room, n) =>
+                {
+                    if (!room.Media.TryGetValue(source.Info.Id, out var g)) return $"n{n}: no stream";
+                    lock (g.Gate)
+                        return $"n{n}: parent {Who(g.Parent)}, children [{string.Join(",", g.Children.Keys.Select(k => Who(k)))}], told to join {Who(g.Placed)}, ruled out [{string.Join(",", g.Exclude.Select(k => Who(k)))}]" +
+                               (g.IsRoot ? $", its map [{string.Join(",", g.Map.Select(m => $"{Who(m.Key)} under {Who(m.Value.Parent)} ({m.Value.Cap} places)"))}]" : "");
+                }));
+                throw new TimeoutException($"The sharer heard {source.Room.Viewers} of 3 viewers ({shape}). {beliefs}");
             }
             var room = source.Room;
             Assert.Equal(3, room.Viewers);
