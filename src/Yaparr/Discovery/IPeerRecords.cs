@@ -14,4 +14,8 @@ public interface IPeerRecords
 
     /// <summary>The newest address list that <paramref name="peer"/> published, or an empty list.</summary>
     Task<IReadOnlyList<IPEndPoint>> LookupAsync(PeerId peer, CancellationToken ct = default);
+
+    /// <summary>The newest addresses of the other devices of the person <paramref name="account"/> (not the device whose id it is: <see cref="LookupAsync"/> finds that one), or an empty list.</summary>
+    Task<IReadOnlyList<IPEndPoint>> LookupAccountAsync(PeerId account, CancellationToken ct = default) =>
+        Task.FromResult<IReadOnlyList<IPEndPoint>>(Array.Empty<IPEndPoint>());
 }

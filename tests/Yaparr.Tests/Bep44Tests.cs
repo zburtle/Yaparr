@@ -76,6 +76,53 @@ public class Bep44Tests
     }
 
     [Fact]
+    public async Task The_other_devices_of_an_account_are_found_by_the_account_id()
+    {
+        using var net = new Net();
+        using var first = PeerIdentity.Generate();
+        using var second = first.CreateDevice();
+        using var third = first.CreateDevice();
+        using var stranger = PeerIdentity.Generate();
+        using var reader = net.Client(null);
+        var a1 = new[] { new IPEndPoint(IPAddress.Parse("203.0.113.1"), 40001) };
+        var a2 = new[] { new IPEndPoint(IPAddress.Parse("203.0.113.2"), 40002) };
+        var a3 = new[] { new IPEndPoint(IPAddress.Parse("203.0.113.3"), 40003) };
+        var a4 = new[] { new IPEndPoint(IPAddress.Parse("203.0.113.4"), 40004) };
+
+        using (var p1 = net.Client(first)) Assert.True(await p1.PublishAsync(a1) >= 1);
+        using (var p2 = net.Client(second)) Assert.True(await p2.PublishAsync(a2) >= 1);
+        using (var p3 = net.Client(third)) Assert.True(await p3.PublishAsync(a3) >= 1);
+        using (var p4 = net.Client(stranger)) Assert.True(await p4.PublishAsync(a4) >= 1);
+
+        // The account id is the first device's id, so it finds that one; the index finds the others, and nobody else's.
+        Assert.Equal(a1, await reader.LookupAsync(first.AccountId));
+        var others = await reader.LookupAccountAsync(first.AccountId);
+        Assert.Equal(new[] { a2[0], a3[0] }.OrderBy(e => e.Port), others.OrderBy(e => e.Port));
+        Assert.Empty(await reader.LookupAccountAsync(stranger.AccountId));
+    }
+
+    [Fact]
+    public void A_device_list_only_holds_devices_the_account_vouches_for()
+    {
+        using var mine = PeerIdentity.Generate();
+        using var device = mine.CreateDevice();
+        using var other = PeerIdentity.Generate();
+        using var forged = other.CreateDevice();
+
+        var list = DeviceIndex.Encode(mine.AccountPublicKey, new[]
+        {
+            new DeviceIndex.Entry(device.Id, device.PublicKey, device.DeviceCertificate!),
+            new DeviceIndex.Entry(forged.Id, forged.PublicKey, forged.DeviceCertificate!),   // vouched for by someone else
+        });
+        var read = DeviceIndex.Decode(mine.AccountId, list);
+        Assert.Equal(device.Id, Assert.Single(read).Id);
+
+        // A list made for one account is nothing for another, and garbage is nothing at all.
+        Assert.Empty(DeviceIndex.Decode(other.AccountId, list));
+        Assert.Empty(DeviceIndex.Decode(mine.AccountId, "not a list"u8));
+    }
+
+    [Fact]
     public async Task A_record_written_by_someone_else_for_a_peer_is_ignored()
     {
         using var net = new Net();
