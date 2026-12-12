@@ -29,17 +29,32 @@ public static class SecretStore
     /// <summary>The contents of a file written by <see cref="Seal"/> or of a plain one. Throws <see cref="CryptographicException"/> for a sealed file this user cannot open.</summary>
     public static byte[] Open(byte[] data)
     {
+        var inner = Unwrap(data);
+        return AppLock.IsSealed(inner) ? throw new ProfileLockedException() : inner;
+    }
+
+    // What is under the Windows protection: the contents, or with an app lock the contents locked.
+    private static byte[] Unwrap(byte[] data)
+    {
         if (!IsSealed(data)) return data;
         if (!OperatingSystem.IsWindows()) throw new CryptographicException("This file was protected by Windows and cannot be opened here. Restore it from a profile export.");
         return ProtectedData.Unprotect(data[Magic.Length..], Entropy, DataProtectionScope.CurrentUser);
     }
 
-    public static byte[] ReadAllBytes(string path) => Open(File.ReadAllBytes(path));
+    public static byte[] ReadAllBytes(string path)
+    {
+        var inner = Unwrap(File.ReadAllBytes(path));
+        if (!AppLock.IsSealed(inner)) return inner;
+        return AppLock.KeyFor(path) is { } key ? AppLock.Open(inner, key) : throw new ProfileLockedException();
+    }
 
     public static string ReadAllText(string path) => Encoding.UTF8.GetString(ReadAllBytes(path));
 
     /// <summary>Writes the file whole or not at all, closed to other users.</summary>
-    public static void WriteAllBytes(string path, byte[] plain)
+    public static void WriteAllBytes(string path, byte[] plain) =>
+        Write(path, AppLock.KeyFor(path) is { } key ? AppLock.Seal(plain, key) : plain);
+
+    private static void Write(string path, byte[] inner)
     {
         var dir = Path.GetDirectoryName(Path.GetFullPath(path));
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
@@ -48,7 +63,7 @@ public static class SecretStore
         if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
         using (var stream = new FileStream(temp, options))
         {
-            stream.Write(Seal(plain));
+            stream.Write(Seal(inner));
             // On the disk before it takes the old file's place, so a power cut cannot leave an empty or half-written file behind.
             stream.Flush(flushToDisk: true);
         }
@@ -57,14 +72,41 @@ public static class SecretStore
 
     public static void WriteAllText(string path, string text) => WriteAllBytes(path, Encoding.UTF8.GetBytes(text));
 
-    /// <summary>Seals a file that an earlier version left plain. Returns false if there was nothing to do.</summary>
+    /// <summary>Brings a file that is not protected as it should be (from an earlier version, or from before the app lock) up to date. Returns false if there was nothing to do.</summary>
     public static bool Upgrade(string path)
     {
-        if (!OperatingSystem.IsWindows() || !File.Exists(path)) return false;
+        if (!File.Exists(path)) return false;
+        byte[]? key;
+        try { key = AppLock.KeyFor(path); }
+        catch (ProfileLockedException) { return false; }   // left as it is until the lock has been opened
         var data = File.ReadAllBytes(path);
-        if (IsSealed(data)) return false;
-        WriteAllBytes(path, data);
+        var inner = Unwrap(data);
+        if (key != null && !AppLock.IsSealed(inner)) { Write(path, AppLock.Seal(inner, key)); return true; }
+        if (!OperatingSystem.IsWindows() || IsSealed(data)) return false;
+        Write(path, inner);
         return true;
+    }
+
+    /// <summary>Takes the app lock's sealing off a file, leaving the rest of its protection.</summary>
+    internal static void Unlocked(string path)
+    {
+        var inner = Unwrap(File.ReadAllBytes(path));
+        if (AppLock.IsSealed(inner) && AppLock.KeyFor(path) is { } key) Write(path, AppLock.Open(inner, key));
+    }
+
+    // Names of the files with keys or sign-ins in them, for systems where this class leaves no mark on a file.
+    private static readonly string[] Names = ["identity.key", "settings.json", "account.json", "vpn.conf", "history.key", "backup-server.json",
+        "push.json", "notifications.json", "jellyfin.json"];
+
+    internal static bool IsProtected(string path)
+    {
+        var name = Path.GetFileName(path);
+        foreach (var copy in new[] { ".good", ".damaged", ".unreadable" })
+            if (name.EndsWith(copy, StringComparison.OrdinalIgnoreCase)) name = name[..^copy.Length];
+        if (Names.Contains(name, StringComparer.OrdinalIgnoreCase) || name.EndsWith(".rekey.dat", StringComparison.OrdinalIgnoreCase)) return true;
+        var magic = new byte[Magic.Length];
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return stream.ReadAtLeast(magic, magic.Length, throwOnEndOfStream: false) == magic.Length && IsSealed(magic);
     }
 
     /// <summary>A short secret kept inside a text file that people may also edit by hand.</summary>

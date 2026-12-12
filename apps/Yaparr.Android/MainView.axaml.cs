@@ -33,15 +33,9 @@ public partial class MainView : UserControl
         Messages.TemplateApplied += MessagesTemplateApplied;
         // The box takes several lines (a pasted report, say); Enter still sends, so it is caught before the box turns it into a new line.
         InputBox.AddHandler(KeyDownEvent, InputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
-        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, FriendsPanel, VoiceTabPanel, ChatPanel, SettingsPanel, NotificationsPanel, SearchPanel };
-        NameBox.Text = _settings.DisplayName ?? "";
-        ApplyTheme();
-        // A phone that has an account but no name (it was made, then closed before the name was typed) only needs the name; there is nothing to go back to.
-        if (_data.HasIdentity) { NameBackButton.IsVisible = false; ShowOnly(NamePanel); }
+        _screens = new Control[] { WelcomePanel, NamePanel, ExistingPanel, LinkPanel, ServerRestorePanel, ListPanel, FriendsPanel, VoiceTabPanel, ChatPanel, SettingsPanel, NotificationsPanel, SearchPanel, LockPanel };
         AttachedToVisualTree += (_, _) => OnAttached();
         AppUpdater.InstallFailed += OnUpdateInstallFailed;
-        ShowSecurityNotice();
-        _ = CheckForUpdateAtStartAsync();
         LinkInbox.Arrived += OnLinkArrived;
         NfcShareService.Shared += OnTapShared;
         MainActivity.TapShareEnded += EndTapShare;
@@ -51,6 +45,20 @@ public partial class MainView : UserControl
         Messages.SelectionChanged += (_, _) => Messages.SelectedItem = null;
         // A touch of the chat list starts without a long press behind it (see ChatHeld).
         ChatList.AddHandler(PointerPressedEvent, (_, _) => _chatHeld = false, Avalonia.Interactivity.RoutingStrategies.Tunnel);
+        if (AppHost.Locked) ShowLockScreen();
+        else LoadProfile();
+    }
+
+    // Everything that reads the profile: at once, or after the app lock's passphrase.
+    private void LoadProfile()
+    {
+        NameBox.Text = _settings.DisplayName ?? "";
+        ApplyTheme();
+        // A phone that has an account but no name (it was made, then closed before the name was typed) only needs the name; there is nothing to go back to.
+        if (_data.HasIdentity) { NameBackButton.IsVisible = false; ShowOnly(NamePanel); }
+        else ShowOnly(WelcomePanel);
+        ShowSecurityNotice();
+        _ = CheckForUpdateAtStartAsync();
         // A phone that has been used before opens straight onto its rooms.
         if (_data.HasIdentity && !string.IsNullOrWhiteSpace(_settings.DisplayName)) _ = BeginAsync(_settings.DisplayName);
         if (AppHost.TakeRepairNotice() is { } repaired) Ask(repaired, "OK", () => Task.CompletedTask);
@@ -622,6 +630,7 @@ public partial class MainView : UserControl
         RelayCheck.IsChecked = _settings.RelayForOthers;
         LoadNetworkOptions();
         ShowMyDevices();
+        ShowLockState();
         ReadReceiptsCheck.IsChecked = _session?.Node?.ReadReceipts == true;
         ReadReceiptsCheck.IsEnabled = _session?.Node != null;
         RequirePostQuantumCheck.IsChecked = _settings.RequirePostQuantum;

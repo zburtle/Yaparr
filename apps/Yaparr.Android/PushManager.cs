@@ -28,7 +28,7 @@ internal static class PushManager
         Changed?.Invoke();
     }
 
-    public static PushState State => AppHost.Data.LoadPush();
+    public static PushState State => AppHost.Locked ? new PushState() : AppHost.Data.LoadPush();
 
     /// <summary>A broadcast from a push app is believed only if it carries the token this app made for the registration (anything on the phone can send one).</summary>
     public static bool IsOurToken(string? token)

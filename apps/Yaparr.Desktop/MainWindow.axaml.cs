@@ -120,6 +120,7 @@ public partial class MainWindow : Window
         };
         Closing += (_, e) =>
         {
+            if (_settings == null) return;   // closed at the app lock, before anything was loaded
             if (KeepRunningOnClose(e)) { e.Cancel = true; HideToTray(); return; }
             WindowsPopups.Clear();   // a toast left in the notification centre would start the program again just to find nothing to answer
             Shutdown();
@@ -492,6 +493,12 @@ public partial class MainWindow : Window
         if (dataArg == null) AppData.MigrateLegacyDefault();
         _data = new AppData(dataArg ?? AppData.DefaultDirectory);
         _data.CompleteLogOut();     // a log out asked for before the restart: remove the profile, and this start is a first start
+        if (Yaparr.Identity.AppLock.IsLocked(_data.Directory))
+        {
+            HideSplash();
+            ListenForOtherCopies();
+            if (!await LockDialog.UnlockAsync(this, _data.Directory)) { Close(); return; }
+        }
         var checkedFiles = ProfileCheck.Run(_data);     // before anything reads them
         _settings = _data.LoadSettings();
         _vpn = new VpnController(_data, _settings, () => _node);
@@ -507,6 +514,7 @@ public partial class MainWindow : Window
         SetUpTyping();
         SetUpRelaying();
         SetUpSecurity();
+        ShowLockState();
         SetUpTray();
         SetUpLogReports(crash.LastRunCrashed);
         VoiceView.Attach(_settings, OnVoiceSettingChanged, () => _voice?.InputLevel);
