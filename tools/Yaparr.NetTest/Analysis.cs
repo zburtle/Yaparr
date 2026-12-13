@@ -185,6 +185,22 @@ internal static class Analysis
                     results.Add(Each(a, Pick(nodes, a, _ => false), n => (n.Num("parentChanges") >= a.Value, $"changed parent {n.Num("parentChanges"):0} times"), $"changed parent at least {a.Value:0} times"));
                     break;
 
+                case "streamsAtLeast":
+                    results.Add(Each(a, Pick(nodes, a, n => n.Role == "watch" && !n.Killed), n =>
+                    {
+                        double streams = n.Flag("sawGroup") ? n.Num("stream", 1) : n.Num("stream", 1) - 1;
+                        return (streams >= a.Value, $"saw {streams:0}");
+                    }, $"watched at least {a.Value:0} streams one after another"));
+                    break;
+
+                case "resumeWithin":
+                    results.Add(Each(a, Pick(nodes, a, n => n.Role == "watch" && !n.Killed), n =>
+                    {
+                        double took = n.Num("resumedAfterMs", -1);
+                        return (took >= 0 && Seconds(took) <= a.Value, took >= 0 ? $"video again after {Seconds(took):0.0} s" : "no video from a second stream");
+                    }, $"video again within {a.Value:0} s of the last frame of the stream before"));
+                    break;
+
                 case "voiceHeard":
                     results.Add(Each(a, Pick(nodes, a, n => n.Role == "voice" && !n.Killed), n =>
                         (n.Num("heardFrames") >= a.Value, $"heard sound in {n.Num("heardFrames"):0} frames"), $"heard at least {a.Value:0} frames of sound"));

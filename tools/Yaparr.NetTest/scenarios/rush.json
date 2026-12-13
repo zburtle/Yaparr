@@ -1,0 +1,23 @@
+{
+  "name": "rush",
+  "description": "Eight viewers are waiting when the stream starts, so all of them ask for it at the same moment. The sharer sends to only two and each viewer to two: everyone must be placed quickly and get the video.",
+  "durationSeconds": 45,
+  "nodes": [
+    { "name": "sharer", "region": "nyc3", "role": "share", "args": { "kbps": 600, "fps": 15, "root-fanout": 2 } },
+    { "name": "v1", "region": "sfo3", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v2", "region": "ams3", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v3", "region": "fra1", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v4", "region": "lon1", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v5", "region": "tor1", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v6", "region": "sgp1", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v7", "region": "nyc3", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v8", "region": "blr1", "role": "watch", "args": { "fanout": 2 } }
+  ],
+  "assertions": [
+    { "type": "treeDepthAtLeast", "value": 2 },
+    { "type": "attachWithin", "value": 15 },
+    { "type": "firstFrameWithin", "value": 15 },
+    { "type": "viewersReceive", "value": 0.9 },
+    { "type": "maxFrameGapBelow", "value": 8 }
+  ]
+}

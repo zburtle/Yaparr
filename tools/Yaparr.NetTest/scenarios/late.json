@@ -1,0 +1,23 @@
+{
+  "name": "late",
+  "description": "Two viewers join a stream that has been running for a minute and already has a tree: they must be placed and see video quickly, without disturbing those who are watching.",
+  "durationSeconds": 90,
+  "nodes": [
+    { "name": "sharer", "region": "nyc3", "role": "share", "args": { "kbps": 800, "fps": 15, "root-fanout": 2 } },
+    { "name": "v1", "region": "sfo3", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v2", "region": "ams3", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "v3", "region": "fra1", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "late1", "region": "lon1", "role": "watch", "args": { "fanout": 2 } },
+    { "name": "late2", "region": "tor1", "role": "watch", "args": { "fanout": 2 } }
+  ],
+  "timeline": [
+    { "atSeconds": 60, "action": "start", "node": "late1" },
+    { "atSeconds": 62, "action": "start", "node": "late2" }
+  ],
+  "assertions": [
+    { "type": "treeDepthAtLeast", "value": 2 },
+    { "type": "firstFrameWithin", "nodes": ["late1", "late2"], "value": 10 },
+    { "type": "viewersReceive", "value": 0.9 },
+    { "type": "maxFrameGapBelow", "nodes": ["v1", "v2", "v3"], "value": 8 }
+  ]
+}

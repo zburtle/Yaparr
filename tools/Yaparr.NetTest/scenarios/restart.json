@@ -1,0 +1,21 @@
+{
+  "name": "restart",
+  "description": "The sharer is killed part-way and started again as the same member. Every viewer must find the new stream and get video again.",
+  "durationSeconds": 80,
+  "nodes": [
+    { "name": "sharer", "region": "nyc3", "role": "share", "args": { "kbps": 800, "fps": 15, "root-fanout": 2 } },
+    { "name": "v1", "region": "sfo3", "role": "watch", "args": { "fanout": 2, "streams": 2 } },
+    { "name": "v2", "region": "ams3", "role": "watch", "args": { "fanout": 2, "streams": 2 } },
+    { "name": "v3", "region": "fra1", "role": "watch", "args": { "fanout": 2, "streams": 2 } },
+    { "name": "v4", "region": "lon1", "role": "watch", "args": { "fanout": 2, "streams": 2 } }
+  ],
+  "timeline": [
+    { "atSeconds": 20, "action": "kill", "node": "sharer" },
+    { "atSeconds": 25, "action": "start", "node": "sharer" }
+  ],
+  "assertions": [
+    { "type": "streamsAtLeast", "value": 2 },
+    { "type": "resumeWithin", "value": 45 },
+    { "type": "viewersReceive", "value": 0.9 }
+  ]
+}

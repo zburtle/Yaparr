@@ -118,6 +118,18 @@ internal static class Roles
     public static async Task WatchAsync(ChatNode node, ClockSync clocks, RoomKey key, AgentArgs a, CancellationToken ct)
     {
         var room = await node.JoinRoomAsync(key, a.Str("name"), ct);
+        // A sharer that restarts shares a new stream, which a person would click to watch again: --streams says how many to watch in turn.
+        int streams = Math.Max(1, a.Int("streams", 1));
+        var watched = new HashSet<string>();
+        long previousFrameAt = -1;
+        for (int stream = 1; stream <= streams; stream++)
+            previousFrameAt = await WatchStreamAsync(node, clocks, room, a, watched, stream, stream < streams, previousFrameAt, ct);
+    }
+
+    /// <summary>Watches one stream and writes its summary. Returns when its last frame arrived, or -1.</summary>
+    private static async Task<long> WatchStreamAsync(ChatNode node, ClockSync clocks, ChatRoom room, AgentArgs a, HashSet<string> watched,
+        int stream, bool moreToCome, long previousFrameAt, CancellationToken ct)
+    {
         var waitFor = TimeSpan.FromSeconds(a.Dbl("wait-group", 60));
         MediaGroupInfo? group = null;
         var waited = Stopwatch.StartNew();
@@ -125,17 +137,18 @@ internal static class Roles
         {
             while (group == null && waited.Elapsed < waitFor && !ct.IsCancellationRequested)
             {
-                group = room.MediaGroups.FirstOrDefault(g => g.Kind == "screen");
+                group = room.MediaGroups.FirstOrDefault(g => g.Kind == "screen" && !watched.Contains(g.Id));
                 if (group == null) await Task.Delay(200, ct);
             }
         }
         catch (OperationCanceledException) { }
         if (group == null)
         {
-            Out.Write("summary", ("role", "watch"), ("sawGroup", false), ("waitedMs", waited.ElapsedMilliseconds), ("firstPeerAtMs", Found.FirstPeerAtMs), ("peersMost", Found.PeersMost),
+            Out.Write("summary", ("role", "watch"), ("sawGroup", false), ("stream", stream), ("waitedMs", waited.ElapsedMilliseconds), ("firstPeerAtMs", Found.FirstPeerAtMs), ("peersMost", Found.PeersMost),
                 ("relayCapable", node.IsRelayCapable), ("nat", node.NetworkStatus.Nat.Type.ToString()));
-            return;
+            return -1;
         }
+        watched.Add(group.Id);
         long groupSeenAt = Out.Ms;
         Out.Write("group", ("group", group.Id), ("root", group.Root.Value), ("kbps", group.Kbps));
 
@@ -167,6 +180,8 @@ internal static class Roles
         while (!ct.IsCancellationRequested)
         {
             // The sharer stopped: give the last packets a moment, then report.
+            // With another stream to come, a new one from the same sharer also ends this one: it may still be listed.
+            if (moreToCome && room.MediaGroups.Any(g => g.Kind == "screen" && g.Root == group.Root && !watched.Contains(g.Id))) break;
             if (room.MediaGroups.Any(g => g.Id == group.Id)) goneSince = -1;
             else if (goneSince < 0) goneSince = Out.Ms;
             else if (Out.Ms - goneSince > 2500) break;
@@ -205,7 +220,8 @@ internal static class Roles
             distinctCount = distinct.Count;
             continuityDen = maxIndex < 0 ? 0 : maxIndex - minIndex + 1;
         }
-        Out.Write("summary", ("role", "watch"), ("sawGroup", true), ("groupSeenAtMs", groupSeenAt), ("attachedAtMs", attachedAt), ("firstFrameAtMs", firstFrameAt),
+        long resumedAfter = previousFrameAt >= 0 && firstFrameAt >= 0 ? firstFrameAt - previousFrameAt : -1;
+        Out.Write("summary", ("role", "watch"), ("sawGroup", true), ("stream", stream), ("resumedAfterMs", resumedAfter), ("groupSeenAtMs", groupSeenAt), ("attachedAtMs", attachedAt), ("firstFrameAtMs", firstFrameAt),
             ("firstPeerAtMs", Found.FirstPeerAtMs), ("peersMost", Found.PeersMost),
             ("frames", received), ("distinct", distinctCount), ("span", continuityDen), ("keyFrames", keyFrames), ("framesLost", view.FramesLost),
             ("maxFrameGapMs", maxGapMs), ("latencyP50Ms", p50), ("latencyP95Ms", p95), ("latencyMaxMs", max),
@@ -213,6 +229,7 @@ internal static class Roles
             ("parentChanges", parentChanges), ("parent", final.Parent?.Value), ("lastParent", lastParent), ("attached", final.Attached), ("overServer", final.OverServer),
             ("retransmitted", final.Retransmitted), ("recovered", final.Recovered), ("duplicates", final.Duplicates), ("dropped", final.Dropped),
             ("children", final.Children.Count), ("relayCapable", node.IsRelayCapable), ("nat", node.NetworkStatus.Nat.Type.ToString()));
+        return lastFrameAt;
     }
 
     // ---- a voice channel ----------------------------------------------------------------------

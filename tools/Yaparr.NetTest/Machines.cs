@@ -10,13 +10,28 @@ internal sealed class RunningAgent : IDisposable
     public RunningAgent(Process process, Action<string> onLine)
     {
         _process = process;
-        process.OutputDataReceived += (_, e) => { if (e.Data != null) onLine(e.Data); };
-        process.ErrorDataReceived += (_, e) => { if (e.Data != null) onLine("{\"type\":\"stderr\",\"msg\":" + System.Text.Json.JsonSerializer.Serialize(e.Data) + "}"); };
-        process.EnableRaisingEvents = true;
-        process.Exited += (_, _) => _exited.TrySetResult();
         process.Start();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
+        // A thread for each pipe. BeginOutputReadLine ties up a pool thread per pipe on Windows, and with a dozen agents some
+        // were not read for tens of seconds: an agent with a full pipe stops at its next line, which looked like a slow network.
+        var errors = Read(process.StandardError, line => onLine("{\"type\":\"stderr\",\"msg\":" + System.Text.Json.JsonSerializer.Serialize(line) + "}"), () => { });
+        Read(process.StandardOutput, onLine, () =>
+        {
+            errors.Join();
+            try { process.WaitForExit(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+            _exited.TrySetResult();
+        });
+    }
+
+    private static Thread Read(StreamReader from, Action<string> onLine, Action done)
+    {
+        var thread = new Thread(() =>
+        {
+            try { while (from.ReadLine() is { } line) onLine(line); }
+            catch (Exception ex) when (ex is IOException or ObjectDisposedException) { }   // disposed while reading
+            done();
+        }) { IsBackground = true };
+        thread.Start();
+        return thread;
     }
 
     public Task Exited => _exited.Task;

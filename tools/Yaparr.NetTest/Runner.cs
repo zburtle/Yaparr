@@ -103,7 +103,7 @@ internal sealed class Runner
         Console.WriteLine($"Up to {_scenario.SettleSeconds} s for the machines to find each other, then {_scenario.DurationSeconds} s of the stream.");
         Console.WriteLine($"Would create {_scenario.Nodes.Count + (_scenario.Turn ? 1 : 0)} machines ({_settings.Size}, {_settings.Image}) tagged '{_settings.Tag}':");
         foreach (var n in _scenario.Nodes)
-            Console.WriteLine($"  {n.Name,-10} {n.Region,-5} role={n.Role,-5} nat={n.Nat,-9} start at +{n.StartAfterSeconds}s  agent: {string.Join(' ', AgentArgs(n, key, 0, Lifetime(n)))}");
+            Console.WriteLine($"  {n.Name,-10} {n.Region,-5} role={n.Role,-5} nat={n.Nat,-9} {(_scenario.StartsLater(n.Name) ? "started by the timeline" : $"start at +{n.StartAfterSeconds}s")}  agent: {string.Join(' ', AgentArgs(n, key, 0, Lifetime(n)))}");
         if (_scenario.Turn) Console.WriteLine("  turn       (a coturn server on its own machine)");
         Console.WriteLine("Timeline:");
         foreach (var t in _scenario.Timeline.OrderBy(t => t.AtSeconds))
@@ -266,7 +266,8 @@ internal sealed class Runner
     // Settling, then the stream, then some room to finish; counted from when this agent starts.
     private int Lifetime(NodeSpec node) => _scenario.SettleSeconds + _scenario.DurationSeconds + 30 - node.StartAfterSeconds;
 
-    private string[] AgentArgs(NodeSpec node, string key, int index, int duration)
+    // afterSharing: set when the timeline starts this agent, that many seconds into the stream.
+    private string[] AgentArgs(NodeSpec node, string key, int index, int duration, int? afterSharing = null)
     {
         var args = new List<string>
         {
@@ -275,9 +276,13 @@ internal sealed class Runner
         };
         if (node.Role == "share" && !node.Args.ContainsKey("wait-peers"))
         {
-            // Share once the others are found, for as long as the scenario says.
-            args.AddRange(new[] { "--wait-peers", (_scenario.Nodes.Count - 1).ToString(), "--wait-peers-timeout", _scenario.SettleSeconds.ToString(), "--stream-seconds", _scenario.DurationSeconds.ToString() });
+            // Share once the others are found, for as long as the scenario says. Started part-way (again), share at once for what is left.
+            if (afterSharing is { } at)
+                args.AddRange(new[] { "--stream-seconds", Math.Max(1, _scenario.DurationSeconds - at).ToString() });
+            else
+                args.AddRange(new[] { "--wait-peers", (_scenario.Nodes.Count(n => !_scenario.StartsLater(n.Name)) - 1).ToString(), "--wait-peers-timeout", _scenario.SettleSeconds.ToString(), "--stream-seconds", _scenario.DurationSeconds.ToString() });
         }
+        if (_scenario.Restarts(node.Name)) args.AddRange(new[] { "--identity", IdentityFile(node) });
         if (_options.Local)
         {
             args.Add("--local");
@@ -293,6 +298,26 @@ internal sealed class Runner
         return args.ToArray();
     }
 
+    private string IdentityFile(NodeSpec node) => $"yaparr-nettest-{_runId}-{node.Name}.id";
+
+    private void StartAgent(NodeSpec node, string key, int duration, int? afterSharing, TaskCompletionSource<long> streamStart, Stopwatch clock)
+    {
+        int index = _scenario.Nodes.IndexOf(node);
+        var machine = _machines[node.Name];
+        var result = _results.First(r => r.Name == node.Name);
+        var running = machine.StartAgent(AgentArgs(node, key, index, duration, afterSharing), node.Nat != "none" && !_options.Local, line =>
+        {
+            lock (result)
+            {
+                result.Add(line);
+                if (line.Contains("\"type\":\"hello\"") && TryPid(line, out var pid)) machine.AgentPid = pid;
+            }
+            if (node.Role == "share" && line.Contains("\"type\":\"sharing\"")) { streamStart.TrySetResult(clock.ElapsedMilliseconds); Log("  sharing has started"); }
+        });
+        lock (_agents) _agents[node.Name] = running;
+        Log($"  started {node.Name} ({node.Role}, {node.Region}{(node.Nat != "none" ? ", " + node.Nat + " NAT" : "")})");
+    }
+
     private async Task RunAgentsAsync(string key, CancellationToken ct)
     {
         var clock = Stopwatch.StartNew();
@@ -301,27 +326,13 @@ internal sealed class Runner
         if (!_scenario.Nodes.Any(n => n.Role == "share"))
             _ = Task.Delay(TimeSpan.FromSeconds(_scenario.SettleSeconds), CancellationToken.None).ContinueWith(_ => streamStart.TrySetResult(clock.ElapsedMilliseconds));
         var starts = new List<Task>();
-        for (int i = 0; i < _scenario.Nodes.Count; i++)
+        foreach (var node in _scenario.Nodes.Where(n => !_scenario.StartsLater(n.Name)))
         {
-            int index = i;
-            var node = _scenario.Nodes[i];
             starts.Add(Task.Run(async () =>
             {
                 var wait = TimeSpan.FromSeconds(node.StartAfterSeconds) - clock.Elapsed;
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
-                var machine = _machines[node.Name];
-                var result = _results.First(r => r.Name == node.Name);
-                var running = machine.StartAgent(AgentArgs(node, key, index, Lifetime(node)), node.Nat != "none" && !_options.Local, line =>
-                {
-                    lock (result)
-                    {
-                        result.Add(line);
-                        if (line.Contains("\"type\":\"hello\"") && TryPid(line, out var pid)) machine.AgentPid = pid;
-                    }
-                    if (node.Role == "share" && line.Contains("\"type\":\"sharing\"")) { streamStart.TrySetResult(clock.ElapsedMilliseconds); Log("  sharing has started"); }
-                });
-                lock (_agents) _agents[node.Name] = running;
-                Log($"  started {node.Name} ({node.Role}, {node.Region}{(node.Nat != "none" ? ", " + node.Nat + " NAT" : "")})");
+                StartAgent(node, key, Lifetime(node), null, streamStart, clock);
             }, ct));
         }
 
@@ -335,7 +346,15 @@ internal sealed class Runner
             {
                 var wait = TimeSpan.FromMilliseconds(origin) + TimeSpan.FromSeconds(entry.AtSeconds) - clock.Elapsed;
                 if (wait > TimeSpan.Zero) await Task.Delay(wait, ct);
-                await DoAsync(entry, ct);
+                if (entry.Action != "start") { await DoAsync(entry, ct); continue; }
+                Log($"  +{entry.AtSeconds}s start {entry.Node}");
+                // Its port has to be free again before it is started a second time.
+                Task? before;
+                lock (_agents) before = _agents.TryGetValue(entry.Node, out var old) ? old.Exited : null;
+                if (before != null) await Task.WhenAny(before, Task.Delay(TimeSpan.FromSeconds(10), ct));
+                var result = _results.First(r => r.Name == entry.Node);
+                result.Killed = false;
+                StartAgent(result.Spec, key, Math.Max(1, _scenario.DurationSeconds - entry.AtSeconds) + 30, entry.AtSeconds, streamStart, clock);
             }
         }, ct);
 
@@ -409,6 +428,13 @@ internal sealed class Runner
     private async Task CleanUpAsync()
     {
         lock (_agents) foreach (var agent in _agents.Values) agent.Kill();
+        if (_options.Local)
+        {
+            foreach (var n in _scenario.Nodes.Where(n => _scenario.Restarts(n.Name)))
+            {
+                try { File.Delete(Path.Combine(Path.GetTempPath(), IdentityFile(n))); } catch (IOException) { }
+            }
+        }
         using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
         if (!_options.Local)
         {

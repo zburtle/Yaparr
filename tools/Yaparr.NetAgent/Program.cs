@@ -1,14 +1,16 @@
 using System.Runtime.InteropServices;
 using Yaparr.Chat;
+using Yaparr.Identity;
 using Yaparr.Transport;
 
 // A headless Yaparr node that takes one role in a network test and prints what happens as JSON lines.
 //
 //   Yaparr.NetAgent --role share|watch|voice --room <invite> --name <name> [--duration 60] [--port 41000]
 //     share:  --kbps 1500 --fps 15 --key-every 4 [--root-fanout 3] [--unsigned]
-//     watch:  [--fanout 3] [--wait-group 60]
+//     watch:  [--fanout 3] [--wait-group 60] [--streams 1] (watch that many streams one after another)
 //     voice:  [--speak] [--tone 440] [--voice-threshold 9]
 //     common: [--local] (find peers through temp files on this machine, for trying it out)
+//             [--identity file] (in the temp folder; made if missing, so that a restarted agent is the same member)
 //             [--turn host:port --turn-user u --turn-pass p [--turn-always]] [--max-metered-kbps 128] [--verbose]
 
 var a = AgentArgs.Parse(args);
@@ -34,8 +36,21 @@ TurnOptions? turn = null;
 if (a.Str("turn") is { Length: > 0 } server)
     turn = new TurnOptions { Server = server, Username = a.Str("turn-user"), Credential = a.Str("turn-pass"), Enabled = true, Always = a.Flag("turn-always") };
 
+PeerIdentity? identity = null;
+if (a.Str("identity") is { Length: > 0 } identityFile)
+{
+    var path = Path.Combine(Path.GetTempPath(), identityFile);
+    if (File.Exists(path)) identity = PeerIdentity.Import(File.ReadAllBytes(path));
+    else
+    {
+        identity = PeerIdentity.Generate();
+        File.WriteAllBytes(path, identity.Export());
+    }
+}
+
 var options = new ChatNodeOptions
 {
+    Identity = identity,
     DisplayName = name,
     ListenPort = a.Int("port", 0),
     MediaFanout = a.Int("fanout", 3),
