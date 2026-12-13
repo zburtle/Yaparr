@@ -550,11 +550,14 @@ internal sealed class RoomHistory
         _maxAge = maxAge;
     }
 
+    /// <summary>The time, in Unix milliseconds, that a message's timer is judged against. Tests set it, to reach a timer's end without waiting for it.</summary>
+    public Func<long> Now { get; set; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
     /// <summary>False if it was already here.</summary>
     public bool TryAdd(StoredMessage m)
     {
         // A message that has already expired is not kept: it is remembered as removed, so no one's copy of it comes back.
-        if (Disappearing.IsExpired(m)) { RemoveForGood(new[] { SignedMessage.Key(m) }); return false; }
+        if (Disappearing.IsExpired(m, Now())) { RemoveForGood(new[] { SignedMessage.Key(m) }); return false; }
         string? target = MessageEnvelope.AnnotationTarget(m.Text);
         return _store.Add(_roomKey, SignedMessage.Key(m), m, target);
     }
@@ -576,7 +579,7 @@ internal sealed class RoomHistory
     /// </summary>
     public List<StoredMessage> PurgeExpired(TimeSpan minGap = default)
     {
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long now = Now();
         if (minGap > TimeSpan.Zero && now - Interlocked.Read(ref _sweptAt) < minGap.TotalMilliseconds) return new();
         Interlocked.Exchange(ref _sweptAt, now);
         var gone = _store.WithTimers(_roomKey, now - (long)Disappearing.Timers.Min().TotalMilliseconds)
@@ -634,6 +637,6 @@ internal sealed class RoomHistory
 
     /// <summary>Messages of the shared window that are not among <paramref name="have"/>: the newest <paramref name="cap"/>, oldest first.</summary>
     public List<StoredMessage> Missing(HashSet<string> have, int cap) =>
-        _store.Window(_roomKey, Since(), _max, _max * ReactionBudget).Where(w => !have.Contains(w.Key) && !Disappearing.IsExpired(w.Message)).Select(w => w.Message)
+        _store.Window(_roomKey, Since(), _max, _max * ReactionBudget).Where(w => !have.Contains(w.Key) && !Disappearing.IsExpired(w.Message, Now())).Select(w => w.Message)
             .OrderByDescending(m => m.Ts).Take(cap).OrderBy(m => m.Ts).ToList();
 }
