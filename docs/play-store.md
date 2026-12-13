@@ -59,6 +59,7 @@ Play asks for a reason for each sensitive permission and for each foreground ser
 - **Camera:** "Reads the QR code that links the phone to the user's computer. Not used for anything else; the app works without a camera."
 - **Microphone (`RECORD_AUDIO`):** "Voice channels."
 - **Notifications:** "Notifies of direct messages, mentions and replies."
+- **Full-screen intent** (`USE_FULL_SCREEN_INTENT`): a declaration of its own on the App content page (Monitor and improve > App content); without it the Play upload fails with "You must let us know whether your app uses any full-screen intent permissions". Say that receiving calls is a core function of the app, and where there is room for text: "Yaparr is a chat app with voice calls between people who know each other. The full-screen intent is used only for an incoming call while the app is not on screen, so the call can be seen and answered from a locked phone. It opens Yaparr, where the person accepts or declines. It is not used for messages, promotions or ads." Google grants the permission by itself only to calling and alarm apps ([the rules](https://support.google.com/googleplay/android-developer/answer/13392821)). If it is not granted, a call still rings with a notification but may not come up over the lock screen: Yaparr does not ask the person for the permission.
 - **Not requested in the Play build:** `REQUEST_INSTALL_PACKAGES` (the Play build has no self-update).
 
 ## Content rating
