@@ -111,6 +111,18 @@ internal sealed class ScreenDecoder : IDisposable
 
     private bool _saidH265Off;
 
+    /// <summary>What this phone has decoders for beyond H.264 and VP8, to tell the people connected (see <see cref="VideoFormats"/>).</summary>
+    public static VideoFormats DecodableFormats()
+    {
+        using var list = new MediaCodecList(MediaCodecListKind.RegularCodecs);
+        var types = (list.GetCodecInfos() ?? Array.Empty<MediaCodecInfo>())
+            .Where(c => !c.IsEncoder).SelectMany(c => c.GetSupportedTypes() ?? Array.Empty<string>()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var formats = VideoFormats.None;
+        if (ScreenFeatures.H265 && types.Contains(H265Mime)) formats |= VideoFormats.H265;
+        if (types.Contains(Av1Mime)) formats |= VideoFormats.Av1;
+        return formats;
+    }
+
     private void Run()
     {
         var info = new MediaCodec.BufferInfo();

@@ -246,6 +246,11 @@ public sealed partial class ScreenSharer : IDisposable
     /// <summary>The codec in use: what <see cref="ScreenOptions.Codec"/> asked for, or for Auto what turned out to work.</summary>
     public ScreenCodec Codec => _codec;
 
+    /// <summary>When a format was left out because someone watching cannot play it: which. Otherwise null.</summary>
+    public string? CompatibilityNote => _viewerFormats.Note;
+
+    private readonly ViewerFormats _viewerFormats = new();
+
     /// <summary>The graphics card encoder in use; null for VP8 in software.</summary>
     public HardwareEncoder? Encoder => _hardware;
 
@@ -274,7 +279,7 @@ public sealed partial class ScreenSharer : IDisposable
         var text = new System.Text.StringBuilder();
         var seconds = (DateTime.UtcNow - _shareStartedAt).TotalSeconds;
         text.AppendLine($"  Sharing: {(_options.Camera != null ? $"the camera {_options.Camera.Description}" : _options.Portal != null ? (_options.Portal.IsWindow ? "a window, chosen in the desktop's picker" : "a screen, chosen in the desktop's picker") : _options.WindowHandle != null ? "a window" : "a monitor")}, {_options.Fps} fps, {_options.Kbps} kbit/s, up to {_options.MaxWidth}x{_options.MaxHeight}, a key frame every {_options.KeyFrameSeconds:0.#} s");
-        text.AppendLine($"  Encoder: {ScreenCodecs.Describe(Codec, Encoder)}, in this program{(FallbackReason is { } why ? $" (not used: {why})" : "")}");
+        text.AppendLine($"  Encoder: {ScreenCodecs.Describe(Codec, Encoder)}, in this program{(FallbackReason is { } why ? $" (not used: {why})" : "")}{(CompatibilityNote is { } leftOut ? $" ({leftOut})" : "")}");
         text.AppendLine($"  Sent: {Frames} frames, {KeyFrames} of them key frames ({KeyFramesForced} made on request), {Bytes / 1024} KB in {seconds:0} s ({(seconds > 1 ? Frames / seconds : 0):0.0} frames per second on average)");
         var figures = Figures();
         text.AppendLine($"  Key frames: {figures.DescribeKeys()}");
@@ -316,7 +321,7 @@ public sealed partial class ScreenSharer : IDisposable
                 _switch = false;
                 long before = Interlocked.Read(ref _frames);
                 var attempts = new List<(ScreenCodec Codec, HardwareEncoder? Encoder, bool OnCard)>();
-                foreach (var (codec, encoder) in Plan(_options))
+                foreach (var (codec, encoder) in _viewerFormats.Filter(Plan(_options), _source.ViewersDecode))
                 {
                     if (WantsCaptureOnCard(_options, codec, encoder)) attempts.Add((codec, encoder, true));
                     attempts.Add((codec, encoder, false));

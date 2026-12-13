@@ -114,7 +114,7 @@ public partial class MainWindow
             return false;
         }
         FfmpegLibraries.LookAgain();
-        if (ScreenViewer.CanDecode(out why)) return true;
+        if (ScreenViewer.CanDecode(out why)) { ReportDecodableFormats(); return true; }
         _log.Write("cannot decode a screen after the download: " + why);
         await Dialogs.MessageAsync(this, "Could not use FFmpeg", why);
         return false;
@@ -176,6 +176,7 @@ public partial class MainWindow
             // Which encoder is really in use (not only which was asked for), or the next one after a failure.
             sharer.EncoderStarted += () =>
             {
+                if (sharer.CompatibilityNote is { } leftOut) _log.Write("screen sharing: " + leftOut);
                 _log.Write($"screen sharing encoder: {ScreenCodecs.Describe(sharer.Codec, sharer.Encoder)}{(sharer.FallbackReason is { } reason ? $" (not used: {reason})" : "")}");
                 _log.Write("screen sharing encoder set up as: " + sharer.EncoderDetails);
             };
@@ -296,6 +297,14 @@ public partial class MainWindow
 
     // How the last few watches went, kept after the picture is closed (the sharing diagnostics are often copied afterwards).
     private readonly List<string> _lastWatchReports = new();
+
+    // Tells the people connected what this computer can play, so that nobody sharing sends it a format it cannot show. Off the UI thread: the first
+    // look loads FFmpeg's libraries.
+    private void ReportDecodableFormats()
+    {
+        if (_node is not { } node) return;
+        _ = Task.Run(() => node.ScreenDecodes = ScreenViewer.DecodableFormats());
+    }
 
     /// <summary>What a share did, in one line for the log: the encoder, the frames and key frames, the encoder's timings and the capture's processor time.</summary>
     // When the share began and what this program had used by then, so that the totals can say what the share cost this program (a share too short for

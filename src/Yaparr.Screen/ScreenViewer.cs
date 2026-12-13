@@ -73,6 +73,16 @@ public sealed class ScreenViewer : IDisposable
         _view.FrameReceived += OnFrame;
     }
 
+    /// <summary>What this computer can play beyond H.264 and VP8, to tell the people connected (see <see cref="VideoFormats"/>).</summary>
+    public static VideoFormats DecodableFormats()
+    {
+        if (!CanDecode(out _)) return VideoFormats.None;
+        var formats = VideoFormats.None;
+        if (ScreenFeatures.H265 && InProcessDecoder.IsAvailable(ScreenCodec.H265)) formats |= VideoFormats.H265;
+        if (InProcessDecoder.IsAvailable(ScreenCodec.Av1)) formats |= VideoFormats.Av1;
+        return formats;
+    }
+
     /// <summary>Whether this program can decode a shared screen: FFmpeg's libraries are there and load. When not, <paramref name="why"/> says why in plain words.</summary>
     public static bool CanDecode(out string why)
     {

@@ -2005,7 +2005,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -2090,6 +2090,7 @@ public sealed partial class ChatNode : IDisposable
                 peer.Degree = wire.Deg;
                 peer.CanRelay = wire.Rly;
                 peer.StrictRouter = wire.Sym == true;
+                NoteDecodes(peer.Id, wire.Dec);
                 peer.TakesContentPq = wire.Sg == true;
                 peer.Companion = wire.Cmp == true;
                 peer.Controllable = wire.Ctl == true;
@@ -2202,6 +2203,10 @@ public sealed partial class ChatNode : IDisposable
                 // A member that can now relay may be the way to someone we could not reach.
                 foreach (var target in _introducedVia.Where(kv => kv.Value.ContainsKey(peer.Id)).Select(kv => kv.Key).ToList())
                     if (wire.Rly == true && WantsPeerRelay(target)) ScheduleRelayFallback(target);
+                break;
+
+            case Wire.Caps when wire.Dec != null:
+                NoteDecodes(peer.Id, wire.Dec);
                 break;
 
             case Wire.Caps when wire.Wake != null:

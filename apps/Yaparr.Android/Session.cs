@@ -279,6 +279,8 @@ public sealed partial class Session : IDisposable
         ReconcileFromAccount();
         node.RequirePostQuantum = _settings.RequirePostQuantum;   // before anyone can connect
         node.RefusedPeersChanged += () => UI(UpdateSync);
+        node.ScreenDecodes = ScreenDecoder.DecodableFormats();
+        Log("video formats this phone can play beyond H.264 and VP8: " + node.ScreenDecodes);
         node.Start();
         if (node.IsRemovedFromAccount) Notice?.Invoke(DeviceList.RemovedNotice);
         if (OperatingSystem.IsAndroidVersionAtLeast(24)) _networkWatch = NetworkWatch.Start(Android.App.Application.Context, node.NotifyNetworkChanged,

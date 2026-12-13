@@ -232,6 +232,9 @@ public sealed class MediaSource : IDisposable
     /// <summary>Everyone who is watching now, however far down the tree they sit, as far as the reports up the tree have said.</summary>
     public IReadOnlyList<PeerId> Viewers => _node.ViewersOf(_group);
 
+    /// <summary>What everyone watching this stream, or asking to, can play (see <see cref="VideoFormats"/>); all of it when nobody is.</summary>
+    public VideoFormats ViewersDecode => _node.ViewersDecode(_group);
+
     /// <summary>
     /// People who keep asking to join but are not getting in, for at least <paramref name="after"/> (the stream cannot reach them or
     /// they cannot reach any place in the tree).

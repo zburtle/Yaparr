@@ -115,6 +115,7 @@ internal sealed class Wire
     public WirePqProof[]? Pq { get; set; }
     public string[]? PqK { get; set; }   // the ML-DSA keys the records in this message are signed with
     public bool? Sg { get; set; }   // in a hello: takes post-quantum signatures on messages
+    public int? Dec { get; set; }   // in a hello or caps: the video formats this device can play beyond H.264 and VP8 (VideoFormats)
     public PqSignature[]? Dsg { get; set; }   // those of a direct message
     public const string PqIdentity = "pqid";
     public const string ControlGet = "ctlget";   // send what runs our rooms again
