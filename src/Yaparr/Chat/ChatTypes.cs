@@ -46,7 +46,7 @@ public enum DeliveryState
     Queued,
 }
 
-public sealed record DeliveryStatus(string MessageId, DeliveryState State, int Delivered, int Total);
+public sealed record DeliveryStatus(string MessageId, DeliveryState State, int Delivered, int Total, bool Final = false);
 
 /// <summary>One device signed in as you: this one, or another that is connected to it.</summary>
 public sealed record DeviceInfo(PeerId Id, bool IsThisDevice, PeerLink Link);

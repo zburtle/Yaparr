@@ -77,6 +77,7 @@ public sealed partial class ChatNode
                 var wire = new Wire { Type = Wire.Message, Id = record.Id, Text = record.Text, Ts = record.St > 0 ? record.St : record.Ts, Pub = record.Pub, Acct = record.Acct.Length > 0 ? record.Acct : null, Cert = record.Cert.Length > 0 ? record.Cert : null, Sig = record.Sig, Dsg = record.Pq };
                 var outgoing = new Outgoing(record.Id)
                 {
+                    Disappears = MessageEnvelope.Parse(record.Text).DisappearAfter != null,
                     DirectPeer = new PeerId(p.Peer),
                     DirectWire = wire,
                     // How long it has waited, as a tick count, so that it expires on time.

@@ -64,6 +64,7 @@ public sealed partial class ChatNode
         // What was waiting to be sent is not sent.
         foreach (var (id, outgoing) in _outbox.ToList())
             if (outgoing.DirectPeer == person && _outbox.TryRemove(id, out _)) ForgetPendingDirect(id);
+        ForgetDeliveries(person.Value);
         var gone = _directHistory.DeleteUpTo(person.Value, upTo);
         if (gone.Count > 0)
         {
