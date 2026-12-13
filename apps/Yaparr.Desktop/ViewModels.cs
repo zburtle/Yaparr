@@ -477,7 +477,7 @@ public sealed class MessageVm : Observable
         set { if (_deliveryDetail == value) return; _deliveryDetail = value; Raise(); }
     }
 
-    /// <summary>Everyone the message was sent to and whether they have confirmed it, as last known (kept while the app runs). Empty for others' messages and ones from before.</summary>
+    /// <summary>Everyone the message was sent to and whether they have confirmed it, as last known. Empty for others' messages and ones nothing was kept of.</summary>
     public IReadOnlyList<DeliveryRecipient> Recipients { get; set; } = Array.Empty<DeliveryRecipient>();
 
     public DeliveryStatus? Delivery
@@ -486,14 +486,14 @@ public sealed class MessageVm : Observable
         set { _delivery = value; Raise(); Raise(nameof(Display)); Raise(nameof(Kind)); Raise(nameof(CanRetry)); Raise(nameof(Status)); Raise(nameof(HasStatus)); Raise(nameof(IsFailed)); }
     }
 
-    public bool CanRetry => IsMine && Id != null && Delivery is { State: DeliveryState.NotDelivered or DeliveryState.PartlyDelivered };
+    public bool CanRetry => IsMine && Id != null && Delivery is { Final: false, State: DeliveryState.NotDelivered or DeliveryState.PartlyDelivered };
 
     private string Suffix => !IsMine || Delivery is not { } d ? "" : d.State switch
     {
         DeliveryState.Sending => "   …",
         DeliveryState.Delivered => "   ✓",
-        DeliveryState.PartlyDelivered => $"   ✓ {d.Delivered} of {d.Total} · right-click to retry",
-        DeliveryState.NotDelivered => "   ⚠ not delivered · right-click to retry",
+        DeliveryState.PartlyDelivered => $"   ✓ {d.Delivered} of {d.Total}{(d.Final ? "" : " · right-click to retry")}",
+        DeliveryState.NotDelivered => $"   ⚠ not delivered{(d.Final ? "" : " · right-click to retry")}",
         DeliveryState.Queued => "   (nobody online yet; it will be handed over when someone connects)",
         _ => "",
     };
@@ -568,8 +568,8 @@ public sealed class MessageVm : Observable
     {
         DeliveryState.Sending => "Sending…",
         DeliveryState.Delivered => "Delivered",
-        DeliveryState.PartlyDelivered => $"Delivered to {d.Delivered} of {d.Total} · right-click to retry",
-        DeliveryState.NotDelivered => "Not delivered · right-click to retry",
+        DeliveryState.PartlyDelivered => $"Delivered to {d.Delivered} of {d.Total}{(d.Final ? "" : " · right-click to retry")}",
+        DeliveryState.NotDelivered => $"Not delivered{(d.Final ? "" : " · right-click to retry")}",
         DeliveryState.Queued => "Waiting for someone to come online",
         _ => "",
     };
@@ -1144,7 +1144,7 @@ public sealed class ConversationVm : Observable
             if (m.Id == status.MessageId) { m.Recipients = recipients ?? m.Recipients; m.DeliveryDetail = detail ?? ""; m.Delivery = status; }
     }
 
-    private static string DescribeRecipients(IReadOnlyList<DeliveryRecipient>? recipients)
+    internal static string DescribeRecipients(IReadOnlyList<DeliveryRecipient>? recipients)
     {
         if (recipients == null || recipients.Count == 0) return "";
         var got = recipients.Where(r => r.Delivered).Select(r => r.Name).ToList();

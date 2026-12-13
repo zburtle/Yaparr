@@ -567,6 +567,7 @@ public partial class MainWindow : Window
             AttachmentDirectory = Path.Combine(_data.Directory, "attachments"),
             FilesDirectory = Path.Combine(_data.Directory, "files"),
             SoundboardDirectory = Path.Combine(_data.Directory, "soundboards"),
+            DeliveryPath = Path.Combine(_data.Directory, "delivery.dat"),
             RolesDirectory = Path.Combine(_data.Directory, "roles"),
             EnableLocalDiscovery = traversal.LocalDiscovery,
             PeerCachePath = Path.Combine(_data.Directory, "peers.json"),
@@ -1257,6 +1258,13 @@ public partial class MainWindow : Window
         };
         if (m.Attachment != null) TrackAttachment(vm);
         if (m.File != null) TrackFile(vm);
+        // What became of a message of yours, from this run or an earlier one.
+        if (mine && _node?.GetDelivery(m.Id) is { } status)
+        {
+            vm.Recipients = _node.GetDeliveryDetails(m.Id);
+            vm.DeliveryDetail = ConversationVm.DescribeRecipients(vm.Recipients);
+            vm.Delivery = status;
+        }
         vm.FriendOpen = friend is { Kind: FriendMessageKind.Ask } && !mine && Friends.StateOf(_settings, m.From.Account.Value) == FriendStates.AskedYou;
         return vm;
     }

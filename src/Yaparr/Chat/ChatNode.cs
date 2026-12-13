@@ -222,6 +222,9 @@ public sealed class ChatNodeOptions
 
     public TimeSpan MaxHistoryAge { get; init; } = TimeSpan.FromDays(7);
 
+    /// <summary>A file for what became of your own messages, so that it can be told after a restart. It is kept as long as <see cref="MaxHistoryAge"/>. Null keeps it for this run only, while a message is tracked.</summary>
+    public string? DeliveryPath { get; init; }
+
     /// <summary>File where recently seen room members are remembered, so a restart can dial them directly. Null disables it.</summary>
     public string? PeerCachePath { get; init; }
 
@@ -494,6 +497,7 @@ public sealed partial class ChatNode : IDisposable
         InitFileSwarm();
         _floodBans = new FloodBans(_options.Limits);
         _directHistory = new DirectHistory(_options.HistoryStore as IDirectHistoryStore, _options.MaxHistoryMessages, _options.MaxHistoryAge) { DeletedUpTo = DirectDeletedUpTo };
+        LoadDeliveries();
         LoadPendingDirect();
         _turnOptions = _options.Traversal.Turn;
         _displayName = _options.DisplayName;
@@ -834,6 +838,7 @@ public sealed partial class ChatNode : IDisposable
     {
         _cts.Cancel();
         DisposeFileSwarm();
+        SaveDeliveries();
         if (_options.OwnsHistoryStore && _options.HistoryStore is IDisposable store) store.Dispose();
         System.Net.NetworkInformation.NetworkChange.NetworkAddressChanged -= OnAddressChanged;
         _peerCache.Save();
@@ -921,6 +926,10 @@ public sealed partial class ChatNode : IDisposable
 
     internal Task LeaveRoomAsync(ChatRoom room)
     {
+        // Out of the outbox first, so that a confirmation on its way does not write the room's details back.
+        foreach (var (id, outgoing) in _outbox.ToList())
+            if (outgoing.Room == room) _outbox.TryRemove(id, out _);
+        ForgetDeliveries(RoomScope(room));
         LeaveRoomCore(room);
         NoteRoomChanged(room, joined: false);
         return Task.CompletedTask;
@@ -1032,7 +1041,7 @@ public sealed partial class ChatNode : IDisposable
         QueueForMailbox(room, message);
         _options.Log?.Invoke($"sending a message in '{room.Name}' to {room.MemberStates.Count} member(s)");
         var members = room.MemberStates.Values.ToList();
-        var outgoing = new Outgoing(message.Id) { Room = room, Signed = message, SentAt = Environment.TickCount64 };
+        var outgoing = new Outgoing(message.Id) { Room = room, Signed = message, SentAt = Environment.TickCount64, Disappears = MessageEnvelope.Parse(text).DisappearAfter != null };
         // Your own other devices get it too, but they are not who it is delivered to: a room where only your phone is on has nobody to deliver to yet.
         foreach (var member in members) if (!IsOwnDevice(member)) outgoing.Targets.Add(member.Id);
         _outbox[message.Id] = outgoing;
@@ -1051,6 +1060,10 @@ public sealed partial class ChatNode : IDisposable
         public StoredMessage? Signed { get; init; }
         public PeerId? DirectPeer { get; init; }
         public Wire? DirectWire { get; init; }
+        /// <summary>A message on a timer: nothing is written down about who it went to.</summary>
+        public bool Disappears;
+        /// <summary>No longer tracked: what is known of it now is what stays.</summary>
+        public bool Done;
         public long SentAt;
         /// <summary>A direct message written while nobody of theirs was connected: it goes to whichever device connects, for as long as messages are kept.</summary>
         public bool Queued;
@@ -1061,10 +1074,14 @@ public sealed partial class ChatNode : IDisposable
         public bool Raising;
     }
 
-    /// <summary>Who a message was sent to and who has confirmed it, while it is still being tracked (about ten minutes after sending).</summary>
-    internal IReadOnlyList<DeliveryRecipient> GetDeliveryDetails(string messageId)
+    /// <summary>Who a message was sent to and who has confirmed it: live while it is tracked (about ten minutes after sending), then as last known (see <see cref="ChatNodeOptions.DeliveryPath"/>).</summary>
+    public IReadOnlyList<DeliveryRecipient> GetDeliveryDetails(string messageId)
     {
-        if (!_outbox.TryGetValue(messageId, out var o)) return Array.Empty<DeliveryRecipient>();
+        return _outbox.TryGetValue(messageId, out var o) ? DeliveryRecipients(o) : KeptDeliveryDetails(messageId);
+    }
+
+    private IReadOnlyList<DeliveryRecipient> DeliveryRecipients(Outgoing o)
+    {
         PeerId[] targets, acked;
         lock (o) { targets = o.Targets.ToArray(); acked = o.Acked.ToArray(); }
         return targets.GroupBy(AccountOf)
@@ -1075,22 +1092,25 @@ public sealed partial class ChatNode : IDisposable
     private void PublishDelivery(Outgoing o)
     {
         DeliveryStatus status;
+        bool raise;
         lock (o)
         {
             int total = o.Targets.Count;
             int delivered = o.Targets.Count(o.Acked.Contains);
             var state = total == 0 ? DeliveryState.Queued
                 : delivered == total ? DeliveryState.Delivered
-                : Environment.TickCount64 - o.SentAt < _options.AckTimeout.TotalMilliseconds ? DeliveryState.Sending
+                : !o.Done && Environment.TickCount64 - o.SentAt < _options.AckTimeout.TotalMilliseconds ? DeliveryState.Sending
                 : delivered == 0 ? DeliveryState.NotDelivered : DeliveryState.PartlyDelivered;
-            status = new DeliveryStatus(o.Id, state, delivered, total);
+            if (o.Done && state == DeliveryState.Queued) state = DeliveryState.NotDelivered;
+            status = new DeliveryStatus(o.Id, state, delivered, total, o.Done);
             if (status == o.Last) return;
             o.Last = status;
             o.Unraised.Enqueue(status);
-            if (o.Raising) return;
+            raise = !o.Raising;
             o.Raising = true;
         }
-        RaiseDeliveries(o);
+        KeepDelivery(o);     // not under the message's lock: it looks up names
+        if (raise) RaiseDeliveries(o);
     }
 
     // One thread at a time tells what became of a message, in the order it was worked out. Acknowledgements arrive on several threads, and without this
@@ -1358,12 +1378,15 @@ public sealed partial class ChatNode : IDisposable
                     PublishDelivery(o);
                     if (o.Queued ? now - o.SentAt > MaxQueuedAgeMs : now - o.SentAt > _options.ResendWindow.TotalMilliseconds)
                     {
+                        lock (o) o.Done = true;
+                        PublishDelivery(o);     // the last word: there is no more resending, so no more to offer
                         _outbox.TryRemove(o.Id, out _);
                         if (o.Queued) ForgetPendingDirect(o.Id);
                     }
                 }
                 _peerCache.Save();
                 _wakeBook.Save();
+                SaveDeliveries();
                 long cutoff = now - 600_000;
                 foreach (var kv in _seenDirect.Where(kv => kv.Value < cutoff).ToList()) _seenDirect.TryRemove(kv.Key, out _);
                 _floodBans.Forget(now);
@@ -1946,7 +1969,7 @@ public sealed partial class ChatNode : IDisposable
         wire.Cert = proof.Cert.Length > 0 ? proof.Cert : null;
         wire.Sig = proof.Sig;
         if (SignMessages) wire.Dsg = SignPq(DirectProof.Payload(recipient, _identity.Id, wire.Id!, wire.Ts, text));
-        var outgoing = new Outgoing(wire.Id!) { DirectPeer = devices.Count == 0 ? recipient : peer, DirectWire = wire, SentAt = Environment.TickCount64 };
+        var outgoing = new Outgoing(wire.Id!) { DirectPeer = devices.Count == 0 ? recipient : peer, DirectWire = wire, SentAt = Environment.TickCount64, Disappears = MessageEnvelope.Parse(text).DisappearAfter != null };
         foreach (var device in devices) outgoing.Targets.Add(device.Id);
         _outbox[wire.Id!] = outgoing;
         if (devices.Count == 0) QueueDirect(outgoing, recipient);
