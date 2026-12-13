@@ -821,8 +821,11 @@ public sealed partial class Session : IDisposable
     }
 
     // Moderation removed a message: show the history as it is now.
+    internal void ShowBan(Chat chat) => chat.Banned = _node != null && chat.Room is { } room && room.IsBanned(_node.AccountId);
+
     private void Reload(Chat chat, ChatRoom room)
     {
+        ShowBan(chat);
         var keep = chat.CurrentChannel;
         chat.ResetMessages();
         foreach (var m in room.GetHistory()) AddHistoryLine(chat, m, room.RoomId, counted: false);
@@ -1581,6 +1584,7 @@ public sealed partial class Session : IDisposable
     public void Open(Chat chat)
     {
         _open = chat;
+        ShowBan(chat);
         RefreshWatch();
         chat.SetNewLine(chat.UnreadIn());
         MarkRead(chat);

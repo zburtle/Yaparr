@@ -31,7 +31,7 @@ public partial class MainWindow
         BlockPersonItem.IsVisible = !person.Blocked;
         UnblockPersonItem.IsVisible = person.Blocked;
         bool canChange = CanChangeAdmin(person, out _);
-        MakeAdminItem.IsVisible = canChange && person.Role == RoomRole.Member;
+        MakeAdminItem.IsVisible = canChange && person.Role == RoomRole.Member && !person.BannedHere;
         RemoveAdminItem.IsVisible = canChange && person.Role == RoomRole.Admin;
         BanPersonItem.IsVisible = CanBan(person.Id, person.Role) && !person.BannedHere;
         UnbanPersonItem.IsVisible = SelectedRoom is { MyRole: >= RoomRole.Admin } && person.BannedHere;

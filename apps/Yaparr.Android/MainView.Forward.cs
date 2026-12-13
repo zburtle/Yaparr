@@ -28,6 +28,8 @@ public partial class MainView
         ActionList.Children.Clear();
         foreach (var chat in session.Chats.OrderByDescending(c => c.LastActivity))
         {
+            session.ShowBan(chat);
+            if (chat.Banned) continue;   // banned there: nobody would get it
             var channels = chat.IsRoom ? chat.EveryChannel : new List<ChannelChip>();
             if (channels.Count <= 1) AddAction(chat.Title, () => _ = ForwardAsync(line, chat, null));
             else

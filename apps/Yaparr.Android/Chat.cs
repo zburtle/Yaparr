@@ -142,6 +142,20 @@ public sealed class Chat : Observable
     }
 
     public ChatRoom? Room { get; }
+
+    private bool _banned;
+
+    /// <summary>This account is banned from the room, so what it wrote there would reach nobody.</summary>
+    public bool Banned
+    {
+        get => _banned;
+        set { if (_banned == value) return; _banned = value; Raise(); Raise(nameof(CanWrite)); Raise(nameof(ComposerHint)); }
+    }
+
+    public bool CanWrite => !_banned;
+
+    /// <summary>What the empty message box says.</summary>
+    public string ComposerHint => _banned ? "You are banned from this room" : "Message";
     public DirectChat? Direct { get; }
 
     /// <summary>The key that lets someone join the room; null for a direct chat.</summary>
