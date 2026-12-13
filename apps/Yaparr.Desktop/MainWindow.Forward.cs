@@ -43,6 +43,7 @@ public partial class MainWindow
         var targets = new List<ForwardTarget>();
         foreach (var (room, conv) in _roomConversations)
         {
+            if (_node != null && room.IsBanned(_node.AccountId)) continue;   // banned there: nobody would get it
             var texts = conv.Channels.Where(c => c.IsText).ToList();
             if (texts.Count == 0)
                 targets.Add(new ForwardTarget(conv, room, conv.CurrentChannel, conv.Title, "", conv.LastActivity.ToUnixTimeMilliseconds(), conv == _selected));

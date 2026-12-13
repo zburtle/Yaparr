@@ -96,6 +96,18 @@ public partial class MainWindow
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { StatusText.Text = ex.Message; }
     }
 
+    /// <summary>Whether this account is banned from the room on show: what it wrote there would reach nobody.</summary>
+    private bool BannedFromShownRoom => _node != null && SelectedRoom is { } room && room.IsBanned(_node.AccountId);
+
+    // The message box and the buttons beside it work when a chat is open that can be written in.
+    private void UpdateCanWrite()
+    {
+        bool can = _selected != null && !BannedFromShownRoom;
+        InputBox.IsEnabled = SendButton.IsEnabled = PlusButton.IsEnabled = TimerButton.IsEnabled = can;
+        if (!can) PlusPopup.IsOpen = false;
+        UpdateComposer();
+    }
+
     /// <summary>Notes to self, when it is the conversation on show.</summary>
     private DirectChat? SelectedNotes => _node != null && _selected != null && _directConversations.TryGetValue(_node.AccountId, out var notes) && notes == _selected ? _node.NotesChat : null;
 

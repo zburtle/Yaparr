@@ -982,7 +982,7 @@
                 </ScrollViewer>
             </Border>
             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="10">
-                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="4">
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="4" IsEnabled="{Binding CanWrite, FallbackValue=True}">
                     <Button Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="AttachClicked">
                         <!-- The plus sits low in its line, so it is lifted to line up with the middle of the capitals of Aa beside it. -->
                         <TextBlock Text="+" FontSize="22" Margin="0,-3,0,0" VerticalAlignment="Center" />
@@ -1002,7 +1002,7 @@
 </StackPanel>
 </Flyout></Button.Flyout>
 </Button>
-                    <TextBox x:Name="InputBox" Grid.Column="3" PlaceholderText="Message" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" TextChanged="InputChanged" />
+                    <TextBox x:Name="InputBox" Grid.Column="3" PlaceholderText="{Binding ComposerHint, FallbackValue=Message}" AcceptsReturn="True" TextWrapping="Wrap" MaxHeight="140" TextChanged="InputChanged" />
                     <Button Grid.Column="4" Classes="primary" Content="Send" Click="SendClicked" />
                 </Grid>
             </Border>

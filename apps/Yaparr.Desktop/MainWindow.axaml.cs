@@ -952,7 +952,7 @@ public partial class MainWindow : Window
         conv.StartIsHeld = () => room.StartedAt != null;
         // What the others sent is kept: it is read the same way, the next time the list is at its top (or now, if it is).
         room.EarlierHistoryReceived += () => UI(() => { conv.NoteEarlierArrived(); RefreshReactions(conv); if (_selected == conv) MaybeLoadEarlier(); });
-        room.ModerationChanged += () => UI(() => { conv.Reload(room.GetHistory().Select(ToVm).ToList(), room.WhichAreShown); RefreshReactions(conv); RefreshPeers(); RefreshMembers(); });
+        room.ModerationChanged += () => UI(() => { conv.Reload(room.GetHistory().Select(ToVm).ToList(), room.WhichAreShown); RefreshReactions(conv); RefreshPeers(); RefreshMembers(); if (_selected == conv) UpdateCanWrite(); });
         // History taken in from the account's kept copy (or messages it removed): the window is read again.
         room.HistoryChanged += () => UI(() => { conv.Reload(room.GetHistory().Select(ToVm).ToList(), room.WhichAreShown); RefreshReactions(conv); });
 
@@ -1546,7 +1546,7 @@ public partial class MainWindow : Window
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = _selected != null && e.DataTransfer.TryGetFiles()?.OfType<IStorageFile>().Any(f => IsPictureName(f.Name)) == true
+        e.DragEffects = _selected != null && InputBox.IsEnabled && e.DataTransfer.TryGetFiles()?.OfType<IStorageFile>().Any(f => IsPictureName(f.Name)) == true
             ? DragDropEffects.Copy
             : DragDropEffects.None;
         e.Handled = true;
@@ -1555,7 +1555,7 @@ public partial class MainWindow : Window
     private async void OnDrop(object? sender, DragEventArgs e)
     {
         e.Handled = true;
-        if (_selected is { } chat && e.DataTransfer.TryGetFiles()?.OfType<IStorageFile>().FirstOrDefault(f => IsPictureName(f.Name)) is { } file)
+        if (_selected is { } chat && InputBox.IsEnabled && e.DataTransfer.TryGetFiles()?.OfType<IStorageFile>().FirstOrDefault(f => IsPictureName(f.Name)) is { } file)
             await HoldFileAsync(file, (chat, DraftChannel(chat)));
     }
 
@@ -1658,8 +1658,7 @@ public partial class MainWindow : Window
         UpdateInlineScreen();
         UpdateSharerPanel();
         bool has = _selected != null;
-        InputBox.IsEnabled = SendButton.IsEnabled = PlusButton.IsEnabled = TimerButton.IsEnabled = has;
-        if (!has) PlusPopup.IsOpen = false;
+        UpdateCanWrite();
         MessageList.ItemsSource = _selected?.Messages;
         HeaderText.Text = _selected?.Name ?? "Welcome to Yaparr";
         HeaderSubtitle.Text = _selected?.Subtitle ?? "Serverless chat between friends";

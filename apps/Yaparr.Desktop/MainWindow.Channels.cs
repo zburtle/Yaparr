@@ -80,6 +80,7 @@ public partial class MainWindow
     }
 
     private string ComposerPlaceholder() =>
+        BannedFromShownRoom ? "You are banned from this room" :
         _selected is { IsRoom: true, ShowChannels: true } conv ? $"Message #{conv.CurrentChannelName}" : "Write a message";
 
     private (ConversationVm Conv, ChatRoom Room)? OpenRoom()
