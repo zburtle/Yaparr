@@ -324,6 +324,7 @@ public sealed partial class ChatNode
             try { await DiscoverRoomAsync(room, announce: true, _cts.Token).ConfigureAwait(false); }
             catch (Exception ex) when (ex is not OperationCanceledException) { _options.Log?.Invoke($"room {room.Name} could not announce its new key: {ex.Message}"); }
         });
+        NoteRoomKeyChanged(room);
         room.RaiseSecretChanged(oldInvite, room.Invite);
     }
 

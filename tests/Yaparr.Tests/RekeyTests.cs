@@ -142,6 +142,21 @@ public class RekeyTests
     }
 
     [Fact]
+    public async Task The_accounts_record_of_a_room_takes_the_new_key_so_a_device_linked_later_is_not_given_the_dead_one()
+    {
+        var g = await Start();
+        using var _ = g.Owner; using var __ = g.Bob; using var ___ = g.Carol;
+        Assert.Equal(g.OldInvite, Assert.Single(g.Owner.SyncedRooms).Key);
+
+        var invite = g.Ro.RotateSecret(g.Ro.RotationCandidates.Select(p => p.Account).ToList());
+
+        Assert.Equal(invite, Assert.Single(g.Owner.SyncedRooms).Key);
+        // A member follows, and so does their account's record.
+        await TestUtil.WaitFor(() => g.Rb.Invite == invite, 30_000);
+        Assert.Equal(invite, Assert.Single(g.Bob.SyncedRooms).Key);
+    }
+
+    [Fact]
     public async Task Only_the_owner_can_replace_the_secret_and_only_a_newer_order_is_taken()
     {
         var g = await Start();
