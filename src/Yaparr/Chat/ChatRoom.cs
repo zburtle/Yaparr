@@ -186,6 +186,8 @@ public sealed class ChatRoom
     internal readonly object RoleGate = new();
     internal readonly Dictionary<string, StoredMod> ModEntries = new();
     internal readonly object ModGate = new();
+    /// <summary>Orders from someone who, as far as this device knows, may not give them: kept in memory in case the news that they are an admin is still on its way. Under <see cref="ModGate"/>.</summary>
+    internal readonly List<HeldOrder> HeldMods = new();
     internal int ModVersion;
     internal ModView? ModCache;
     internal int ModCacheVersion = -1;
