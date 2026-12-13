@@ -325,6 +325,19 @@ public sealed partial class ChatNode
         }
     }
 
+    // A ban is given to the people who are on at that moment, so someone who was away, or whom it did not reach, would go on writing into a room that
+    // hears none of it. They are sent the orders about themselves and no others, with the admin list that shows whether the signer may give them.
+    private void TellOfBan(ChatRoom room, PeerState peer)
+    {
+        StoredMod[] about;
+        lock (room.ModGate)
+            about = room.ModEntries.Values.Where(m => m.Kind is SignedMod.Ban or SignedMod.Unban && (m.Target == peer.Id.Value || m.Target == peer.AccountId.Value))
+                .Take(ModBatch).ToArray();
+        if (about.Length == 0) return;
+        SendRolesTo(room, peer);
+        Send(peer.Connection, new Wire { Type = Wire.Moderate, Room = RefTo(room, peer), Mod = about, PqK = PqKeysFor(about.Select(m => m.Pq)) });
+    }
+
     private void OnMods(PeerState peer, ChatRoom room, StoredMod[] mods, IReadOnlyDictionary<string, byte[]> keys)
     {
         if (room.Owner == null) return;

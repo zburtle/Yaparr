@@ -79,6 +79,21 @@ public class ModerationTests
     }
 
     [Fact]
+    public async Task A_person_who_was_away_when_they_were_banned_is_told_when_they_come_back()
+    {
+        var t = await Trio();
+        using var _ = t.Owner; using var __ = t.B; using var ___ = t.C;
+        await t.Rc.LeaveAsync();
+        await TestUtil.WaitFor(() => t.Ro.Members.All(m => m.Account != t.C.AccountId) && t.Rb.Members.All(m => m.Account != t.C.AccountId), 20_000);
+        t.Ro.Ban(t.C.AccountId, "carol");
+        await TestUtil.WaitFor(() => t.Rb.IsBanned(t.C.AccountId), 20_000);
+
+        var back = await t.C.JoinRoomAsync(RoomKey.Parse(t.Invite), "lobby");
+        await TestUtil.WaitFor(() => back.IsBanned(t.C.AccountId), 30_000);
+        Assert.All(t.Ro.Members, m => Assert.NotEqual(t.C.AccountId, m.Account));
+    }
+
+    [Fact]
     public async Task Only_the_owner_and_admins_can_ban_and_an_admin_cannot_ban_an_admin_or_the_owner()
     {
         var t = await Trio();

@@ -1843,8 +1843,8 @@ public sealed partial class ChatNode : IDisposable
 
     private void OnPeerEntersRoom(PeerState peer, ChatRoom room)
     {
-        // Someone the admins banned is not a member as far as we are concerned: nothing is sent to them or taken from them.
-        if (IsBannedIn(room, peer.Id) || IsBannedIn(room, peer.AccountId)) return;
+        // Someone the admins banned is not a member as far as we are concerned: nothing is sent to them or taken from them, but the ban itself.
+        if (IsBannedIn(room, peer.Id) || IsBannedIn(room, peer.AccountId)) { TellOfBan(room, peer); return; }
         if (!room.MemberStates.TryAdd(peer.Id, peer)) return;
         NoteMember(room, peer.Id, peer.Name);
         LogPeerEvent(peer.Id, $"{peer.Id.Short} entered room '{room.Name}'");
