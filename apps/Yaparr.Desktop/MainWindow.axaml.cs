@@ -618,6 +618,7 @@ public partial class MainWindow : Window
         ShowOwnProfile();
         ReconcileFromAccount();
         _node.Start();
+        ReportDecodableFormats();
         if (_node.IsRemovedFromAccount) ShowRemovedFromAccount();
         StartSyncIndicator();
         StartLinks();

@@ -107,6 +107,7 @@ public sealed class SharerStatsView : Border
         var problems = new List<string>();
         if (behind) problems.Add($"Capture or encoding is behind (longest wait {gap} ms).");
         if (_sharer is { FallbackReason: not null, Encoder: null }) problems.Add("No graphics card encoder could be used.");
+        if (_sharer.CompatibilityNote is { } leftOut) problems.Add(leftOut + ".");
         if (resent > 0 || status.Dropped > 0) problems.Add($"Packets sent again: {resent}, dropped: {status.Dropped}.");
         if (_sharer.Source.Unreached(GiveUpAfter) is { Count: > 0 } stuck) problems.Add($"Cannot reach you yet: {Names(stuck)}. The connection guide in the Help menu can help.");
         _warning.Text = string.Join("\n", problems);

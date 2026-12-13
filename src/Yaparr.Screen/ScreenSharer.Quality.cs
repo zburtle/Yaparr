@@ -138,6 +138,12 @@ public sealed partial class ScreenSharer
             long now = Environment.TickCount64;
             if (_lastWantedAt != 0) { double dt = Math.Min(5, (now - _lastWantedAt) / 1000.0); _wantedFpsSeconds += RunFps * dt; _wantedSeconds += dt; }
             _lastWantedAt = now;
+            // Someone who cannot play the format in use has joined, or the last who could not has gone: the next run plans again (see ViewerFormats).
+            if (_encoderLive && !_levelRestart && _viewerFormats.ShouldRestart(_codec, _source.ViewersDecode, now))
+            {
+                Note?.Invoke("starting the encoder again for what the viewers can play");
+                _levelRestart = true;
+            }
             var status = _source.Status;
             var room = _source.Room;
             // The sharer's own link over the last ten seconds: the share of what it sent that it sent again (packets, counted from the bytes), and what it dropped.
