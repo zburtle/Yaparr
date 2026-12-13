@@ -89,6 +89,7 @@ public sealed partial class ChatNode
         room.RaiseChannelsChanged();
         // An order counts only while the one who gave it is an admin, so a change of admins can change who is banned.
         if (room.ModEntries.Count > 0) ApplyModeration(room);
+        TakeHeldOrders(room);
     }
 
     private void SendRolesTo(ChatRoom room, PeerState peer)
@@ -148,5 +149,6 @@ public sealed partial class ChatNode
         room.RaiseRolesChanged();
         room.RaiseChannelsChanged();
         if (room.ModEntries.Count > 0) ApplyModeration(room);
+        TakeHeldOrders(room);
     }
 }

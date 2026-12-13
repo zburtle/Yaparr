@@ -7,8 +7,13 @@ namespace Yaparr.Chat;
 // checks the signature, checks that the signer is an owner or admin right now, and applies the same rules, so they all end
 // up in the same place without a server. A ban is a promise of every honest client to ignore the person, not a lock: the
 // banned person still has the room key (see the backlog on rotating it).
+internal sealed record HeldOrder(StoredMod Mod, PeerId Signer, ChatNode.PeerState From, IReadOnlyDictionary<string, byte[]> Keys);
+
 public sealed partial class ChatNode
 {
+    // Enough for what a new admin does before everyone has heard of the appointment; nobody can fill it alone, and when it is full the oldest goes.
+    private const int MaxHeldOrders = 128, MaxHeldOrdersPerSigner = 32;
+
     private const int MaxModEntries = 1024, ModBatch = 64, ModReservedForAdmins = 256, MaxOwnDeletesPerMember = 64;
 
     // An order to remove someone from the room or to kick them from voice is acted on by the person it is about only while it is news: this fresh (a client
@@ -298,6 +303,17 @@ public sealed partial class ChatNode
         ApplyModeration(room);
     }
 
+    // An order signed by this device whether or not it may give one, and its arrival at another: a test can then deliver an order before the statement that
+    // makes its signer an admin, which on a real network is a matter of which connection is quicker.
+    internal Wire OrderForTest(ChatRoom room, string kind, string target, string label)
+    {
+        var entry = SignedMod.Create(_identity, room.Key, kind, target, label, NextTimestamp());
+        entry = entry with { Pq = SignPq(SignedMod.PqPayload(room.Key, entry)) };
+        return new Wire { Type = Wire.Moderate, Mod = new[] { entry }, PqK = PqKeysFor(new[] { entry.Pq }) };
+    }
+
+    internal void ReceiveOrdersForTest(ChatRoom room, PeerId from, Wire wire) => OnMods(_peers[from], room, wire.Mod!, ReadPqKeys(wire.PqK));
+
     private void SendModsTo(ChatRoom room, PeerState peer)
     {
         StoredMod[] all;
@@ -327,7 +343,11 @@ public sealed partial class ChatNode
             bool admin = RoleIn(room, guess) >= RoomRole.Admin;
             StoredMod? have;
             if (!admin && !(m.Kind == SignedMod.DeleteMessage && m.Target is not null && NotSomeoneElsesMessage(room, m.Target, guess))
-                && !(m.Kind == SignedMod.DeletePin && m.Target is not null && NotSomeoneElsesPin(room, m.Target, guess))) continue;
+                && !(m.Kind == SignedMod.DeletePin && m.Target is not null && NotSomeoneElsesPin(room, m.Target, guess)))
+            {
+                HoldOrder(peer, room, m, guess, keys);
+                continue;
+            }
             lock (room.ModGate)
             {
                 if (m.Kind is null || m.Target is null) continue;
@@ -363,6 +383,40 @@ public sealed partial class ChatNode
         foreach (var m in accepted)
             Relay(peer, room, PeerId.FromPublicKey(Convert.FromBase64String(m.Pub)).Value, reference => new Wire { Type = Wire.Moderate, Room = reference, Mod = new[] { m }, PqK = PqKeysFor(new[] { m.Pq }) });
         ApplyModeration(room);
+    }
+
+    // The statement that makes someone an admin and their first orders can come by different connections, and nothing sends an order again until the next
+    // time the two meet, so one that is refused only because its signer is no admin is put aside. Removing and kicking are the owner's alone, and who the
+    // owner is comes with the invite, so those are never early.
+    private void HoldOrder(PeerState peer, ChatRoom room, StoredMod m, PeerId signer, IReadOnlyDictionary<string, byte[]> keys)
+    {
+        if (m.Kind is not (SignedMod.Ban or SignedMod.Unban or SignedMod.DeleteMessage or SignedMod.DeleteSound or SignedMod.DeleteGif or SignedMod.DeletePin or SignedMod.RenameSound)
+            || m.Target is null) return;
+        lock (room.ModGate)
+            if (room.HeldMods.Any(h => h.Mod.Sig == m.Sig) || room.HeldMods.Count(h => h.Signer == signer) >= MaxHeldOrdersPerSigner) return;
+        if (!SignedMod.Verify(m, room.Key, out var verified) || verified != signer) return;
+        lock (room.ModGate)
+        {
+            if (room.HeldMods.Count >= MaxHeldOrders) room.HeldMods.RemoveAt(0);
+            room.HeldMods.Add(new HeldOrder(m, signer, peer, keys));
+        }
+        // The news may have come in on another connection while this was being checked.
+        if (RoleIn(room, signer) >= RoomRole.Admin) TakeHeldOrders(room);
+    }
+
+    // Called when the admins change: what was put aside from someone who is an admin now is taken in as if it had just arrived.
+    private void TakeHeldOrders(ChatRoom room)
+    {
+        List<HeldOrder> due;
+        lock (room.ModGate)
+        {
+            if (room.HeldMods.Count == 0) return;
+            due = room.HeldMods.ToList();
+        }
+        due.RemoveAll(h => RoleIn(room, h.Signer) < RoomRole.Admin);
+        if (due.Count == 0) return;
+        lock (room.ModGate) room.HeldMods.RemoveAll(due.Contains);
+        foreach (var held in due) OnMods(held.From, room, new[] { held.Mod }, held.Keys);
     }
 
     // False when this message is in our history and someone else sent it (so a member's order to delete it is not worth keeping); true when it is

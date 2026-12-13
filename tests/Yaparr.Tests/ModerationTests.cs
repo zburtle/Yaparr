@@ -96,6 +96,40 @@ public class ModerationTests
     }
 
     [Fact]
+    public async Task An_order_that_arrives_before_the_news_that_its_signer_is_an_admin_counts_once_the_news_does()
+    {
+        var t = await Trio();
+        using var _ = t.Owner; using var __ = t.B; using var ___ = t.C;
+        var atCarol = Collect(t.Rc);
+        await t.Ro.SendAsync("to be taken down");
+        await TestUtil.WaitFor(() => Has(atCarol, "to be taken down"), 20_000);
+        var message = t.Rc.GetHistory().Single(m => m.Text == "to be taken down");
+        using var dave = PeerIdentity.Generate();
+
+        // Bob's ban and deletion reach Carol, who has not heard that the owner made Bob an admin.
+        t.C.ReceiveOrdersForTest(t.Rc, t.B.Id, t.B.OrderForTest(t.Rb, SignedMod.Ban, dave.AccountId.Value, "dave"));
+        t.C.ReceiveOrdersForTest(t.Rc, t.B.Id, t.B.OrderForTest(t.Rb, SignedMod.DeleteMessage, SignedMessage.KeyOf(t.Owner.Id.Value, message.Id), ""));
+        Assert.False(t.Rc.IsBanned(dave.AccountId));
+        Assert.Contains(t.Rc.GetHistory(), m => m.Text == "to be taken down");
+
+        t.Ro.SetAdmin(t.B.AccountId, true);
+        await TestUtil.WaitFor(() => t.Rc.IsBanned(dave.AccountId) && t.Rc.GetHistory().All(m => m.Text != "to be taken down"), 20_000);
+    }
+
+    [Fact]
+    public async Task An_order_held_from_someone_who_is_never_made_an_admin_does_nothing()
+    {
+        var t = await Trio();
+        using var _ = t.Owner; using var __ = t.B; using var ___ = t.C;
+        using var dave = PeerIdentity.Generate();
+
+        t.C.ReceiveOrdersForTest(t.Rc, t.B.Id, t.B.OrderForTest(t.Rb, SignedMod.Ban, dave.AccountId.Value, "dave"));
+        t.Ro.SetAdmin(t.C.AccountId, true);   // a change of admins that is not about Bob
+        await TestUtil.WaitFor(() => t.Rc.MyRole == RoomRole.Admin, 20_000);
+        Assert.False(t.Rc.IsBanned(dave.AccountId));
+    }
+
+    [Fact]
     public async Task An_admins_ban_counts_and_goes_away_with_the_admin()
     {
         var t = await Trio();
