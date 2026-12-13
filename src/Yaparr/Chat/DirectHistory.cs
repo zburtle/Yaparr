@@ -142,13 +142,16 @@ internal sealed class DirectHistory
     /// </summary>
     public Func<string, long>? DeletedUpTo { get; set; }
 
+    /// <summary>The time, in Unix milliseconds, that a message's timer is judged against. Tests set it, to reach a timer's end without waiting for it.</summary>
+    public Func<long> Now { get; set; } = () => DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+
     /// <summary>False if it was already here, or if it is from before the conversation was deleted.</summary>
     public bool TryAdd(DirectRecord r)
     {
         // A copy of a message from before the conversation was deleted (from a device that had not heard, the other person's, the mailbox) does not bring it back.
         if (DeletedUpTo?.Invoke(r.Peer) is long upTo && upTo > 0 && r.Ts <= upTo) return false;
         // An expired message is not kept: it is remembered as removed, so no copy of it comes back.
-        if (Disappearing.IsExpired(r)) { RemoveForGood(r.Peer, new[] { Key(r) }); return false; }
+        if (Disappearing.IsExpired(r, Now())) { RemoveForGood(r.Peer, new[] { Key(r) }); return false; }
         return _store.AddDirect(Key(r), r, ReactionTargetOf(r.Text));
     }
 
@@ -171,7 +174,7 @@ internal sealed class DirectHistory
     /// <summary>Removes the expired messages of a conversation (see <see cref="Disappearing"/>) with the reactions on them, for good; returns what went.</summary>
     public List<DirectRecord> PurgeExpired(string peer, Func<DirectRecord, IEnumerable<string>> namesOf)
     {
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long now = Now();
         var gone = _store.DirectWithTimers(peer, now - (long)Disappearing.Timers.Min().TotalMilliseconds).Where(r => Disappearing.IsExpired(r, now)).ToList();
         if (gone.Count == 0) return new();
         // A reaction names its message by the key a reply uses (the keys a node knows it by, see namesOf), not the key the store keeps it under.
@@ -227,7 +230,7 @@ internal sealed class DirectHistory
         _store.DirectWindow(Since(), _max, _max * RoomHistory.ReactionBudget, cap).Select(w => w.Key).ToArray();
 
     public List<DirectRecord> Missing(HashSet<string> have, int cap) =>
-        _store.DirectWindow(Since(), _max, _max * RoomHistory.ReactionBudget, int.MaxValue).Where(w => !have.Contains(w.Key) && !Disappearing.IsExpired(w.Record)).Select(w => w.Record)
+        _store.DirectWindow(Since(), _max, _max * RoomHistory.ReactionBudget, int.MaxValue).Where(w => !have.Contains(w.Key) && !Disappearing.IsExpired(w.Record, Now())).Select(w => w.Record)
             .OrderByDescending(r => r.Ts).Take(cap).OrderBy(r => r.Ts).ToList();
 }
 

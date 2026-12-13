@@ -165,11 +165,11 @@ public class HistorySearchTests : IDisposable
         using var _ = store as IDisposable;
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var timed = MessageEnvelope.Wrap("vanishing words", null, null, disappearAfter: TimeSpan.FromHours(1));
-        var soon = SignedMessage.Create(_a, Room, "x", timed, now - 3_600_000 + 1000);
+        var soon = SignedMessage.Create(_a, Room, "x", timed, now - 3_600_000 + 60_000);
         Assert.True(store.Add(Room, SignedMessage.Key(soon), soon, null));
         Assert.Single(Find(search, "vanishing"));
-        Thread.Sleep(1300);
-        new RoomHistory(Room, store, 500, TimeSpan.FromDays(7)).PurgeExpired();
+        // The sweep is told it is a minute later, so nothing here depends on how fast the machine is.
+        new RoomHistory(Room, store, 500, TimeSpan.FromDays(7)) { Now = () => now + 61_000 }.PurgeExpired();
         Assert.Empty(Find(search, "vanishing"));
     }
 

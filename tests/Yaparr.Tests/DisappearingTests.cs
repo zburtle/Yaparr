@@ -67,8 +67,8 @@ public class DisappearingTests
         try
         {
             using var id = PeerIdentity.Generate();
-            var history = new RoomHistory("room", store, 500, TimeSpan.FromDays(7));
-            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), clock = now;
+            var history = new RoomHistory("room", store, 500, TimeSpan.FromDays(7)) { Now = () => clock };
             string timed = MessageEnvelope.Wrap("secret", null, null, disappearAfter: Hour);
 
             // Arriving already expired: it is refused and remembered as removed, so no copy of it comes back.
@@ -77,7 +77,7 @@ public class DisappearingTests
             Assert.Empty(history.Find(new[] { SignedMessage.Key(late) }));
             Assert.Contains(SignedMessage.Key(late), store.RemovedKeys("room"));
 
-            // Still alive when kept (it has two seconds left), with a reaction on it and a message without a timer beside it.
+            // Still alive when kept (it has a second and a half left by the test's clock), with a reaction on it and a message without a timer beside it.
             var soon = SignedMessage.Create(id, "room", "a", timed, now - 3_600_000 + 1500);
             var forever = SignedMessage.Create(id, "room", "a", "stays", now - 2 * 3_600_000);
             var reaction = SignedMessage.Create(id, "room", "a", MessageEnvelope.WrapReaction(SignedMessage.Key(soon), "👍", true), now - 1000);
@@ -86,7 +86,7 @@ public class DisappearingTests
             Assert.True(history.TryAdd(reaction));
             Assert.Empty(history.PurgeExpired());
 
-            Thread.Sleep(1700);
+            clock += 1700;
             Assert.Contains(SignedMessage.Key(soon), history.Newest(100).Select(SignedMessage.Key));
             // What is handed to other members leaves it out even before the sweep has run.
             Assert.DoesNotContain(history.Missing(new HashSet<string>(), 100), m => m.Id == soon.Id);
@@ -114,15 +114,15 @@ public class DisappearingTests
             using var bob = TestUtil.NewNode(hub, "bob");
             var key = RoomKey.Generate();
             var ra = await alice.JoinRoomAsync(key, "lobby");
-            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             var expired = new List<string>();
             ra.MessagesExpired += keys => { lock (expired) expired.AddRange(keys); };
 
-            // Written an hour ago less a moment, so it is kept now, and has run out by the time Bob connects.
-            var soon = SignedMessage.Create(aliceId, ra.Key, "alice", MessageEnvelope.Wrap("secret", null, null, disappearAfter: Hour), now - 3_600_000 + 1500);
+            // Written an hour ago less a few seconds, so it is kept now, and has run out by the time Bob connects. A slow machine gets those seconds too.
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            var soon = SignedMessage.Create(aliceId, ra.Key, "alice", MessageEnvelope.Wrap("secret", null, null, disappearAfter: Hour), now - 3_600_000 + 6000);
             Assert.True(ra.History.TryAdd(soon));
             Assert.True(ra.History.TryAdd(SignedMessage.Create(aliceId, ra.Key, "alice", "ordinary", now - 500)));
-            await Task.Delay(1800);
+            await Task.Delay((int)Math.Max(0, now + 6300 - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()));
 
             var rb = await bob.JoinRoomAsync(RoomKey.Parse(key.ToString()), "lobby");
             await TestUtil.WaitFor(() => rb.GetHistory().Count >= 1, 30_000);
@@ -167,8 +167,8 @@ public class DisappearingTests
         {
             using var me = PeerIdentity.Generate();
             string peer = new string('b', 64);
-            var history = new DirectHistory(store, 500, TimeSpan.FromDays(7));
-            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), clock = now;
+            var history = new DirectHistory(store, 500, TimeSpan.FromDays(7)) { Now = () => clock };
             string timed = MessageEnvelope.Wrap("secret", null, null, disappearAfter: Hour);
 
             var late = Direct(me, peer, "late", now - 2 * 3_600_000, timed);
@@ -186,7 +186,7 @@ public class DisappearingTests
             Assert.True(history.TryAdd(reaction));
             Assert.Empty(history.PurgeExpired(peer, names));
 
-            Thread.Sleep(1700);
+            clock += 1700;
             Assert.DoesNotContain(history.Missing(new HashSet<string>(), 100), r => r.Id == "soon");
             Assert.Equal("soon", Assert.Single(history.PurgeAllExpired(TimeSpan.Zero, names)).Id);
             Assert.Equal(new[] { "plain" }, history.Newest(peer, 100).Select(r => r.Id));
@@ -226,14 +226,14 @@ public class DisappearingTests
 
         // The edit is a message of its own filed under the message; it has no timer of its own, and the sweep takes it with the message.
         var store = new MemoryHistoryStore();
-        var history = new RoomHistory("room", store, 500, TimeSpan.FromDays(7));
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), clock = now;
+        var history = new RoomHistory("room", store, 500, TimeSpan.FromDays(7)) { Now = () => clock };
         var soon = SignedMessage.Create(id, "room", "a", MessageEnvelope.Wrap("old words", null, null, disappearAfter: Hour), now - 3_600_000 + 1000);
         var edit = SignedMessage.Create(id, "room", "a", MessageEnvelope.WrapEdit(SignedMessage.Key(soon), "new words"), now - 500);
         Assert.Null(Disappearing.ExpiresAt(edit));
         Assert.True(history.TryAdd(soon));
         Assert.True(history.TryAdd(edit));
-        Thread.Sleep(1200);
+        clock += 1200;
         Assert.Single(history.PurgeExpired());
         Assert.Empty(history.Find(new[] { SignedMessage.Key(edit) }));
     }
@@ -283,13 +283,13 @@ public class DisappearingTests
         var offerText = new Yaparr.Chat.Files.FileOffer(new string('b', 64), "f", 1, 262144).ToText("see", Hour);
         Assert.Equal(Hour, new ChatMessage(from, "room", "m2", offerText, DateTimeOffset.UtcNow).Parts.DisappearAfter);
 
-        var history = new RoomHistory("room", new MemoryHistoryStore(), 500, TimeSpan.FromDays(7));
-        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), clock = now;
+        var history = new RoomHistory("room", new MemoryHistoryStore(), 500, TimeSpan.FromDays(7)) { Now = () => clock };
         var pic = SignedMessage.Create(id, "room", "a", SomePicture().ToText("hi", null, Hour), now - 3_600_000 + 1000);
         var file = SignedMessage.Create(id, "room", "a", new Yaparr.Chat.Files.FileOffer(new string('b', 64), "f", 1, 262144).ToText("", Hour), now - 3_600_000 + 1000);
         Assert.True(history.TryAdd(pic));
         Assert.True(history.TryAdd(file));
-        Thread.Sleep(1200);
+        clock += 1200;
         Assert.Equal(2, history.PurgeExpired().Count);
         Assert.False(history.TryAdd(SignedMessage.Create(id, "room", "a", SomePicture().ToText("late", null, Hour), now - 2 * 3_600_000)));
     }
