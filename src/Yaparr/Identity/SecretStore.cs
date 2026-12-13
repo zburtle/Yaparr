@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -7,21 +8,58 @@ namespace Yaparr.Identity;
 /// Keeps files with keys in them (the identity, private room keys, a VPN configuration) from being read by anything
 /// that is not you. On Windows the contents are sealed with DPAPI, so only the same Windows user on the same computer
 /// can open them: a stolen copy of the folder, a backup of it or another account on the machine gets nothing. On
-/// Linux and macOS there is no equivalent that works without a password, so the files stay as they are but can only
-/// be read by their owner.
+/// Linux the same is done with a key kept in the system keyring, once the app has asked for it
+/// (<see cref="StartKeyring"/>); without a keyring, and on macOS, the files stay as they are but can only be read by
+/// their owner.
 /// Files written by earlier versions are plain and are still read; <see cref="Upgrade"/> seals them.
 /// </summary>
 public static class SecretStore
 {
     private static readonly byte[] Magic = "YPSEC1"u8.ToArray();
     private static readonly byte[] Entropy = "Yaparr secret file"u8.ToArray();
-    private const string TextPrefix = "dpapi:";
+    private const string TextPrefix = "dpapi:", KeyringTextPrefix = "keyring:";
 
-    public static bool IsSealed(ReadOnlySpan<byte> data) => data.StartsWith(Magic);
+    public static bool IsSealed(ReadOnlySpan<byte> data) => data.StartsWith(Magic) || KeyringSeal.IsSealed(data);
+
+    private static readonly KeyringSeal? s_linux = OperatingSystem.IsLinux() ? new KeyringSeal(new LibSecretKeyring()) : null;
+
+    // A test's own keyring, seen by that test only, so that the Linux behaviour can be run anywhere.
+    internal static readonly AsyncLocal<KeyringSeal?> TestKeyring = new();
+    private static KeyringSeal? Keyring => TestKeyring.Value ?? s_linux;
+
+    [SupportedOSPlatformGuard("windows")]
+    private static bool Dpapi => OperatingSystem.IsWindows() && TestKeyring.Value == null;
+
+    // Whether what is written now is sealed to this person.
+    private static bool Sealing => Dpapi || Keyring?.Protecting == true;
+
+    // The files whose loss would matter, looked at before anything reads them.
+    private static readonly string[] StartupNames = ["identity.key", "history.key", "settings.json", "account.json", "backup-server.json"];
+
+    /// <summary>
+    /// Has the Linux keyring protect the secrets from now on; does nothing elsewhere. Call it before the data folder is read. With no keyring, and nothing
+    /// sealed yet, the files stay as they were. Throws <see cref="KeyringUnavailableException"/> if files in <paramref name="directory"/> are sealed and
+    /// cannot be opened: going on would set them aside as damaged and make a new account.
+    /// </summary>
+    public static void StartKeyring(string directory, Action<string>? log = null)
+    {
+        if (Keyring is not { } keyring) return;
+        var sealedFiles = StartupNames.Select(name => Path.Combine(directory, name)).Where(File.Exists)
+            .Select(path => (Name: Path.GetFileName(path), Data: File.ReadAllBytes(path))).Where(f => KeyringSeal.IsSealed(f.Data)).ToList();
+        // With files to open there is no going on without the keyring, so a person typing its password is given time. With none, the start is not held up long.
+        keyring.Patience = sealedFiles.Count > 0 ? TimeSpan.FromMinutes(2) : TimeSpan.FromSeconds(30);
+        foreach (var (name, data) in sealedFiles)
+        {
+            try { keyring.Open(data); }
+            catch (CryptographicException) { throw new KeyringUnavailableException($"The key in the system keyring does not open {name}."); }
+        }
+        try { keyring.Start(); }
+        catch (KeyringUnavailableException ex) { log?.Invoke("the secrets are not protected by the system keyring: " + ex.Message); }
+    }
 
     public static byte[] Seal(byte[] plain)
     {
-        if (!OperatingSystem.IsWindows()) return plain;
+        if (!Dpapi) return Keyring is { Protecting: true } keyring ? keyring.Seal(plain) : plain;
         var blob = ProtectedData.Protect(plain, Entropy, DataProtectionScope.CurrentUser);
         return [.. Magic, .. blob];
     }
@@ -36,8 +74,10 @@ public static class SecretStore
     // What is under the Windows protection: the contents, or with an app lock the contents locked.
     private static byte[] Unwrap(byte[] data)
     {
+        if (KeyringSeal.IsSealed(data))
+            return Keyring is { } keyring ? keyring.Open(data) : throw new CryptographicException("This file was protected by a Linux keyring and cannot be opened here. Restore it from a profile export.");
         if (!IsSealed(data)) return data;
-        if (!OperatingSystem.IsWindows()) throw new CryptographicException("This file was protected by Windows and cannot be opened here. Restore it from a profile export.");
+        if (!Dpapi) throw new CryptographicException("This file was protected by Windows and cannot be opened here. Restore it from a profile export.");
         return ProtectedData.Unprotect(data[Magic.Length..], Entropy, DataProtectionScope.CurrentUser);
     }
 
@@ -80,9 +120,11 @@ public static class SecretStore
         try { key = AppLock.KeyFor(path); }
         catch (ProfileLockedException) { return false; }   // left as it is until the lock has been opened
         var data = File.ReadAllBytes(path);
-        var inner = Unwrap(data);
+        byte[] inner;
+        try { inner = Unwrap(data); }
+        catch (KeyringUnavailableException) { return false; }   // and this until the keyring can be asked
         if (key != null && !AppLock.IsSealed(inner)) { Write(path, AppLock.Seal(inner, key)); return true; }
-        if (!OperatingSystem.IsWindows() || IsSealed(data)) return false;
+        if (!Sealing || IsSealed(data)) return false;
         Write(path, inner);
         return true;
     }
@@ -111,13 +153,15 @@ public static class SecretStore
 
     /// <summary>A short secret kept inside a text file that people may also edit by hand.</summary>
     public static string SealText(string plain) =>
-        OperatingSystem.IsWindows() && plain.Length > 0 ? TextPrefix + Convert.ToBase64String(Seal(Encoding.UTF8.GetBytes(plain))) : plain;
+        Sealing && plain.Length > 0 ? (Dpapi ? TextPrefix : KeyringTextPrefix) + Convert.ToBase64String(Seal(Encoding.UTF8.GetBytes(plain))) : plain;
 
     /// <summary>The text from <see cref="SealText"/>, or the text itself if it was never sealed. Empty if it cannot be opened by this user.</summary>
     public static string OpenText(string stored)
     {
-        if (!stored.StartsWith(TextPrefix, StringComparison.Ordinal)) return stored;
-        try { return Encoding.UTF8.GetString(Open(Convert.FromBase64String(stored[TextPrefix.Length..]))); }
-        catch (Exception ex) when (ex is CryptographicException or FormatException) { return ""; }
+        var prefix = stored.StartsWith(TextPrefix, StringComparison.Ordinal) ? TextPrefix
+            : stored.StartsWith(KeyringTextPrefix, StringComparison.Ordinal) ? KeyringTextPrefix : null;
+        if (prefix == null) return stored;
+        try { return Encoding.UTF8.GetString(Open(Convert.FromBase64String(stored[prefix.Length..]))); }
+        catch (Exception ex) when (ex is CryptographicException or FormatException or KeyringUnavailableException) { return ""; }
     }
 }
