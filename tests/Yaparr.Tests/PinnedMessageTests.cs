@@ -186,6 +186,27 @@ public class PinnedMessageTests
     }
 
     [Fact]
+    public async Task A_banned_persons_message_is_not_shown_in_the_pins_until_they_are_unbanned()
+    {
+        var t = await NewTrio();
+        using var _ = t.Owner; using var __ = t.B; using var ___ = t.C;
+        var byCarol = await SendAndGet(t.Rc, t.Rb, "carol's");
+        t.Rb.PinMessage(byCarol);   // pinned by someone else, who stays
+        await TestUtil.WaitFor(() => t.Ro.PinnedMessages.Count == 1 && t.Rc.PinnedMessages.Count == 1, 20_000);
+
+        t.Ro.Ban(t.C.AccountId, "carol");
+        await TestUtil.WaitFor(() => t.Ro.PinnedMessages.Count == 0 && t.Rb.PinnedMessages.Count == 0, 20_000);
+
+        t.Ro.Unban(t.C.AccountId);
+        await TestUtil.WaitFor(() => t.Ro.PinnedMessages.Count == 1 && t.Rb.PinnedMessages.Count == 1, 20_000);
+
+        // Blocking them hides it for the one who blocks, and for nobody else.
+        t.Owner.Block(t.C.AccountId);
+        Assert.Empty(t.Ro.PinnedMessages);
+        Assert.Single(t.Rb.PinnedMessages);
+    }
+
+    [Fact]
     public async Task A_pin_goes_when_its_message_is_deleted_by_its_author_or_by_an_admin()
     {
         var t = await NewTrio();

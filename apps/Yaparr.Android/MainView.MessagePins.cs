@@ -20,7 +20,7 @@ public sealed partial class MainView
             : null;
 
     private bool CanUnpin(Chat chat, PinnedMessage pin) =>
-        chat.Room is { } room && (room.MyRole >= RoomRole.Admin || (_session?.Node is { } node && node.IsMyDevice(pin.PinnedBy)));
+        chat.Room is { } room && !chat.Banned && (room.MyRole >= RoomRole.Admin || (_session?.Node is { } node && node.IsMyDevice(pin.PinnedBy)));
 
     private void AddPinActions(Chat chat, Line line)
     {

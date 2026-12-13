@@ -57,6 +57,6 @@ Every room has a first text and a first voice channel, and the owner and admins 
 - **A removed voice channel.** If the voice channel you are in is removed, by you, by an admin, or because the admin who made it lost the role, your voice session ends and `room.VoiceChannelRemoved` says which channel it was; nothing keeps running in a channel that no longer exists.
 - **In the app,** the text channel on show in each room comes back the next time, and what was unread when the app was closed is still unread when it is opened (for each text channel the app remembers the time up to which you have seen it).
 
-Someone who is banned from a room cannot write in it from their own app: the message box says so and is switched off, and the room is not offered when forwarding.
+Someone who is banned from a room cannot write in it from their own app: the message box says so and is switched off, the message menu offers nothing that would be sent there, and the room is not offered when forwarding. A pinned message written by someone banned is not shown in the pins either, whoever pinned it.
 
-The desktop menus and dialogs for making an admin, banning, unbanning, removing from the room and replacing the key have been run with two copies of the app in a window nobody sees. Not done: the channel menus and buttons, pinned messages and removing someone from voice have not been run by hand.
+The desktop menus and dialogs for making an admin, banning, unbanning, removing from the room and replacing the key have been run with two copies of the app in a window nobody sees, as have pinned messages and the channel menus (new, rename, category, pin, mute, delete). Not done: moving a channel up or down, and removing someone from voice, have not been run by hand.

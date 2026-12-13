@@ -58,10 +58,12 @@ public partial class MainWindow
         DeleteMessageItem.IsVisible = room is { Owner: not null } && message is { Key: not null, IsSystem: false } && (room.MyRole >= RoomRole.Admin || message.IsMine);
         // Anyone in the room can pin a message of a text channel; the pinner, owners and admins can unpin it.
         var pin = room != null && message is { Key: not null, IsSystem: false } ? PinOf(room, message) : null;
-        PinMessageItem.IsVisible = room != null && source != null && message is { Key: not null, IsSystem: false } && pin == null;
+        PinMessageItem.IsVisible = room != null && message is { Key: not null, IsSystem: false } && pin == null;
         UnpinMessageItem.IsVisible = pin != null && CanUnpin(room!, pin);
         // A note in Notes to self is deleted for good on all your devices.
         DeleteNoteItem.IsVisible = SelectedNotes != null && message is { Id: not null, IsSystem: false };
+        // Someone banned from the room is offered nothing that would be sent to it.
+        if (BannedFromShownRoom) ReplyItem.IsVisible = ReactItem.IsVisible = EditMessageItem.IsVisible = DeleteMessageItem.IsVisible = PinMessageItem.IsVisible = UnpinMessageItem.IsVisible = false;
         BanSenderItem.IsVisible = source != null && !message!.IsMine && CanBan(source.From.Account.Value, room?.RoleOf(source.From.Account) ?? RoomRole.Member) && room?.IsBanned(source.From.Account) == false;
         if (!CopyTextItem.IsVisible && !ReplyItem.IsVisible && !SavePictureItem.IsVisible && !RetryItem.IsVisible && !DeliveryItem.IsVisible && !BlockSenderItem.IsVisible && !DeleteMessageItem.IsVisible && !EditMessageItem.IsVisible && !PinMessageItem.IsVisible && !UnpinMessageItem.IsVisible && !DeleteNoteItem.IsVisible && !BanSenderItem.IsVisible) e.Cancel = true;
     }

@@ -67,7 +67,9 @@ public sealed partial class ChatNode
             new PeerId(p.From), p.PinnerName, DateTimeOffset.FromUnixTimeMilliseconds(p.At));
 
     private bool PinCounts(ChatRoom room, StoredPin p) =>
-        !p.Deleted && IsValidPeerId(p.From) && !IsBlocked(new PeerId(p.From)) && !IsBannedIn(room, new PeerId(p.From)) && !PinTakenDown(room, p) && !PinnedMessageDeleted(room, p);
+        !p.Deleted && IsValidPeerId(p.From) && !IsBlocked(new PeerId(p.From)) && !IsBannedIn(room, new PeerId(p.From)) && !PinTakenDown(room, p) && !PinnedMessageDeleted(room, p)
+        // Nor what someone banned or blocked wrote, whoever pinned it: their messages are not shown, so neither is the pin's copy of one.
+        && !(IsValidPeerId(p.MsgFrom) && (IsBlocked(new PeerId(p.MsgFrom)) || IsBannedIn(room, new PeerId(p.MsgFrom))));
 
     // The message was deleted (by an admin, or by its author: an order of the author's account counts for their own messages only): its pin goes with it.
     // Read from the orders, not from the history, so it holds when the message itself is no longer held; PruneMods keeps the order of a pinned message.

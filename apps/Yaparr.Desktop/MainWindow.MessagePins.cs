@@ -16,11 +16,14 @@ public partial class MainWindow
     private PinnedMessage? PinOf(ChatRoom room, MessageVm message) =>
         room.GetPinnedMessages(message.Channel ?? RoomChannels.DefaultText).FirstOrDefault(p => p.MessageKey == message.Key);
 
-    private bool CanUnpin(ChatRoom room, PinnedMessage pin) => room.MyRole >= RoomRole.Admin || (_node != null && _node.IsMyDevice(pin.PinnedBy));
+    private bool CanUnpin(ChatRoom room, PinnedMessage pin) => !BannedFromShownRoom && (room.MyRole >= RoomRole.Admin || (_node != null && _node.IsMyDevice(pin.PinnedBy)));
 
     private void PinMessage_Click(object? sender, RoutedEventArgs e)
     {
-        if (MessageList.SelectedItem is not MessageVm { Source: { } source } || SelectedRoom is not { } room) return;
+        if (MessageList.SelectedItem is not MessageVm message || SelectedRoom is not { } room) return;
+        // A message you have just sent is on show before the room hands it back, so it carries no record of itself yet: the room's history has it.
+        var source = message.Source ?? room.GetHistory().FirstOrDefault(m => m.Key == message.Key);
+        if (source == null) return;
         try { room.PinMessage(source); StatusText.Text = "Pinned to this channel."; }
         catch (InvalidOperationException ex) { StatusText.Text = ex.Message; }
     }
