@@ -1843,8 +1843,12 @@ public partial class MainView : UserControl
         e.Handled = true;
         ActionTitle.Text = line.Mine ? "Your message" : line.Who;
         ActionList.Children.Clear();
-        AddAction("React\u2026", () => OpenReact(line));
-        AddAction("Reply", () => StartReply(line));
+        // Someone banned from the room is offered nothing that would be sent to it.
+        if (!chat.Banned)
+        {
+            AddAction("React\u2026", () => OpenReact(line));
+            AddAction("Reply", () => StartReply(line));
+        }
         if (CanForward(line)) AddAction("Forward…", () => ShowForward(chat, line));
         if (line.HasPicture && _session.PictureBytes(line) is { } shelved)
             AddAction("Add to my GIF shelf", () =>
@@ -1852,10 +1856,10 @@ public partial class MainView : UserControl
                 try { _session.Shelf.Add(shelved); ShowChatNote(chat, "Added to the GIF shelf"); }
                 catch (Exception ex) when (ex is ArgumentException or IOException) { ShowChatNote(chat, ex.Message); }
             });
-        if (_session.CanEdit(chat, line)) AddAction("Edit", () => StartEdit(line));
-        AddPinActions(chat, line);
+        if (!chat.Banned && _session.CanEdit(chat, line)) AddAction("Edit", () => StartEdit(line));
+        if (!chat.Banned) AddPinActions(chat, line);
         if (line.Text.Length > 0) AddAction("Copy text", async () => await CopyAsync(line.Text, "Copied"));
-        if (_session.CanDelete(chat, line))
+        if (!chat.Banned && _session.CanDelete(chat, line))
             AddAction("Delete for everyone", () => Ask("Delete this message for everyone in the room? This is best effort: someone who was offline, or whose app keeps what it saw, may still have it.", "Delete", () =>
             {
                 _session?.DeleteMessage(chat, line);
