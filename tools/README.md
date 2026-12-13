@@ -71,6 +71,9 @@ A run takes the scenario's length plus two or three minutes for creating the mac
 | `nat` | 4 | Viewers behind an ordinary router, a router with a forwarded port, and a symmetric one. |
 | `turn-big` | 3 | Both ends behind symmetric routers, so only the TURN server connects them. A 1500 kbit/s stream must be refused clearly. |
 | `turn-small` | 3 | The same, with a 64 kbit/s stream, which must get through. |
+| `rush` | 9 | Eight viewers ask for the stream at the same moment, the sharer and each viewer sending to only two: everyone is placed and gets the video. |
+| `late` | 6 | Two viewers join after a minute, when the tree is already there: they see video quickly and the others are not disturbed. |
+| `restart` | 5 | The sharer is killed and started again as the same member: every viewer finds the new stream and gets video again. |
 | `voice` | 10 | Ten people in one voice channel: it must switch to a tree and both speakers must be heard. |
 | `local-demo` | 0 | For `--local` only: tries the tool on this PC. |
 
@@ -96,9 +99,9 @@ A scenario is a JSON file (comments allowed). Copy one and change it:
 
 - **Roles:** `share` (at most one), `watch`, `voice` (`"speak": true` plays a tone).
 - **Regions:** DigitalOcean slugs such as `nyc1 nyc3 sfo3 tor1 lon1 ams3 fra1 sgp1 blr1 syd1`. Each node gets its own machine.
-- **Agent arguments** (`args`): `kbps`, `fps`, `key-every`, `root-fanout`, `fanout`, `unsigned`, `tone`, `voice-threshold`, `max-metered-kbps`, `wait-group`, and anything else the agent takes (see the top of `tools/Yaparr.NetAgent/Program.cs`).
-- **Timeline actions:** `kill` (end an agent), `freeze` / `thaw` (stop and continue it without closing its connections), `netem` / `netem-clear` (loss, delay and so on on that machine's network), `block` / `unblock` (drop all UDP between the node and the node named in `other`).
-- **Assertions:** `viewersReceive`, `attachWithin`, `firstFrameWithin`, `treeDepthAtLeast`, `treeDepthAtMost`, `latencyP95Below`, `maxFrameGapBelow`, `discoveryWithin`, `overServer`, `noOverServer`, `retransmitsAtLeast`, `natIs`, `relayCapable`, `parentChangesAtLeast`, `voiceHeard`, `voiceTreeUsed`. An agent that ends without its summary line fails the run. A killed node is left out of the default checks.
+- **Agent arguments** (`args`): `kbps`, `fps`, `key-every`, `streams` (how many streams a viewer watches one after another, for a sharer that restarts), `root-fanout`, `fanout`, `unsigned`, `tone`, `voice-threshold`, `max-metered-kbps`, `wait-group`, and anything else the agent takes (see the top of `tools/Yaparr.NetAgent/Program.cs`).
+- **Timeline actions:** `start` (start an agent: a node whose first step this is waits for it, and after a `kill` it comes back as the same member), `kill` (end an agent), `freeze` / `thaw` (stop and continue it without closing its connections), `netem` / `netem-clear` (loss, delay and so on on that machine's network), `block` / `unblock` (drop all UDP between the node and the node named in `other`).
+- **Assertions:** `viewersReceive`, `attachWithin`, `firstFrameWithin`, `treeDepthAtLeast`, `treeDepthAtMost`, `latencyP95Below`, `maxFrameGapBelow`, `discoveryWithin`, `overServer`, `noOverServer`, `retransmitsAtLeast`, `natIs`, `relayCapable`, `parentChangesAtLeast`, `streamsAtLeast`, `resumeWithin` (seconds from the last frame of one stream to the first of the next), `voiceHeard`, `voiceTreeUsed`. An agent that ends without its summary line fails the run. A killed node is left out of the default checks.
 
 ## What the NAT settings do
 

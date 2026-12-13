@@ -91,12 +91,30 @@ internal sealed class Scenario
         }
         foreach (var t in Timeline)
         {
-            if (t.Action is not ("kill" or "freeze" or "thaw" or "netem" or "netem-clear" or "block" or "unblock")) throw new InvalidDataException($"Unknown timeline action '{t.Action}'.");
+            if (t.Action is not ("start" or "kill" or "freeze" or "thaw" or "netem" or "netem-clear" or "block" or "unblock")) throw new InvalidDataException($"Unknown timeline action '{t.Action}'.");
             if (!Nodes.Any(n => n.Name == t.Node)) throw new InvalidDataException($"The timeline names a node that does not exist: {t.Node}.");
             if (t.Other != null && !Nodes.Any(n => n.Name == t.Other)) throw new InvalidDataException($"The timeline names a node that does not exist: {t.Other}.");
             if (t.Action == "netem" && !Regex.IsMatch(t.Args ?? "", @"^[A-Za-z0-9. %]+$")) throw new InvalidDataException("netem arguments may only use letters, digits, spaces, dots and %.");
         }
+        foreach (var n in Nodes)
+        {
+            bool running = !StartsLater(n.Name);
+            foreach (var t in Steps(n.Name))
+            {
+                if (t.Action == "start" && running) throw new InvalidDataException($"The timeline starts {n.Name} while it is already running.");
+                if (t.Action == "kill" && !running) throw new InvalidDataException($"The timeline kills {n.Name} while it is not running.");
+                if (t.Action is "start" or "kill") running = t.Action == "start";
+            }
+        }
     }
+
+    private IEnumerable<TimelineEntry> Steps(string node) => Timeline.Where(t => t.Node == node).OrderBy(t => t.AtSeconds);
+
+    /// <summary>Not running from the beginning: the first thing the timeline does with this node is to start it.</summary>
+    public bool StartsLater(string node) => Steps(node).FirstOrDefault(t => t.Action is "start" or "kill")?.Action == "start";
+
+    /// <summary>Killed and then started again, so it has to keep its identity.</summary>
+    public bool Restarts(string node) => !StartsLater(node) && Steps(node).Any(t => t.Action == "start");
 }
 
 internal sealed class NodeSpec
@@ -120,7 +138,7 @@ internal sealed class TimelineEntry
 {
     public int AtSeconds { get; set; }
 
-    /// <summary>kill, freeze, thaw, netem, netem-clear, block or unblock.</summary>
+    /// <summary>start, kill, freeze, thaw, netem, netem-clear, block or unblock.</summary>
     public string Action { get; set; } = "";
     public string Node { get; set; } = "";
 

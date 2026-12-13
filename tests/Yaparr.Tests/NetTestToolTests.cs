@@ -42,6 +42,28 @@ public class NetTestToolTests
         Assert.Throws<InvalidDataException>(() => Parse(json));
 
     [Fact]
+    public void A_node_that_the_timeline_starts_waits_for_it_and_one_started_again_is_one_that_restarts()
+    {
+        var s = Parse("""
+            { "name": "x",
+              "nodes": [ { "name": "sharer", "role": "share" }, { "name": "late", "role": "watch" }, { "name": "stays", "role": "watch" } ],
+              "timeline": [ { "atSeconds": 25, "action": "start", "node": "sharer" }, { "atSeconds": 20, "action": "kill", "node": "sharer" },
+                            { "atSeconds": 30, "action": "start", "node": "late" } ] }
+            """);
+        Assert.True(s.StartsLater("late"));
+        Assert.False(s.Restarts("late"));
+        Assert.True(s.Restarts("sharer"));
+        Assert.False(s.StartsLater("sharer"));
+        Assert.False(s.StartsLater("stays") || s.Restarts("stays"));
+    }
+
+    [Theory]
+    [InlineData("""[{"atSeconds":5,"action":"start","node":"a"},{"atSeconds":9,"action":"start","node":"a"}]""")]
+    [InlineData("""[{"atSeconds":5,"action":"kill","node":"a"},{"atSeconds":9,"action":"kill","node":"a"}]""")]
+    public void A_timeline_that_starts_a_running_node_or_kills_a_stopped_one_is_refused(string timeline) =>
+        Assert.Throws<InvalidDataException>(() => Parse($$"""{"name":"x","nodes":[{"name":"a","role":"watch"}],"timeline":{{timeline}}}"""));
+
+    [Fact]
     public void Comments_and_trailing_commas_are_allowed_in_scenario_files()
     {
         var s = Parse("""
@@ -211,6 +233,22 @@ public class NetTestToolTests
         Assert.All(bad, r => Assert.False(r.Passed));
         Assert.Contains("c got 60 of 100", bad[0].Message);
         Assert.DoesNotContain("a got", bad[0].Message);
+    }
+
+    [Fact]
+    public void A_second_stream_is_judged_by_how_soon_its_video_came_and_one_never_seen_does_not_count()
+    {
+        var checks = new[] { new AssertionSpec { Type = "streamsAtLeast", Value = 2 }, new AssertionSpec { Type = "resumeWithin", Value = 10 } };
+        var nodes = Tree();
+        foreach (var i in new[] { 1, 2, 3 })
+            nodes[i] = Node(nodes[i].Name, "watch", Hello(nodes[i].Name.ToUpperInvariant()), Watcher("S"), Watcher("S", extra: ",\"stream\":2,\"resumedAfterMs\":4000"));
+        Assert.All(Analysis.Check(With(checks), nodes), r => Assert.True(r.Passed, r.Message));
+
+        nodes[3] = Node("c", "watch", Hello("C"), Watcher("B"), """{"type":"summary","role":"watch","sawGroup":false,"stream":2}""");
+        var bad = Analysis.Check(With(checks), nodes);
+        Assert.All(bad, r => Assert.False(r.Passed));
+        Assert.Contains("c saw 1", bad[0].Message);
+        Assert.Contains("c no video from a second stream", bad[1].Message);
     }
 
     [Fact]
