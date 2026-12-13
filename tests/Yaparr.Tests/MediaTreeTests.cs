@@ -17,11 +17,11 @@ public class MediaTreeTests
         public readonly List<ChatNode> Nodes = new();
         public readonly List<ChatRoom> Rooms = new();
 
-        public static async Task<Cluster> StartAsync(int count, int fanout, int rootFanout, Func<int, bool>? capable = null, string room = "stage")
+        public static async Task<Cluster> StartAsync(int count, int fanout, int rootFanout, Func<int, bool>? capable = null, string room = "stage", TimeSpan? fallbackDelay = null)
         {
             var c = new Cluster();
             for (int i = 0; i < count; i++)
-                c.Nodes.Add(TestUtil.NewNode(c.Hub, "n" + i, relayCapable: capable?.Invoke(i) ?? true, media: MediaOptions.Fast(fanout, rootFanout)));
+                c.Nodes.Add(TestUtil.NewNode(c.Hub, "n" + i, relayCapable: capable?.Invoke(i) ?? true, media: MediaOptions.Fast(fanout, rootFanout), fallbackDelay: fallbackDelay));
             foreach (var node in c.Nodes) c.Rooms.Add(await node.JoinRoomAsync(room));
             await TestUtil.WaitFor(() => c.Rooms.All(r => r.Members.Count >= 1), 20_000);
             return c;
@@ -113,7 +113,9 @@ public class MediaTreeTests
     [Fact]
     public async Task A_stream_reaches_every_viewer_through_a_tree_when_each_member_can_only_send_to_two()
     {
-        using var c = await Cluster.StartAsync(10, fanout: 2, rootFanout: 2);
+        // No connections through a member: on a slow machine two members can take long enough to reach each other that one is made through the
+        // sharer, and what it carries for them would be counted below. With none, only the stream could move those counters.
+        using var c = await Cluster.StartAsync(10, fanout: 2, rootFanout: 2, fallbackDelay: TimeSpan.FromMinutes(5));
         using var source = c.Root.StartMedia(c.Rooms[0], "screen", "alice's screen");
         var views = new List<MediaView>();
         try
