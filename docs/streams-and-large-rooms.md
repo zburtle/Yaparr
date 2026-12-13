@@ -20,7 +20,10 @@ the stream is announced like a voice beacon, signed by the sharer.
 - **When someone leaves.** Neighbours ping each other every maintenance interval. A member whose parent goes silent
   (`MediaEdgeTimeout`, 3 s) or whose connection closes asks the root again and is placed elsewhere, with its own
   children still attached to it. A newcomer is given the packets since the last key straight away by whoever it
-  attaches to, so it does not wait for the sharer to produce another.
+  attaches to, so it does not wait for the sharer to produce another. The sharer may notice a little later than the
+  member below did, and still count the lost one's place as taken: a member told there is no room asks again at once
+  for a few seconds, still ruling out the one it lost. Someone placed under a member that does not answer within
+  `MediaEdgeTimeout` gives up on it and asks again.
 - **What is protected.** Packets are encrypted hop by hop like everything else. In a `signed` stream the sharer signs every
   packet and a member passing it on cannot change it or add to it; the viewers check. Forwarders see the content, as they
   are viewers themselves. Each member forwards at most `MediaBytesPerSecond` (about 3 Mbit/s) for others.
