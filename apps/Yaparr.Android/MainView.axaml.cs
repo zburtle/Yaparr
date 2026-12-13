@@ -1881,9 +1881,19 @@ public partial class MainView : UserControl
                     catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { ShowChatNote(chat, ex.Message); }
                     return Task.CompletedTask;
                 }), danger: true);
+            if (_session.CanReport(chat, line)) AddAction("Report to admins…", () => _ = ReportMessageAsync(chat, source), danger: true);
             AddAction("Block sender", () => AskBlock(who.Id, who.Name), danger: true);
         }
         ActionPanel.IsVisible = true;
+    }
+
+    // To the room's owner and admins, as a direct message: there is nobody else to tell.
+    private async Task ReportMessageAsync(Chat chat, Yaparr.Chat.ChatMessage message)
+    {
+        var reason = await AskTextAsync($"Report this message from {message.From.DisplayName} to the people who run this room. It is sent to them as a direct message. Why? (optional)",
+            maxLength: Yaparr.AppCore.RoomReport.MaxReason, ok: "Send report", mayBeEmpty: true);
+        if (reason == null || _session == null) return;
+        ShowChatNote(chat, await _session.SendRoomReportAsync(chat, message, reason));
     }
 
     private void AddAction(string label, Action action, bool danger = false)
@@ -2516,9 +2526,13 @@ public partial class MainView : UserControl
 
     private Action<string>? _prompted;
     private Action? _promptDeclined, _promptAlternative;
+    private bool _promptMayBeEmpty;
 
-    private void AskText(string title, string initial, Action<string> done, Action? declined = null, string? alternative = null, Action? chosen = null, int maxLength = 40)
+    private void AskText(string title, string initial, Action<string> done, Action? declined = null, string? alternative = null, Action? chosen = null, int maxLength = 40,
+        string ok = "Save", bool mayBeEmpty = false)
     {
+        PromptOkButton.Content = ok;
+        _promptMayBeEmpty = mayBeEmpty;
         PromptTitle.Text = title;
         PromptBox.MaxLength = maxLength;
         PromptBox.Text = initial;
@@ -2540,7 +2554,7 @@ public partial class MainView : UserControl
         _prompted = null;
         _promptDeclined = _promptAlternative = null;
         var text = (PromptBox.Text ?? "").Trim();
-        if (text.Length > 0) done?.Invoke(text);
+        if (text.Length > 0 || _promptMayBeEmpty) done?.Invoke(text);
         else declined?.Invoke();
     }
 

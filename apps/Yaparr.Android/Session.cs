@@ -876,6 +876,25 @@ public sealed partial class Session : IDisposable
 
     public void Ban(Chat chat, Person person) => chat.Room?.Ban(new PeerId(person.Id), person.Name);
 
+    /// <summary>Whether this message can be reported to the people who run its room (see <see cref="RoomReport"/>).</summary>
+    public bool CanReport(Chat chat, Line line) =>
+        !line.Mine && line.Source is { } message && chat.Room is { } room && _node != null && RoomReport.CanReport(_node, room, message);
+
+    /// <summary>Reports a message as a direct message to each person who runs the room, and shows it in those chats. Returns what to tell the reporter.</summary>
+    public async Task<string> SendRoomReportAsync(Chat chat, ChatMessage message, string reason)
+    {
+        if (_node == null || chat.Room is not { } room) return "";
+        var result = await RoomReport.SendAsync(_node, room, message, reason);
+        foreach (var (to, _) in result.Sent)
+        {
+            var direct = _node.GetDirectChat(to);
+            var told = AddDirect(direct);
+            foreach (var m in direct.History) { var line = ToLine(m); if (told.Add(line)) TrackFile(line); }
+            Resort(told);
+        }
+        return result.Notice;
+    }
+
     /// <summary>Only the owner can take someone out of the room without banning them (not themselves, not the owner).</summary>
     public bool CanRemove(Chat chat, Person person) =>
         chat.Room is { MyRole: RoomRole.Owner } && _node != null && person.Id != _node.AccountId.Value && person.Role != "Owner";
