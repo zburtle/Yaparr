@@ -45,6 +45,13 @@ internal static class Analysis
 {
     private static double Seconds(double ms) => ms / 1000.0;
 
+    /// <summary>
+    /// How far off a viewer's delay figures can be, such as "within 1 ms": half the round trip of the ping that compared its clock
+    /// with the sharer's. Null if they were not compared, so that the figures are only as good as the machines' own clock sync.
+    /// </summary>
+    internal static string? DelayError(NodeResult n) =>
+        n.Flag("clockSynced") ? $"within {Math.Max(1, Math.Ceiling(n.Num("clockRttMs") / 2)):0} ms" : null;
+
     private static IEnumerable<NodeResult> Viewers(IReadOnlyList<NodeResult> nodes) => nodes.Where(n => n.Role == "watch" && !n.Killed);
 
     private static IEnumerable<NodeResult> Pick(IReadOnlyList<NodeResult> nodes, AssertionSpec a, Func<NodeResult, bool> byDefault) =>
@@ -143,7 +150,7 @@ internal static class Analysis
 
                 case "latencyP95Below":
                     results.Add(Each(a, Pick(nodes, a, n => n.Role == "watch" && !n.Killed), n =>
-                        (n.Num("latencyP95Ms") < a.Value, $"p95 {n.Num("latencyP95Ms"):0} ms"), $"95th percentile delay below {a.Value:0} ms (clocks assumed within NTP accuracy)"));
+                        (n.Num("latencyP95Ms") < a.Value, $"p95 {n.Num("latencyP95Ms"):0} ms ({DelayError(n) ?? "clocks not compared"})"), $"95th percentile delay below {a.Value:0} ms"));
                     break;
 
                 case "maxFrameGapBelow":
@@ -230,7 +237,7 @@ internal static class Report
                 double span = n.Num("span"), got = n.Num("distinct");
                 string attach = n.Num("attachedAtMs", -1) >= 0 ? ((n.Num("attachedAtMs") - n.Num("groupSeenAtMs")) / 1000).ToString("0.0", CultureInfo.InvariantCulture) : "never";
                 string first = n.Num("firstFrameAtMs", -1) >= 0 ? ((n.Num("firstFrameAtMs") - n.Num("groupSeenAtMs")) / 1000).ToString("0.0", CultureInfo.InvariantCulture) : "none";
-                sb.AppendLine($"| {n.Name}{(n.Killed ? " (killed)" : "")}{(n.Flag("overServer") ? " (too big for TURN)" : "")}{(n.Summary == null || n.Flag("sawGroup") ? "" : " (never saw the stream)")} | watch | {n.Spec.Region} | {nat} | {Found(n)} | {parent} | {depths.GetValueOrDefault(n.Name)} | {got:0}/{span:0} | {(span > 0 ? (got / span).ToString("P0") : "-")} | {attach} | {first} | {n.Num("latencyP50Ms"):0} / {n.Num("latencyP95Ms"):0} | {n.Num("maxFrameGapMs") / 1000:0.0} | {n.Num("retransmitted"):0} / {n.Num("recovered"):0} |");
+                sb.AppendLine($"| {n.Name}{(n.Killed ? " (killed)" : "")}{(n.Flag("overServer") ? " (too big for TURN)" : "")}{(n.Summary == null || n.Flag("sawGroup") ? "" : " (never saw the stream)")} | watch | {n.Spec.Region} | {nat} | {Found(n)} | {parent} | {depths.GetValueOrDefault(n.Name)} | {got:0}/{span:0} | {(span > 0 ? (got / span).ToString("P0") : "-")} | {attach} | {first} | {n.Num("latencyP50Ms"):0} / {n.Num("latencyP95Ms"):0} ({Analysis.DelayError(n) ?? "clocks"}) | {n.Num("maxFrameGapMs") / 1000:0.0} | {n.Num("retransmitted"):0} / {n.Num("recovered"):0} |");
             }
             else if (n.Role == "share")
                 sb.AppendLine($"| {n.Name} | share | {n.Spec.Region} | {nat} | {Found(n)} | - | 0 | {n.Num("frames"):0} sent | - | - | - | - | - | {n.Num("retransmitted"):0} / - |");

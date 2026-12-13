@@ -163,6 +163,21 @@ public class NetTestToolTests
     }
 
     [Fact]
+    public void The_delay_is_said_to_be_as_good_as_the_ping_that_compared_the_clocks_or_as_the_clocks_themselves()
+    {
+        var nodes = Tree();
+        nodes[1] = Node("a", "watch", Hello("A"), Watcher("S", extra: ",\"clockSynced\":true,\"clockRttMs\":7,\"clockOffsetMs\":-30"));
+        var scenario = With(new AssertionSpec { Type = "latencyP95Below", Value = 100, Nodes = new() { "a", "b" } });
+        var message = Analysis.Check(scenario, nodes)[0].Message;
+        Assert.Contains("a p95 120 ms (within 4 ms)", message);
+        Assert.Contains("b p95 120 ms (clocks not compared)", message);
+
+        var report = Report.Build(scenario, nodes, Array.Empty<AssertionResult>(), "run", Array.Empty<string>());
+        Assert.Contains("0 / 120 (within 4 ms)", report);
+        Assert.Contains("0 / 120 (clocks)", report);
+    }
+
+    [Fact]
     public void A_viewer_that_never_attached_or_whose_parent_is_unknown_has_depth_zero()
     {
         var nodes = Tree();

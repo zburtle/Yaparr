@@ -52,6 +52,7 @@ var options = new ChatNodeOptions
 };
 
 using var node = new ChatNode(options);
+var clocks = new ClockSync(node.Network);   // every node answers, so that viewers can time the sharer's clock
 node.NetworkStatusChanged += s => Out.Write("network",
     ("nat", s.Nat.Type.ToString()), ("publicEndPoint", s.Nat.PublicEndPoint?.ToString()), ("relay", s.Relay?.ToString()),
     ("describe", s.Describe()), ("relayCapable", node.IsRelayCapable));
@@ -67,7 +68,7 @@ try
     switch (a.Str("role").ToLowerInvariant())
     {
         case "share": await Roles.ShareAsync(node, key, a, cts.Token); break;
-        case "watch": await Roles.WatchAsync(node, key, a, cts.Token); break;
+        case "watch": await Roles.WatchAsync(node, clocks, key, a, cts.Token); break;
         case "voice": await Roles.VoiceAsync(node, key, a, cts.Token); break;
         default: Console.Error.WriteLine("The role must be share, watch or voice."); return 2;
     }

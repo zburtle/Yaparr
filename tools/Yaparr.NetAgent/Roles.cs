@@ -115,7 +115,7 @@ internal static class Roles
 
     // ---- watching a stream --------------------------------------------------------------------
 
-    public static async Task WatchAsync(ChatNode node, RoomKey key, AgentArgs a, CancellationToken ct)
+    public static async Task WatchAsync(ChatNode node, ClockSync clocks, RoomKey key, AgentArgs a, CancellationToken ct)
     {
         var room = await node.JoinRoomAsync(key, a.Str("name"), ct);
         var waitFor = TimeSpan.FromSeconds(a.Dbl("wait-group", 60));
@@ -163,7 +163,7 @@ internal static class Roles
             }
         };
 
-        long lastStat = 0, goneSince = -1;
+        long lastStat = 0, lastPing = -1000, goneSince = -1;
         while (!ct.IsCancellationRequested)
         {
             // The sharer stopped: give the last packets a moment, then report.
@@ -172,6 +172,7 @@ internal static class Roles
             else if (Out.Ms - goneSince > 2500) break;
             var st = view.Status;
             long up = Out.Ms;
+            if (up - lastPing >= 500) { lastPing = up; clocks.Ask(group.Root); }
             lock (gate)
             {
                 if (st.Attached && attachedAt < 0) attachedAt = up;
@@ -194,8 +195,11 @@ internal static class Roles
         var final = view.Status;
         double p50, p95, max;
         long continuityDen, distinctCount;
+        var clock = clocks.Best;
         lock (gate)
         {
+            // Onto this machine's clock: the frames were stamped by the sharer's.
+            if (clock is { } c) for (int i = 0; i < latencies.Count; i++) latencies[i] += c.OffsetMs;
             p50 = Maths.Percentile(latencies, 0.5); p95 = Maths.Percentile(latencies, 0.95);
             max = latencies.Count == 0 ? 0 : latencies.Max();
             distinctCount = distinct.Count;
@@ -205,6 +209,7 @@ internal static class Roles
             ("firstPeerAtMs", Found.FirstPeerAtMs), ("peersMost", Found.PeersMost),
             ("frames", received), ("distinct", distinctCount), ("span", continuityDen), ("keyFrames", keyFrames), ("framesLost", view.FramesLost),
             ("maxFrameGapMs", maxGapMs), ("latencyP50Ms", p50), ("latencyP95Ms", p95), ("latencyMaxMs", max),
+            ("clockSynced", clock != null), ("clockOffsetMs", clock?.OffsetMs ?? 0), ("clockRttMs", clock?.RoundTripMs ?? 0),
             ("parentChanges", parentChanges), ("parent", final.Parent?.Value), ("lastParent", lastParent), ("attached", final.Attached), ("overServer", final.OverServer),
             ("retransmitted", final.Retransmitted), ("recovered", final.Recovered), ("duplicates", final.Duplicates), ("dropped", final.Dropped),
             ("children", final.Children.Count), ("relayCapable", node.IsRelayCapable), ("nat", node.NetworkStatus.Nat.Type.ToString()));
