@@ -159,7 +159,7 @@ public sealed class Chat : Observable
     public DirectChat? Direct { get; }
 
     /// <summary>The key that lets someone join the room; null for a direct chat.</summary>
-    public string? Invite { get; }
+    public string? Invite { get; set; }
 
     public bool IsRoom => Room != null;
 

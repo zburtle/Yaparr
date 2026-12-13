@@ -270,7 +270,8 @@ public partial class MainWindow
                     await JoinKeyedRoomAsync(room.Name, RoomKey.Parse(room.Key), persist: true);
                     StatusText.Text = $"Joined \"{room.Name}\" because you joined it on another device.";
                 }
-                else if (_conversations.FirstOrDefault(c => c.Invite == room.Key) is { } conv)
+                // By the room, not the invite: the key may have been replaced since either of the two was saved.
+                else if (_conversations.FirstOrDefault(c => c.Invite != null && RoomIdOf(c.Invite) == RoomIdOf(room.Key)) is { } conv)
                 {
                     await LeaveConversationAsync(conv);
                     StatusText.Text = $"Left \"{room.Name}\" because you left it on another device.";

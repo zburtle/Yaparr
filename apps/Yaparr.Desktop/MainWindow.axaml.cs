@@ -809,12 +809,15 @@ public partial class MainWindow : Window
 
         conv.Title = PrivatePrefix + label;
         HeaderText.Text = conv.Name;
-        if (_settings.PrivateRooms.FirstOrDefault(r => r.Key == conv.Invite) is { } saved)
+        if (_settings.PrivateRooms.FirstOrDefault(r => SameRoom(r.Key, conv.Invite)) is { } saved)
         {
             saved.Label = label;
             _data.SaveSettings(_settings);
         }
     }
+
+    // By the room: the saved key and the one on show can differ for a while after the owner replaces it.
+    private static bool SameRoom(string saved, string? shown) => shown != null && (saved == shown || RoomIdOf(saved) is { } id && id == RoomIdOf(shown));
 
     private static string RoomLabel(ConversationVm conv) => conv.Title.StartsWith(PrivatePrefix) ? conv.Title[PrivatePrefix.Length..] : conv.Title;
 
@@ -839,7 +842,7 @@ public partial class MainWindow : Window
             _roomConversations.Remove(room);
         }
         _conversations.Remove(conv);
-        if (_settings.PrivateRooms.RemoveAll(r => r.Key == conv.Invite) > 0) _data.SaveSettings(_settings);
+        if (_settings.PrivateRooms.RemoveAll(r => SameRoom(r.Key, conv.Invite)) > 0) _data.SaveSettings(_settings);
         RefreshPeers();
     }
 

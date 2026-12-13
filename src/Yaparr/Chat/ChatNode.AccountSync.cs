@@ -157,6 +157,25 @@ public sealed partial class ChatNode
         if (!joined && IsPinId(room.Key)) Unpin(true, room.Key);
     }
 
+    // The room's key was replaced: the account's record of the room takes the new one, so that a device linked or restored later is not given the dead one.
+    private void NoteRoomKeyChanged(ChatRoom room)
+    {
+        var key = RoomPrefix + room.Key;
+        lock (_acctGate)
+        {
+            if (!_acct.TryGetValue(key, out var existing) || existing.Deleted) return;
+            // Another of your devices may have recorded it already; an older key never replaces a newer one.
+            if (ParseRoom(existing) is { } known && EpochOfInvite(known.Key) >= room.Epoch) return;
+        }
+        Stamp(key, JsonSerializer.Serialize(new RoomValue(room.Name, room.SecretText), Json), deleted: false);
+    }
+
+    private static int EpochOfInvite(string invite)
+    {
+        try { return RoomKey.Parse(invite).Epoch; }
+        catch (FormatException) { return 0; }
+    }
+
     private void NoteBlockChanged(PeerId person, bool blocked) => Stamp(BlockPrefix + person.Value, "1", deleted: !blocked);
 
     private bool IsSibling(PeerState peer) => peer.Id != Id && peer.AccountId == AccountId;

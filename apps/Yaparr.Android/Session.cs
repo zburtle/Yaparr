@@ -322,6 +322,9 @@ public sealed partial class Session : IDisposable
         catch (FormatException) { return null; }
     }
 
+    // By the room: the saved key and the one in use can differ for a while after the owner replaces it.
+    private static bool SameRoom(string saved, string? inUse) => inUse != null && (saved == inUse || RoomIdOf(saved) is { } id && id == RoomIdOf(inUse));
+
     private static int EpochOf(string key)
     {
         try { return RoomKey.Parse(key).Epoch; }
@@ -374,6 +377,13 @@ public sealed partial class Session : IDisposable
         var chat = new Chat(label, room, null, invite);
         _rooms[room] = chat;
         room.MessageReceived += m => UI(() => OnMessage(chat, m));
+        // The owner replaced the room's key: the saved invite and the one copied from here follow it, or a restart would be back on the dead one.
+        room.SecretChanged += (_, after) => UI(() =>
+        {
+            SaveNewInvite(chat, after);
+            Notice?.Invoke($"The key of \"{chat.Title}\" was replaced. The old invite no longer works; use \"Copy invite\" to share the new one.");
+        });
+        if (room.Invite != invite) SaveNewInvite(chat, room.Invite);   // it changed while the room was being joined
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
         room.MessageEdited += key => UI(() => ApplyEdit(chat, key, room.GetMessage(key)));
         room.TypingChanged += () => UI(() => chat.SetTyping(room.Typing.Select(p => p.DisplayName).ToList()));
@@ -415,6 +425,16 @@ public sealed partial class Session : IDisposable
         Chats.Add(chat);
         Resort(chat);
         return chat;
+    }
+
+    private void SaveNewInvite(Chat chat, string invite)
+    {
+        chat.Invite = invite;
+        if (_settings.PrivateRooms.FirstOrDefault(r => RoomIdOf(r.Key) == RoomIdOf(invite)) is { } saved && saved.Key != invite)
+        {
+            saved.Key = invite;
+            _data.SaveSettings(_settings);
+        }
     }
 
     private void RefreshChannels(Chat chat, ChatRoom room)
@@ -966,7 +986,7 @@ public sealed partial class Session : IDisposable
         label = label.Trim();
         if (label.Length == 0 || chat.Room == null) return;
         chat.Title = label;
-        if (_settings.PrivateRooms.FirstOrDefault(r => r.Key == chat.Invite) is { } saved)
+        if (_settings.PrivateRooms.FirstOrDefault(r => SameRoom(r.Key, chat.Invite)) is { } saved)
         {
             saved.Label = label;
             _data.SaveSettings(_settings);
@@ -981,7 +1001,7 @@ public sealed partial class Session : IDisposable
             try { await room.LeaveAsync(); }
             catch (Exception ex) when (ex is InvalidOperationException or IOException) { Notice?.Invoke("Could not leave cleanly: " + ex.Message); }
             _rooms.Remove(room);
-            if (_settings.PrivateRooms.RemoveAll(r => r.Key == chat.Invite) > 0) _data.SaveSettings(_settings);
+            if (_settings.PrivateRooms.RemoveAll(r => SameRoom(r.Key, chat.Invite)) > 0) _data.SaveSettings(_settings);
         }
         else if (chat.Direct is { } direct)
         {
@@ -1005,7 +1025,8 @@ public sealed partial class Session : IDisposable
                 await JoinKeyedRoomAsync(room.Name, RoomKey.Parse(room.Key), persist: false);
                 Notice?.Invoke($"Joined \"{room.Name}\" because you joined it on another device.");
             }
-            else if (_rooms.Values.FirstOrDefault(c => c.Invite == room.Key) is { } chat)
+            // By the room, not the invite: the key may have been replaced since either of the two was saved.
+            else if (_rooms.Values.FirstOrDefault(c => c.Room?.RoomId == RoomIdOf(room.Key)) is { } chat)
             {
                 await LeaveAsync(chat);
                 Notice?.Invoke($"Left \"{room.Name}\" because you left it on another device.");
