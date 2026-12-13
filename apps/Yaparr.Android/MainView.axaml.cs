@@ -200,6 +200,8 @@ public partial class MainView : UserControl
         HookSession(session);
         session.GatewayChanged -= ShowGateway;
         session.GatewayChanged += ShowGateway;
+        session.RelayingChanged -= ShowRelaying;
+        session.RelayingChanged += ShowRelaying;
         ShowGateway();
         ChatList.ItemsSource = session.Chats;
         ListStatus.Text = session.Started && session.ConnectionText.Length > 0 ? session.ConnectionText : "Connecting...";
@@ -636,6 +638,7 @@ public partial class MainView : UserControl
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
         TypingCheck.IsChecked = _settings.TypingIndicators;
         RelayCheck.IsChecked = _settings.RelayForOthers;
+        ShowRelaying();
         LoadNetworkOptions();
         ShowMyDevices();
         ShowLockState();
@@ -884,12 +887,18 @@ public partial class MainView : UserControl
         _session?.SetRequirePostQuantum(_settings.RequirePostQuantum);
     }
 
+    private void ShowRelaying()
+    {
+        RelayPausedText.Text = _session?.RelayPausedBecause;
+        RelayPausedText.IsVisible = RelayPausedText.Text != null;
+    }
+
     private void RelayChanged(object? sender, RoutedEventArgs e)
     {
         if (_loadingSettings) return;
         _settings.RelayForOthers = RelayCheck.IsChecked == true;
         _data.SaveSettings(_settings);
-        if (_session?.Node is { } node) node.RelayForOthers = _settings.RelayForOthers;
+        _session?.UpdateRelaying();
     }
 
     private void TypingChanged(object? sender, RoutedEventArgs e)
