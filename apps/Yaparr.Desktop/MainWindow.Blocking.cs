@@ -65,6 +65,7 @@ public partial class MainWindow
         // Someone banned from the room is offered nothing that would be sent to it.
         if (BannedFromShownRoom) ReplyItem.IsVisible = ReactItem.IsVisible = EditMessageItem.IsVisible = DeleteMessageItem.IsVisible = PinMessageItem.IsVisible = UnpinMessageItem.IsVisible = false;
         BanSenderItem.IsVisible = source != null && !message!.IsMine && CanBan(source.From.Account.Value, room?.RoleOf(source.From.Account) ?? RoomRole.Member) && room?.IsBanned(source.From.Account) == false;
+        ReportMessageItem.IsVisible = source != null && !message!.IsMine && room != null && _node != null && RoomReport.CanReport(_node, room, source);
         if (!CopyTextItem.IsVisible && !ReplyItem.IsVisible && !SavePictureItem.IsVisible && !RetryItem.IsVisible && !DeliveryItem.IsVisible && !BlockSenderItem.IsVisible && !DeleteMessageItem.IsVisible && !EditMessageItem.IsVisible && !PinMessageItem.IsVisible && !UnpinMessageItem.IsVisible && !DeleteNoteItem.IsVisible && !BanSenderItem.IsVisible) e.Cancel = true;
     }
 

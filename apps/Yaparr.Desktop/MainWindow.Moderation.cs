@@ -21,6 +21,25 @@ public partial class MainWindow
         if (MessageList.SelectedItem is MessageVm { Source: { } source }) await BanAsync(source.From.Account.Value, source.From.DisplayName);
     }
 
+    // To the room's owner and admins, as a direct message: there is nobody else to tell.
+    private async void ReportMessage_Click(object? sender, RoutedEventArgs e)
+    {
+        if (_node == null || SelectedRoom is not { } room || MessageList.SelectedItem is not MessageVm { Source: { } source }) return;
+        var reason = await PromptDialog.AskAsync(this,
+            $"Report this message from {source.From.DisplayName} to the people who run this room. It is sent to them as a direct message. Why? (optional)", title: "Report message");
+        if (reason == null) return;
+        var result = await RoomReport.SendAsync(_node, room, source, reason);
+        foreach (var (to, id) in result.Sent)
+        {
+            ConversationVm? told;
+            lock (_directConversations) _directConversations.TryGetValue(to, out told);
+            // A chat that is not listed yet reads its history, which holds the report already.
+            if (told == null) _ = AddDirect(_node.GetDirectChat(to));
+            else told.Add(new MessageVm(DateTimeOffset.Now, _node.DisplayName, result.Text, isMine: true, id: id) { Key = ChatMessage.KeyOf(_node.Id, id) });
+        }
+        StatusText.Text = result.Notice;
+    }
+
     private async Task BanAsync(string accountId, string name)
     {
         if (SelectedRoom is not { } room) return;

@@ -358,10 +358,10 @@ public partial class MainView
     }
 
     // The text typed; "" if the alternative button was chosen; null if the person backed out.
-    private Task<string?> AskTextAsync(string title, string? alternative = null, int maxLength = 40)
+    private Task<string?> AskTextAsync(string title, string? alternative = null, int maxLength = 40, string ok = "Save", bool mayBeEmpty = false)
     {
         var answer = new TaskCompletionSource<string?>();
-        AskText(title, "", text => answer.TrySetResult(text), declined: () => answer.TrySetResult(null), alternative, chosen: () => answer.TrySetResult(""), maxLength);
+        AskText(title, "", text => answer.TrySetResult(text), declined: () => answer.TrySetResult(null), alternative, chosen: () => answer.TrySetResult(""), maxLength, ok, mayBeEmpty);
         return answer.Task;
     }
 

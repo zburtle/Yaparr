@@ -1088,6 +1088,7 @@
                                 <MenuItem x:Name="DeleteMessageItem" Header="_Delete for everyone" Click="DeleteMessage_Click" />
                                 <MenuItem x:Name="DeleteNoteItem" Header="_Delete note" Click="DeleteNote_Click" />
                                 <MenuItem x:Name="BanSenderItem" Header="Ban sender from this _room…" Click="BanSender_Click" />
+                                <MenuItem x:Name="ReportMessageItem" Header="Repor_t to the room's admins…" Click="ReportMessage_Click" />
                                 <MenuItem x:Name="BlockSenderItem" Header="_Block sender" Click="BlockSender_Click" />
                             </ContextMenu>
                         </ListBox.ContextMenu>

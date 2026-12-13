@@ -1311,7 +1311,7 @@
                 <StackPanel Spacing="12">
                     <TextBlock x:Name="PromptTitle" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
                     <TextBox x:Name="PromptBox" MaxLength="40" />
-                    <Button Classes="primary" HorizontalAlignment="Stretch" Content="Save" Click="PromptOkClicked" />
+                    <Button x:Name="PromptOkButton" Classes="primary" HorizontalAlignment="Stretch" Content="Save" Click="PromptOkClicked" />
                     <Button x:Name="PromptAltButton" IsVisible="False" HorizontalAlignment="Stretch" Click="PromptAltClicked" />
                     <Button HorizontalAlignment="Stretch" Content="Cancel" Click="PromptCancelClicked" />
                 </StackPanel>
