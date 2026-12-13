@@ -85,9 +85,18 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      # The workload comes from Microsoft's servers, which now and then answer with server errors for a while: try a few times, waiting longer each time.
       - name: Install the Android workload
         if: steps.key.outputs.signed == 'true'
-        run: dotnet workload install android
+        run: |
+          for attempt in 1 2 3 4; do
+            dotnet workload install android && exit 0
+            if [ "$attempt" -lt 4 ]; then
+              echo "::warning::Installing the Android workload failed (attempt $attempt of 4). Trying again in $attempt minute(s)."
+              sleep $((attempt * 60))
+            fi
+          done
+          exit 1
 
       - name: Install the Android SDK parts
         if: steps.key.outputs.signed == 'true'
