@@ -6,6 +6,7 @@ namespace Yaparr.Tests;
 
 // The network test agent's clock comparison: viewers time the sharer's clock by pings, so that a frame's delay does not include
 // the difference between two machines' clocks.
+[Trait(TestTraits.Category, TestTraits.Integration)]
 public class ClockSyncTests
 {
     [Fact]
