@@ -491,7 +491,11 @@ public partial class MainWindow : Window
 
         var dataArg = Arg("--data");
         if (dataArg == null) AppData.MigrateLegacyDefault();
-        _data = new AppData(dataArg ?? AppData.DefaultDirectory);
+        // On Linux the secrets are sealed with a key from the system keyring. Off this thread: the desktop may ask for the keyring's password.
+        var dataDirectory = dataArg ?? AppData.DefaultDirectory;
+        var keyringNotes = new List<string>();
+        await Task.Run(() => Yaparr.Identity.SecretStore.StartKeyring(dataDirectory, keyringNotes.Add));
+        _data = new AppData(dataDirectory);
         _data.CompleteLogOut();     // a log out asked for before the restart: remove the profile, and this start is a first start
         if (Yaparr.Identity.AppLock.IsLocked(_data.Directory))
         {
@@ -506,6 +510,7 @@ public partial class MainWindow : Window
         _callQuality = new CallQualityLog(() => _voice, () => _sharer, () => _node, () => _screenViews.Values.Select(w => w.Control), _log, () => _sharer != null ? (SharePreview.DecoderCpu, SharePreview.DecoderKind) : null);
         var crash = CrashLog.Attach(_log, _log.Folder);
         _log.Write($"Yaparr {Updater.CurrentVersion} starting");
+        foreach (var line in keyringNotes) _log.Write(line, important: true);
         foreach (var line in checkedFiles.Log) _log.Write("startup check: " + line, important: true);
         Updater.Log = _log.Write;
         SetUpAppearance();
