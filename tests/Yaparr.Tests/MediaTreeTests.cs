@@ -60,6 +60,56 @@ public class MediaTreeTests
         }
     }
 
+    // A member whose network or computer stops without a word: its socket goes, so not even a goodbye leaves it.
+    private static void Vanish(ChatNode node) =>
+        ((IDisposable)typeof(ChatNode).GetField("_mux", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(node)!).Dispose();
+
+    // The one under the vanished member can notice before the sharer does, and is then told there is no room, because the sharer's place
+    // is still counted as taken. It must not forget who it lost and be sent back under them.
+    [Fact]
+    public async Task A_viewer_that_notices_a_vanished_parent_before_the_sharer_does_is_not_sent_back_under_it()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        // The sharer has one place and would take most of a minute to notice; the others have places to spare, as members usually do.
+        MediaOptions With(int edgeMs) => MediaOptions.Fast(fanout: 2, rootFanout: 1) with { EdgeTimeout = TimeSpan.FromMilliseconds(edgeMs) };
+        using var sharer = TestUtil.NewNode(hub, "sharer", media: With(60_000));
+        using var middle = TestUtil.NewNode(hub, "middle", media: With(3000));
+        using var last = TestUtil.NewNode(hub, "last", media: With(3000));
+        var rooms = new[] { await sharer.JoinRoomAsync("stage"), await middle.JoinRoomAsync("stage"), await last.JoinRoomAsync("stage") };
+        using var source = sharer.StartMedia(rooms[0], "screen", "screen");
+        await TestUtil.WaitFor(() => rooms[1].MediaGroups.Count > 0 && rooms[2].MediaGroups.Count > 0, 20_000);
+        using var first = middle.WatchMedia(rooms[1], source.Info.Id);
+        await TestUtil.WaitFor(() => first.Status.Attached, 30_000);
+        using var second = last.WatchMedia(rooms[2], source.Info.Id);
+        await TestUtil.WaitFor(() => second.Status.Parent == middle.Id, 30_000);
+
+        Vanish(middle);
+        await TestUtil.WaitFor(() => second.Status.Parent == null, 20_000);
+        // Long enough for it to have been told there is no room and to have asked again. Then the sharer notices.
+        await Task.Delay(2500);
+        sharer.Network.Get(middle.Id)!.Close();
+
+        // Sent back under the vanished one, it would still be waiting there.
+        await TestUtil.WaitFor(() => second.Status.Parent == sharer.Id, 2000);
+    }
+
+    // The sharer can place someone under a member that has just vanished. Asking them gets no answer, which is soon enough to give up.
+    [Fact]
+    public async Task A_newcomer_placed_under_a_vanished_member_gives_up_on_it_and_is_placed_again()
+    {
+        using var c = await Cluster.StartAsync(3, fanout: 1, rootFanout: 1);
+        using var source = c.Root.StartMedia(c.Rooms[0], "screen", "screen");
+        await TestUtil.WaitFor(() => c.Rooms[1].MediaGroups.Count > 0 && c.Rooms[2].MediaGroups.Count > 0, 20_000);
+        using var first = c.Nodes[1].WatchMedia(c.Rooms[1], source.Info.Id);
+        await TestUtil.WaitFor(() => first.Status.Attached, 30_000);
+        await TestUtil.WaitFor(() => c.Nodes[2].ConnectedPeers.Count == 2, 20_000);
+
+        Vanish(c.Nodes[1]);
+        using var newcomer = c.Nodes[2].WatchMedia(c.Rooms[2], source.Info.Id);
+
+        await TestUtil.WaitFor(() => newcomer.Status.Parent == c.Root.Id, 8_000);
+    }
+
     [Fact]
     public async Task A_stream_reaches_every_viewer_through_a_tree_when_each_member_can_only_send_to_two()
     {

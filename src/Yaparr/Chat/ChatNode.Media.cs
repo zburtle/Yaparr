@@ -43,6 +43,10 @@ internal sealed class MediaGroup
     public long ParentHeardAt;
     public PeerId? Placed;
     public long PlacedAt, LastRequestAt, AttachDialSince, UnreachableSince;
+    /// <summary>When the one in <see cref="Placed"/> was first asked to take us, or 0 if not yet.</summary>
+    public long AttachAskedAt;
+    /// <summary>When a member we sat under went silent or dropped, or 0 (also 0 if that was the sharer).</summary>
+    public long LostAt;
     public readonly HashSet<PeerId> Exclude = new();
     public long ExcludeSince;
     public readonly Dictionary<PeerId, ChildLink> Children = new();
@@ -646,6 +650,13 @@ public sealed partial class ChatNode
             if (now - g.LastRequestAt < (g.ServerBlocked ? ServerBlockedRetryMs : RequestGapMs)) return;
             g.LastRequestAt = now;
             if (g.Placed != null && now - g.PlacedAt > PlaceValidMs) g.Placed = null;
+            // Someone who has left a request to attach unanswered this long is not there, whatever the sharer still thinks.
+            if (g.Placed is { } silent && g.AttachAskedAt != 0 && now - g.AttachAskedAt > (long)_options.MediaEdgeTimeout.TotalMilliseconds)
+            {
+                g.Exclude.Add(silent);
+                g.ExcludeSince = now;
+                g.Placed = null;
+            }
             placed = g.Placed;
             exclude = g.Exclude.Select(x => x.Value).ToList();
         }
@@ -675,6 +686,7 @@ public sealed partial class ChatNode
                 }
                 return;
             }
+            lock (g.Gate) if (g.AttachAskedAt == 0) g.AttachAskedAt = now;
             SendMedia(parent, g, new WireMedia { Op = "attach", Cap = FanoutOf(g) });
             return;
         }
@@ -1153,12 +1165,20 @@ public sealed partial class ChatNode
                 // No room anywhere that we have not ruled out. The ones we gave up on may be fine again (a network
                 // blip looks like a dead parent), and they are all there is, so they get another chance.
                 g.Placed = null;
+                // Just after losing a member we sat under, "no room" most likely means the sharer has not noticed yet and still
+                // counts its place as taken. Go on ruling that member out, or we are sent straight back under it, and ask again shortly.
+                if (g.LostAt != 0 && now - g.LostAt < (long)(_options.MediaEdgeTimeout.TotalMilliseconds * 1.5))
+                {
+                    g.LastRequestAt = now;
+                    return;
+                }
                 g.Exclude.Clear();
                 g.LastRequestAt = now + 1500;
                 return;
             }
             g.Placed = parent;
             g.PlacedAt = now;
+            g.AttachAskedAt = 0;
             g.LastRequestAt = 0;
         }
         AdvanceMedia(g);
@@ -1194,7 +1214,7 @@ public sealed partial class ChatNode
                 g.Parent = peer.Id;
                 g.ParentHeardAt = Environment.TickCount64;
                 g.Placed = null;
-                g.AttachDialSince = g.UnreachableSince = 0;
+                g.AttachDialSince = g.UnreachableSince = g.LostAt = 0;
                 g.Exclude.Clear();
                 g.Suspect = false;
                 g.ServerBlocked = false;
@@ -1364,6 +1384,7 @@ public sealed partial class ChatNode
                     g.Parent = null;
                     g.Exclude.Add(parent);
                     g.ExcludeSince = now;
+                    g.LostAt = parent == g.Info.Root ? 0 : now;
                     g.Placed = null;
                     g.LastRequestAt = 0;
                 }
@@ -1394,6 +1415,7 @@ public sealed partial class ChatNode
                         g.Parent = null;
                         g.Exclude.Add(id);
                         g.ExcludeSince = Environment.TickCount64;
+                        g.LostAt = id == g.Info.Root ? 0 : g.ExcludeSince;
                         g.Placed = null;
                         g.LastRequestAt = 0;
                     }
