@@ -44,6 +44,8 @@ public sealed partial class Session : IDisposable
     private double? _bannerProgress;
     private ChatNode? _node;
     private NetworkWatch? _networkWatch;
+    private PowerSaveWatch? _powerWatch;
+    private bool _metered, _powerSave;
 
     internal ChatNode? Node => _node;
     private Yaparr.History.Sqlite.SqliteHistoryStore? _historyStore;
@@ -207,11 +209,15 @@ public sealed partial class Session : IDisposable
         var identity = _data.LoadOrCreateIdentity();
         var traversal = TraversalOptions.Load(Path.Combine(_data.Directory, "network.json"));
         var historyCipher = HistoryCipher.LoadOrCreate(Path.Combine(_data.Directory, "history.key"));
+        // Asked before the node starts, so a phone on mobile data never says it can relay.
+        _metered = NetworkWatch.IsMeteredNow(Android.App.Application.Context);
+        _powerWatch = PowerSaveWatch.Start(Android.App.Application.Context, on => UI(() => { _powerSave = on; UpdateRelaying(); }));
+        _powerSave = _powerWatch?.IsOn == true;
         var node = _node = new ChatNode(new ChatNodeOptions
         {
             DisplayName = name,
             TypingIndicators = _settings.TypingIndicators,
-            RelayForOthers = _settings.RelayForOthers,
+            RelayForOthers = MayRelayNow(),
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -275,7 +281,8 @@ public sealed partial class Session : IDisposable
         node.RefusedPeersChanged += () => UI(UpdateSync);
         node.Start();
         if (node.IsRemovedFromAccount) Notice?.Invoke(DeviceList.RemovedNotice);
-        if (OperatingSystem.IsAndroidVersionAtLeast(24)) _networkWatch = NetworkWatch.Start(Android.App.Application.Context, node.NotifyNetworkChanged);
+        if (OperatingSystem.IsAndroidVersionAtLeast(24)) _networkWatch = NetworkWatch.Start(Android.App.Application.Context, node.NotifyNetworkChanged,
+            metered => UI(() => { _metered = metered; UpdateRelaying(); }));
         _saveTimer.Start();
         _syncTimer.Tick += (_, _) => UpdateSync();
         _syncTimer.Start();
@@ -1741,6 +1748,30 @@ public sealed partial class Session : IDisposable
         else _node.NotifyNetworkChanged();
     }
 
+    /// <summary>Why this phone is not helping others connect just now, though the setting says it may: null when nothing holds it back.</summary>
+    public string? RelayPausedBecause =>
+        !_settings.RelayForOthers ? null
+        : _metered ? "Paused now: this phone is on mobile data or another metered network."
+        : _powerSave ? "Paused now: battery saver is on."
+        : null;
+
+    /// <summary><see cref="RelayPausedBecause"/> may say something else now.</summary>
+    public event Action? RelayingChanged;
+
+    // The setting, held back on a network that counts data and while the phone is saving its battery: passing others' traffic on spends both.
+    private bool MayRelayNow() => _settings.RelayForOthers && !_metered && !_powerSave;
+
+    /// <summary>Tells the node whether to relay, after the setting, the network or battery saver changed.</summary>
+    public void UpdateRelaying()
+    {
+        if (_node is { } node && node.RelayForOthers != MayRelayNow())
+        {
+            node.RelayForOthers = MayRelayNow();
+            Log(MayRelayNow() ? "relaying for others again" : "not relaying for others: " + (_metered ? "metered network" : _powerSave ? "battery saver" : "turned off"));
+        }
+        RelayingChanged?.Invoke();
+    }
+
     public void SetRequirePostQuantum(bool on)
     {
         _settings.RequirePostQuantum = on;
@@ -1811,6 +1842,8 @@ public sealed partial class Session : IDisposable
         _cts.Cancel();
         _networkWatch?.Stop();
         _networkWatch = null;
+        _powerWatch?.Stop();
+        _powerWatch = null;
         _node?.Dispose();
         _node = null;
         _historyStore?.Dispose();

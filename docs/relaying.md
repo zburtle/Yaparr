@@ -13,7 +13,8 @@ you have. Relayed paths add latency and spend the relay's bandwidth. Disable wit
 Relaying for others is on by default and can be turned off (Settings > Network > Relaying, "Help others connect",
 on the computer and the phone; `ChatNode.RelayForOthers`), which is meant for a connection with a data cap. Turned
 off, a device neither relays connections nor passes streams on to others, but is still relayed itself when it needs
-to be. Otherwise a node relays when its network allows it (a public address, an open port mapping, or a
+to be. A phone does the same by itself while its network is metered (mobile data, a hotspot) or battery saver is on,
+and starts again afterwards; the setting stays as it is. Otherwise a node relays when its network allows it (a public address, an open port mapping, or a
 router that keeps the same public port for every destination: `ChatNode.IsRelayCapable`) and refuses otherwise,
 so members behind strict routers never carry anyone's traffic. Members announce this to the people they are
 connected to (`Rly` in the hello, and a `caps` message when it changes), and a peer only asks members that can
