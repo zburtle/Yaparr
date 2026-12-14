@@ -1,0 +1,113 @@
+name: Network tests
+
+# Runs the network test tool (see tools/README.md) and attaches what it found. Started by hand only: Actions, "Network tests", "Run workflow".
+# By default every agent is a process on the runner, which needs no account and creates nothing. On DigitalOcean the tool creates real machines,
+# which cost money, and needs the repository secrets DIGITALOCEAN_TOKEN and NETTEST_SSH_KEY.
+on:
+  workflow_dispatch:
+    inputs:
+      where:
+        description: Where the agents run
+        type: choice
+        options:
+          - this runner
+          - DigitalOcean
+        default: this runner
+      scenarios:
+        description: Scenario names separated by spaces, or "all" for every one that can run there
+        default: all
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    # One run of each kind at a time: the last step deletes every machine that has this workflow's tag.
+    concurrency:
+      group: network-tests-${{ inputs.where }}
+      cancel-in-progress: false
+    env:
+      WHERE: ${{ inputs.where }}
+      SCENARIOS: ${{ inputs.scenarios }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build tools/Yaparr.NetTest -c Release
+
+      - name: Set up the DigitalOcean account
+        if: inputs.where == 'DigitalOcean'
+        env:
+          DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+          SSH_KEY: ${{ secrets.NETTEST_SSH_KEY }}
+        run: |
+          if [ -z "$DIGITALOCEAN_TOKEN" ] || [ -z "$SSH_KEY" ]; then
+            echo "::error::Add the repository secrets DIGITALOCEAN_TOKEN and NETTEST_SSH_KEY first (see tools/README.md)."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" | tr -d '\r' > ~/.ssh/yaparr-nettest)
+          # A tag of its own, so that the cleanup below never deletes the machines of a run started from someone's PC.
+          echo '{ "tag": "yaparr-nettest-ci", "maxDroplets": 13 }' > nettest.json
+          # What setup prints includes the account's email address, and these logs are public.
+          dotnet run --no-build -c Release --project tools/Yaparr.NetTest -- setup --key "$HOME/.ssh/yaparr-nettest" --name yaparr-nettest-ci > /dev/null
+
+      - name: Run the scenarios
+        env:
+          DIGITALOCEAN_TOKEN: ${{ inputs.where == 'DigitalOcean' && secrets.DIGITALOCEAN_TOKEN || '' }}
+        run: |
+          set -f
+          known=$(cd tools/Yaparr.NetTest/scenarios && ls | sed 's/\.json$//')
+          where=--local
+          if [ "$WHERE" = "DigitalOcean" ]; then where=; fi
+          if [ "$SCENARIOS" = "all" ]; then
+            if [ -n "$where" ]; then
+              # Those that need no shaped network, router or TURN server, which a process on the runner has none of. Not voice either: its ten
+              # members did not all get onto the voice tree when run on one computer.
+              SCENARIOS="local-demo basic tree rush late restart failover"
+            else
+              SCENARIOS=$(echo "$known" | grep -vx local-demo)
+            fi
+          fi
+          for s in $SCENARIOS; do
+            echo "$known" | grep -qxF -- "$s" || { echo "::error::There is no scenario called '$s'."; exit 1; }
+          done
+          failed=
+          for s in $SCENARIOS; do
+            echo "::group::$s"
+            dotnet run --no-build -c Release --project tools/Yaparr.NetTest -- run "$s" $where || failed="$failed $s"
+            echo "::endgroup::"
+          done
+          if [ -n "$failed" ]; then
+            echo "::error::Failed:$failed"
+            exit 1
+          fi
+
+      - name: Put the reports on the run's page
+        if: always()
+        run: cat results/*/report.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true
+
+      - name: Attach the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: network-test-results
+          path: results/
+          if-no-files-found: ignore
+
+      # The tool deletes its own machines when it finishes, fails or is stopped; this is for a job that was cut off before it could.
+      - name: Delete any machine left over
+        if: always() && inputs.where == 'DigitalOcean'
+        env:
+          DIGITALOCEAN_TOKEN: ${{ secrets.DIGITALOCEAN_TOKEN }}
+        run: |
+          # Without that tag in the settings, cleanup would delete the machines of runs started elsewhere.
+          if grep -q yaparr-nettest-ci nettest.json 2>/dev/null; then
+            dotnet run --no-build -c Release --project tools/Yaparr.NetTest -- cleanup --settings nettest.json
+          fi

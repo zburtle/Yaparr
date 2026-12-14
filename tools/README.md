@@ -59,6 +59,30 @@ A run takes the scenario's length plus two or three minutes for creating the mac
 
 **Cost and safety.** The machines are the smallest size, billed while they exist; a run costs a few cents. The tool deletes what it created when it finishes, fails or is stopped with Ctrl+C. Everything carries the tag `yaparr-nettest`, and `cleanup` removes anything left over (for example after your PC lost power mid-run). `maxDroplets` in `nettest.json` (default 10) stops a scenario from creating more than you expect. `--keep` leaves the machines running so you can log in and look; you pay until you run `cleanup`.
 
+## Running it from GitHub
+
+The **Network tests** workflow (`.github/workflows/network-tests.yml`) runs the tool on a GitHub runner. It is started by hand: Actions, *Network tests*, *Run workflow*, or
+
+```powershell
+gh workflow run network-tests.yml
+```
+
+The report of each scenario is shown on the run's page, and the whole `results` folder is attached to it. The run fails if any check in any scenario failed.
+
+- **Where the agents run.** *this runner* (the default) starts every agent on the runner itself: no account, no cost, but no NATs, shaped networks or TURN server, so `all` means only the scenarios that need none of them, without `voice`, whose ten members did not all get onto the voice tree when run on one computer. *DigitalOcean* creates real machines and costs money; `all` then means every scenario except `local-demo`.
+- **Scenarios.** `all`, or names separated by spaces (`gh workflow run network-tests.yml -f scenarios="rush late"`).
+- **Secrets for DigitalOcean.** The token, and the private key that `setup` made on your PC, so that runs do not add a new key to your account each time:
+
+  ```powershell
+  gh secret set DIGITALOCEAN_TOKEN
+  ```
+
+  ```powershell
+  Get-Content -Raw $HOME/.ssh/yaparr-nettest | gh secret set NETTEST_SSH_KEY
+  ```
+
+  Machines made by the workflow are tagged `yaparr-nettest-ci`, not `yaparr-nettest`, and the job deletes any left over. `cleanup` on your PC does not see them unless `tag` in your `nettest.json` says `yaparr-nettest-ci`. Your droplet limit has to cover the biggest scenario you run (`crowd` needs 13).
+
 ## Scenarios
 
 | Scenario | Machines | What it checks |
