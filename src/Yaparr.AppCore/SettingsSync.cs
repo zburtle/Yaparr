@@ -129,9 +129,14 @@ public sealed class SettingsPush
 
     public SettingsPush(ChatNode node) => _node = node;
 
+    // Friends relay for each other (ChatNode.RelayForFriends), so the node has to know who they are.
+    private void ShareFriends(AppSettings settings) =>
+        _node.SetFriends(Friends.With(settings, FriendStates.Friends).Where(id => id.Length == 64 && id.All(Uri.IsHexDigit)).Select(id => new Yaparr.Identity.PeerId(id)).ToList());
+
     /// <summary>On start: takes what the account holds into <paramref name="settings"/> (returns true if that changed them, so they are saved), and gives the account what this device has that it does not.</summary>
     public bool Seed(AppSettings settings)
     {
+        ShareFriends(settings);
         var held = _node.AccountSettings;
         bool changed = false;
         foreach (var (name, value) in held) changed |= SettingsSync.Apply(settings, name, value);
@@ -144,13 +149,14 @@ public sealed class SettingsPush
     public bool Remote(AppSettings settings, string name, string? value)
     {
         bool changed = SettingsSync.Apply(settings, name, value);
-        if (changed) _last = SettingsSync.Snapshot(settings);
+        if (changed) { _last = SettingsSync.Snapshot(settings); ShareFriends(settings); }
         return changed;
     }
 
     /// <summary>The settings were saved here: what differs from what was last known goes to the account.</summary>
     public void Local(AppSettings settings)
     {
+        ShareFriends(settings);
         var now = SettingsSync.Snapshot(settings);
         foreach (var (name, value) in SettingsSync.Changes(_last, now, _node.AccountSettings)) _node.SetAccountSetting(name, value);
         _last = now;

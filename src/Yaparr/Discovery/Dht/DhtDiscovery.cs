@@ -35,16 +35,19 @@ public sealed class DhtDiscovery : IPeerDiscovery, IPeerRecords
             ? Task.FromResult(r.Peers)
             : _node.GetPeersAsync(topic, ct);
 
-    public async Task<int> PublishAsync(IReadOnlyList<IPEndPoint> endpoints, CancellationToken ct = default)
+    public Task<int> PublishAsync(IReadOnlyList<IPEndPoint> endpoints, CancellationToken ct = default) =>
+        PublishAsync(endpoints, Array.Empty<FriendRelayAddress>(), ct);
+
+    public async Task<int> PublishAsync(IReadOnlyList<IPEndPoint> endpoints, IReadOnlyList<FriendRelayAddress> relays, CancellationToken ct = default)
     {
-        if (_identity == null || endpoints.Count == 0) return 0;
+        if (_identity == null || (endpoints.Count == 0 && relays.Count == 0 && Interlocked.Read(ref _lastSeq) == 0)) return 0;
 
         long now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         // The sequence number must go up with every update, also across restarts, so use the clock.
         long seq = Math.Max(Interlocked.Read(ref _lastSeq) + 1, now);
         Interlocked.Exchange(ref _lastSeq, seq);
 
-        var value = PeerRecord.Encode(_identity, endpoints, now);
+        var value = PeerRecord.Encode(_identity, endpoints, now, relays);
         var (seed, publicKey) = PeerRecord.DeriveKey(_identity.Id);
         int stored = await _node.PutMutableAsync(seed, publicKey, PeerRecord.SaltBytes, seq, value, ct).ConfigureAwait(false);
         if (stored > 0) await PublishDeviceIndexAsync(ct).ConfigureAwait(false);
@@ -81,12 +84,25 @@ public sealed class DhtDiscovery : IPeerDiscovery, IPeerRecords
         return found.SelectMany(x => x).Distinct().ToList();
     }
 
-    public async Task<IReadOnlyList<IPEndPoint>> LookupAsync(PeerId peer, CancellationToken ct = default)
+    public async Task<IReadOnlyList<IPEndPoint>> LookupAsync(PeerId peer, CancellationToken ct = default) =>
+        (await RecordOfAsync(peer, ct).ConfigureAwait(false))?.EndPoints ?? (IReadOnlyList<IPEndPoint>)Array.Empty<IPEndPoint>();
+
+    public async Task<IReadOnlyList<ListedRelay>> LookupRelaysAsync(PeerId peer, CancellationToken ct = default)
+    {
+        // The device whose id this is, and, if it is a person's account id, their other devices.
+        var ids = new List<PeerId> { peer };
+        var (_, publicKey) = PeerRecord.DeriveKey(peer);
+        var index = await _node.GetMutableAsync(publicKey, DeviceIndex.SaltBytes, ct).ConfigureAwait(false);
+        if (index != null) ids.AddRange(DeviceIndex.Decode(peer, index.Value).Select(d => d.Id).Where(id => id != peer));
+        var records = await Task.WhenAll(ids.Select(id => RecordOfAsync(id, ct))).ConfigureAwait(false);
+        return records.OfType<PeerRecord>().SelectMany(r => r.FriendRelays.Select(f => new ListedRelay(r.Peer, f.Relay, f.EndPoint))).ToList();
+    }
+
+    private async Task<PeerRecord?> RecordOfAsync(PeerId peer, CancellationToken ct)
     {
         var (_, publicKey) = PeerRecord.DeriveKey(peer);
         var item = await _node.GetMutableAsync(publicKey, PeerRecord.SaltBytes, ct).ConfigureAwait(false);
-        if (item == null) return Array.Empty<IPEndPoint>();
-        return PeerRecord.Decode(peer, item.Value)?.EndPoints ?? (IReadOnlyList<IPEndPoint>)Array.Empty<IPEndPoint>();
+        return item == null ? null : PeerRecord.Decode(peer, item.Value);
     }
 
     public void Dispose() => _node.Dispose();

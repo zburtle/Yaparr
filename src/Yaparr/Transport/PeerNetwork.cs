@@ -303,7 +303,8 @@ public sealed class PeerNetwork : IDisposable
             if (conn == null)
             {
                 if (payload.Span[0] != PeerConnection.Magic || payload.Span[1] != 1) return;
-                if (Get(origin) is { IsRelayed: false }) return;
+                // A direct connection stands, unless it runs through the shared server, which this may replace.
+                if (Get(origin) is { IsRelayed: false } direct && IsMetered?.Invoke(direct) != true) return;
                 if (RelayedAcceptPolicy?.Invoke(relay, origin) != true) return;
                 conn = CreateRelayed(relay, relayId, origin);
                 conn.Inbound = true;

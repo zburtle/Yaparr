@@ -146,6 +146,9 @@ internal sealed class Wire
     /// <summary>In a hello: this device takes orders for its call from another device of the same account (<see cref="Wire.VoiceCommand"/>). Absent from older versions.</summary>
     public bool? Ctl { get; set; }
 
+    /// <summary>In a hello or caps to a friend: we will relay for you, and strangers can dial us at this address (empty takes it back). See <c>ChatNode.RelayForFriends</c>.</summary>
+    [JsonPropertyName("frl")] public string? Fr { get; set; }
+
     /// <summary>With <see cref="Wire.VoiceCommand"/>: what the order is about (a person's device id, a sound's id or a voice channel's id), and a number for it (a volume in percent).</summary>
     public string? Arg { get; set; }
     public int? Num { get; set; }

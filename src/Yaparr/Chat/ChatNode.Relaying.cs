@@ -91,7 +91,7 @@ public sealed partial class ChatNode
     // and forwarding it ourselves), so relaying never takes more of the connection than that. Only the sharer's own direction counts, and
     // only for as long as the share is announced; everything else keeps the small caps.
     private bool TakeRelayedStreamAllowance(PeerId from, PeerId to, int bytes) =>
-        IsSharingWith(from, to) && MediaBudget.TryTake(bytes, Environment.TickCount64);
+        (IsSharingWith(from, to) || IsFriendRelayPair(from, to)) && MediaBudget.TryTake(bytes, Environment.TickCount64);
 
     internal bool IsSharingWith(PeerId sharer, PeerId viewer)
     {
@@ -103,6 +103,7 @@ public sealed partial class ChatNode
     /// <summary>Tells everyone we are connected to whether we relay and whether our router is strict, when either has changed since last time.</summary>
     internal void AnnounceRelayCapability()
     {
+        AnnounceFriendRelay(always: false);
         bool relay = IsRelayCapable, strict = HasStrictRouter;
         int now = (relay ? 1 : 0) | (strict ? 2 : 0);
         int before = Interlocked.Exchange(ref _announcedRelay, now);
@@ -121,6 +122,7 @@ public sealed partial class ChatNode
     {
         get
         {
+            if (StrictRouterOverride is { } forced) return forced;
             var status = NetworkStatus;
             return status.Nat.Type == NatType.Symmetric && status.Mapping == null && _tunnel == null;
         }
@@ -172,7 +174,7 @@ public sealed partial class ChatNode
     // The handshake still proves who they are, so this only decides whether we answer at all.
     private bool MayAcceptRelayed(PeerConnection via, PeerId from) =>
         via.RemoteId is { } v && !IsBlocked(from) && !IsBlocked(v) &&
-        ((_introducedVia.TryGetValue(from, out var vias) && vias.ContainsKey(v)) ||
+        (IsOurFriendRelay(v) || (_introducedVia.TryGetValue(from, out var vias) && vias.ContainsKey(v)) ||
          (_peers.TryGetValue(v, out var state) && _rooms.Keys.Any(k => state.Links(k).ContainsKey(from.Value))));
 
     private const long StandbyRetryMs = 10_000;

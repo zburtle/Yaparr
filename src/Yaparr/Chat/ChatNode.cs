@@ -46,6 +46,9 @@ public sealed class ChatNodeOptions
     /// </summary>
     public bool RelayForOthers { get; init; } = true;
 
+    /// <summary>Whether this node starts out relaying for its friends, whoever they are talking to (<see cref="ChatNode.RelayForFriends"/>).</summary>
+    public bool RelayForFriends { get; init; } = true;
+
     /// <summary>
     /// Look for the other devices of this account on its topic and connect to them, so that devices with no room in common (a phone
     /// just linked with a QR code) still meet and share the account's settings. On by default; a test that counts the addresses a
@@ -489,6 +492,7 @@ public sealed partial class ChatNode : IDisposable
     {
         _options = options ?? new ChatNodeOptions();
         _relayForOthers = _options.RelayForOthers;
+        _relayForFriends = _options.RelayForFriends;
         _typingIndicators = _options.TypingIndicators;
         _peerCache = new PeerCache(_options.PeerCachePath);
         _wakeBook = new WakeBook(_options.WakePeersPath);
@@ -532,7 +536,7 @@ public sealed partial class ChatNode : IDisposable
 
         if (_options.EnableRelaying)
         {
-            Network.RelayForwardPolicy = MaySharedRoomRelay;
+            Network.RelayForwardPolicy = (a, b) => MaySharedRoomRelay(a, b) || MayFriendRelay(a, b);
             Network.RelayStreamAllowance = TakeRelayedStreamAllowance;
             Network.IsMetered = IsOnSharedServer;
             Network.RelayedAcceptPolicy = MayAcceptRelayed;
@@ -597,6 +601,7 @@ public sealed partial class ChatNode : IDisposable
         _ = RunLoopAsync(() => { PurgeExpiredDirect(null); return Task.CompletedTask; }, "disappearing messages", null, SweepGap);
         _ = Task.Run(OutboxLoopAsync);
         _ = Task.Run(RedialLoopAsync);
+        _ = Task.Run(FriendRelayLoopAsync);
         if (_options.FindOwnDevices) _ = Task.Run(SiblingLoopAsync);
         if (_discoveries.OfType<IPeerRecords>().Any())
             _ = RunLoopAsync(PublishRecordAsync, "address record", null, TimeSpan.FromMinutes(3));
@@ -1295,15 +1300,17 @@ public sealed partial class ChatNode : IDisposable
             var status = NetworkStatus;
             var endpoints = new[] { status.Mapping?.ExternalEndPoint, status.Nat.PublicEndPoint, status.Relay }
                 .OfType<IPEndPoint>().Concat(_options.AdvertisedEndPoints).Concat(LocalIPv6EndPoints()).Distinct().ToList();
-            if (endpoints.Count == 0) return;
+            var relays = ListedFriendRelays();
+            // Nothing to say and nothing said before. (Having listed a friend, we publish the empty record too, so that the listing does not stay up.)
+            if (endpoints.Count == 0 && relays.Count == 0 && _recordPublished.Length == 0) return;
 
-            string fingerprint = string.Join(",", endpoints);
+            string fingerprint = string.Join(",", endpoints) + string.Concat(relays.Select(r => $" via {r.Relay.Short} {r.EndPoint}"));
             long now = Environment.TickCount64;
             if (fingerprint == _recordPublished && now - _recordPublishedAt < RecordRefreshMs) return;
 
             int stored = 0;
             foreach (var records in _discoveries.OfType<IPeerRecords>())
-                stored += await records.PublishAsync(endpoints, _cts.Token).ConfigureAwait(false);
+                stored += await records.PublishAsync(endpoints, relays, _cts.Token).ConfigureAwait(false);
             _options.Log?.Invoke($"published our address ({fingerprint}) to the DHT; {stored} node(s) stored it");
             if (stored > 0) { _recordPublished = fingerprint; _recordPublishedAt = now; }
         }
@@ -1357,7 +1364,9 @@ public sealed partial class ChatNode : IDisposable
         try
         {
             var fresh = await LookupRecordAsync(id, _cts.Token).ConfigureAwait(false);
-            if (fresh.Count == 0 || _peers.ContainsKey(id)) return;
+            if (_peers.ContainsKey(id)) return;
+            _ = TryListedRelayAsync(id, _cts.Token);
+            if (fresh.Count == 0) return;
             redial.EndPoint = fresh[0];
             redial.Next = 0;
             foreach (var ep in fresh) Network.Connect(ep, id);
@@ -1909,6 +1918,7 @@ public sealed partial class ChatNode : IDisposable
         Start();
         _pinned[peer.Value] = 0;
         var topic = Topics.ForPeer(peer);
+        int rounds = 0;
         while (true)
         {
             ct.ThrowIfCancellationRequested();
@@ -1932,6 +1942,8 @@ public sealed partial class ChatNode : IDisposable
                 }
                 if (started.Count > 0 && (await Task.WhenAny(started).ConfigureAwait(false)).IsCompletedSuccessfully) recordConnected.TrySetResult();
             }, ct);
+            // Once the direct attempts have had their turn: they may have listed a friend to go through.
+            if (rounds++ > 0) _ = TryListedRelayAsync(peer, ct);
             var found = await Discovery.FindPeersAsync(topic, ct).ConfigureAwait(false);
             var attempts = found
                 .Where(IsSomeoneElse)
@@ -2005,13 +2017,14 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
             if (room.MemberStates.ContainsKey(state.Id)) room.MemberStates[state.Id] = state;
         // On the shared TURN server? Look for a member who can carry this connection instead (checked after the delay, once we know).
-        if (_turn != null && !conn.IsRelayed && _introducedVia.ContainsKey(state.Id)) ScheduleRelayFallback(state.Id);
+        // Through the shared server: move off it, to a member who introduced them or a friend they list.
+        if (!conn.IsRelayed && ((_turn != null && _introducedVia.ContainsKey(state.Id)) || IsOnSharedServer(conn))) ScheduleRelayFallback(state.Id);
         LogPeerEvent(state.Id, isNew
             ? $"connected to {state.Id.Short} at {conn.RemoteEndPoint}"
             : $"switched to a new connection to {state.Id.Short} at {conn.RemoteEndPoint}");
@@ -2034,6 +2047,7 @@ public sealed partial class ChatNode : IDisposable
         if (!_peers.TryGetValue(id, out var state) || !ReferenceEquals(state.Connection, conn)) return;
         if (!_peers.TryRemove(new KeyValuePair<PeerId, PeerState>(id, state))) return;
         LogPeerEvent(id, $"disconnected from {id.Short} at {conn.RemoteEndPoint}: connection {conn.CloseReason ?? "closed"}");
+        ForgetFriendOffer(id);
 
         foreach (var room in _rooms.Values)
         {
@@ -2090,6 +2104,7 @@ public sealed partial class ChatNode : IDisposable
                 peer.Degree = wire.Deg;
                 peer.CanRelay = wire.Rly;
                 peer.StrictRouter = wire.Sym == true;
+                if (wire.Fr != null) OnFriendRelayOffer(peer, wire.Fr);
                 NoteDecodes(peer.Id, wire.Dec);
                 peer.TakesContentPq = wire.Sg == true;
                 peer.Companion = wire.Cmp == true;
@@ -2195,6 +2210,10 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Media when wire.Room != null && ResolveRoom(peer, wire.Room) is { } mediaRoom && mediaRoom.MemberStates.ContainsKey(peer.Id):
                 if (wire.Ann != null) OnMediaAnnounce(peer, mediaRoom, wire.Ann);
                 if (wire.Mx != null) OnMediaControl(peer, mediaRoom, wire.Mx);
+                break;
+
+            case Wire.Caps when wire.Fr != null:
+                OnFriendRelayOffer(peer, wire.Fr);
                 break;
 
             case Wire.Caps when wire.Rly != null:
@@ -2514,7 +2533,12 @@ public sealed partial class ChatNode : IDisposable
                     if (onServer && ++triesWhileOnServer > 3) break;
 
                     var relay = RelayCandidates(target).FirstOrDefault();
-                    if (relay == null) break;
+                    if (relay == null)
+                    {
+                        // No member to go through; a friend of theirs, listed in their record, may do.
+                        await TryListedRelayAsync(target, _cts.Token).ConfigureAwait(false);
+                        break;
+                    }
 
                     _options.Log?.Invoke(onServer
                         ? $"moving {target.Short} off the shared relay server, via {relay.RemoteId!.Value.Short}"
@@ -2603,7 +2627,7 @@ public sealed partial class ChatNode : IDisposable
     /// How many people these connections are: a person on three devices is one, and your own other devices are none (they connect for syncing, not to spread the room).
     /// The connection limits are in people, so a person's devices do not use up slots meant for others.
     /// </summary>
-    private int People(IEnumerable<PeerState> peers) => peers.Where(p => p.AccountId != AccountId).Select(p => p.AccountId).Distinct().Count();
+    private int People(IEnumerable<PeerState> peers) => peers.Where(p => p.AccountId != AccountId && !IsFriendOnTheSide(p)).Select(p => p.AccountId).Distinct().Count();
 
     private Candidate AddCandidate(IPEndPoint endPoint, PeerId? id, PeerId? via)
     {
@@ -2704,17 +2728,19 @@ public sealed partial class ChatNode : IDisposable
     }
 
     private bool IsPinned(PeerState p) =>
+        IsFriend(p) || UsesUsForAFriend(p.Id) ||
         _pinned.ContainsKey(p.Id.Value) || _pinned.ContainsKey(p.Connection.RemoteEndPoint.ToString()) || _directChats.ContainsKey(p.Id);
 
     private bool EnforceCap(PeerState peer)
     {
         int max = _options.MaxConnections;
         // People, not devices, are counted, but a person cannot use any number of devices to get around the limit: there is a ceiling on connections too.
-        if (max <= 0 || (People(_peers.Values) <= max && _peers.Count <= max * 2) || IsPinned(peer)) return true;
+        if (max <= 0 || (People(_peers.Values) <= max && _peers.Values.Count(p => !IsFriendOnTheSide(p)) <= max * 2) || IsPinned(peer)) return true;
 
         // In a stream's tree, members we have not heard of yet connect to ask where to attach, or to attach to us.
         // They are let in over the limit for a moment; the ones that become our neighbours are pinned and stay.
-        if (TakesPartInStream && People(_peers.Values) <= max + MediaGraceConnections)
+        // So is someone coming through us to a friend of ours: they stay once we are passing things on for them.
+        if ((TakesPartInStream || RelaysForAFriend) && People(_peers.Values) <= max + MediaGraceConnections)
         {
             _ = Task.Run(async () =>
             {

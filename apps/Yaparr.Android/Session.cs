@@ -218,6 +218,7 @@ public sealed partial class Session : IDisposable
             DisplayName = name,
             TypingIndicators = _settings.TypingIndicators,
             RelayForOthers = MayRelayNow(),
+            RelayForFriends = MayRelayForFriendsNow(),
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,
@@ -1796,7 +1797,7 @@ public sealed partial class Session : IDisposable
 
     /// <summary>Why this phone is not helping others connect just now, though the setting says it may: null when nothing holds it back.</summary>
     public string? RelayPausedBecause =>
-        !_settings.RelayForOthers ? null
+        !_settings.RelayForOthers && !_settings.RelayForFriends ? null
         : _metered ? "Paused now: this phone is on mobile data or another metered network."
         : _powerSave ? "Paused now: battery saver is on."
         : null;
@@ -1806,6 +1807,7 @@ public sealed partial class Session : IDisposable
 
     // The setting, held back on a network that counts data and while the phone is saving its battery: passing others' traffic on spends both.
     private bool MayRelayNow() => _settings.RelayForOthers && !_metered && !_powerSave;
+    private bool MayRelayForFriendsNow() => _settings.RelayForFriends && !_metered && !_powerSave;
 
     /// <summary>Tells the node whether to relay, after the setting, the network or battery saver changed.</summary>
     public void UpdateRelaying()
@@ -1815,6 +1817,7 @@ public sealed partial class Session : IDisposable
             node.RelayForOthers = MayRelayNow();
             Log(MayRelayNow() ? "relaying for others again" : "not relaying for others: " + (_metered ? "metered network" : _powerSave ? "battery saver" : "turned off"));
         }
+        if (_node is { } friendsNode) friendsNode.RelayForFriends = MayRelayForFriendsNow();
         RelayingChanged?.Invoke();
     }
 

@@ -188,6 +188,9 @@ public sealed class AppSettings
     /// </summary>
     public bool RelayForOthers { get; set; } = true;
 
+    /// <summary>Relay for your friends, whoever they are talking to (see <c>ChatNode.RelayForFriends</c>). On unless the person turns it off; a choice of this device.</summary>
+    public bool RelayForFriends { get; set; } = true;
+
     /// <summary>
     /// Send logs to the developer when a call or a share ends, something fails, the app closes or it crashed (see <c>LogReporter</c>). On until the
     /// person turns it off. Belongs to the device: not one of the settings kept the same on every device.
