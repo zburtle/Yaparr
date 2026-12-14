@@ -27,6 +27,7 @@ Yaparr is a serverless chat, voice and screen sharing library for .NET with a de
 - [Soundboard](soundboard.md)
 - [Sharing a screen](screen-sharing.md)
 - [Moderation and blocking](moderation.md): blocks, owners, admins, bans, replacing the room secret and channels.
+- [An always-on device](headless.md): a Docker container or a Windows service linked to your account on a machine that never sleeps.
 
 ## How it works
 

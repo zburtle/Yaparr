@@ -1,6 +1,7 @@
 ﻿<Solution>
   <Folder Name="/apps/">
     <Project Path="apps/Yaparr.Cli/Yaparr.Cli.csproj" />
+    <Project Path="apps/Yaparr.Device/Yaparr.Device.csproj" />
     <Project Path="apps/Yaparr.Desktop/Yaparr.Desktop.csproj" />
   </Folder>
   <Folder Name="/src/">

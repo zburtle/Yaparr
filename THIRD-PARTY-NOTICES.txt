@@ -207,6 +207,7 @@ copyright holders named here):
   Microsoft.Win32.SystemEvents Copyright (c) Microsoft Corporation
   QRCoder                     Copyright (c) 2013-2025 Raffael Herrmann, 2024-2025 Shane Krueger
   Velopack                    Copyright (c) 2021 Caelan Sayler, 2024 Velopack Ltd.
+  Microsoft.Extensions.*      Copyright (c) Microsoft Corporation (the always-on device)
 
 SkiaSharp and HarfBuzzSharp draw the text and graphics. The native libraries inside them
 include Skia, HarfBuzz, FreeType, libpng, zlib and others, each under its own licence. Their
