@@ -153,10 +153,13 @@ public sealed partial class ChatNode
                     break;
             }
 
-            items.Add(status.Mapping != null
+            items.Add(status.Mapping is { Method: "VPN" } forwarded
+                ? new(CheckLevel.Ok, "The VPN forwards a port to you", $"Others can connect to port {forwarded.ExternalEndPoint.Port} at the VPN's address.")
+                : status.Mapping != null
                 ? new(CheckLevel.Ok, "Router port is open", $"{status.Mapping.Method} opened port {status.Mapping.ExternalEndPoint.Port}.")
                 : vpnUp
-                    ? new(CheckLevel.Info, "Router port", "Not used while the VPN is connected.")
+                    ? new(CheckLevel.Info, "No port forwarded by the VPN",
+                        "Others cannot connect to you unprompted. With Proton VPN, pick a P2P server and turn NAT-PMP (port forwarding) on when making the configuration.")
                     : new(CheckLevel.Info, "Router port", "Your router did not open a port automatically (UPnP and NAT-PMP are off or unsupported)."));
         }
 

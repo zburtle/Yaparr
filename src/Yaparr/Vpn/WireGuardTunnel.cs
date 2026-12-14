@@ -90,12 +90,27 @@ public sealed class WireGuardTunnel : ITunnel, IDisposable
 
     public VpnState State => _state;
 
+    internal WireGuardConfig Config => _config;
+
     /// <summary>How long nothing at all has come back from the server. Long silence on a connected tunnel usually means another device is using the same configuration.</summary>
     public TimeSpan SilentFor => _state == VpnState.Connected ? TimeSpan.FromMilliseconds(Environment.TickCount64 - Math.Max(_lastReceive, Interlocked.Read(ref _handshakeAt))) : TimeSpan.Zero;
 
     public IPAddress LocalAddress => _config.Address;
 
     internal bool TunnelLocalAddresses { get; set; }
+
+    // Port forwarding (TunnelPortMapper). The gateway has a private address, so it has to be named to be reached through the tunnel. Once it forwards
+    // a port to us, the people arriving on it appear to come from the gateway too (Proton rewrites the source), and our answers go back the same way.
+    internal IPAddress? PortGateway { get; set; }
+    internal bool Forwarding { get; set; }
+    internal Action<ReadOnlyMemory<byte>>? PortReply { get; set; }
+
+    internal void SendToPortGateway(ReadOnlySpan<byte> payload)
+    {
+        if (PortGateway is { } gateway) TrySend(payload, new IPEndPoint(gateway, TunnelPortMapper.GatewayPort));
+    }
+
+    private bool IsGatewayTraffic(IPEndPoint to) => to.Address.Equals(PortGateway) && (Forwarding || to.Port == TunnelPortMapper.GatewayPort);
 
     public DateTimeOffset? LastHandshake
     {
@@ -154,7 +169,7 @@ public sealed class WireGuardTunnel : ITunnel, IDisposable
 
     public bool TrySend(ReadOnlySpan<byte> packet, IPEndPoint to)
     {
-        if (!TunnelLocalAddresses && TurnClient.IsLocal(to.Address)) return false;
+        if (!TunnelLocalAddresses && TurnClient.IsLocal(to.Address) && !IsGatewayTraffic(to)) return false;
         // Packets the tunnel cannot carry (no address of that family in the configuration) are dropped, never sent directly.
         var source = _config.AddressFor(to.AddressFamily);
         if (source == null)
@@ -424,6 +439,11 @@ public sealed class WireGuardTunnel : ITunnel, IDisposable
         if (destinationPort != _mux.LocalPort || length < 0 || headerLength + 8 + length > total) return;
 
         var source = new IPEndPoint(new IPAddress(ip.AsSpan(12, 4)), sourcePort);
+        if (sourcePort == TunnelPortMapper.GatewayPort && source.Address.Equals(PortGateway))
+        {
+            PortReply?.Invoke(ip.AsMemory(headerLength + 8, length));
+            return;
+        }
         _mux.Inject(ip.AsMemory(headerLength + 8, length), source, viaRelay: false);
     }
 

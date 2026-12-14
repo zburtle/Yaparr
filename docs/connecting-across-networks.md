@@ -73,6 +73,10 @@ tunnel and shown in the status bar. The config, including its private key, is sa
 folder and is therefore part of a backup. The server's address can be IPv4 or IPv6, and the interface can have an IPv4 address, an IPv6 address, or both. Traffic is carried over either family as long as the configuration has an address of that family; public traffic for a family the configuration does not cover is dropped. A single peer is supported, and the client does
 not answer handshakes started by the server, so it relies on its own 2-minute rekey.
 
+**Port forwarding.** While the VPN is up the router is not asked for a port, but the VPN can be. Yaparr sends NAT-PMP (RFC 6886) through the tunnel to the gateway, the first address of the tunnel's private network (`10.2.0.1` for Proton VPN), asking for a public port that leads to its own (`TunnelPortMapper`). If one is given, others can connect unprompted: the port is shown in the status bar and the network check, announced to the DHT and put in the address record, and it is renewed every 30 seconds (the lease is 60) and given back when the VPN is disconnected or Yaparr closes. It usually changes when the VPN reconnects to its server, and is then announced again. A server that offers no port never answers, and after a few tries is asked only every five minutes. `portMapping: false` turns this off too.
+
+With Proton VPN it needs a paid plan and a configuration made with **NAT-PMP (port forwarding)** turned on for a P2P server. Proton makes everyone arriving on the port appear to come from the gateway's address, so Yaparr sends its answers to them back through the tunnel, and counts its limits on new connections from one local address as limits for all of them, as behind a reverse proxy.
+
 Settings live in `network.json` in the profile folder (all keys optional). The Desktop app looks for peers on the local network too unless `localDiscovery` is `false`:
 
 ```json

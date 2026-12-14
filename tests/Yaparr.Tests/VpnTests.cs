@@ -167,6 +167,8 @@ internal sealed class TestWireGuardServer : IDisposable
         return sum == 0xFFFF;
     }
 
+    internal Task SendToClient(IPEndPoint from, byte[] payload) => SendIp(from, _clientPort, _clientAddress!, payload);
+
     private async Task SendIp(IPEndPoint from, int toPort, IPAddress toAddress, byte[] payload)
     {
         var ip = new byte[28 + payload.Length];

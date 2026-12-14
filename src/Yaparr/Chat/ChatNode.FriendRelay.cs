@@ -46,7 +46,7 @@ public sealed partial class ChatNode
         {
             if (Equals(_publicEndPoint, value)) return;
             _publicEndPoint = value;
-            Network.SharesProxyAddress = value != null;
+            Network.SharesProxyAddress = value != null || _forwarding?.Mapping != null;
             if (value != null) _peerCache.RememberSelf(value);
             AnnounceRelayCapability();
             if (_started) _ = PublishRecordAsync();
