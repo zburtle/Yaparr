@@ -113,23 +113,28 @@ public static class Dialogs
         return result;
     }
 
-    /// <summary>Asks for some of <paramref name="options"/> (check boxes), at most <paramref name="max"/>. Null when cancelled; the indexes picked otherwise (at least one).</summary>
-    public static async Task<IReadOnlyList<int>?> PickManyAsync(Window owner, string title, string text, IReadOnlyList<string> options, string accept, int max)
+    /// <summary>
+    /// Asks for some of <paramref name="options"/> (check boxes), at most <paramref name="max"/>. Null when cancelled; the indexes picked otherwise.
+    /// Nothing is ticked at first, or what <paramref name="ticked"/> says; accepting needs at least one unless <paramref name="allowNone"/>.
+    /// </summary>
+    public static async Task<IReadOnlyList<int>?> PickManyAsync(Window owner, string title, string text, IReadOnlyList<string> options, string accept, int max,
+        IReadOnlyList<bool>? ticked = null, bool allowNone = false)
     {
         IReadOnlyList<int>? result = null;
-        var boxes = options.Select(o => new CheckBox { Content = o }).ToList();
-        var ok = new Button { Content = accept, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, IsEnabled = false };
+        var boxes = options.Select((o, i) => new CheckBox { Content = o, IsChecked = ticked != null && ticked[i] }).ToList();
+        var ok = new Button { Content = accept, MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center, IsEnabled = allowNone };
         ok.Classes.Add("primary");
         var cancel = new Button { Content = "Cancel", MinWidth = 80, HorizontalContentAlignment = HorizontalAlignment.Center };
         var count = new TextBlock { Opacity = 0.7, VerticalAlignment = VerticalAlignment.Center };
         void Update()
         {
             int picked = boxes.Count(b => b.IsChecked == true);
-            ok.IsEnabled = picked > 0;
-            count.Text = picked == 0 ? "" : $"{picked} of at most {max}";
+            ok.IsEnabled = allowNone || picked > 0;
+            count.Text = ticked != null ? $"{picked} of {boxes.Count} ticked" : picked == 0 ? "" : $"{picked} of at most {max}";
             foreach (var b in boxes) b.IsEnabled = b.IsChecked == true || picked < max;
         }
         foreach (var b in boxes) b.IsCheckedChanged += (_, _) => Update();
+        if (ticked != null) Update();
         var holder = new StackPanel { Spacing = 2 };
         foreach (var b in boxes) holder.Children.Add(b);
         var dialog = new Window

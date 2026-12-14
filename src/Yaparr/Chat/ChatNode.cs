@@ -895,6 +895,7 @@ public sealed partial class ChatNode : IDisposable
         LoadRoster(room);
         LoadRekeyState(room);
         NoteRoomChanged(room, joined: true);
+        AskSiblingsForRoster(room);
 
         foreach (var peer in _peers.Values)
         {
@@ -1674,7 +1675,7 @@ public sealed partial class ChatNode : IDisposable
             bool fresh = live && m.Ts >= DateTimeOffset.UtcNow.Subtract(LiveWindow).ToUnixTimeMilliseconds();
             // From a mailbox: a message from the last few minutes is news (it is how a device that was asleep hears), an older one is shown as missed.
             if (fromMailbox) fresh = m.Ts >= DateTimeOffset.UtcNow.Subtract(MailboxFreshWindow).ToUnixTimeMilliseconds();
-            NoteMember(room, new PeerId(m.From), m.Name);
+            NoteMember(room, new PeerId(m.From), m.Name, m.Ts);
             if (!room.History.TryAdd(m))
             {
                 if (level == PqLevel.Proven) room.History.SetVerified(m);
@@ -2114,7 +2115,7 @@ public sealed partial class ChatNode : IDisposable
                 LogPeerEvent(peer.Id, $"hello from {peer.Id.Short} ({peer.Name}): declares {wire.Rooms?.Length ?? 0} room(s); we are in {_rooms.Count}");
                 if (first && !EnforceCap(peer)) break;
                 if (first) PeerConnected?.Invoke(peer.Info);
-                if (first && IsSibling(peer)) { SendAccountState(peer); SendDirectSync(peer); SendViewing(peer); SendWatches(peer); TellNewDeviceAboutVoice(peer); }
+                if (first && IsSibling(peer)) { SendAccountState(peer); SendRosters(peer); SendDirectSync(peer); SendViewing(peer); SendWatches(peer); TellNewDeviceAboutVoice(peer); }
                 if (first) SendDmKeyIfKnown(peer);
                 if (first) SendPqProof(peer);
                 // Direct messages still waiting go now and not before: the hello says whether they may carry their post-quantum signatures.
@@ -2197,6 +2198,10 @@ public sealed partial class ChatNode : IDisposable
                 break;
             case Wire.DmKey2 or Wire.DmKey2Taken when wire.Text is { Length: <= 64 }:
                 OnDmKey2(peer, wire.Text, answer: wire.Type == Wire.DmKey2Taken);
+                break;
+
+            case Wire.Roster when wire.Id != null && wire.Ros != null:
+                OnRoster(peer, wire.Id, wire.Ros, wire.On == true);
                 break;
 
             case Wire.DirectSync when wire.Have != null:

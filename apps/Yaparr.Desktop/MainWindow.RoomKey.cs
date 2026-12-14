@@ -33,14 +33,20 @@ public partial class MainWindow
     {
         if (OpenRoom() is not var (conv, room) || room.MyRole != RoomRole.Owner) return;
         var people = room.RotationCandidates;
-        int away = people.Count(p => !p.Online);
-        var names = people.Count == 0 ? "nobody else has been here" : string.Join(", ", people.Take(15).Select(p => p.Name)) + (people.Count > 15 ? $" and {people.Count - 15} more" : "");
-        var proceed = await Dialogs.ConfirmAsync(this, "Replace the room key",
-            $"Give the room a new key and hand it to everyone Yaparr has seen in it ({people.Count}): {names}.\n\n"
-            + (away > 0 ? $"{away} of them are away now; they get the key when they come back online within about a month. " : "")
-            + "Banned people and anyone not on this list can no longer find the room or talk in it, even if they kept the old invite. If someone on the list should not have the new key, ban them first.\n\nReplace the key?",
-            "Replace", "Cancel");
-        if (!proceed) return;
+        const string locked = "Banned people and anyone without the key can no longer find the room or talk in it, even if they kept the old invite.";
+        if (people.Count == 0)
+        {
+            if (!await Dialogs.ConfirmAsync(this, "Replace the room key", $"Nobody else has been seen in this room, so nobody else is given the new key. {locked}\n\nReplace the key?", "Replace", "Cancel")) return;
+        }
+        else
+        {
+            var rows = people.Select(p => p.Name + " (" + p.Account.Short + ")" + (p.Online ? "" : p.LeftOut ? ", left out last time" : $", last here {p.LastSeen.LocalDateTime:d}")).ToList();
+            var picked = await Dialogs.PickManyAsync(this, "Replace the room key",
+                $"Give the room a new key. Those ticked are given it; anyone who is away gets it when they come back online within about a month.\n\n{locked}",
+                rows, "Replace", people.Count, people.Select(p => !p.LeftOut).ToList(), allowNone: true);
+            if (picked == null) return;
+            people = picked.Select(i => people[i]).ToList();
+        }
         try
         {
             var invite = room.RotateSecret(people.Select(p => p.Account).ToList());
