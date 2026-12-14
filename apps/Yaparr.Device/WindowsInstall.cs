@@ -29,7 +29,15 @@ internal static class WindowsInstall
 
         if (Run("sc.exe", quiet: true, "query", ServiceName) == 0) Stop();
         Directory.CreateDirectory(Path.GetDirectoryName(Target)!);
-        if (!string.Equals(self, Target, StringComparison.OrdinalIgnoreCase)) File.Copy(self, Target, overwrite: true);
+        if (!string.Equals(self, Target, StringComparison.OrdinalIgnoreCase))
+        {
+            try { OnceFree(() => File.Copy(self, Target, overwrite: true)); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                Console.Error.WriteLine($"Could not copy the program to {Target}: {ex.Message}");
+                return 1;
+            }
+        }
 
         // SIDs, so that it works in any language of Windows: SYSTEM and Administrators everything, Local Service may change what is in it, nobody else.
         Directory.CreateDirectory(directory);
@@ -58,7 +66,7 @@ internal static class WindowsInstall
         Stop();
         if (Run("sc.exe", "delete", ServiceName) != 0) return 1;
         Run("netsh.exe", quiet: true, "advfirewall", "firewall", "delete", "rule", $"name={Rule}");
-        try { if (!string.Equals(Environment.ProcessPath, Target, StringComparison.OrdinalIgnoreCase)) File.Delete(Target); }
+        try { if (!string.Equals(Environment.ProcessPath, Target, StringComparison.OrdinalIgnoreCase)) OnceFree(() => File.Delete(Target)); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Console.Error.WriteLine($"Could not delete {Target}: {ex.Message}"); }
         // The profile holds the account key and the history: it is the person's to delete.
         Console.WriteLine("Removed. The profile folder was left where it is.");
@@ -74,7 +82,17 @@ internal static class WindowsInstall
         return false;
     }
 
-    // Stops the service and waits for it to be gone, so that its file can be replaced.
+    // A service says it has stopped a moment before its process has gone, and until then its file cannot be written or deleted.
+    private static void OnceFree(Action change)
+    {
+        for (int tries = 1; ; tries++)
+        {
+            try { change(); return; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && tries < 60) { Thread.Sleep(500); }
+        }
+    }
+
+    // Stops the service and waits for it to say it has stopped.
     private static void Stop()
     {
         Run("sc.exe", quiet: true, "stop", ServiceName);
