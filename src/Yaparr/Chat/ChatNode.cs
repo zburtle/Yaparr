@@ -31,6 +31,8 @@ public sealed class ChatNodeOptions
     public TraversalOptions Traversal { get; init; } = new();
 
     public WireGuardConfig? Vpn { get; init; }
+    /// <summary>For tests: look at the network although discovery is a stand-in.</summary>
+    internal bool TraversalForTests { get; init; }
 
     public TimeSpan DiscoveryInterval { get; init; } = TimeSpan.FromSeconds(15);
 
@@ -441,6 +443,7 @@ public sealed partial class ChatNode : IDisposable
     private ClockOffsets _clocks = null!;
     private bool _started;
     private PortMapper? _mapper;
+    private TunnelPortMapper? _forwarding;
     private TurnClient? _turn;
     private TurnOptions? _turnOptions;
     private WireGuardTunnel? _tunnel;
@@ -610,7 +613,7 @@ public sealed partial class ChatNode : IDisposable
             _ = Task.Run(() => StartNetworkAsync(_cts.Token));
     }
 
-    private bool TraversalEnabled => _options.Traversal.Enabled && _options.DiscoveryFactory == null;
+    private bool TraversalEnabled => _options.Traversal.Enabled && (_options.DiscoveryFactory == null || _options.TraversalForTests);
 
     private async Task StartNetworkAsync(CancellationToken ct)
     {
@@ -643,6 +646,7 @@ public sealed partial class ChatNode : IDisposable
     {
         var tunnel = Interlocked.Exchange(ref _tunnel, null);
         if (tunnel == null) return;
+        StopForwarding();
         _mux.Tunnel = null;
         tunnel.Dispose();
         VpnStateChanged?.Invoke(VpnState.Disconnected);
@@ -785,6 +789,7 @@ public sealed partial class ChatNode : IDisposable
             PortMapping? mapping = null;
             _turn?.Dispose();
             _turn = null;
+            _mux.AdvertisedPort = null;   // whatever opened it last time is asked again
             string? vpn = _tunnel is { State: VpnState.Connected } ? $"VPN {_tunnel.Describe()}"
                 : _gateway is { State: VpnState.Connected } ? _gateway.Describe() : null;
             _networkSetupError = null;
@@ -803,7 +808,14 @@ public sealed partial class ChatNode : IDisposable
                 }
             }
 
+            // With a VPN carrying the traffic it is the VPN that can open a port, if the provider forwards them.
+            // Asked alongside the look at the network, so that a VPN which never answers does not hold that up.
+            var tunnel = _tunnel;
+            var throughVpn = traversal.PortMapping && tunnel != null ? MapThroughVpnAsync(tunnel, ct) : null;
+
             var nat = await NatProbe.RunAsync(_mux, traversal.StunServers, ct).ConfigureAwait(false);
+            if (throughVpn != null) mapping = await throughVpn.ConfigureAwait(false);
+            if (mapping?.Method == "VPN") mapping = SeenAt(mapping, nat.PublicEndPoint);
             PublishNetwork(new NetworkStatus(nat, mapping, null, vpn));
             // Not one STUN server answered, with nothing in the way of UDP set up by Yaparr: the network is offline or blocks UDP. Told, so an app that can reach a Yaparr Cloud
             // server over the web can offer the gateway.
@@ -826,6 +838,48 @@ public sealed partial class ChatNode : IDisposable
             _networkSetupError = ex.Message;
             _options.Log?.Invoke($"network setup failed: {ex.Message}");
         }
+    }
+
+    private async Task<PortMapping?> MapThroughVpnAsync(WireGuardTunnel tunnel, CancellationToken ct)
+    {
+        if (_forwarding == null)
+        {
+            if (TunnelPortMapper.GatewayFor(tunnel.Config) is not { } gateway) return null;
+            var forwarding = new TunnelPortMapper(tunnel, gateway, _mux.LocalPort, _options.Log);
+            forwarding.Changed += mapped =>
+            {
+                if (!ReferenceEquals(_forwarding, forwarding)) return;
+                var seen = mapped == null ? null : SeenAt(mapped, NetworkStatus.Nat.PublicEndPoint);
+                Advertise(seen);
+                PublishNetwork(NetworkStatus with { Mapping = seen });
+            };
+            _forwarding = forwarding;
+        }
+        var mapping = await _forwarding.MapAsync(ct).ConfigureAwait(false);
+        Advertise(mapping);
+        return mapping;
+    }
+
+    // The port peers are told to use. While one is forwarded they all arrive from the gateway's one local address, as behind a reverse proxy.
+    private void Advertise(PortMapping? mapping)
+    {
+        _mux.AdvertisedPort = mapping?.ExternalEndPoint.Port;
+        Network.SharesProxyAddress = PublicEndPoint != null || mapping != null;
+    }
+
+    // The gateway may not have said what address the port is at: it is the one the VPN is seen at.
+    private static PortMapping? SeenAt(PortMapping mapping, IPEndPoint? seen) =>
+        !mapping.ExternalEndPoint.Address.Equals(IPAddress.Any) ? mapping
+        : seen == null ? null
+        : mapping with { ExternalEndPoint = new IPEndPoint(seen.Address, mapping.ExternalEndPoint.Port) };
+
+    private void StopForwarding()
+    {
+        var forwarding = Interlocked.Exchange(ref _forwarding, null);
+        if (forwarding == null) return;
+        forwarding.Dispose();
+        _mux.AdvertisedPort = null;
+        Network.SharesProxyAddress = PublicEndPoint != null;
     }
 
     private void PublishNetwork(NetworkStatus status)
@@ -853,6 +907,7 @@ public sealed partial class ChatNode : IDisposable
         foreach (var room in _rooms.Values.ToList()) LeaveRoomCore(room);
         Network.Dispose();
         _turn?.Dispose();
+        _forwarding?.Dispose();   // gives the port back while the tunnel is still there
         _mux.Tunnel = null;
         _tunnel?.Dispose();
         _gateway?.Dispose();
