@@ -1,0 +1,9 @@
+# For apps/Yaparr.Device/Dockerfile: only the sources go in.
+.git
+.claude
+.vs
+**/bin
+**/obj
+artifacts
+apps/Yaparr.Android
+tests
