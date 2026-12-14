@@ -95,7 +95,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Install FFmpeg and a virtual X server
-        run: sudo apt-get update && sudo apt-get install -y xvfb x11-utils x11-xserver-utils
+        run: sudo apt-get update && sudo apt-get install -y xvfb x11-utils x11-xserver-utils dbus python3-dbus python3-gi
 
       - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release --filter "FullyQualifiedName~LinuxScreenTests|FullyQualifiedName~ScreenTests|FullyQualifiedName~H264Tests|FullyQualifiedName~GpuScaleTests|FullyQualifiedName~RetargetTests"
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "FullyQualifiedName~LinuxScreenTests|FullyQualifiedName~ScreenTests|FullyQualifiedName~H264Tests|FullyQualifiedName~GpuScaleTests|FullyQualifiedName~RetargetTests|FullyQualifiedName~PortalShortcutTests"
