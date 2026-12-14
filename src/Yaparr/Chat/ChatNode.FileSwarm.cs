@@ -314,10 +314,10 @@ public sealed partial class ChatNode
         _fileDownloads.TryGetValue(root, out var download);
         switch (frame[0])
         {
-            case FileWire.Interest or FileWire.HashesWant or FileWire.Want or FileWire.Cancel:
+            case FileWire.HashesWant or FileWire.Want or FileWire.Cancel:
                 _fileServer.OnFrame(peer, frame);
                 break;
-            case FileWire.Have or FileWire.HaveMore:
+            case FileWire.Interest or FileWire.Have or FileWire.HaveMore:
                 _fileServer.OnFrame(peer, frame);
                 download?.OnFrame(peer, frame);
                 break;
