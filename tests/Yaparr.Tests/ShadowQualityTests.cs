@@ -57,8 +57,9 @@ public class ShadowQualityTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.Empty(said);
             Assert.Equal(0, sharer.ShadowStep);
             Assert.Equal(0, sharer.ShadowChanges);
-            Assert.Contains("3 viewers reported, 1 in trouble, worst 12 fps", sharer.QualityNote);
-            Assert.Contains("would be at the quality asked for", sharer.QualityNote);
+            // The note is about the last second, and on a machine that has just stalled that second can have no report in it: wait for the note instead of reading it once.
+            await TestUtil.WaitFor(() => sharer.QualityNote is { } note && note.Contains("3 viewers reported, 1 in trouble, worst 12 fps")
+                                         && note.Contains("would be at the quality asked for"), 30_000);
         }
         finally { foreach (var v in views) v.Dispose(); }
     }

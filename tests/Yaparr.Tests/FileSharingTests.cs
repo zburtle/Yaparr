@@ -456,14 +456,15 @@ public sealed class FileSharingTests : IDisposable
         var b = NewNode(2, slots: 1);
         var c = NewNode(3, slots: 1);
         var d = NewNode(4, slots: 1);
+        // All three have started before any of them connect: one asked before it has started says it does not have the file and is left alone for a minute,
+        // and then most of the file comes from the sender whether pieces are passed on or not.
+        var downloads = new[] { b.Download(offer, Path.Combine(_dir, "sb")), c.Download(offer, Path.Combine(_dir, "sc")), d.Download(offer, Path.Combine(_dir, "sd")) };
         b.ConnectTo(sender, out var senderToB);
         c.ConnectTo(sender, out var senderToC);
         d.ConnectTo(sender, out var senderToD);
         b.ConnectTo(c, out _);
         b.ConnectTo(d, out _);
         c.ConnectTo(d, out _);
-
-        var downloads = new[] { b.Download(offer, Path.Combine(_dir, "sb")), c.Download(offer, Path.Combine(_dir, "sc")), d.Download(offer, Path.Combine(_dir, "sd")) };
         foreach (var dl in downloads) await Finished(dl, 40);
 
         int blocksPerCopy = offer.PieceCount * (offer.PieceSize / FileOffer.BlockSize);
