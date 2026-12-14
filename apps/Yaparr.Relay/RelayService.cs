@@ -2,12 +2,12 @@ using Microsoft.Extensions.Hosting;
 using Yaparr.AppCore;
 using Yaparr.Identity;
 
-namespace Yaparr.Device;
+namespace Yaparr.Relay;
 
-internal sealed record DeviceSettings(string Directory, string? Code, bool Verbose);
+internal sealed record RelaySettings(string Directory, string? Code, bool Verbose);
 
 /// <summary>Links the device if it is not, then keeps it running until the service or the container is stopped.</summary>
-internal sealed class DeviceService(DeviceSettings settings) : BackgroundService
+internal sealed class RelayService(RelaySettings settings) : BackgroundService
 {
     private const long MaxLogBytes = 5 * 1024 * 1024;
     private readonly object _logGate = new();
@@ -52,7 +52,7 @@ internal sealed class DeviceService(DeviceSettings settings) : BackgroundService
         Keep(line);
     }
 
-    // To the log file only, which a Windows service has nothing else than: logs/device.log in the profile, with one older file beside it.
+    // To the log file only, which a Windows service has nothing else than: logs/relay.log in the profile, with one older file beside it.
     private void Keep(string line)
     {
         try
@@ -60,7 +60,7 @@ internal sealed class DeviceService(DeviceSettings settings) : BackgroundService
             lock (_logGate)
             {
                 var folder = Directory.CreateDirectory(Path.Combine(settings.Directory, "logs")).FullName;
-                var file = Path.Combine(folder, "device.log");
+                var file = Path.Combine(folder, "relay.log");
                 if (File.Exists(file) && new FileInfo(file).Length > MaxLogBytes) File.Move(file, file + ".old", overwrite: true);
                 File.AppendAllText(file, $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} {line}{Environment.NewLine}");
             }

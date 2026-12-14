@@ -1,0 +1,87 @@
+name: Yaparr Relay
+
+# Tries the two ways Yaparr Relay is run (docs/headless.md), neither of which the tests can: the container image, and the Windows service,
+# which needs an administrator. Without a link code it only has to start and wait for one.
+on:
+  pull_request:
+    paths:
+      - apps/Yaparr.Relay/**
+      - src/Yaparr.AppCore/HeadlessDevice.cs
+      - .dockerignore
+      - installer/Relay.wxs
+      - installer/build-relay.ps1
+      - .github/workflows/relay.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the image
+        run: docker build -f apps/Yaparr.Relay/Dockerfile -t yaparr-relay .
+
+      - name: Start it
+        run: |
+          docker run -d --name relay yaparr-relay
+          for i in $(seq 1 30); do docker logs relay 2>&1 | grep -q "Waiting for a link code" && break; sleep 1; done
+          docker logs relay
+          docker logs relay 2>&1 | grep -q "Waiting for a link code"
+          docker stop relay
+          test "$(docker inspect -f '{{.State.ExitCode}}' relay)" = 0
+
+  windows-service:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build two versions of the installer
+        shell: pwsh
+        run: |
+          ./installer/build-relay.ps1 -Version 1.0.0
+          ./installer/build-relay.ps1 -Version 1.0.1
+
+      - name: Install, upgrade and remove the service
+        shell: pwsh
+        run: |
+          function Invoke-Msi($what, $msi, $more) {
+            $p = Start-Process msiexec.exe -Wait -PassThru -ArgumentList (@($what, "`"$msi`"", '/qn', '/l*v', 'msi.log') + $more)
+            if ($p.ExitCode -ne 0) { Get-Content msi.log -Tail 80; throw "msiexec $what failed with $($p.ExitCode)" }
+          }
+          function Wait-Log($text) {
+            foreach ($i in 1..30) { if ((Test-Path $log) -and (Select-String -Quiet $text $log)) { return }; Start-Sleep 1 }
+            if (Test-Path $log) { Get-Content $log }
+            throw "the log never said: $text"
+          }
+          $data = "$env:ProgramData\Yaparr.Relay"
+          $log = "$data\logs\relay.log"
+          $first = (Resolve-Path artifacts\relay-msi\YaparrRelay-1.0.0-x64.msi).Path
+          $second = (Resolve-Path artifacts\relay-msi\YaparrRelay-1.0.1-x64.msi).Path
+
+          # A code that is none, so that it is seen to reach the service.
+          Invoke-Msi '/i' $first @('LINKCODE=not-a-code')
+          Wait-Log 'not a Yaparr link code'
+          Wait-Log 'Waiting for a link code'
+          if ((Get-Service YaparrRelay).Status -ne 'Running') { throw 'the service is not running' }
+          # Everyone can read ProgramData; the profile folder must not be among what they can.
+          $users = (Get-Acl $data).Access | Where-Object { $_.IdentityReference -match 'Users$' }
+          if ($users) { throw 'ordinary users can open the profile folder' }
+
+          # A newer version replaces the running service.
+          Invoke-Msi '/i' $second @()
+          if ((Get-Service YaparrRelay).Status -ne 'Running') { throw 'the service is not running after the upgrade' }
+
+          Invoke-Msi '/x' $second @()
+          if (Get-Service YaparrRelay -ErrorAction SilentlyContinue) { throw 'the service is still there' }
+          if (-not (Test-Path $data)) { throw 'the profile folder was deleted' }
+          Get-Content $log
