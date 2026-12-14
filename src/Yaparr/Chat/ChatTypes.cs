@@ -192,6 +192,10 @@ internal sealed class Wire
     /// <summary>The owner's order to replace the room's secret, with the new secret for the people it is for.</summary>
     public StoredRekey? Rk { get; set; }
 
+    /// <summary>Who has been in a room, passed between the owner's own devices (<c>Id</c> is the room's permanent id).</summary>
+    public RosterRow[]? Ros { get; set; }
+    public const string Roster = "roster";
+
     /// <summary>The owner's and admins' statements about the room's channels.</summary>
     public StoredChannel[]? Chn { get; set; }
 

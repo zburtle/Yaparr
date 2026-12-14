@@ -18,8 +18,6 @@ public sealed partial class ChatNode
 
     private static string RosterFile(string directory, ChatRoom room) => Path.Combine(directory, room.Key + ".roster.json");
 
-    private sealed record RosterRow(string A, string N, long T);
-
     private void LoadRoster(ChatRoom room)
     {
         if (_options.RolesDirectory is not { } directory || room.Owner == null) return;
@@ -30,7 +28,7 @@ public sealed partial class ChatNode
             var rows = JsonSerializer.Deserialize<RosterRow[]>(File.ReadAllBytes(path), Json) ?? Array.Empty<RosterRow>();
             lock (room.RosterGate)
                 foreach (var row in rows.Take(MaxRoster).Where(r => r != null && IsValidPeerId(r.A ?? "") && r.N is { Length: <= 64 }))
-                    room.Roster[row.A] = new RosterEntry(row.N, row.T);
+                    room.Roster[row.A] = new RosterEntry(row.N, row.T, row.L, row.G);
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -44,7 +42,7 @@ public sealed partial class ChatNode
         try
         {
             RosterRow[] rows;
-            lock (room.RosterGate) { rows = room.Roster.Select(kv => new RosterRow(kv.Key, kv.Value.Name, kv.Value.LastSeen)).ToArray(); room.RosterDirty = false; }
+            lock (room.RosterGate) { rows = RosterRows(room); room.RosterDirty = false; }
             Directory.CreateDirectory(directory);
             var path = RosterFile(directory, room);
             File.WriteAllBytes(path + ".tmp", JsonSerializer.SerializeToUtf8Bytes(rows, Json));
@@ -56,21 +54,39 @@ public sealed partial class ChatNode
         }
     }
 
+    // Call with RosterGate held.
+    private static RosterRow[] RosterRows(ChatRoom room) =>
+        room.Roster.Select(kv => new RosterRow(kv.Key, kv.Value.Name, kv.Value.LastSeen, kv.Value.LeftAt, kv.Value.GivenAt)).ToArray();
+
     // Remembers that this person was here, so a replaced secret can be handed to them even if they are away at the time.
-    private void NoteMember(ChatRoom room, PeerId device, string? name)
+    // seenAt: when they were here, for something older than now (a message out of the history).
+    private void NoteMember(ChatRoom room, PeerId device, string? name, long? seenAt = null)
     {
         if (room.Owner == null) return;
         var account = AccountOf(device);
         if (IsMyDevice(account) || IsMyDevice(device)) return;
         long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        RosterRow? added = null;
         lock (room.RosterGate)
         {
-            string label = string.IsNullOrWhiteSpace(name) ? (room.Roster.TryGetValue(account.Value, out var known) ? known.Name : account.Short) : name.Trim();
-            room.Roster[account.Value] = new RosterEntry(label.Length <= 64 ? label : label[..64], now);
-            if (room.Roster.Count > MaxRoster)
-                foreach (var k in room.Roster.OrderBy(kv => kv.Value.LastSeen).Take(room.Roster.Count - MaxRoster).Select(kv => kv.Key).ToList()) room.Roster.Remove(k);
+            bool had = room.Roster.TryGetValue(account.Value, out var known);
+            string label = string.IsNullOrWhiteSpace(name) ? (had ? known!.Name : account.Short) : name.Trim();
+            if (label.Length > 64) label = label[..64];
+            long seen = Math.Min(seenAt ?? now, now);
+            room.Roster[account.Value] = had ? known! with { Name = label, LastSeen = Math.Max(known!.LastSeen, seen) } : new RosterEntry(label, seen);
+            if (!had) added = new RosterRow(account.Value, label, seen);
+            TrimRoster(room);
             room.RosterDirty = true;
         }
+        // Someone new: your other devices hear of them now; the rest of what changes they get when they next connect.
+        if (added != null) SendRosterToSiblings(room, new[] { added });
+    }
+
+    // Call with RosterGate held.
+    private static void TrimRoster(ChatRoom room)
+    {
+        if (room.Roster.Count > MaxRoster)
+            foreach (var k in room.Roster.OrderBy(kv => kv.Value.LastSeen).Take(room.Roster.Count - MaxRoster).Select(kv => kv.Key).ToList()) room.Roster.Remove(k);
     }
 
     private void MaintainRoster(ChatRoom room)
@@ -111,7 +127,8 @@ public sealed partial class ChatNode
                              && !IsHiddenByRemoval(room, kv.Key, kv.Value.LastSeen))   // someone the owner removed is not handed the new secret either
                 .OrderByDescending(kv => online.Contains(new PeerId(kv.Key))).ThenByDescending(kv => kv.Value.LastSeen)
                 .Take(SignedRekey.MaxRecipients)
-                .Select(kv => new RotationCandidate(new PeerId(kv.Key), kv.Value.Name, online.Contains(new PeerId(kv.Key)), DateTimeOffset.FromUnixTimeMilliseconds(kv.Value.LastSeen)))
+                .Select(kv => new RotationCandidate(new PeerId(kv.Key), kv.Value.Name, online.Contains(new PeerId(kv.Key)), DateTimeOffset.FromUnixTimeMilliseconds(kv.Value.LastSeen),
+                    !online.Contains(new PeerId(kv.Key)) && kv.Value.LeftAt > kv.Value.GivenAt && kv.Value.LastSeen <= kv.Value.LeftAt))
                 .ToList();
     }
 
@@ -221,14 +238,26 @@ public sealed partial class ChatNode
             .Where(a => a != AccountId.Value && !IsBannedIn(room, new PeerId(a))).ToList();
         if (to.Count > SignedRekey.MaxRecipients) throw new InvalidOperationException($"The new key can be given to at most {SignedRekey.MaxRecipients} people at once.");
 
+        // Who was offered it and who got it is remembered, so someone left out is not ticked again the next time.
+        var offered = GetRotationCandidates(room).Select(c => c.Account.Value).ToList();
+        var given = to.ToHashSet();
+
         lock (room.RekeyGate)
         {
             int epoch = room.Epoch + 1;
             if (epoch > 65535) throw new InvalidOperationException("This room's secret has been replaced as many times as it can be.");
             var package = SignedRekey.Create(_identity, room.Key, RandomNumberGenerator.GetBytes(32), epoch, to, NextTimestamp());
             package = package with { Pq = SignPq(SignedRekey.PqPayload(room.Key, package)) };
+            lock (room.RosterGate)
+            {
+                foreach (var account in offered)
+                    if (room.Roster.TryGetValue(account, out var entry))
+                        room.Roster[account] = given.Contains(account) ? entry with { GivenAt = package.Ts } : entry with { LeftAt = package.Ts };
+                room.RosterDirty = true;
+            }
             ApplyRekey(room, package, from: null, owner);
         }
+        SendRosterToSiblings(room);
         return room.Invite;
     }
 
@@ -301,6 +330,8 @@ public sealed partial class ChatNode
         room.SwitchTo(newKey);
         SaveRekeyState(room);
         SaveRoster(room);
+        // What was heard of people under the old secret is forgotten, or someone left out would go on being listed as here; those with the new one say so again.
+        lock (room.IndirectGate) room.Presence.Clear();
         foreach (var member in room.MemberStates.Values.ToList())
             if (room.MemberStates.TryRemove(member.Id, out _))
             {
