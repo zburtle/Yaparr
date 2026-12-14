@@ -4,6 +4,10 @@ using System.Text;
 
 namespace Yaparr.Identity;
 
+/// <summary>Windows opens none of the sealed files in the data folder. They have been left as they are.</summary>
+public sealed class SealedFilesUnreadableException() : Exception(
+    "Windows cannot open Yaparr's files. This happens after an administrator resets your Windows password, or when the folder was copied from another computer or Windows account.");
+
 /// <summary>
 /// Keeps files with keys in them (the identity, private room keys, a VPN configuration) from being read by anything
 /// that is not you. On Windows the contents are sealed with DPAPI, so only the same Windows user on the same computer
@@ -37,12 +41,14 @@ public static class SecretStore
     private static readonly string[] StartupNames = ["identity.key", "history.key", "settings.json", "account.json", "backup-server.json"];
 
     /// <summary>
-    /// Has the Linux keyring protect the secrets from now on; does nothing elsewhere. Call it before the data folder is read. With no keyring, and nothing
-    /// sealed yet, the files stay as they were. Throws <see cref="KeyringUnavailableException"/> if files in <paramref name="directory"/> are sealed and
-    /// cannot be opened: going on would set them aside as damaged and make a new account.
+    /// Gets the protection of the secrets ready; call it before the data folder is read. On Linux this has the keyring protect them from now on (with no
+    /// keyring, and nothing sealed yet, the files stay as they were). Throws if the files in <paramref name="directory"/> are sealed and cannot be opened,
+    /// <see cref="KeyringUnavailableException"/> on Linux and <see cref="SealedFilesUnreadableException"/> on Windows: going on would set them aside as
+    /// damaged and make a new account.
     /// </summary>
     public static void StartKeyring(string directory, Action<string>? log = null)
     {
+        CheckWindowsCanOpen(directory);
         if (Keyring is not { } keyring) return;
         var sealedFiles = StartupNames.Select(name => Path.Combine(directory, name)).Where(File.Exists)
             .Select(path => (Name: Path.GetFileName(path), Data: File.ReadAllBytes(path))).Where(f => KeyringSeal.IsSealed(f.Data)).ToList();
@@ -55,6 +61,25 @@ public static class SecretStore
         }
         try { keyring.Start(); }
         catch (KeyringUnavailableException ex) { log?.Invoke("the secrets are not protected by the system keyring: " + ex.Message); }
+    }
+
+    // After an administrator resets a Windows password, or with a folder brought from another computer or account, DPAPI opens nothing. That is told
+    // apart from one damaged file, which is repaired from its copy: the identity is sealed, and not one of the sealed files or their copies opens.
+    private static void CheckWindowsCanOpen(string directory)
+    {
+        if (!Dpapi || File.Exists(Path.Combine(directory, "logout.pending"))) return;   // a profile about to be removed need not open
+        bool identitySealed = false;
+        foreach (var name in StartupNames.SelectMany(n => new[] { n, n + ".good" }))
+        {
+            byte[] data;
+            try { data = File.ReadAllBytes(Path.Combine(directory, name)); }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { continue; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return; }   // busy: nothing can be told
+            if (!data.AsSpan().StartsWith(Magic)) continue;
+            try { Unwrap(data); return; }
+            catch (CryptographicException) { identitySealed |= name.StartsWith("identity.key", StringComparison.Ordinal); }
+        }
+        if (identitySealed) throw new SealedFilesUnreadableException();
     }
 
     public static byte[] Seal(byte[] plain)

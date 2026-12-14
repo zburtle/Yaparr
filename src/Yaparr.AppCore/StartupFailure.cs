@@ -12,6 +12,9 @@ public static class StartupFailure
         if (inner is Yaparr.Identity.KeyringUnavailableException)
             return $"Your Yaparr files are protected by this computer's keyring, and it could not be opened: {inner.Message}\n\nStart Yaparr again and unlock the keyring if you are asked to (signing out of the computer and in again usually unlocks it). " +
                    $"Do not delete the folder below: it holds your account. If the keyring has been reset, the folder can no longer be opened; move it elsewhere and restore a backup or link this device again.\n\n{dataDirectory}";
+        if (inner is Yaparr.Identity.SealedFilesUnreadableException)
+            return $"{inner.Message}\n\nNothing has been changed. If your password was reset, putting the old one back often lets Windows open them again. " +
+                   $"Otherwise move the folder below somewhere else (do not delete it), start Yaparr again, and restore a backup or link this device to your account again.\n\n{dataDirectory}";
         if (inner is Microsoft.Data.Sqlite.SqliteException { SqliteErrorCode: not 13 })
         {
             ProfileCheck.WantHistoryCheck(dataDirectory);
