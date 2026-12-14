@@ -1,9 +1,9 @@
-# An always-on device
+# Yaparr Relay
 
 [Documentation](README.md)
 
 Your devices catch each other up only while they are online together. A device that is always on closes that gap: one more device linked to your
-account, on a home server, a NAS, a Raspberry Pi or a PC that stays on. It has no window. You run it as a **Docker container** or as a **Windows
+account, on a home server, a NAS, a Raspberry Pi or a PC that stays on. **Yaparr Relay** is that device. It has no window. You run it as a **Docker container** or as a **Windows
 service**, whichever suits the machine.
 
 While it runs, it:
@@ -21,8 +21,8 @@ and the device that made it has to stay open until the new one is linked.
 
 ## Docker
 
-The image is `ghcr.io/zburtle/yaparr-device`, for `amd64` and `arm64` (a Raspberry Pi with a 64-bit system). Save
-[compose.yml](../apps/Yaparr.Device/compose.yml), put the code in a file named `.env` beside it, and start it:
+The image is `ghcr.io/zburtle/yaparr-relay`, for `amd64` and `arm64` (a Raspberry Pi with a 64-bit system). Save
+[compose.yml](../apps/Yaparr.Relay/compose.yml), put the code in a file named `.env` beside it, and start it:
 
 ```sh
 echo "YAPARR_LINK_CODE=K7QD-M3XF-9PLR-2WTE-HV8N" > .env
@@ -33,7 +33,7 @@ docker compose logs -f
 Without compose:
 
 ```sh
-docker run -d --name yaparr --restart unless-stopped --network host -v yaparr:/data -e YAPARR_LINK_CODE=K7QD-M3XF-9PLR-2WTE-HV8N ghcr.io/zburtle/yaparr-device
+docker run -d --name yaparr --restart unless-stopped --network host -v yaparr:/data -e YAPARR_LINK_CODE=K7QD-M3XF-9PLR-2WTE-HV8N ghcr.io/zburtle/yaparr-relay
 ```
 
 Use the host's network (Linux). Behind Docker's own network the device can still receive and keep messages, but others can hardly reach it, so it
@@ -48,23 +48,24 @@ docker exec yaparr sh -c 'echo K7QD-M3XF-9PLR-2WTE-HV8N > /data/link-code.txt'
 
 (With compose the container has a name of its own: `docker compose exec yaparr sh -c '...'`.)
 
-To build the image yourself, from the root of the repository: `docker build -f apps/Yaparr.Device/Dockerfile -t yaparr-device .`
+To build the image yourself, from the root of the repository: `docker build -f apps/Yaparr.Relay/Dockerfile -t yaparr-relay .`
 
 ## Windows service
 
-Download `Yaparr-device-<version>-windows-x64.zip` from the [releases](https://github.com/zburtle/Yaparr/releases), unzip it, and in a terminal
-**opened as administrator**:
+Download `YaparrRelay-<version>-x64.zip` from the [releases](https://github.com/zburtle/Yaparr/releases), unzip it and open the installer in it. It
+asks for the link code, installs the program to `C:\Program Files\Yaparr Relay`, adds the service `YaparrRelay` (it starts with Windows, runs as
+Local Service and is restarted if it stops) and a firewall rule so that others can reach it. The installer is not signed, so Windows warns first.
+
+Without the window, from a terminal opened as administrator:
 
 ```powershell
-.\Yaparr.Device.exe install --code K7QD-M3XF-9PLR-2WTE-HV8N
+msiexec /i YaparrRelay-<version>-x64.msi /qn LINKCODE=K7QD-M3XF-9PLR-2WTE-HV8N
 ```
 
-This copies the program to `C:\Program Files\Yaparr Device`, adds the service `YaparrDevice` (it starts with Windows, runs as Local Service and is
-restarted if it stops), and a firewall rule so that others can reach it. The profile and the log (`logs\device.log`) are in
-`C:\ProgramData\Yaparr.Device`, which only the service and administrators can open. Without `--code`, or with one that did not work, put a code in
-`link-code.txt` in that folder.
+The profile and the log (`logs\relay.log`) are in `C:\ProgramData\Yaparr.Relay`, which only the service and administrators can open. If the code
+was left out or did not work, put one in `link-code.txt` in that folder.
 
-To update, run `install` again from the new download. `.\Yaparr.Device.exe uninstall` removes the service and the program, and leaves the profile.
+To update, run the newer installer. To remove it, use Windows' list of installed apps; the profile is left.
 
 It is separate from the desktop app: the two can run on one computer, as two devices of yours.
 

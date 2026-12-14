@@ -1,4 +1,4 @@
-# For apps/Yaparr.Device/Dockerfile: only the sources go in.
+# For apps/Yaparr.Relay/Dockerfile: only the sources go in.
 .git
 .claude
 .vs

@@ -1,0 +1,94 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util"
+     xmlns:fw="http://wixtoolset.org/schemas/v4/wxs/firewall">
+  <!-- Yaparr Relay (docs/headless.md) as a Windows service. Built by installer/build-relay.ps1. -->
+  <Package Name="Yaparr Relay"
+           Manufacturer="Yaparr"
+           Version="$(Version)"
+           UpgradeCode="C3B0F0C4-6B2E-4E0B-9C65-2A8B1E6F4D17"
+           Scope="perMachine"
+           InstallerVersion="500">
+
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Yaparr Relay is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+    <Icon Id="AppIcon.ico" SourceFile="$(sys.SOURCEFILEDIR)..\assets\logo\yaparr.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon.ico" />
+
+    <!-- The code from another device that this one links with: typed in the wizard, or "msiexec /i ... LINKCODE=...". Kept out of the installer's log. -->
+    <Property Id="LINKCODE" Secure="yes" Hidden="yes" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Yaparr Relay" />
+    </StandardDirectory>
+    <StandardDirectory Id="CommonAppDataFolder">
+      <Directory Id="DATAFOLDER" Name="Yaparr.Relay" />
+    </StandardDirectory>
+
+    <!-- The profile holds the account key and the history: only SYSTEM and administrators, and the service (Local Service), with nothing taken over from
+         ProgramData, which everyone can read. It is left behind on uninstall. -->
+    <Component Id="DataFolder" Directory="DATAFOLDER" Guid="7D1E4A52-0B43-4F6B-8E0A-5C9D3B2A1F60" Permanent="yes">
+      <CreateFolder>
+        <PermissionEx Sddl="O:BAD:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1301bf;;;LS)" />
+      </CreateFolder>
+    </Component>
+
+    <Component Id="Service" Directory="INSTALLFOLDER">
+      <File Id="RelayExe" Source="$(PublishDir)\Yaparr.Relay.exe" KeyPath="yes">
+        <fw:FirewallException Id="RelayFirewall" Name="Yaparr Relay" Protocol="udp" Scope="any" />
+      </File>
+      <ServiceInstall Id="RelayService" Name="YaparrRelay" DisplayName="Yaparr Relay" Description="Yaparr Relay, an always-on device of your account."
+                      Type="ownProcess" Start="auto" ErrorControl="normal" Account="NT AUTHORITY\LocalService" Arguments="run" Vital="yes">
+        <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart" ThirdFailureActionType="restart"
+                            ResetPeriodInDays="1" RestartServiceDelayInSeconds="30" />
+      </ServiceInstall>
+      <ServiceControl Id="RelayServiceControl" Name="YaparrRelay" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+    </Component>
+
+    <ComponentGroup Id="ProgramFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(PublishDir)\**">
+        <Exclude Files="$(PublishDir)\Yaparr.Relay.exe" />
+        <Exclude Files="$(PublishDir)\**\*.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="Yaparr Relay" Level="1">
+      <ComponentRef Id="DataFolder" />
+      <ComponentRef Id="Service" />
+      <ComponentGroupRef Id="ProgramFiles" />
+    </Feature>
+
+    <!-- The program itself puts the code where the service looks for it, before the service is started. -->
+    <CustomAction Id="SetLinkCode" FileRef="RelayExe" ExeCommand="set-code &quot;[LINKCODE]&quot;" Execute="deferred" Impersonate="no" HideTarget="yes" Return="check" />
+    <InstallExecuteSequence>
+      <Custom Action="SetLinkCode" Before="StartServices" Condition="LINKCODE AND NOT REMOVE~=&quot;ALL&quot;" />
+    </InstallExecuteSequence>
+
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+    <UI>
+      <Dialog Id="LinkCodeDlg" Width="370" Height="270" Title="[ProductName] Setup">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Link to your account" />
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="This computer becomes one more of your devices." />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="Explain" Type="Text" X="20" Y="60" Width="330" Height="50" NoPrefix="yes" Text="On your computer or phone, make a code to link another device, and type it here. The code works once, for ten minutes, and that device has to stay open until this one is linked." />
+        <Control Id="CodeLabel" Type="Text" X="20" Y="120" Width="330" Height="12" NoPrefix="yes" Text="Link code:" />
+        <Control Id="Code" Type="Edit" X="20" Y="134" Width="220" Height="18" Property="LINKCODE" />
+        <Control Id="Later" Type="Text" X="20" Y="166" Width="330" Height="50" NoPrefix="yes" Text="Leave it empty if this computer is linked already, or to give the code later: put it in link-code.txt in C:\ProgramData\Yaparr.Relay." />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+      </Dialog>
+      <!-- Welcome, the code, then ready to install: there is no folder to choose. -->
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="LinkCodeDlg" Order="2" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="LinkCodeDlg" Order="6" Condition="NOT Installed" />
+    </UI>
+  </Package>
+</Wix>

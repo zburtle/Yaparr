@@ -1,8 +1,8 @@
-# An always-on device of your Yaparr account (docs/headless.md). Put a link code in .env beside this file
+# Yaparr Relay, an always-on device of your account (docs/headless.md). Put a link code in .env beside this file
 # (YAPARR_LINK_CODE=K7QD-M3XF-9PLR-2WTE-HV8N) and run: docker compose up -d
 services:
   yaparr:
-    image: ghcr.io/zburtle/yaparr-device:latest
+    image: ghcr.io/zburtle/yaparr-relay:latest
     restart: unless-stopped
     # On the host's network, so that others can reach it: behind Docker's own it can receive and keep, but hardly relay.
     network_mode: host
