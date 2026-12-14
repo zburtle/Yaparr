@@ -11,10 +11,9 @@ While it runs, it:
 - is in your account's rooms, and joins and leaves them as you do on your other devices;
 - keeps what is said there (as much and as long as the apps do) and your direct chats, and hands them to your other devices and, for a room, to
   other members;
-- relays for your rooms and your friends when it can be reached from outside (see [Relaying](relaying.md)).
+- relays for your rooms, your friends and your other devices when it can be reached from outside (see [Relaying](relaying.md)).
 
-It does not join calls, show notifications, mark anything as read, or sign in to Yaparr Cloud. Friend relaying is for your friends, not for your
-own other devices.
+It does not join calls, show notifications, mark anything as read, or sign in to Yaparr Cloud.
 
 It links with a code, like any new device: on your computer or phone, make a code to link another device. The code works once, for ten minutes,
 and the device that made it has to stay open until the new one is linked.

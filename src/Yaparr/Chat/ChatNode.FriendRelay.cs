@@ -6,7 +6,7 @@ using Yaparr.Transport;
 
 namespace Yaparr.Chat;
 
-// Friends relay for each other (see docs/relaying.md). Someone behind a strict router cannot be reached by a stranger, but a friend of theirs with
+// Friends, and your own devices, relay for each other (see docs/relaying.md). Someone behind a strict router cannot be reached by a stranger, but a friend of theirs with
 // an open address can: the friend says where it can be dialled, the one behind the router stays connected to it and lists it in their address
 // record, and anyone who cannot reach them goes through it. The connection still runs end to end; the friend passes on what it cannot read.
 public sealed partial class ChatNode
@@ -48,7 +48,7 @@ public sealed partial class ChatNode
     }
 
     /// <summary>
-    /// Whether this node relays for its friends, including to people it shares no room with. It only can when a stranger can dial it (a public
+    /// Whether this node relays for its friends and your other devices, including to people it shares no room with. It only can when a stranger can dial it (a public
     /// address or a mapped port). Turning it off stops forwarding for them at once.
     /// </summary>
     public bool RelayForFriends
@@ -68,7 +68,8 @@ public sealed partial class ChatNode
     // A friend we are connected to only as a friend: kept on top of the connection limit, so that friends do not crowd the members of rooms out.
     private bool IsFriendOnTheSide(PeerState state) => IsFriend(state) && !_rooms.Values.Any(r => r.MemberStates.ContainsKey(state.Id));
 
-    private bool IsFriend(PeerState state) => _friends.Contains(state.AccountId.Value) || _friends.Contains(state.Id.Value);
+    // Another of your own devices counts as a friend here: an always-on one with an open address is the best relay you have.
+    private bool IsFriend(PeerState state) => IsSibling(state) || _friends.Contains(state.AccountId.Value) || _friends.Contains(state.Id.Value);
 
     // Where someone we know nothing about can dial us: only a public address or a mapped port will answer a first packet from anywhere.
     private IPEndPoint? ReachableEndPoint
@@ -118,7 +119,9 @@ public sealed partial class ChatNode
         !_options.EnableRelaying || !HasStrictRouter
             ? new()
             : _friendOffers.Where(o => Network.Get(o.Key) is { IsRelayed: false, State: ConnectionState.Established } && IsFriendDevice(o.Key))
-                .OrderBy(o => o.Key.Value, StringComparer.Ordinal).Take(MaxListedRelays).Select(o => new FriendRelayAddress(o.Key, o.Value)).ToList();
+                // Your own devices first: nothing about your friends is listed when one of them will do.
+                .OrderBy(o => _peers.TryGetValue(o.Key, out var state) && IsSibling(state) ? 0 : 1)
+                .ThenBy(o => o.Key.Value, StringComparer.Ordinal).Take(MaxListedRelays).Select(o => new FriendRelayAddress(o.Key, o.Value)).ToList();
 
     // Who we have lately passed things on for, to or from a friend: they are not dropped to make room while that goes on.
     private readonly ConcurrentDictionary<PeerId, long> _passedOn = new();
@@ -193,7 +196,7 @@ public sealed partial class ChatNode
     /// Someone we cannot reach, or only through the shared server, may have listed a friend of theirs to go through. Connects to that friend and then to
     /// them; true when it worked.
     /// </summary>
-    private async Task<bool> TryListedRelayAsync(PeerId target, CancellationToken ct)
+    internal async Task<bool> TryListedRelayAsync(PeerId target, CancellationToken ct)
     {
         if (!_options.EnableRelaying || IsBlocked(target)) return false;
         long now = Environment.TickCount64;
