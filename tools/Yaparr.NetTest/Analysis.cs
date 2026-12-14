@@ -31,6 +31,10 @@ internal sealed class NodeResult
 
     private static string? Type(JsonElement e) => e.TryGetProperty("type", out var t) ? t.GetString() : null;
 
+    /// <summary>The last once-a-second record it printed at or before <paramref name="time"/> (the machine's clock, unix milliseconds); null if there is none.</summary>
+    public JsonElement? StatAt(long time) =>
+        Lines.LastOrDefault(l => Type(l) == "stat" && l.TryGetProperty("t", out var t) && t.GetInt64() <= time) is { ValueKind: JsonValueKind.Object } s ? s : null;
+
     public double Num(string key, double fallback = 0) =>
         Summary is { } s && s.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : fallback;
 
@@ -56,6 +60,22 @@ internal static class Analysis
 
     private static IEnumerable<NodeResult> Pick(IReadOnlyList<NodeResult> nodes, AssertionSpec a, Func<NodeResult, bool> byDefault) =>
         a.Nodes is { Count: > 0 } names ? nodes.Where(n => names.Contains(n.Name)) : nodes.Where(byDefault);
+
+    /// <summary>
+    /// What each voice member said of the voice tree while they were all still there. They stop at about the same moment, and the tree goes with whoever
+    /// leaves first (the root's leaving ends it), so what a summary says can be about a channel that is already closing. So this is the last record each
+    /// printed a second or more before the first of them ended, or its summary if it has none.
+    /// </summary>
+    internal static Dictionary<string, JsonElement> VoiceStates(IReadOnlyList<NodeResult> nodes)
+    {
+        var voice = nodes.Where(n => n.Role == "voice" && !n.Killed).ToList();
+        var ends = voice.Select(n => n.Summary is { } s && s.TryGetProperty("t", out var t) ? t.GetInt64() : (long?)null).OfType<long>().ToList();
+        long settled = ends.Count == 0 ? long.MaxValue : ends.Min() - 1000;
+        var states = new Dictionary<string, JsonElement>();
+        foreach (var n in voice)
+            if ((n.StatAt(settled) ?? n.Summary) is { } state) states[n.Name] = state;
+        return states;
+    }
 
     /// <summary>Depth of each watcher in the tree: 1 for one directly under the sharer. Zero if it never attached.</summary>
     public static Dictionary<string, int> Depths(IReadOnlyList<NodeResult> nodes)
@@ -209,7 +229,9 @@ internal static class Analysis
                 case "voiceTreeUsed":
                     {
                         var voice = nodes.Where(n => n.Role == "voice" && !n.Killed).ToList();
-                        int roots = voice.Count(n => n.Flag("isRoot")), onTree = voice.Count(n => n.Flag("tree"));
+                        var states = VoiceStates(nodes);
+                        int Count(string key) => voice.Count(n => states.TryGetValue(n.Name, out var s) && s.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.True);
+                        int roots = Count("isRoot"), onTree = Count("tree");
                         results.Add(new(a, roots == 1 && onTree == voice.Count, $"{onTree} of {voice.Count} are on the voice tree, {roots} root(s)"));
                         break;
                     }
@@ -234,6 +256,7 @@ internal static class Report
     public static string Build(Scenario scenario, IReadOnlyList<NodeResult> nodes, IReadOnlyList<AssertionResult> checks, string runId, IReadOnlyList<string> notes)
     {
         var depths = Analysis.Depths(nodes);
+        var voiceStates = Analysis.VoiceStates(nodes);
         var byId = nodes.Where(n => n.Id != null).ToDictionary(n => n.Id!, n => n.Name);
         var sb = new StringBuilder();
         sb.AppendLine($"# {scenario.Name}  ({runId})");
@@ -246,7 +269,9 @@ internal static class Report
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
         foreach (var n in nodes)
         {
-            string parent = (n.Str("lastParent") ?? n.Str("parent")) is { } p && byId.TryGetValue(p, out var pn) ? pn : "-";
+            string? parentId = n.Role != "voice" ? n.Str("lastParent") ?? n.Str("parent")
+                : voiceStates.TryGetValue(n.Name, out var state) && state.TryGetProperty("parent", out var up) ? up.GetString() : null;
+            string parent = parentId != null && byId.TryGetValue(parentId, out var pn) ? pn : "-";
             string nat = $"{n.Spec.Nat} / {n.Str("nat") ?? "?"}{(n.Flag("relayCapable") ? " (relays)" : "")}";
             if (n.Role == "watch")
             {

@@ -335,6 +335,34 @@ public class NetTestToolTests
         Assert.Contains("never saw the stream", Report.Build(scenario, nodes, checks, "r", Array.Empty<string>()));
     }
 
+    private static string VoiceStat(long t, bool tree, string? parent = null, bool root = false) =>
+        $$"""{"t":{{t}},"type":"stat","tree":{{(tree ? "true" : "false")}},"isRoot":{{(root ? "true" : "false")}},"parent":{{(parent == null ? "null" : $"\"{parent}\"")}}}""";
+
+    private static string VoiceSummary(long t, bool tree, string? parent = null, bool root = false) =>
+        $$"""{"t":{{t}},"type":"summary","role":"voice","heardFrames":900,"tree":{{(tree ? "true" : "false")}},"isRoot":{{(root ? "true" : "false")}},"parent":{{(parent == null ? "null" : $"\"{parent}\"")}}}""";
+
+    [Fact]
+    public void The_voice_tree_is_judged_as_it_stood_before_the_members_began_to_leave()
+    {
+        // The members stop at about the same moment. The root goes first and takes the tree with it, so the others' summaries say they are on none.
+        var nodes = new List<NodeResult>
+        {
+            Node("r", "voice", Hello("R"), VoiceStat(5000, true, root: true), VoiceStat(9000, true, root: true), VoiceSummary(10000, true, root: true)),
+            Node("m", "voice", Hello("M"), VoiceStat(5000, true, "R"), VoiceStat(8900, true, "R"), VoiceStat(10030, false), VoiceSummary(10040, false)),
+        };
+        var scenario = new Scenario { Name = "v", Nodes = nodes.Select(n => n.Spec).ToList(), Assertions = new() { new AssertionSpec { Type = "voiceTreeUsed" } } };
+
+        var check = Assert.Single(Analysis.Check(scenario, nodes));
+        Assert.True(check.Passed, check.Message);
+        Assert.Contains("| m | voice | nyc3 | none / ? | never | r |", Report.Build(scenario, nodes, new[] { check }, "r", Array.Empty<string>()));
+
+        // One that fell off while everyone was still there is still found out.
+        nodes[1] = Node("m", "voice", Hello("M"), VoiceStat(5000, true, "R"), VoiceStat(8900, false), VoiceSummary(10040, false));
+        check = Assert.Single(Analysis.Check(scenario, nodes));
+        Assert.False(check.Passed);
+        Assert.Equal("1 of 2 are on the voice tree, 1 root(s)", check.Message);
+    }
+
     [Fact]
     public void The_report_names_the_parents_by_node_and_says_pass_or_fail()
     {
