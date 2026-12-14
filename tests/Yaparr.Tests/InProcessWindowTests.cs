@@ -16,8 +16,11 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int command);
     private const int SW_MINIMIZE = 6, SW_RESTORE = 9;
 
-    /// <summary>A plain window on a thread of its own, repainted in changing colours so that the capture has something new to hand over.</summary>
-    private sealed class TestWindow : IDisposable
+    /// <summary>
+    /// A plain window on a thread of its own, repainted in changing colours so that the capture has something new to hand over, or with
+    /// <paramref name="halves"/> kept red on the left and blue on the right, so that what a viewer is shown can be checked.
+    /// </summary>
+    internal sealed class TestWindow : IDisposable
     {
         private delegate IntPtr WndProc(IntPtr hwnd, uint message, IntPtr wParam, IntPtr lParam);
 
@@ -28,7 +31,7 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
             public string? Menu, ClassName; public IntPtr IconSmall;
         }
 
-        [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+        [StructLayout(LayoutKind.Sequential)] private record struct Rect(int Left, int Top, int Right, int Bottom);
         [StructLayout(LayoutKind.Sequential)] private struct Msg { public IntPtr Hwnd; public uint Message; public IntPtr W, L; public uint Time; public int X, Y; }
         [StructLayout(LayoutKind.Sequential)] private struct Paint { public IntPtr Dc; public bool Erase; public Rect Area; public bool Restore, Update; [MarshalAs(UnmanagedType.ByValArray, SizeConst = 32)] public byte[] Reserved; }
 
@@ -49,6 +52,8 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
         [DllImport("gdi32.dll")] private static extern IntPtr CreateSolidBrush(uint colour);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr o);
 
+        private readonly bool _halves, _onTop;
+        private const int WS_EX_TOPMOST = 8;
         private const uint WM_DESTROY = 2, WM_PAINT = 0xF, WM_CLOSE = 0x10, WM_TIMER = 0x113, WS_OVERLAPPEDWINDOW = 0xCF0000, WS_VISIBLE = 0x10000000;
         private readonly WndProc _proc;
         private readonly Thread _thread;
@@ -56,8 +61,10 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
         public IntPtr Handle { get; private set; }
         public bool Closed { get; private set; }
 
-        public TestWindow(int x, int y, int width, int height)
+        public TestWindow(int x, int y, int width, int height, bool halves = false, bool onTop = false)
         {
+            _halves = halves;
+            _onTop = onTop;
             _proc = Handle_;
             _thread = new Thread(() => Run(x, y, width, height)) { IsBackground = true };
             _thread.Start();
@@ -77,9 +84,18 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
                     GetClientRect(hwnd, out var area);
                     uint colour = (uint)(((_tick * 7) & 255) | (((_tick * 3) & 255) << 8) | (((_tick * 11) & 255) << 16));
                     _tick++;
-                    var brush = CreateSolidBrush(colour);
-                    FillRect(dc, ref area, brush);
-                    DeleteObject(brush);
+                    void Fill(Rect part, uint with)
+                    {
+                        var brush = CreateSolidBrush(with);
+                        FillRect(dc, ref part, brush);
+                        DeleteObject(brush);
+                    }
+                    if (_halves)   // colours are 0x00BBGGRR
+                    {
+                        Fill(area with { Right = area.Right / 2 }, 0x0000FF);
+                        Fill(area with { Left = area.Right / 2 }, 0xFF0000);
+                    }
+                    else Fill(area, colour);
                     EndPaint(hwnd, ref paint);
                     return IntPtr.Zero;
                 }
@@ -92,7 +108,7 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
         {
             var cls = new WndClass { Size = (uint)Marshal.SizeOf<WndClass>(), Proc = Marshal.GetFunctionPointerForDelegate(_proc), ClassName = "YaparrTestWindow" + Environment.TickCount64, Background = IntPtr.Zero };
             RegisterClassEx(ref cls);
-            Handle = CreateWindowEx(0, cls.ClassName!, "yaparr-window-test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, x, y, width, height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+            Handle = CreateWindowEx(_onTop ? WS_EX_TOPMOST : 0, cls.ClassName!, "yaparr-window-test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, x, y, width, height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
             SetTimer(Handle, (IntPtr)1, 16, IntPtr.Zero);
             _ready.Set();
             while (GetMessage(out var m, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessage(ref m); }
