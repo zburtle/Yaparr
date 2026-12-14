@@ -187,7 +187,7 @@ public sealed partial class ChatNode
     {
         var peers = _peers.Values
             .Where(p => p.Connection.State == ConnectionState.Established && !p.Connection.IsRelayed && !IsMetered(p.Connection) && !IsSibling(p)
-                        && (_options.SpeedProbeLocalPeers || !IsLocalAddress(p.Connection.RemoteEndPoint.Address)))
+                        && (_options.SpeedProbeLocalPeers || !PeerNetwork.IsLocalAddress(p.Connection.RemoteEndPoint.Address)))
             .OrderBy(_ => Random.Shared.Next()).Take(2).ToList();
         long best = 0;
         foreach (var peer in peers)
@@ -206,14 +206,6 @@ public sealed partial class ChatNode
         var (relayTotal, relayPerSender) = UploadPlan.RelayLimits(blended, _options.Network.RelayBytesPerSecond, _options.Network.RelayBytesPerSender);
         Network.SetRelayLimits(relayTotal, relayPerSender);
         _options.Log?.Invoke($"upload speed measured against {against}: about {blended * 8 / 1_000_000.0:0.0} Mbit/s; passing on {ForwardBytesPerSecond / 1024} KB/s of streams");
-    }
-
-    private static bool IsLocalAddress(IPAddress a)
-    {
-        if (IPAddress.IsLoopback(a)) return true;
-        if (a.AddressFamily == AddressFamily.InterNetworkV6) return a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || (a.GetAddressBytes()[0] & 0xFE) == 0xFC;
-        var b = a.GetAddressBytes();
-        return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127);
     }
 
     /// <summary>

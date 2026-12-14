@@ -1,3 +1,5 @@
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using Yaparr.Chat;
 using Yaparr.Discovery;
@@ -19,6 +21,7 @@ public sealed class HeadlessDevice : IDisposable
     private readonly FileStream _inUse;
     private readonly object _gate = new();
     private readonly CancellationTokenSource _cts = new();
+    private readonly (string Host, int Port)? _publicAddress;
     private readonly PeerIdentity _identity;
     private SettingsPush? _push;
     private Action<AppSettings>? _saved;
@@ -115,8 +118,17 @@ public sealed class HeadlessDevice : IDisposable
     }
 
     /// <summary>Opens a linked profile. Nothing connects until <see cref="StartAsync"/>.</summary>
-    public HeadlessDevice(AppData data, Action<string>? log = null, Func<UdpMux, IPeerDiscovery>? discovery = null, TimeSpan? discoveryInterval = null)
+    public HeadlessDevice(AppData data, Action<string>? log = null, Func<UdpMux, IPeerDiscovery>? discovery = null, TimeSpan? discoveryInterval = null,
+        int port = 0, string? publicAddress = null)
     {
+        if (publicAddress != null)
+        {
+            if (!TryReadAddress(publicAddress, out var host, out var publicPort))
+                throw new ArgumentException($"The public address \"{publicAddress}\" is not a name or an IPv4 address with a port, such as relay.example.com:41000.");
+            _publicAddress = (host, publicPort);
+            // What the proxy forwards to; the same number as outside unless another is given.
+            if (port == 0) port = publicPort;
+        }
         _data = data;
         _log = log ?? (_ => { });
         _inUse = Lock(data);
@@ -133,6 +145,7 @@ public sealed class HeadlessDevice : IDisposable
                 Identity = _identity,
                 TypingIndicators = false,
                 RelayForOthers = _settings.RelayForOthers,
+                ListenPort = port,
                 RelayForFriends = _settings.RelayForFriends,
                 BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
                 HistoryCipher = cipher,
@@ -162,6 +175,40 @@ public sealed class HeadlessDevice : IDisposable
             _inUse.Dispose();
             throw;
         }
+    }
+
+    /// <summary>The file in the profile folder that the public address can be put in: see <see cref="TryReadAddress"/>.</summary>
+    public const string AddressFile = "address.txt";
+
+    /// <summary>Reads "relay.example.com:41000" or "203.0.113.7:41000": where a proxy takes in UDP for this device.</summary>
+    public static bool TryReadAddress(string value, out string host, out int port)
+    {
+        (host, port) = TurnClient.SplitHostPort(value, 0);
+        return port is > 0 and <= 65535 && Uri.CheckHostName(host) is UriHostNameType.Dns or UriHostNameType.IPv4;
+    }
+
+    // A name's address can change, so it is looked up again now and then; soon again while it cannot be looked up at all.
+    private async Task FollowPublicAddressAsync(string host, int port)
+    {
+        try
+        {
+            while (true)
+            {
+                try
+                {
+                    var found = await Dns.GetHostAddressesAsync(host, AddressFamily.InterNetwork, _cts.Token).ConfigureAwait(false);
+                    var endPoint = new IPEndPoint(found.First(), port);
+                    if (!endPoint.Equals(Node.PublicEndPoint))
+                    {
+                        Node.PublicEndPoint = endPoint;
+                        _log($"reachable at {host}:{port} ({endPoint}), forwarded to port {Node.LocalPort} here");
+                    }
+                }
+                catch (Exception ex) when (ex is SocketException or InvalidOperationException) { _log($"could not look up {host}: {ex.Message}"); }
+                await Task.Delay(TimeSpan.FromMinutes(Node.PublicEndPoint == null ? 1 : 10), _cts.Token).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) { }
     }
 
     // One process to a profile: two would be the same device twice.
@@ -194,6 +241,7 @@ public sealed class HeadlessDevice : IDisposable
         Node.SyncedRoomChanged += (room, joined) => _ = FollowRoomAsync(room, joined);
         Node.RemovedFromAccount += () => _log(DeviceList.RemovedNotice);
         Node.Start();
+        if (_publicAddress is { } given) _ = FollowPublicAddressAsync(given.Host, given.Port);
         foreach (var room in Node.SyncedRooms) await FollowRoomAsync(room, joined: true).ConfigureAwait(false);
         Touch();
         _ = TouchLoopAsync();

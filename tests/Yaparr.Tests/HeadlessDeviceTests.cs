@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Discovery;
@@ -57,6 +58,22 @@ public class HeadlessDeviceTests : IDisposable
         using var late = TestUtil.NewNode(_hub, "kim");
         var lateRoom = await late.JoinRoomAsync(key, "den");
         await TestUtil.WaitFor(() => lateRoom.GetHistory().Any(m => m.Body == "kept while away"), 30_000);
+    }
+
+    [Fact]
+    public async Task Given_a_public_address_it_listens_on_that_port_and_tells_others_the_address()
+    {
+        using var computer = TestUtil.NewNode(_hub, "sam", identity: PeerIdentity.Generate());
+        computer.Start();
+        var data = await Linked(computer);
+        int port;
+        using (var probe = new UdpClient(0)) port = ((IPEndPoint)probe.Client.LocalEndPoint!).Port;
+
+        using var device = new HeadlessDevice(data, discovery: Discovery, discoveryInterval: Often, publicAddress: $"localhost:{port}");
+        await device.StartAsync();
+
+        Assert.Equal(port, device.Node.LocalPort);
+        await TestUtil.WaitFor(() => new IPEndPoint(IPAddress.Loopback, port).Equals(device.Node.PublicEndPoint), 10_000);
     }
 
     [Fact]

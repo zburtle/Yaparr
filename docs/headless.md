@@ -68,6 +68,44 @@ To update, run the newer installer. To remove it, use Windows' list of installed
 
 It is separate from the desktop app: the two can run on one computer, as two devices of yours.
 
+## Behind a reverse proxy
+
+A reverse proxy that forwards **raw UDP**, such as [Pangolin](https://docs.pangolin.net/manage/resources/public/raw-resources), can give Yaparr Relay
+a public address without opening a port on the router where it runs. A proxy that only carries web traffic (HTTP and HTTPS) cannot: Yaparr is UDP.
+
+Yaparr Relay cannot find the proxy's address by itself, so give it the name and port the proxy forwards from. It then listens on that port (or on
+`--port` / `YAPARR_PORT`, if the proxy sends to another), publishes the address for your devices and offers it to your friends.
+
+- Docker: `YAPARR_ADDRESS=relay.example.com:41000` in `.env` or with `-e`.
+- Windows: the installer's "Public address" field, or `msiexec ... PUBLICADDRESS=relay.example.com:41000`. To change it later, edit
+  `C:\ProgramData\Yaparr.Relay\address.txt` and restart the service.
+
+With Pangolin (your own server; on Pangolin Cloud raw resources need a remote node), taking port 41000:
+
+1. In `config/config.yml`, allow raw resources:
+
+   ```yaml
+   flags:
+     allow_raw_resources: true
+   ```
+
+2. In `docker-compose.yml`, publish the port from `gerbil` (`- 41000:41000/udp`), and open it in the server's firewall.
+3. In `config/traefik/traefik_config.yml`, add an entry point:
+
+   ```yaml
+   entryPoints:
+     udp-41000:
+       address: ":41000/udp"
+   ```
+
+4. Restart the stack, then add a raw UDP resource on public port 41000 whose target is port 41000 of the machine running Yaparr Relay.
+
+Traefik's timeout for a quiet UDP caller, 3 seconds unless changed, can stay as it is: Yaparr Relay pings every second on connections that come
+through the proxy (from a local address, as the proxy's end of its tunnel is), and the other end answers.
+
+The proxy takes no part in who may connect: the resource is open to the internet, as a forwarded port would be, and Yaparr's own encryption and
+identities do the rest. Everything that comes through the proxy uses the server's bandwidth.
+
 ## The profile
 
 It holds your account key and your history. On Windows the key is sealed to the service's account. In a container there is no keyring, so it is only

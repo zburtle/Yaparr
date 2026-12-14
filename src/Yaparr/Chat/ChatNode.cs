@@ -1298,7 +1298,7 @@ public sealed partial class ChatNode : IDisposable
         try
         {
             var status = NetworkStatus;
-            var endpoints = new[] { status.Mapping?.ExternalEndPoint, status.Nat.PublicEndPoint, status.Relay }
+            var endpoints = new[] { PublicEndPoint, status.Mapping?.ExternalEndPoint, status.Nat.PublicEndPoint, status.Relay }
                 .OfType<IPEndPoint>().Concat(_options.AdvertisedEndPoints).Concat(LocalIPv6EndPoints()).Distinct().ToList();
             var relays = ListedFriendRelays();
             // Nothing to say and nothing said before. (Having listed a friend, we publish the empty record too, so that the listing does not stay up.)
