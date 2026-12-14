@@ -1,3 +1,4 @@
+using Yaparr.AppCore;
 using Yaparr.Chat;
 
 namespace Yaparr.Desktop;
@@ -33,17 +34,14 @@ public partial class MainWindow
     {
         if (OpenRoom() is not var (conv, room) || room.MyRole != RoomRole.Owner) return;
         var people = room.RotationCandidates;
-        const string locked = "Banned people and anyone without the key can no longer find the room or talk in it, even if they kept the old invite.";
         if (people.Count == 0)
         {
-            if (!await Dialogs.ConfirmAsync(this, "Replace the room key", $"Nobody else has been seen in this room, so nobody else is given the new key. {locked}\n\nReplace the key?", "Replace", "Cancel")) return;
+            if (!await Dialogs.ConfirmAsync(this, RoomKeyReplacement.Title, RoomKeyReplacement.NobodyElse, "Replace", "Cancel")) return;
         }
         else
         {
-            var rows = people.Select(p => p.Name + " (" + p.Account.Short + ")" + (p.Online ? "" : p.LeftOut ? ", left out last time" : $", last here {p.LastSeen.LocalDateTime:d}")).ToList();
-            var picked = await Dialogs.PickManyAsync(this, "Replace the room key",
-                $"Give the room a new key. Those ticked are given it; anyone who is away gets it when they come back online within about a month.\n\n{locked}",
-                rows, "Replace", people.Count, people.Select(p => !p.LeftOut).ToList(), allowNone: true);
+            var picked = await Dialogs.PickManyAsync(this, RoomKeyReplacement.Title, RoomKeyReplacement.Explanation,
+                people.Select(RoomKeyReplacement.Row).ToList(), "Replace", people.Count, people.Select(p => !p.LeftOut).ToList(), allowNone: true);
             if (picked == null) return;
             people = picked.Select(i => people[i]).ToList();
         }

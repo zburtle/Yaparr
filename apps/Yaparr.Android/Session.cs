@@ -924,6 +924,9 @@ public sealed partial class Session : IDisposable
 
     public void Unban(Chat chat, string accountId) => chat.Room?.Unban(new PeerId(accountId));
 
+    /// <summary>Gives the room a new key, for these people (owner only). The saved invite follows (see <see cref="ChatRoom.SecretChanged"/>).</summary>
+    public void ReplaceRoomKey(Chat chat, IReadOnlyCollection<PeerId> recipients) => chat.Room?.RotateSecret(recipients);
+
     /// <summary>The people banned from the room (anyone can see them, an admin can lift the ban).</summary>
     public IReadOnlyList<Person> BannedPeople(Chat chat) =>
         chat.Room?.Banned.Select(b => new Person(b.Name, b.Account.Value)).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToList() ?? new List<Person>();

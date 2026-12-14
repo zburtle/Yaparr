@@ -1400,6 +1400,7 @@ public partial class MainView : UserControl
             Add("Blocked and banned", BlockedClicked);
             Add("Copy invite link", CopyInviteLinkClicked);
             Add("Copy invite", CopyInviteClicked);
+            if (chat.Room is { MyRole: RoomRole.Owner }) AddAction("Replace the room key\u2026", () => ShowReplaceRoomKey(chat));
             Add("Leave the room", LeaveClicked, danger: true);
         }
         else
