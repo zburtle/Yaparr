@@ -36,10 +36,10 @@ public class FriendRelayTests
         public void Dispose() => inner.Dispose();
     }
 
-    private static ChatNode NewNode(InMemoryDiscoveryHub hub, Records records, string name)
+    private static ChatNode NewNode(InMemoryDiscoveryHub hub, Records records, string name, PeerIdentity? identity = null, bool findOwnDevices = true)
     {
         Listing? listing = null;
-        var node = TestUtil.NewNode(hub, name, relayCapable: false, wrapDiscovery: inner => listing = new Listing(inner, records));
+        var node = TestUtil.NewNode(hub, name, relayCapable: false, identity: identity, findOwnDevices: findOwnDevices, wrapDiscovery: inner => listing = new Listing(inner, records));
         listing!.Owner = node.Id;
         return node;
     }
@@ -176,6 +176,62 @@ public class FriendRelayTests
         await Task.Delay(2000);
         Assert.Equal(ConnectionState.Connecting, forced.State);
         Assert.Equal(0, t.Finn.RelayStats.ForwardedFrames);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Your_own_device_with_an_open_address_relays_for_the_one_behind_a_strict_router(bool switchedOn)
+    {
+        var hub = new InMemoryDiscoveryHub();
+        var records = new Records();
+        var account = PeerIdentity.Generate();
+        using var phone = NewNode(hub, records, "phone", account);
+        using var home = NewNode(hub, records, "home", account.CreateDevice());
+        using var ben = NewNode(hub, records, "ben");
+        phone.StrictRouterOverride = true;
+        home.ReachableEndPointOverride = new IPEndPoint(IPAddress.Loopback, home.LocalPort);
+        home.RelayForFriends = switchedOn;
+        phone.Mux.OutboundFilter = (_, to) => to.Port != ben.LocalPort;
+        ben.Mux.OutboundFilter = (_, to) => to.Port != phone.LocalPort;
+        phone.Start();
+        home.Start();
+        ben.Start();
+        await TestUtil.WaitFor(() => phone.Network.Get(home.Id) != null, 20_000);
+
+        if (!switchedOn)
+        {
+            await Task.Delay(2000);
+            Assert.DoesNotContain(records.Published.TryGetValue(phone.Id, out var none) ? none.Relays : Array.Empty<FriendRelayAddress>(), f => f.Relay == home.Id);
+            return;
+        }
+        await TestUtil.WaitFor(() => records.Published.TryGetValue(phone.Id, out var r) && r.Relays.Any(f => f.Relay == home.Id), 20_000);
+
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(60));
+        Assert.True(await ben.TryListedRelayAsync(phone.Id, cts.Token));
+        Assert.Equal(home.Id, ben.Network.Get(phone.Id)!.RelayedVia);
+        await TestUtil.WaitFor(() => phone.Network.Get(ben.Id) is { IsRelayed: true }, 20_000);
+        Assert.True(home.RelayStats.ForwardedFrames > 0);
+    }
+
+    [Fact]
+    public async Task A_device_behind_a_strict_router_keeps_looking_for_one_of_its_own_that_can_relay()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        var records = new Records();
+        var account = PeerIdentity.Generate();
+        using var phone = NewNode(hub, records, "phone", account);
+        using var laptop = NewNode(hub, records, "laptop", account.CreateDevice());
+        phone.StrictRouterOverride = true;
+        phone.Start();
+        laptop.Start();
+        await TestUtil.WaitFor(() => phone.Network.Get(laptop.Id) != null, 20_000);
+
+        // It comes on later, when the phone is already connected to one of its devices, and it does not go looking: the phone has to find it.
+        using var home = NewNode(hub, records, "home", account.CreateDevice(), findOwnDevices: false);
+        home.ReachableEndPointOverride = new IPEndPoint(IPAddress.Loopback, home.LocalPort);
+        home.Start();
+        await TestUtil.WaitFor(() => records.Published.TryGetValue(phone.Id, out var r) && r.Relays.Any(f => f.Relay == home.Id), 30_000);
     }
 
     [Fact]

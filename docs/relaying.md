@@ -44,9 +44,11 @@ who introduced them. A member that leaves without saying goodbye is noticed with
 (4 s keep-alives, 15 s idle limit, against 10 s and 35 s on direct ones). Messages not yet confirmed are sent again
 on the new path.
 
-## Friends relay for each other
+## Friends and your own devices relay for each other
 
-Friends (see the friends list in the apps) carry each other's connections even when they share no room, which the rules above do not allow. It is on by
+Friends (see the friends list in the apps), and the devices of one account, carry each other's connections even when they share no room, which the
+rules above do not allow. Below, "friend" means either. An [always-on device](headless.md) at home is the best relay a person has: their own devices
+are listed before their friends. It is on by
 default: "Relay for friends" (`ChatNode.RelayForFriends`; a choice of each device, and paused on a phone like relaying for others). Both sides need a
 version that knows about it.
 

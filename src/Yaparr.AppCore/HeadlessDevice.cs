@@ -8,7 +8,7 @@ namespace Yaparr.AppCore;
 
 /// <summary>
 /// A device of your account with no window, left on all the time (a Raspberry Pi, a home server, a rented one): it is in the account's rooms and keeps what is said
-/// there and in your direct chats, so that your other devices can fetch it however long they were off, and it relays for your friends.
+/// there and in your direct chats, so that your other devices can fetch it however long they were off, and it relays for your friends and your other devices.
 /// It has a profile folder of its own, and is linked to the account with a one-time code like any other device (<see cref="LinkAsync"/>).
 /// </summary>
 public sealed class HeadlessDevice : IDisposable

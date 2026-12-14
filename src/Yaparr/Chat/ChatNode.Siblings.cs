@@ -23,12 +23,16 @@ public sealed partial class ChatNode
     private async Task SiblingLoopAsync()
     {
         var topic = Topics.ForPeer(AccountId);
+        int rounds = 0;
         try
         {
             while (!_cts.IsCancellationRequested)
             {
                 bool connected = _peers.Values.Any(IsSibling);
-                if (!connected) await FindSiblingsAsync(topic, _cts.Token).ConfigureAwait(false);
+                // Behind a strict router with nobody to relay for us, another of our devices may be the one that can: keep looking for it.
+                if (!connected || (HasStrictRouter && _friendOffers.IsEmpty)) await FindSiblingsAsync(topic, _cts.Token).ConfigureAwait(false);
+                // None found directly: one of them may have listed somebody to go through.
+                if (!connected && rounds++ > 0) _ = TryListedRelayAsync(AccountId, _cts.Token);
                 await Task.Delay(connected ? _options.DiscoveryInterval * SiblingSearchSlowdown : _options.DiscoveryInterval, _cts.Token).ConfigureAwait(false);
             }
         }
