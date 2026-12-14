@@ -38,6 +38,14 @@ takes over at once: same person, same state, no new handshake and no disconnect/
 connection's session, so both sessions are understood while the switch settles. A direct connection, when one works,
 replaces a relayed one and its standby is closed.
 
+**Beside a direct connection** a standby is kept too, in a small group: while you are connected to no more than six people, so that the spares (one pair each on the member
+that carries it, of its 24) cannot crowd out people who need relaying. The one of the two with the lower id opens it, once the
+connection has lasted 15 seconds, and it is given up if the group grows past that. It is kept on neither a phone nor anything else that is not
+relaying for others just then. While it is there the direct connection is checked like a relayed one (a ping every 4 s, given up after 15 s of silence instead of 35 s).
+If the direct path is lost the standby takes over, and the direct address is tried again (after 2 s, then 1, 5 and 15 minutes), since a member carries less than a direct
+path does. A connection that is ended, by either side, is not taken over. An older version keeps no standby beside a direct connection and does not answer the offer, so
+it is made less and less often.
+
 If the member carrying a connection leaves and there is no standby, both ends move to another capable member
 straight away, without the usual `RelayFallbackDelay`. Any member who says it is connected to the other person can take over, not only the one
 who introduced them. A member that leaves without saying goodbye is noticed within about 15 s on a relayed path

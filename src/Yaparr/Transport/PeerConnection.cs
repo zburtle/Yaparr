@@ -168,6 +168,12 @@ public sealed class PeerConnection : IDisposable
 
     private long _lastProbed;
 
+    /// <summary>
+    /// A direct connection that has a spare path beside it is judged as a relayed one is (see <see cref="PeerNetworkOptions.ForRelayedPaths"/>):
+    /// pinged often and given up on after a shorter silence, since there is somewhere to go. Null otherwise.
+    /// </summary>
+    internal PeerNetworkOptions? Watch { get; set; }
+
     /// <summary>A hello checked out but nothing has been confirmed yet.</summary>
     internal bool HasCandidate { get { lock (_gate) return _candidates.Count > 0; } }
 
@@ -195,6 +201,9 @@ public sealed class PeerConnection : IDisposable
     public bool IsRelayed => RelayedVia != null;
     internal PeerId? Expected => _expected;
     internal long LastReceivedAt => Volatile.Read(ref _lastReceived);
+
+    /// <summary>How long ago this connection was started, in milliseconds.</summary>
+    internal long Age => Environment.TickCount64 - _startedAt;
 
     /// <summary>
     /// True once two pings have arrived from the other end within four seconds of each other. A version that only pings when it has been quiet for
@@ -331,7 +340,18 @@ public sealed class PeerConnection : IDisposable
         if (State != ConnectionState.Established) throw new InvalidOperationException($"Connection is {State}.");
     }
 
-    public void Close(bool notifyPeer = true) => CloseCore(notifyPeer, "closed locally");
+    public void Close(bool notifyPeer = true) => CloseCore(notifyPeer, ClosedOnPurpose);
+
+    private const string ClosedOnPurpose = "closed locally", ClosedByPeer = "was closed by the remote peer";
+
+    /// <summary>
+    /// The connection was ended rather than lost, so nothing should take over from it: by us (blocked, over a limit, shutting down), or by the other
+    /// end over a direct path, which evidently works (quitting, or it has a connection it likes better).
+    /// </summary>
+    internal bool EndedOnPurpose => CloseReason == ClosedOnPurpose || (!IsRelayed && CloseReason == ClosedByPeer);
+
+    /// <summary>Closes a connection whose path is gone (the member carrying it left): a spare path may take over.</summary>
+    internal void CloseAsLost() => CloseCore(notifyPeer: false, "lost the member carrying it");
 
     private void CloseCore(bool notifyPeer, string reason)
     {
@@ -375,7 +395,8 @@ public sealed class PeerConnection : IDisposable
                     else if (now - _lastHelloSent >= _options.HelloInterval.TotalMilliseconds) SendHelloLocked(now);
                     break;
                 case ConnectionState.Established:
-                    if (now - _lastReceived > _options.IdleTimeout.TotalMilliseconds) { timeout = "went silent"; break; }
+                    var pace = Watch ?? _options;
+                    if (now - _lastReceived > pace.IdleTimeout.TotalMilliseconds) { timeout = "went silent"; break; }
                     if (_channels.Values.Any(c => c.OldestUnackedAge(now) > _options.UnackedTimeout.TotalMilliseconds)) { timeout = "did not acknowledge our data"; break; }
                     PumpLocked(now);
                     if (Proxied && now - _lastProbed >= ProxiedPingMs)
@@ -383,7 +404,7 @@ public sealed class PeerConnection : IDisposable
                         _lastProbed = now;
                         SendFrameLocked(PingFrame(probe: true));
                     }
-                    else if (now - _lastSent >= _options.KeepAliveInterval.TotalMilliseconds) SendFrameLocked(PingFrame());
+                    else if (now - _lastSent >= pace.KeepAliveInterval.TotalMilliseconds) SendFrameLocked(PingFrame());
                     break;
             }
         }
@@ -680,7 +701,7 @@ public sealed class PeerConnection : IDisposable
                 if (frame.Length >= 2 && (frame[1] & PingProbe) != 0 && State == ConnectionState.Established) SendFrameLocked(PingFrame());
                 break;
             case FrameClose:
-                post.Add(() => CloseCore(notifyPeer: false, "was closed by the remote peer"));
+                post.Add(() => CloseCore(notifyPeer: false, ClosedByPeer));
                 break;
         }
     }
