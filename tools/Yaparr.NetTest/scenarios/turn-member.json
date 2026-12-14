@@ -1,0 +1,17 @@
+{
+  "name": "turn-member",
+  "description": "A sharer behind a symmetric router, two viewers who can be reached directly and, later, one behind a symmetric router too. That one and the sharer can only meet through the TURN server or a member, so it must get the stream from the direct viewers or through one of them, and must not be refused as too big for the server. The others must not be disturbed.",
+  "durationSeconds": 90,
+  "turn": true,
+  "nodes": [
+    { "name": "sharer", "region": "nyc3", "role": "share", "nat": "symmetric", "args": { "kbps": 1500, "fps": 15, "root-fanout": 2 } },
+    { "name": "d1", "region": "fra1", "role": "watch", "nat": "fullcone", "startAfterSeconds": 5, "args": { "fanout": 2 } },
+    { "name": "d2", "region": "lon1", "role": "watch", "nat": "fullcone", "startAfterSeconds": 5, "args": { "fanout": 2 } },
+    { "name": "hard", "region": "ams3", "role": "watch", "nat": "symmetric", "startAfterSeconds": 20, "args": { "fanout": 2 } }
+  ],
+  "assertions": [
+    { "type": "noOverServer", "nodes": ["d1", "d2", "hard"] },
+    { "type": "viewersReceive", "value": 0.9 },
+    { "type": "attachWithin", "value": 45 }
+  ]
+}
