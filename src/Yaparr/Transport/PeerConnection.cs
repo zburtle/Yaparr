@@ -159,6 +159,15 @@ public sealed class PeerConnection : IDisposable
     /// <summary>The connection was started by a hello from someone else (not dialled by us).</summary>
     internal bool Inbound { get; set; }
 
+    // A UDP proxy forgets a quiet caller, Traefik (as in Pangolin) after three seconds, and what follows then reaches us from a port we do not know.
+    // So on a connection that came through one we ping this often and ask for an answer, which keeps both directions busy, whatever the other end's version.
+    private const long ProxiedPingMs = 1000;
+
+    /// <summary>This connection came to us through a proxy: keep it from going quiet.</summary>
+    internal bool Proxied { get; set; }
+
+    private long _lastProbed;
+
     /// <summary>A hello checked out but nothing has been confirmed yet.</summary>
     internal bool HasCandidate { get { lock (_gate) return _candidates.Count > 0; } }
 
@@ -369,7 +378,12 @@ public sealed class PeerConnection : IDisposable
                     if (now - _lastReceived > _options.IdleTimeout.TotalMilliseconds) { timeout = "went silent"; break; }
                     if (_channels.Values.Any(c => c.OldestUnackedAge(now) > _options.UnackedTimeout.TotalMilliseconds)) { timeout = "did not acknowledge our data"; break; }
                     PumpLocked(now);
-                    if (now - _lastSent >= _options.KeepAliveInterval.TotalMilliseconds) SendFrameLocked(PingFrame());
+                    if (Proxied && now - _lastProbed >= ProxiedPingMs)
+                    {
+                        _lastProbed = now;
+                        SendFrameLocked(PingFrame(probe: true));
+                    }
+                    else if (now - _lastSent >= _options.KeepAliveInterval.TotalMilliseconds) SendFrameLocked(PingFrame());
                     break;
             }
         }

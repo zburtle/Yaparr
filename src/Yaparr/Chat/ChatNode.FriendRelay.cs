@@ -32,6 +32,27 @@ public sealed partial class ChatNode
     /// <summary>For tests: the address at which a stranger can dial us, when the network has not been looked at.</summary>
     internal IPEndPoint? ReachableEndPointOverride { get; set; }
 
+    private IPEndPoint? _publicEndPoint;
+
+    /// <summary>
+    /// An address that forwards UDP to this node, such as a reverse proxy's (docs/headless.md). It is where others are told to reach us: in our
+    /// address record and, for friend relaying, to friends. The node cannot find such an address by itself. Everyone who comes through the proxy
+    /// arrives from the proxy's own address, so while this is set the limits on new connections from one local address are the limits for all of them.
+    /// </summary>
+    public IPEndPoint? PublicEndPoint
+    {
+        get => _publicEndPoint;
+        set
+        {
+            if (Equals(_publicEndPoint, value)) return;
+            _publicEndPoint = value;
+            Network.SharesProxyAddress = value != null;
+            if (value != null) _peerCache.RememberSelf(value);
+            AnnounceRelayCapability();
+            if (_started) _ = PublishRecordAsync();
+        }
+    }
+
     /// <summary>
     /// The people (account ids) who are friends. Friends carry each other's connections: see <see cref="RelayForFriends"/>. The app says who they
     /// are, and says it again whenever that changes.
@@ -77,6 +98,7 @@ public sealed partial class ChatNode
         get
         {
             if (ReachableEndPointOverride is { } forced) return forced;
+            if (PublicEndPoint is { AddressFamily: System.Net.Sockets.AddressFamily.InterNetwork } given) return given;
             var status = NetworkStatus;
             var endPoint = status.Mapping?.ExternalEndPoint ?? (status.Nat.Type == NatType.Open ? status.Nat.PublicEndPoint : null);
             return endPoint?.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork ? endPoint : null;

@@ -123,6 +123,8 @@ public sealed partial class ChatNode
         get
         {
             if (StrictRouterOverride is { } forced) return forced;
+            // Given an address that others can dial, it does not matter what our own router does.
+            if (PublicEndPoint != null) return false;
             var status = NetworkStatus;
             return status.Nat.Type == NatType.Symmetric && status.Mapping == null && _tunnel == null;
         }

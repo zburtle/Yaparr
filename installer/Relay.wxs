@@ -17,6 +17,8 @@
 
     <!-- The code from another device that this one links with: typed in the wizard, or "msiexec /i ... LINKCODE=...". Kept out of the installer's log. -->
     <Property Id="LINKCODE" Secure="yes" Hidden="yes" />
+    <!-- Behind a reverse proxy, the public host:port it forwards from (docs/headless.md). -->
+    <Property Id="PUBLICADDRESS" Secure="yes" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Yaparr Relay" />
@@ -60,7 +62,9 @@
 
     <!-- The program itself puts the code where the service looks for it, before the service is started. -->
     <CustomAction Id="SetLinkCode" FileRef="RelayExe" ExeCommand="set-code &quot;[LINKCODE]&quot;" Execute="deferred" Impersonate="no" HideTarget="yes" Return="check" />
+    <CustomAction Id="SetPublicAddress" FileRef="RelayExe" ExeCommand="set-address &quot;[PUBLICADDRESS]&quot;" Execute="deferred" Impersonate="no" Return="check" />
     <InstallExecuteSequence>
+      <Custom Action="SetPublicAddress" Before="StartServices" Condition="PUBLICADDRESS AND NOT REMOVE~=&quot;ALL&quot;" />
       <Custom Action="SetLinkCode" Before="StartServices" Condition="LINKCODE AND NOT REMOVE~=&quot;ALL&quot;" />
     </InstallExecuteSequence>
 
@@ -71,10 +75,13 @@
         <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="{\WixUI_Font_Title}Link to your account" />
         <Control Id="Description" Type="Text" X="25" Y="23" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="This computer becomes one more of your devices." />
         <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
-        <Control Id="Explain" Type="Text" X="20" Y="60" Width="330" Height="50" NoPrefix="yes" Text="On your computer or phone, make a code to link another device, and type it here. The code works once, for ten minutes, and that device has to stay open until this one is linked." />
-        <Control Id="CodeLabel" Type="Text" X="20" Y="120" Width="330" Height="12" NoPrefix="yes" Text="Link code:" />
-        <Control Id="Code" Type="Edit" X="20" Y="134" Width="220" Height="18" Property="LINKCODE" />
-        <Control Id="Later" Type="Text" X="20" Y="166" Width="330" Height="50" NoPrefix="yes" Text="Leave it empty if this computer is linked already, or to give the code later: put it in link-code.txt in C:\ProgramData\Yaparr.Relay." />
+        <Control Id="Explain" Type="Text" X="20" Y="52" Width="330" Height="40" NoPrefix="yes" Text="On your computer or phone, make a code to link another device, and type it here. The code works once, for ten minutes, and that device has to stay open until this one is linked." />
+        <Control Id="CodeLabel" Type="Text" X="20" Y="96" Width="330" Height="12" NoPrefix="yes" Text="Link code:" />
+        <Control Id="Code" Type="Edit" X="20" Y="108" Width="220" Height="18" Property="LINKCODE" />
+        <Control Id="Later" Type="Text" X="20" Y="130" Width="330" Height="30" NoPrefix="yes" Text="Leave it empty if this computer is linked already, or to give the code later: put it in link-code.txt in C:\ProgramData\Yaparr.Relay." />
+        <Control Id="AddressLabel" Type="Text" X="20" Y="168" Width="330" Height="12" NoPrefix="yes" Text="Public address, only behind a reverse proxy (optional):" />
+        <Control Id="Address" Type="Edit" X="20" Y="180" Width="220" Height="18" Property="PUBLICADDRESS" />
+        <Control Id="AddressHint" Type="Text" X="20" Y="204" Width="330" Height="24" NoPrefix="yes" Text="The name and port that the proxy forwards UDP from, such as relay.example.com:41000." />
         <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
         <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
           <Publish Event="NewDialog" Value="WelcomeDlg" />

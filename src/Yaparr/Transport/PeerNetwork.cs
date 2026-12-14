@@ -24,12 +24,29 @@ public sealed class PeerNetwork : IDisposable
     /// <summary>How many connections started by someone else are waiting to prove they hold their key.</summary>
     internal int ProvisionalCount => _byEndPoint.Values.Count(c => c.IsProvisional);
 
-    private bool AllowNewInbound(IPEndPoint from)
+    /// <summary>
+    /// A reverse proxy forwards to us, so many people arrive from its one local address: what one local address may do is then what all may.
+    /// </summary>
+    internal bool SharesProxyAddress { get; set; }
+
+    internal static bool IsLocalAddress(System.Net.IPAddress a)
     {
+        if (System.Net.IPAddress.IsLoopback(a)) return true;
+        if (a.IsIPv4MappedToIPv6) a = a.MapToIPv4();
+        if (a.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6) return a.IsIPv6LinkLocal || a.IsIPv6SiteLocal || (a.GetAddressBytes()[0] & 0xFE) == 0xFC;
+        var b = a.GetAddressBytes();
+        return b[0] == 10 || (b[0] == 172 && b[1] is >= 16 and <= 31) || (b[0] == 192 && b[1] == 168) || (b[0] == 169 && b[1] == 254) || (b[0] == 100 && b[1] is >= 64 and <= 127);
+    }
+
+    internal bool AllowNewInbound(IPEndPoint from)
+    {
+        bool proxy = SharesProxyAddress && IsLocalAddress(from.Address);
+        int perAddress = proxy ? MaxProvisional : MaxProvisionalPerAddress;
+        int perWindow = proxy ? MaxNewInboundPerWindow * 4 : MaxNewInboundPerWindow;
         int provisional = 0, sameAddress = 0;
         foreach (var other in _byEndPoint.Values)
             if (other.IsProvisional) { provisional++; if (other.RemoteEndPoint.Address.Equals(from.Address)) sameAddress++; }
-        if (provisional >= MaxProvisional || sameAddress >= MaxProvisionalPerAddress) return false;
+        if (provisional >= MaxProvisional || sameAddress >= perAddress) return false;
 
         // Each new hello costs a signature check and a key agreement, so one address gets only so many in a while.
         long now = Environment.TickCount64;
@@ -38,7 +55,7 @@ public sealed class PeerNetwork : IDisposable
             if (_inboundBudget.Count > 4096) _inboundBudget.Clear();
             _inboundBudget.TryGetValue(from.Address, out var used);
             if (now - used.Start > InboundWindowMs) used = (0, now);
-            if (used.Count >= MaxNewInboundPerWindow) return false;
+            if (used.Count >= perWindow) return false;
             _inboundBudget[from.Address] = (used.Count + 1, used.Start);
         }
         return true;
@@ -459,6 +476,7 @@ public sealed class PeerNetwork : IDisposable
                 long now = Environment.TickCount64;
                 foreach (var conn in _byEndPoint.Values.Concat(_relayed.Values))
                 {
+                    conn.Proxied = SharesProxyAddress && conn.Inbound && IsLocalAddress(conn.RemoteEndPoint.Address);
                     try { conn.Tick(now); }
                     catch (Exception ex) { _mux.Log?.Invoke($"tick error for {conn.RemoteEndPoint}: {ex.Message}"); }
                 }
