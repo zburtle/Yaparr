@@ -554,6 +554,7 @@ public partial class MainWindow : Window
             DisplayName = name,
             TypingIndicators = _settings.TypingIndicators,
             RelayForOthers = _settings.RelayForOthers,
+            RelayForFriends = _settings.RelayForFriends,
             HistoryCipher = historyCipher,
             BlockedPeers = _settings.BlockedPeers.Select(b => new PeerId(b.Id)).ToList(),
             Identity = identity,

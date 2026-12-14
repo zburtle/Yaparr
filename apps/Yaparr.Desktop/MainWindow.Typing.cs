@@ -16,6 +16,14 @@ public partial class MainWindow
             if (_node != null) _node.RelayForOthers = _settings.RelayForOthers;
             _data.SaveSettings(_settings);
         };
+        FriendRelayItem.IsChecked = _settings.RelayForFriends;
+        FriendRelayItem.PropertyChanged += (_, e) =>
+        {
+            if (e.Property != Avalonia.Controls.Primitives.ToggleButton.IsCheckedProperty) return;
+            _settings.RelayForFriends = FriendRelayItem.IsChecked == true;
+            if (_node != null) _node.RelayForFriends = _settings.RelayForFriends;
+            _data.SaveSettings(_settings);
+        };
     }
 
     private void SetUpTyping()

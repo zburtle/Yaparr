@@ -638,6 +638,7 @@ public partial class MainView : UserControl
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
         TypingCheck.IsChecked = _settings.TypingIndicators;
         RelayCheck.IsChecked = _settings.RelayForOthers;
+        FriendRelayCheck.IsChecked = _settings.RelayForFriends;
         ShowRelaying();
         LoadNetworkOptions();
         ShowMyDevices();
@@ -897,6 +898,7 @@ public partial class MainView : UserControl
     {
         if (_loadingSettings) return;
         _settings.RelayForOthers = RelayCheck.IsChecked == true;
+        _settings.RelayForFriends = FriendRelayCheck.IsChecked == true;
         _data.SaveSettings(_settings);
         _session?.UpdateRelaying();
     }

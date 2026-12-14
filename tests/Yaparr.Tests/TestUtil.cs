@@ -26,7 +26,7 @@ internal static class TestUtil
     public static ChatNode NewNode(InMemoryDiscoveryHub hub, string name, bool relaying = true, bool relayCapable = true,
         TimeSpan? fallbackDelay = null, PeerNetworkOptions? network = null, IReadOnlyCollection<Yaparr.Identity.PeerId>? blocked = null,
         Yaparr.Identity.PeerIdentity? identity = null, string? accountStatePath = null, IReadOnlyList<AccountEntry>? accountEntries = null,
-        MediaOptions? media = null, string? soundboardDirectory = null, string? attachmentDirectory = null, TimeSpan? soundInterval = null, string? directHistoryDirectory = null, Yaparr.Identity.HistoryCipher? historyCipher = null, string? rolesDirectory = null, string? avatarDirectory = null, string? peerCachePath = null, TimeSpan? presenceInterval = null, Uri? uploadTestUrl = null, string? deliveryPath = null, TimeSpan? resendWindow = null) => new(new ChatNodeOptions
+        MediaOptions? media = null, string? soundboardDirectory = null, string? attachmentDirectory = null, TimeSpan? soundInterval = null, string? directHistoryDirectory = null, Yaparr.Identity.HistoryCipher? historyCipher = null, string? rolesDirectory = null, string? avatarDirectory = null, string? peerCachePath = null, TimeSpan? presenceInterval = null, Uri? uploadTestUrl = null, string? deliveryPath = null, TimeSpan? resendWindow = null, Func<IPeerDiscovery, IPeerDiscovery>? wrapDiscovery = null) => new(new ChatNodeOptions
     {
         DeliveryPath = deliveryPath,
         ResendWindow = resendWindow ?? TimeSpan.FromMinutes(10),
@@ -63,7 +63,7 @@ internal static class TestUtil
         EnableRelaying = relaying,
         RelayFallbackDelay = fallbackDelay ?? TimeSpan.FromMilliseconds(500),
         DisplayName = name,
-        DiscoveryFactory = mux => hub.CreateClient(new IPEndPoint(IPAddress.Loopback, mux.LocalPort)),
+        DiscoveryFactory = mux => hub.CreateClient(new IPEndPoint(IPAddress.Loopback, mux.LocalPort)) is var client && wrapDiscovery != null ? wrapDiscovery(client) : client,
         DiscoveryInterval = TimeSpan.FromMilliseconds(300),
         Network = network ?? FastNetwork,
     }) { RelayCapableOverride = relayCapable };

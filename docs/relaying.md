@@ -44,6 +44,30 @@ who introduced them. A member that leaves without saying goodbye is noticed with
 (4 s keep-alives, 15 s idle limit, against 10 s and 35 s on direct ones). Messages not yet confirmed are sent again
 on the new path.
 
+## Friends relay for each other
+
+Friends (see the friends list in the apps) carry each other's connections even when they share no room, which the rules above do not allow. It is on by
+default: "Relay for friends" (`ChatNode.RelayForFriends`; a choice of each device, and paused on a phone like relaying for others). Both sides need a
+version that knows about it.
+
+- The app tells the node who the friends are (`ChatNode.SetFriends`), and friends stay connected, looked for again at growing intervals up to ten minutes.
+- A friend that a stranger can dial (a public address or a mapped port; a router that only keeps the same port is not enough) tells its friends the address
+  (`frl` in the hello and in a `caps` message).
+- A device behind a strict router that is connected to such a friend lists up to two of them in its address record, with a signature of their own that older
+  versions ignore. A device that others can reach directly lists nobody.
+- Someone who cannot connect to that device, and has no room member to go through, reads the record, dials the friend and connects through them
+  (`ConnectVia`). The listed friend comes before the shared TURN server: a connection on the server moves to them.
+- The friend forwards between any two people connected to it directly when one of them is its friend. The other end accepts it only from a friend whose offer
+  it took, and the handshake still proves who is calling.
+
+The friend cannot read or change anything, but it sees who is talking to whom, their addresses and how much is sent, and the other person sees the friend's
+address. **The address record is public to anyone who knows your id**, so someone looking for a friend of yours behind a strict router can learn your id and
+address and link the two of you. Turning the switch off stops the forwarding at once and takes the listing down.
+
+The relay cannot tell a screen share from anything else, so what it passes on to or from a friend who is in none of its rooms may use the larger allowance for
+shared screens described above, on top of the ordinary caps. A stranger who is let in over the connection limit to reach a friend stays only if something is
+passed on for them.
+
 ## How connections end up
 
 `ChatNode.GetConnectionPaths()` says how the people you are connected to are reached right now (directly, through a member, or through the shared TURN server) and counts, since the node started, the connections made each way, the connections moved off the shared server onto a member, and the times a standby path took over from one that was lost. They are the numbers to look at to see how much load the members take off the server, and what a standby for every connection would have cost.

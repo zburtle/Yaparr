@@ -70,11 +70,15 @@ public sealed class PeerRecord
     public const int MaxEndPoints = 12;
     private const string Context = "yaparr-peer-record-v1";
     private const string Context6 = "yaparr-peer-record-v1-ipv6";
+    private const string ContextFriends = "yaparr-peer-record-v1-friends";
+    private const int FriendEntry = 38, MaxFriendRelays = 2;
     private static readonly byte[] Salt = Encoding.ASCII.GetBytes("yaparr");
 
     public required PeerId Peer { get; init; }
     public required IReadOnlyList<IPEndPoint> EndPoints { get; init; }
     public required long Time { get; init; }
+    /// <summary>Friends the peer can be reached through (see <c>ChatNode.RelayForFriends</c>); empty for most.</summary>
+    public IReadOnlyList<FriendRelayAddress> FriendRelays { get; init; } = Array.Empty<FriendRelayAddress>();
 
     public static byte[] SaltBytes => Salt;
 
@@ -89,7 +93,7 @@ public sealed class PeerRecord
     /// IPv6 endpoints live in their own entries, "e6" (18 bytes each: address and port) with their own signature "s6".
     /// Readers that only know the IPv4 format ignore them and still check the IPv4 part, so both kinds of client can read the record.
     /// </summary>
-    public static byte[] Encode(PeerIdentity identity, IEnumerable<IPEndPoint> endPoints, long time)
+    public static byte[] Encode(PeerIdentity identity, IEnumerable<IPEndPoint> endPoints, long time, IEnumerable<FriendRelayAddress>? friendRelays = null)
     {
         var canonical = endPoints.Select(e => e.Address.IsIPv4MappedToIPv6 ? new IPEndPoint(e.Address.MapToIPv4(), e.Port) : e).Distinct().ToList();
         var v4 = canonical.Where(e => e.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).Take(MaxEndPoints).ToList();
@@ -120,6 +124,23 @@ public sealed class PeerRecord
             }
             record["e6"] = compact6;
             record["s6"] = identity.Sign(SignedPart6(compact6, time));
+        }
+        // Friends to go through, "f" (the friend's id and IPv4 address, 38 bytes each) with their own signature "sf", which older readers ignore.
+        var friends = (friendRelays ?? Array.Empty<FriendRelayAddress>())
+            .Where(f => f.EndPoint.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork && f.EndPoint.Port != 0).Take(MaxFriendRelays).ToList();
+        if (friends.Count > 0)
+        {
+            var listed = new byte[friends.Count * FriendEntry];
+            for (int i = 0; i < friends.Count; i++)
+            {
+                var entry = listed.AsSpan(i * FriendEntry, FriendEntry);
+                Convert.FromHexString(friends[i].Relay.Value).CopyTo(entry);
+                friends[i].EndPoint.Address.GetAddressBytes().CopyTo(entry[32..]);
+                entry[36] = (byte)(friends[i].EndPoint.Port >> 8);
+                entry[37] = (byte)friends[i].EndPoint.Port;
+            }
+            record["f"] = listed;
+            record["sf"] = identity.Sign(SignedPartFriends(listed, time));
         }
         // Stored as an opaque byte string so the bytes that were signed are exactly the bytes that come back.
         return Bencode.Encode(record);
@@ -161,13 +182,27 @@ public sealed class PeerRecord
                     if (port != 0) endPoints.Add(new IPEndPoint(new IPAddress(compact6.AsSpan(i, 16)), port));
                 }
             }
-            return new PeerRecord { Peer = expected, EndPoints = endPoints, Time = time };
+            var friends = new List<FriendRelayAddress>();
+            if (d.Bytes("f") is { } listed && d.Bytes("sf") is { } sigF && listed.Length % FriendEntry == 0 && listed.Length / FriendEntry <= MaxFriendRelays
+                && PeerIdentity.Verify(key, SignedPartFriends(listed, time), sigF))
+            {
+                for (int i = 0; i < listed.Length; i += FriendEntry)
+                {
+                    int port = (listed[i + 36] << 8) | listed[i + 37];
+                    if (port != 0)
+                        friends.Add(new(new PeerId(Convert.ToHexStringLower(listed.AsSpan(i, 32))), new IPEndPoint(new IPAddress(listed.AsSpan(i + 32, 4)), port)));
+                }
+            }
+            return new PeerRecord { Peer = expected, EndPoints = endPoints, Time = time, FriendRelays = friends };
         }
         catch (Exception ex) when (ex is FormatException or InvalidCastException) { return null; }
     }
 
     private static byte[] SignedPart(byte[] compact, long time) =>
         [.. Encoding.ASCII.GetBytes(Context), .. BitConverter.GetBytes(time), .. compact];
+
+    private static byte[] SignedPartFriends(byte[] listed, long time) =>
+        [.. Encoding.ASCII.GetBytes(ContextFriends), .. BitConverter.GetBytes(time), .. listed];
 
     private static byte[] SignedPart6(byte[] compact6, long time) =>
         [.. Encoding.ASCII.GetBytes(Context6), .. BitConverter.GetBytes(time), .. compact6];
