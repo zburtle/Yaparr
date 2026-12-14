@@ -236,19 +236,39 @@ public sealed class PeerNetwork : IDisposable
         }
     }
 
+    /// <summary>
+    /// Whether to keep a spare path through a member beside a direct connection to this person. Unset means no: spare paths are then only
+    /// kept for connections that already run through a member.
+    /// </summary>
+    internal Func<PeerId, bool>? KeepDirectStandby { get; set; }
+
+    /// <summary>Gives up the spare beside a direct connection, which is then judged as before.</summary>
+    internal void DropDirectStandby(PeerId peer)
+    {
+        if (!_byPeer.TryGetValue(peer, out var primary) || primary.IsRelayed || !_standby.TryRemove(peer, out var spare)) return;
+        primary.Watch = null;
+        spare.Close(notifyPeer: true);
+    }
+
+    /// <summary>Forgets who answered at this address, so that it is dialled again although that person is connected another way.</summary>
+    internal void ForgetOwner(IPEndPoint endPoint) => _endpointOwner.TryRemove(endPoint, out _);
+
+    private bool MayBackUp(PeerConnection direct, PeerId peer) => IsMetered?.Invoke(direct) != true && KeepDirectStandby?.Invoke(peer) == true;
+
     public bool HasStandby(PeerId peer) => _standby.TryGetValue(peer, out var c) && c.State != ConnectionState.Closed;
 
     /// <summary>
-    /// Opens a second path to someone we reach through a member, this time through a different member. If the first
-    /// path is lost, this one takes over without a new handshake. Null if there is nothing to back up.
+    /// Opens a second path to someone we reach through a member, this time through a different member, or (where
+    /// <see cref="KeepDirectStandby"/> says so) to someone we reach directly. If the first path is lost, this one takes over
+    /// without a new handshake. Null if there is nothing to back up.
     /// </summary>
     public PeerConnection? ConnectStandby(PeerConnection relay, PeerId target)
     {
         if (relay.IsRelayed || relay.State != ConnectionState.Established || relay.RemoteId is not { } relayId) return null;
         lock (_relayGate)
         {
-            if (!_byPeer.TryGetValue(target, out var primary) || !primary.IsRelayed || primary.State != ConnectionState.Established
-                || primary.RelayedVia == relayId) return null;
+            if (!_byPeer.TryGetValue(target, out var primary) || primary.State != ConnectionState.Established
+                || primary.RelayedVia == relayId || relayId == target || (!primary.IsRelayed && !MayBackUp(primary, target))) return null;
             if (_relayed.TryGetValue((target, relayId), out var existing) && existing.State != ConnectionState.Closed) return existing;
             return CreateRelayed(relay, relayId, target);
         }
@@ -320,8 +340,8 @@ public sealed class PeerNetwork : IDisposable
             if (conn == null)
             {
                 if (payload.Span[0] != PeerConnection.Magic || payload.Span[1] != 1) return;
-                // A direct connection stands, unless it runs through the shared server, which this may replace.
-                if (Get(origin) is { IsRelayed: false } direct && IsMetered?.Invoke(direct) != true) return;
+                // A direct connection stands, unless it runs through the shared server, which this may replace, or we keep a spare beside it.
+                if (Get(origin) is { IsRelayed: false } direct && IsMetered?.Invoke(direct) != true && !MayBackUp(direct, origin)) return;
                 if (RelayedAcceptPolicy?.Invoke(relay, origin) != true) return;
                 conn = CreateRelayed(relay, relayId, origin);
                 conn.Inbound = true;
@@ -374,6 +394,7 @@ public sealed class PeerNetwork : IDisposable
                     return;
                 }
                 _standby[id] = conn;
+                if (!existing.IsRelayed) existing.Watch = _relayedOptions;
                 StandbyReady?.Invoke(conn);
                 return;
             }
@@ -389,9 +410,9 @@ public sealed class PeerNetwork : IDisposable
         ConnectionEstablished?.Invoke(conn);
     }
 
-    // Two paths through different members, the first one healthy and from the same app run of the other person.
-    private static bool IsStandbyFor(PeerConnection candidate, PeerConnection current) =>
-        candidate.IsRelayed && current.IsRelayed && candidate.RelayedVia != current.RelayedVia
+    // A path through a member beside another one (through a different member, or direct), the first one healthy and from the same app run of the other person.
+    private bool IsStandbyFor(PeerConnection candidate, PeerConnection current) =>
+        candidate.IsRelayed && candidate.RelayedVia != current.RelayedVia && (current.IsRelayed || MayBackUp(current, candidate.RemoteId!.Value))
         && Environment.TickCount64 - current.LastReceivedAt <= 15_000
         && (candidate.RemoteInstance == null || current.RemoteInstance == null || candidate.RemoteInstance.AsSpan().SequenceEqual(current.RemoteInstance));
 
@@ -440,11 +461,15 @@ public sealed class PeerNetwork : IDisposable
             if (!conn.IsRelayed) ConnectFailed?.Invoke(conn.RemoteEndPoint, conn.CloseReason);
             return;
         }
-        _standby.TryRemove(new KeyValuePair<PeerId, PeerConnection>(id, conn));
+        if (_standby.TryRemove(new KeyValuePair<PeerId, PeerConnection>(id, conn)) && _byPeer.TryGetValue(id, out var unbacked)) unbacked.Watch = null;
+
+        // Ending the connection in use on purpose ends the person's spare with it, so it cannot take over.
+        if (conn.EndedOnPurpose && _byPeer.TryGetValue(id, out var ended) && ReferenceEquals(ended, conn) && _standby.TryRemove(id, out var unwanted))
+            unwanted.Close(notifyPeer: true);
 
         // The member in the middle is gone: everything that ran through it goes too (a standby may be one of them).
         if (!conn.IsRelayed)
-            foreach (var r in _relayed.Values.Where(r => r.RelayedVia == id).ToList()) r.Close(notifyPeer: false);
+            foreach (var r in _relayed.Values.Where(r => r.RelayedVia == id).ToList()) r.CloseAsLost();
 
         // The connection in use is lost but a standby is ready and was heard from lately: switch without anyone noticing.
         if (_byPeer.TryGetValue(id, out var current) && ReferenceEquals(current, conn)
@@ -488,6 +513,7 @@ public sealed class PeerNetwork : IDisposable
     public void Dispose()
     {
         _cts.Cancel();
-        foreach (var conn in _byEndPoint.Values.Concat(_relayed.Values).ToList()) conn.Close();
+        // Paths through members first: once the connection to a member is closed, nothing can be said through them.
+        foreach (var conn in _relayed.Values.Concat(_byEndPoint.Values).ToList()) conn.Close();
     }
 }

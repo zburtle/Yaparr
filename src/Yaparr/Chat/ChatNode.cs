@@ -543,6 +543,7 @@ public sealed partial class ChatNode : IDisposable
             Network.RelayStreamAllowance = TakeRelayedStreamAllowance;
             Network.IsMetered = IsOnSharedServer;
             Network.RelayedAcceptPolicy = MayAcceptRelayed;
+            Network.KeepDirectStandby = KeepsDirectStandby;
         }
     }
 
@@ -1409,6 +1410,7 @@ public sealed partial class ChatNode : IDisposable
             }
         }
         var usable = all.Distinct().Where(IsSomeoneElse).ToList();
+        NoteListed(peer, usable);
         _options.Log?.Invoke(usable.Count > 0
             ? $"{peer.Short} published {usable.Count} address(es): {string.Join(", ", usable)}"
             : $"no address record found for {peer.Short}");

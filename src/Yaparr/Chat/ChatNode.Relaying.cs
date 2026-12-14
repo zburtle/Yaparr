@@ -180,28 +180,60 @@ public sealed partial class ChatNode
          (_peers.TryGetValue(v, out var state) && _rooms.Keys.Any(k => state.Links(k).ContainsKey(from.Value))));
 
     private const long StandbyRetryMs = 10_000;
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<PeerId, long> _standbyTried = new();
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<PeerId, (long At, int Times)> _standbyTried = new();
 
     /// <summary>
-    /// Someone we reach through a member keeps a second path ready through another member. If the first member
-    /// disappears, the second takes over at once, with no new handshake and nothing for the person to notice.
+    /// The most people we can be connected to and still keep a spare path beside direct connections. A member carries at most 24 pairs
+    /// (<see cref="Transport.PeerNetworkOptions.MaxRelayedPairs"/>) and a spare takes one: six others are a group of seven, whose 21 pairs fit
+    /// even if one member carried every spare.
+    /// </summary>
+    internal const int MaxPeopleForDirectStandbys = 6;
+
+    // Only beside a connection that has lasted: while a group is still connecting up it can look small for a moment.
+    private const long DirectStandbyAfterMs = 15_000;
+
+    // Not on a device that is not relaying for others just now (a phone saving its battery or data), since a spare pings every few seconds.
+    private bool KeepsDirectStandby(PeerId peer) =>
+        _options.EnableRelaying && _relayForOthers && _peers.ContainsKey(peer) && _peers.Count <= MaxPeopleForDirectStandbys;
+
+    /// <summary>
+    /// Someone we reach through a member keeps a second path ready through another member; in a small group, someone we reach directly
+    /// keeps one through a member too. If the path in use is lost, the spare takes over at once, with no new handshake and nothing for the
+    /// person to notice.
     /// </summary>
     private void EnsureStandby(PeerState peer)
     {
         var conn = peer.Connection;
-        if (!_options.EnableRelaying || !conn.IsRelayed || conn.State != ConnectionState.Established || Network.HasStandby(peer.Id)) return;
+        if (!_options.EnableRelaying || conn.State != ConnectionState.Established) return;
+        bool direct = !conn.IsRelayed;
+        if (Network.HasStandby(peer.Id))
+        {
+            if (direct && !KeepsDirectStandby(peer.Id)) Network.DropDirectStandby(peer.Id);   // the group has grown, or we stopped relaying
+            return;
+        }
+        // Beside a direct connection, only one of the two opens it, so that they do not each pick a different member.
+        if (direct && (conn.Age < DirectStandbyAfterMs || string.CompareOrdinal(Id.Value, peer.Id.Value) > 0 || IsOnSharedServer(conn) || !KeepsDirectStandby(peer.Id))) return;
         long now = Environment.TickCount64;
-        if (_standbyTried.TryGetValue(peer.Id, out var last) && now - last < StandbyRetryMs) return;
-        var relay = RelayCandidates(peer.Id).FirstOrDefault(c => c.RemoteId != conn.RelayedVia);
+        int times = 0;
+        if (_standbyTried.TryGetValue(peer.Id, out var last))
+        {
+            // Someone on a version that keeps no spare beside a direct connection never answers: ask them less and less often.
+            long wait = direct ? StandbyRetryMs << Math.Min(last.Times * 2, 6) : StandbyRetryMs;
+            if (now - last.At < wait) return;
+            times = last.Times;
+        }
+        var relay = RelayCandidates(peer.Id).FirstOrDefault(c => c.RemoteId != conn.RelayedVia && c.RemoteId != peer.Id);
         if (relay == null) return;
-        _standbyTried[peer.Id] = now;
+        _standbyTried[peer.Id] = (now, times + 1);
         _options.Log?.Invoke($"keeping a standby path to {peer.Id.Short} via {relay.RemoteId!.Value.Short}");
         Network.ConnectStandby(relay, peer.Id);
     }
 
     private void OnStandbyReady(PeerConnection standby)
     {
-        if (standby.RemoteId is { } id && _peers.TryGetValue(id, out var state)) state.KnowSession(standby.SessionId);
+        if (standby.RemoteId is not { } id || !_peers.TryGetValue(id, out var state)) return;
+        state.KnowSession(standby.SessionId);
+        _standbyTried.TryRemove(id, out _);
     }
 
     // The path in use was lost and the standby took over. Same person, same state: only the connection under it changed.
@@ -213,6 +245,7 @@ public sealed partial class ChatNode
         state.Connection = now;
         Interlocked.Increment(ref _standbyTookOver);
         _options.Log?.Invoke($"{id.Short}: path via {lost.RelayedVia?.Short ?? "direct"} lost; continuing via {now.RelayedVia?.Short} (standby)");
+        if (!lost.IsRelayed) _ = ReturnToDirectAsync(id, lost.RemoteEndPoint);
         // Anything sent on the lost path and not yet confirmed goes again on the new one.
         ResendTo(state, o => o.DirectPeer == id, o => o.DirectWire!);
         foreach (var room in _rooms.Values)
@@ -220,9 +253,35 @@ public sealed partial class ChatNode
                 ResendTo(state, o => o.Room == room, o => new Wire { Type = Wire.Message, Room = RefTo(room, state), Msgs = new[] { o.Signed! } });
     }
 
+    // A member carries less than a direct path does, so after a direct one is lost it is tried again for a while.
+    private async Task ReturnToDirectAsync(PeerId id, System.Net.IPEndPoint endPoint)
+    {
+        try
+        {
+            foreach (int seconds in new[] { 2, 60, 300, 900 })
+            {
+                await Task.Delay(TimeSpan.FromSeconds(seconds), _cts.Token).ConfigureAwait(false);
+                if (!_peers.TryGetValue(id, out var state) || !state.Connection.IsRelayed) return;
+                Network.ForgetOwner(endPoint);
+                Network.Connect(endPoint, id);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
     /// <summary>True while we should keep trying a path through another member: nothing works yet, or only the shared TURN server does.</summary>
     private bool WantsPeerRelay(PeerId target) =>
         !_peers.TryGetValue(target, out var state) || (!state.Connection.IsRelayed && IsOnSharedServer(state.Connection));
+
+    // Whose address records named which addresses.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<System.Net.IPEndPoint, PeerId> _listedBy = new();
+    private const int MaxListed = 1000;
+
+    internal void NoteListed(PeerId owner, IEnumerable<System.Net.IPEndPoint> addresses)
+    {
+        if (_listedBy.Count >= MaxListed) _listedBy.Clear();
+        foreach (var address in addresses) _listedBy[address] = owner;
+    }
 
     /// <summary>For tests: say which addresses belong to the shared server.</summary>
     internal Func<System.Net.IPEndPoint, bool>? SharedServerAddressOverride { get; set; }
@@ -237,7 +296,8 @@ public sealed partial class ChatNode
         bool onServer = SharedServerAddressOverride?.Invoke(endPoint)
             ?? (_turn?.ServerEndPoint is { } server && server.Address.Equals(endPoint.Address));
         if (!onServer) return false;
-        var who = id ?? Network.OwnerOf(endPoint);
+        // An address we have never reached ourselves may be in someone's address record.
+        var who = id ?? Network.OwnerOf(endPoint) ?? (_listedBy.TryGetValue(endPoint, out var listed) ? listed : null);
         return who is { } w && _peers.ContainsKey(w);
     }
 
