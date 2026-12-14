@@ -68,9 +68,8 @@ jobs:
           if [ "$WHERE" = "DigitalOcean" ]; then where=; fi
           if [ "$SCENARIOS" = "all" ]; then
             if [ -n "$where" ]; then
-              # Those that need no shaped network, router or TURN server, which a process on the runner has none of. Not voice either: its ten
-              # members did not all get onto the voice tree when run on one computer.
-              SCENARIOS="local-demo basic tree rush late restart failover"
+              # Those that need no shaped network, router or TURN server, which a process on the runner has none of.
+              SCENARIOS="local-demo basic tree rush late restart failover voice"
             else
               SCENARIOS=$(echo "$known" | grep -vx local-demo)
             fi

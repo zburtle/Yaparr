@@ -69,7 +69,7 @@ gh workflow run network-tests.yml
 
 The report of each scenario is shown on the run's page, and the whole `results` folder is attached to it. The run fails if any check in any scenario failed.
 
-- **Where the agents run.** *this runner* (the default) starts every agent on the runner itself: no account, no cost, but no NATs, shaped networks or TURN server, so `all` means only the scenarios that need none of them, without `voice`, whose ten members did not all get onto the voice tree when run on one computer. *DigitalOcean* creates real machines and costs money; `all` then means every scenario except `local-demo`.
+- **Where the agents run.** *this runner* (the default) starts every agent on the runner itself: no account, no cost, but no NATs, shaped networks or TURN server, so `all` means only the scenarios that need none of them. *DigitalOcean* creates real machines and costs money; `all` then means every scenario except `local-demo`.
 - **Scenarios.** `all`, or names separated by spaces (`gh workflow run network-tests.yml -f scenarios="rush late"`).
 - **Secrets for DigitalOcean.** The token, and the private key that `setup` made on your PC, so that runs do not add a new key to your account each time:
 
