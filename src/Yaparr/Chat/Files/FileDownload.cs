@@ -73,6 +73,7 @@ internal sealed class FileDownload : IDisposable
         public long CooldownUntil;
         public long InterestAt;
         public long GoneUntil;
+        public long? AskedBackAt;     // when their own interest last made us ask again after "gone"
         public double Speed;          // bytes a second, smoothed
         public long SpeedAt;
         public long WindowBytes;
@@ -250,6 +251,15 @@ internal sealed class FileDownload : IDisposable
             if (!_holders.TryGetValue(from.Id, out var holder) || holder.Banned) return;
             switch (frame[0])
             {
+                case FileWire.Interest:
+                    // They want this file themselves, so an earlier "gone" (they had not started) is out of date and they can be a source. Not more often than
+                    // any other asking again: two who will not serve each other would otherwise answer "gone" and ask back without end.
+                    long now = _clock();
+                    if (holder.GoneUntil <= now || (holder.AskedBackAt is { } last && now - last < _options.InterestRefresh.TotalMilliseconds)) break;
+                    holder.AskedBackAt = now;
+                    holder.GoneUntil = 0;
+                    AskInterest(holder);
+                    break;
                 case FileWire.Have:
                     if (PieceMap.TryFromBytes(Offer.PieceCount, frame[FileWire.Header..], out var map)) { holder.Has = map; holder.GoneUntil = 0; }
                     break;
@@ -424,7 +434,8 @@ internal sealed class FileDownload : IDisposable
 
     private void AskForHashes(List<Holder> usable, long now)
     {
-        var holder = usable.Where(h => h.Has != null && now >= h.CooldownUntil).OrderByDescending(h => h.Speed).FirstOrDefault();
+        // Only from someone with a piece: they are sure to have the list. One who has only just started may not yet, would answer "gone", and be left alone for a minute.
+        var holder = usable.Where(h => h.Has is { Count: > 0 } && now >= h.CooldownUntil).OrderByDescending(h => h.Speed).FirstOrDefault();
         if (holder == null) return;
         _hashBuffer ??= new byte[Offer.PieceCount * PieceHashes.HashSize];
         int count = Math.Min(FileWire.MaxHashesPerFrame, Offer.PieceCount - _hashesHave);

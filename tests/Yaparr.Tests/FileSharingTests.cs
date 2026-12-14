@@ -238,10 +238,10 @@ public sealed class FileSharingTests : IDisposable
             Downloads.TryGetValue(root, out var download);
             switch (frame[0])
             {
-                case FileWire.Interest or FileWire.HashesWant or FileWire.Want or FileWire.Cancel:
+                case FileWire.HashesWant or FileWire.Want or FileWire.Cancel:
                     Server.OnFrame(from, frame);
                     break;
-                case FileWire.Have or FileWire.HaveMore:
+                case FileWire.Interest or FileWire.Have or FileWire.HaveMore:
                     Server.OnFrame(from, frame);
                     download?.OnFrame(from, frame);
                     break;
@@ -317,6 +317,44 @@ public sealed class FileSharingTests : IDisposable
         var path = Path.Combine(_dir, "out-" + name);
         download.File.Finish(path);
         return await File.ReadAllBytesAsync(path);
+    }
+
+    [Fact]
+    public async Task Someone_who_starts_downloading_after_being_asked_becomes_a_source_at_once()
+    {
+        var sender = NewNode(1);
+        var (offer, bytes) = await Share(sender, "later.bin", 2_000_000);
+        var me = NewNode(2);
+        var other = NewNode(3);
+        var download = me.Download(offer, Path.Combine(_dir, "first"));
+        me.ConnectTo(other, out var otherToMe);
+        await Task.Delay(300);                          // the other says they do not have it: they have not started
+        other.ConnectTo(sender, out _);                 // only they are connected to the sender, so the file can only come to us through them
+        var theirs = other.Download(offer, Path.Combine(_dir, "second"));
+        await Finished(theirs);
+        await Finished(download);                       // well inside the minute for which "I do not have it" is otherwise believed
+        Assert.True(otherToMe.BlocksSent > 0);
+        Assert.Equal(bytes, await Collect(download, "first"));
+    }
+
+    [Fact]
+    public async Task Two_downloaders_that_will_not_serve_each_other_do_not_ask_back_and_forth()
+    {
+        var sender = NewNode(1);
+        var (offer, _) = await Share(sender, "refused.bin", 500_000);
+        var sent = new List<byte[]>();
+        var other = new FakeSend(Id(9), sent);
+        using var download = new FileDownload(PartialFile.OpenOrCreate(Path.Combine(_dir, "refused"), offer), () => Environment.TickCount64);
+        int Asked() { lock (sent) return sent.Count(f => f[0] == FileWire.Interest); }
+
+        download.AddPeer(other);
+        for (int i = 0; i < 5; i++)
+        {
+            download.OnFrame(other, FileWire.Simple(FileWire.Gone, offer.Root));
+            download.OnFrame(other, FileWire.Simple(FileWire.Interest, offer.Root));
+        }
+
+        Assert.Equal(2, Asked());                       // once on connecting, and once more on hearing that they want it too
     }
 
     [Fact]
@@ -456,8 +494,7 @@ public sealed class FileSharingTests : IDisposable
         var b = NewNode(2, slots: 1);
         var c = NewNode(3, slots: 1);
         var d = NewNode(4, slots: 1);
-        // All three have started before any of them connect: one asked before it has started says it does not have the file and is left alone for a minute,
-        // and then most of the file comes from the sender whether pieces are passed on or not.
+        // All three start before any of them connect, so that their first answers already tell each other what they have: this is about passing pieces on, not about who started first.
         var downloads = new[] { b.Download(offer, Path.Combine(_dir, "sb")), c.Download(offer, Path.Combine(_dir, "sc")), d.Download(offer, Path.Combine(_dir, "sd")) };
         b.ConnectTo(sender, out var senderToB);
         c.ConnectTo(sender, out var senderToC);

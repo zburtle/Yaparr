@@ -17,7 +17,7 @@ The message carries a small **offer** (behind a marker, like an attachment, so i
 
 ## Getting it
 
-1. **Interest.** On Download, the downloader tells everyone it is connected to who could hold the file (the room's members, or the other person and their devices in a direct chat) that it wants this root. A holder answers with what it has.
+1. **Interest.** On Download, the downloader tells everyone it is connected to who could hold the file (the room's members, or the other person and their devices in a direct chat) that it wants this root. A holder answers with what it has. Someone who has not started downloading answers that they do not have it, and is left alone for a minute, unless they send their own interest in the meantime: then they have started, and are asked again at once.
 2. **Piece list.** The downloader asks a holder for the list of piece hashes (in blocks of up to 4096 hashes), and checks the whole list against the root before it trusts any of it.
 3. **Pieces.** It asks holders for pieces, a few at a time from each (`FileRequestPipeline`), and writes each verified piece into a partial file. A holder sends blocks of 16 KiB. A piece that fails its hash is thrown away, the holder that sent it is given a strike (and dropped from this download after three), and the piece is asked for again from someone else.
 4. **Becoming a source.** As soon as a piece is verified it is offered to the other downloaders. A member that is still downloading serves what it has, so the sender does not have to send everyone everything.
