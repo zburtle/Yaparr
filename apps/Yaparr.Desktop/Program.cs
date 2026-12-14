@@ -63,9 +63,16 @@ internal static class Program
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
-    public static AppBuilder BuildAvaloniaApp() =>
-        AppBuilder.Configure<App>()
+    public static AppBuilder BuildAvaloniaApp()
+    {
+        var builder = AppBuilder.Configure<App>()
             .UsePlatformDetect()
             .WithInterFont()
             .LogToTrace();
+        // On a Wayland desktop, speak Wayland ourselves rather than go through XWayland; X11 where there is no Wayland to speak to. YAPARR_X11=1 keeps to
+        // X11, for a desktop where the window misbehaves. The application id is what ties the window to the .desktop file, and so to its icon.
+        if (OperatingSystem.IsLinux() && Environment.GetEnvironmentVariable("YAPARR_X11") != "1")
+            builder = builder.With(new WaylandPlatformOptions { AppId = LinuxDesktop.DesktopId[..^".desktop".Length] }).UseWaylandWithFallback();
+        return builder;
+    }
 }

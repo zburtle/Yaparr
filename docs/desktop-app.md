@@ -121,6 +121,10 @@ A message that arrives while the window is in the background also shows a pop-up
 
 The Windows taskbar button shows the number of unread messages (Settings > Notifications > Show the unread count), and the sound of a new message can be chosen (Settings > Notifications > Message sound).
 
+## Wayland
+
+On a Linux desktop running Wayland the window speaks Wayland itself; on X11, or where Wayland cannot be started, it uses X11. Set the environment variable `YAPARR_X11=1` to keep to X11 (XWayland on a Wayland desktop) if the window misbehaves. On Wayland a program does not choose where its windows go, so the desktop places the channel switcher and the screen windows.
+
 ## Diagnostics
 
 Settings > About > "Send logs to the developer automatically" (on by default) sends them by itself when a call or share ends, something fails, the app closes or it crashed: see [Log reports](log-reports.md).
