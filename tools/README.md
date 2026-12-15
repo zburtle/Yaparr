@@ -95,6 +95,7 @@ The report of each scenario is shown on the run's page, and the whole `results` 
 | `nat` | 4 | Viewers behind an ordinary router, a router with a forwarded port, and a symmetric one. |
 | `turn-big` | 3 | Both ends behind symmetric routers, so only the TURN server connects them. A 1500 kbit/s stream must be refused clearly. |
 | `turn-small` | 3 | The same, with a 64 kbit/s stream, which must get through. |
+| `turn-member` | 5 | A sharer behind a symmetric router, two viewers on forwarded ports and one behind a symmetric router, with a TURN server: the last one must get a full-size stream by way of the others, not be refused for the server. |
 | `rush` | 9 | Eight viewers ask for the stream at the same moment, the sharer and each viewer sending to only two: everyone is placed and gets the video. |
 | `late` | 6 | Two viewers join after a minute, when the tree is already there: they see video quickly and the others are not disturbed. |
 | `restart` | 5 | The sharer is killed and started again as the same member: every viewer finds the new stream and gets video again. |
