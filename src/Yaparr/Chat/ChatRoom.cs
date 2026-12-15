@@ -176,6 +176,8 @@ public sealed class ChatRoom
     internal long OwnVoiceAt;
     // For each person the time of the newest short statement taken from them, and when we last asked for their full one. Under IndirectGate.
     internal readonly Dictionary<PeerId, (long Beat, long AskedAt)> VoiceBeats = new();
+    // Who is known to have each thing that is passed on (what kind, whose, as of when), so it is not sent to someone who already has it.
+    internal readonly Dictionary<(string Kind, string From), (long Ts, HashSet<string> Who)> Holders = new();
     internal readonly object IndirectGate = new();
     internal readonly Dictionary<string, StoredSound> SoundEntries = new();
     internal readonly object SoundGate = new();
