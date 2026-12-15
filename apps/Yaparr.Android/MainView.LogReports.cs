@@ -4,7 +4,7 @@ using Yaparr.AppCore;
 
 namespace Yaparr.AndroidApp;
 
-// Sending logs to the developer: the setting in Settings > About, and the bar that asks after a call or a share whether something was wrong.
+// Sending logs to the developer: the setting in Settings > Diagnostics, and the bar that asks after a call or a share whether something was wrong.
 public sealed partial class MainView
 {
     private DispatcherTimer? _reportBarTimer;

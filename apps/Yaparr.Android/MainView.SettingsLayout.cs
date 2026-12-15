@@ -19,16 +19,18 @@ public partial class MainView
     private Control? SettingsPage(string key) => key switch
     {
         "you" => Section_you,
+        "account" => Section_account,
+        "privacy" => Section_privacy,
         "voice" => Section_voice,
         "network" => Section_network,
         "notifications" => Section_notifications,
         "cloud" => Section_cloud,
-        "backup" => Section_backup,
+        "diagnostics" => Section_diagnostics,
         "about" => Section_about,
         _ => null,
     };
 
-    private static readonly string[] SettingsKeys = { "you", "voice", "network", "notifications", "cloud", "backup", "about" };
+    private static readonly string[] SettingsKeys = { "you", "account", "privacy", "voice", "network", "notifications", "cloud", "diagnostics", "about" };
 
     // Opened from the list on the main screen: the list on a phone, the first section on a wide screen.
     private void ResetSettingsSections()

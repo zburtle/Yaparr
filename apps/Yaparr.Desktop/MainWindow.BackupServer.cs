@@ -11,7 +11,7 @@ namespace Yaparr.Desktop;
 
 // Keeping a locked backup on a backup server (BackupServerClient), so it can be fetched from any computer. The person is given the server's
 // address and an account by whoever runs it; they sign in in their browser, and the backup is locked here with a Sync key the app makes.
-// The app works the same without any of it. The form is on the Backup page of the settings.
+// The app works the same without any of it. The form is on the Yaparr Cloud page of the settings.
 public partial class MainWindow
 {
     private BackupServerState _server = new();
@@ -29,7 +29,7 @@ public partial class MainWindow
         {
             if (_auto != null) return _auto;
             _auto = new AutoBackup(_data, log: _log.Write);
-            // The state on disk changed (a backup made, paused, failed): what the Backup page shows is read again, on the window's thread.
+            // The state on disk changed (a backup made, paused, failed): what the Yaparr Cloud page shows is read again, on the window's thread.
             _auto.Changed += () => UI(() => { _server = _data.LoadBackupServer(); ShowServerState(); });
             return _auto;
         }
@@ -183,7 +183,7 @@ public partial class MainWindow
         return $"{(int)span.TotalDays} day{((int)span.TotalDays == 1 ? "" : "s")} ago";
     }
 
-    // Called when the Backup page is shown.
+    // Called when the Yaparr Cloud page is shown.
     private void FillServerForm()
     {
         _server = _data.LoadBackupServer();
@@ -192,8 +192,16 @@ public partial class MainWindow
         ShowServerState();
     }
 
+    // The option for a network that blocks UDP is under Network but needs the sign-in to Yaparr Cloud.
+    private void ShowGatewayOption()
+    {
+        GatewayCheck.IsChecked = _settings.GatewayWhenUdpBlocked;
+        GatewayCheck.IsEnabled = _data.LoadBackupServer().SignedIn;
+    }
+
     private void ShowServerState()
     {
+        ShowGatewayOption();
         ServerSignedOutPanel.IsVisible = !_server.SignedIn;
         ServerSignedInPanel.IsVisible = _server.SignedIn;
         LeaveForAbsentCheck.IsChecked = _settings.LeaveForAbsent;

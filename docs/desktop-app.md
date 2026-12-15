@@ -27,7 +27,7 @@ A long message (more than 15 lines, or more than about 1,500 letters) shows its 
 
 ## Reading and writing
 
-**Read receipts** (Settings, under **Read receipts**, off unless you turn them on) let the other person of a direct chat see how far you have read, and show you how far they have: **Read** appears under the newest of your messages they have read. The setting is your account's, so it is the same on all your devices, and you only see receipts from people who have them on too (`MainWindow.ReadReceipts.cs`; how it works is in [rooms-and-messages.md](rooms-and-messages.md)).
+**Read receipts** (Settings > Privacy & security, under **Read receipts**, off unless you turn them on) let the other person of a direct chat see how far you have read, and show you how far they have: **Read** appears under the newest of your messages they have read. The setting is your account's, so it is the same on all your devices, and you only see receipts from people who have them on too (`MainWindow.ReadReceipts.cs`; how it works is in [rooms-and-messages.md](rooms-and-messages.md)).
 
 Messages one person sends within five minutes of each other show their name and picture once, at the top of the run. Opening a chat or channel with unread messages puts a **New messages** line above the first of them and brings it into view. Scrolled up to read earlier messages, the list stays where it is when new ones come in, and a **Jump to latest** button (or Ctrl+End) takes you back; it counts what came in meanwhile. What you type and don't send stays with the chat or channel you typed it in and comes back when you return to it (until Yaparr is closed); starting an edit keeps it aside and gives it back after (`MainWindow.Reading.cs`).
 
@@ -39,7 +39,7 @@ Click a picture in the chat to see it large. The mouse wheel (or **+** and **-**
 
 ## Text size and compact messages
 
-**Settings > Appearance > Text size** draws the sidebar, the chat and the people panel larger or smaller together, from 80% to 150%; **Ctrl+=** and **Ctrl+-** go a step up or down anywhere in the window and **Ctrl+0** goes back to 100%. Menus, tooltips, the settings and the windows that open over the app keep their usual size. **Compact** (under it) shows messages without bubbles, yours too on the left under your name, with the time beside the name and the messages closer together. Both are kept in the settings (`AppSettings.TextScale`, `CompactMessages`; `MainWindow.Display.cs`).
+**Settings > General > Text size** draws the sidebar, the chat and the people panel larger or smaller together, from 80% to 150%; **Ctrl+=** and **Ctrl+-** go a step up or down anywhere in the window and **Ctrl+0** goes back to 100%. Menus, tooltips, the settings and the windows that open over the app keep their usual size. **Compact** (under it) shows messages without bubbles, yours too on the left under your name, with the time beside the name and the messages closer together. Both are kept in the settings (`AppSettings.TextScale`, `CompactMessages`; `MainWindow.Display.cs`).
 
 ## Sidebar
 
@@ -65,7 +65,7 @@ The **😀** button beside the message box opens the same picker as reactions (t
 
 ## Link previews
 
-When you send a message with a web link, Yaparr reads the page (title, description and picture) from your computer and sends a small card with the message. It shows below your words, which still hold the link as you wrote it. Everyone who reads the message sees the card without contacting the site, so the site only ever sees you. Clicking a card asks first and shows the full address, then opens it in your browser. If the page is slow or has nothing to show, the message goes without a card after a few seconds. Turn it off in Settings > Network (**Show a preview under the links I send**). How it works: [Rooms and messages](rooms-and-messages.md#link-previews).
+When you send a message with a web link, Yaparr reads the page (title, description and picture) from your computer and sends a small card with the message. It shows below your words, which still hold the link as you wrote it. Everyone who reads the message sees the card without contacting the site, so the site only ever sees you. Clicking a card asks first and shows the full address, then opens it in your browser. If the page is slow or has nothing to show, the message goes without a card after a few seconds. Turn it off in Settings > Privacy & security (**Show a preview under the links I send**). How it works: [Rooms and messages](rooms-and-messages.md#link-previews).
 
 ## Channels
 
@@ -127,13 +127,13 @@ On a Linux desktop running Wayland the window speaks Wayland itself; on X11, or 
 
 ## Diagnostics
 
-Settings > About > "Send logs to the developer automatically" (on by default) sends them by itself when a call or share ends, something fails, the app closes or it crashed: see [Log reports](log-reports.md).
+Settings > Diagnostics > "Send logs to the developer automatically" (on by default) sends them by itself when a call or share ends, something fails, the app closes or it crashed: see [Log reports](log-reports.md).
 
 Help > "Connection guide" explains in plain words when the VPN and TURN options help and opens them. It also comes up once on the first start.
 
-Settings > About > "Copy diagnostics" puts the version, system, network state and check, how each person is reached, the voice settings and the last 300 log lines on the clipboard. Names of people and rooms are left out, ids and addresses are shortened (`LogScrubber`) and keys and passwords removed.
+Settings > Diagnostics > "Copy diagnostics" puts the version, system, network state and check, how each person is reached, the voice settings and the last 300 log lines on the clipboard. Names of people and rooms are left out, ids and addresses are shortened (`LogScrubber`) and keys and passwords removed.
 
-Settings > About > "Copy sharing diagnostics" is the same for a problem with sharing a screen or watching one (a share that shows one picture and no more, say): the kind of desktop (session type, Wayland or X11, Flatpak or not), whether the portal or the X11 copy is used, which of GStreamer, xrandr and the sound tools are there, FFmpeg's version and the encoders it has, what the current or last share did (encoder, frames and key frames sent, frames per second, the FFmpeg arguments and what FFmpeg and GStreamer last said) and the log lines about sharing and watching. Names are left out and addresses shortened, as in the other report (`ScreenDiagnostics` and `ScreenSharer.Describe`).
+Settings > Diagnostics > "Copy sharing diagnostics" is the same for a problem with sharing a screen or watching one (a share that shows one picture and no more, say): the kind of desktop (session type, Wayland or X11, Flatpak or not), whether the portal or the X11 copy is used, which of GStreamer, xrandr and the sound tools are there, FFmpeg's version and the encoders it has, what the current or last share did (encoder, frames and key frames sent, frames per second, the FFmpeg arguments and what FFmpeg and GStreamer last said) and the log lines about sharing and watching. Names are left out and addresses shortened, as in the other report (`ScreenDiagnostics` and `ScreenSharer.Describe`).
 
 While in a call or sharing, `CallQualityLog` writes a line to the log every minute that has something wrong in it, so that after a call with robotic voices or dropped frames the log says when and for whom: `call quality: voice from <person>: N packets in the last minute, L made up (x%), G gaps, M ms held back, <how they are reached>`, and for a share `call quality: sharing: <fps> of <wanted> fps, <kbit/s>, longest wait for a frame, packets sent again, dropped, how many watch directly, the encoder`. One line every ten quiet minutes shows it was watching. "Copy diagnostics" adds the voice quality of the call so far, and which connections dropped in the last three hours (how often and why), since a connection that drops and comes back for a few seconds is heard as a break in voice and a stall in a screen.
 

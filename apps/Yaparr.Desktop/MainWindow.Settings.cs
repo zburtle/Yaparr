@@ -16,18 +16,25 @@ public partial class MainWindow
     // The devices signed in as you are listed while that section is showing, kept up to date as they connect and disconnect.
     private readonly Avalonia.Threading.DispatcherTimer _devicesTimer = new() { Interval = TimeSpan.FromSeconds(2) };
 
-    // Opens the settings on a section: "devices", "notifications", "voice", "network", "vpn", "turn", "blocked", "cloud", "backup" or "about".
-    internal void ShowSettings(string section = "devices")
+    // Opens the settings on a section: "account", "privacy", "general", "notifications", "voice", "jellyfin", "network", "vpn", "turn", "cloud", "diagnostics" or "about".
+    internal void ShowSettings(string section = "account")
     {
         section = section.ToLowerInvariant();   // the sections are found by their lower-case names; "Voice" used to land on the first one
+        section = SectionMoved.GetValueOrDefault(section, section);
         if (!SettingsOverlay.IsVisible) _settingsOpener = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement();
         AboutText.Text = $"Yaparr {Updater.CurrentVersion}\nServerless peer-to-peer chat over the BitTorrent DHT.";
         SettingsOverlay.IsVisible = true;
-        var node = FindSettingsNode(SettingsTree.Items.OfType<TreeViewItem>(), section) ?? FindSettingsNode(SettingsTree.Items.OfType<TreeViewItem>(), "devices")!;
+        var node = FindSettingsNode(SettingsTree.Items.OfType<TreeViewItem>(), section) ?? FindSettingsNode(SettingsTree.Items.OfType<TreeViewItem>(), "account")!;
         if (SettingsTree.SelectedItem == node) ShowSettingsSection(section); else SettingsTree.SelectedItem = node;
         // Focus goes into the sections, so the arrow keys work at once.
         Avalonia.Threading.Dispatcher.UIThread.Post(() => (SettingsPicker.IsVisible ? (Control)SettingsPicker : node).Focus());
     }
+
+    // Sections that were folded into others (the keys are still used by older callers).
+    private static readonly Dictionary<string, string> SectionMoved = new()
+    {
+        ["devices"] = "account", ["backup"] = "account", ["blocked"] = "privacy", ["appearance"] = "general",
+    };
 
     private static TreeViewItem? FindSettingsNode(IEnumerable<TreeViewItem> items, string key)
     {
@@ -57,10 +64,9 @@ public partial class MainWindow
     {
         _devicesTimer.Tick -= DevicesTimer_Tick;
         _devicesTimer.Stop();
-        if (key == "devices")
+        if (key == "account")
         {
             RefreshDevices();
-            ShowLockState();   // signing in to Yaparr Cloud since the last look adds the Sync key choice
             _devicesTimer.Tick += DevicesTimer_Tick;
             _devicesTimer.Start();
         }
@@ -69,14 +75,16 @@ public partial class MainWindow
         TurnPanel.SetActive(key == "turn");
         HealthView.SetActive(key == "network");
         if (key == "network") NetworkView.Activate();
-        if (key == "blocked") RefreshBlocked();
+        if (key == "privacy") { RefreshBlocked(); ShowLockState(); }   // signing in to Yaparr Cloud since the last look adds the Sync key choice
+        if (key == "network") ShowGatewayOption();
         if (key == "cloud") FillServerForm();
         if (key != "jellyfin") StopJellyfinQuick();
         if (key == "jellyfin") ShowJellyfinState();
         var sections = new (string Key, Control Panel)[]
         {
-            ("devices", SectionDevices), ("appearance", SectionAppearance), ("notifications", SectionNotifications), ("voice", SectionVoice), ("jellyfin", SectionJellyfin), ("network", SectionNetwork),
-            ("vpn", SectionVpn), ("turn", SectionTurn), ("blocked", SectionBlocked), ("cloud", SectionCloud), ("backup", SectionBackup), ("about", SectionAbout),
+            ("account", SectionAccount), ("privacy", SectionPrivacy), ("general", SectionGeneral), ("notifications", SectionNotifications), ("voice", SectionVoice),
+            ("jellyfin", SectionJellyfin), ("network", SectionNetwork), ("vpn", SectionVpn), ("turn", SectionTurn), ("cloud", SectionCloud),
+            ("diagnostics", SectionDiagnostics), ("about", SectionAbout),
         };
         foreach (var (name, panel) in sections) panel.IsVisible = name == key;
     }

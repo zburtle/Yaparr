@@ -365,6 +365,18 @@
                                 <TextBlock Text="Name, picture, theme" FontSize="12" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                         </Button>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="account" Click="SettingsSectionClicked">
+                            <StackPanel>
+                                <TextBlock Text="Account" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                <TextBlock Text="Your devices and backup" FontSize="12" Foreground="{DynamicResource Muted}" />
+                            </StackPanel>
+                        </Button>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="privacy" Click="SettingsSectionClicked">
+                            <StackPanel>
+                                <TextBlock Text="Privacy &amp; security" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                <TextBlock Text="App lock, typing, read receipts, encryption" FontSize="12" Foreground="{DynamicResource Muted}" />
+                            </StackPanel>
+                        </Button>
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="voice" Click="SettingsSectionClicked">
                             <StackPanel>
                                 <TextBlock Text="Voice" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
@@ -379,8 +391,8 @@
                         </Button>
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="notifications" Click="SettingsSectionClicked">
                             <StackPanel>
-                                <TextBlock Text="Notifications &amp; links" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Alerts, background, link previews" FontSize="12" Foreground="{DynamicResource Muted}" />
+                                <TextBlock Text="Notifications" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                <TextBlock Text="Alerts and background" FontSize="12" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                         </Button>
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="cloud" Click="SettingsSectionClicked">
@@ -389,16 +401,16 @@
                                 <TextBlock Text="Account, sync and push" FontSize="12" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="backup" Click="SettingsSectionClicked">
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="diagnostics" Click="SettingsSectionClicked">
                             <StackPanel>
-                                <TextBlock Text="Backup" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Save your account to a file" FontSize="12" Foreground="{DynamicResource Muted}" />
+                                <TextBlock Text="Diagnostics" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                <TextBlock Text="Logs and what to send for a problem" FontSize="12" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                         </Button>
                         <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="about" Click="SettingsSectionClicked">
                             <StackPanel>
                                 <TextBlock Text="About" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Version, updates, diagnostics" FontSize="12" Foreground="{DynamicResource Muted}" />
+                                <TextBlock Text="Version and updates" FontSize="12" Foreground="{DynamicResource Muted}" />
                             </StackPanel>
                         </Button>
                     </StackPanel>
@@ -465,8 +477,32 @@
                         <Button x:Name="ThemeLight" Grid.Column="1" Content="Light" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="Light" />
                         <Button x:Name="ThemeDark" Grid.Column="2" Content="Dark" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="Dark" />
                     </Grid>
-                    <TextBlock Text="Your devices" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                        </StackPanel>
+                        <StackPanel x:Name="Section_account" Spacing="10" IsVisible="False">
+                    <TextBlock Text="Account" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
+                    <TextBlock Text="Your devices" FontWeight="SemiBold" Margin="0,0,0,0" Foreground="{DynamicResource Muted}" />
                     <StackPanel x:Name="MyDeviceList" Spacing="8" />
+                    <TextBlock Text="Backup" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="A backup is a copy of your account, room keys and message history, to bring back on a new phone if you lose this one." TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Learn more about backups" Tag="backups" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <Button HorizontalAlignment="Stretch" Content="Back up this phone's account" Click="BackupClicked" />
+                        </StackPanel>
+                        <StackPanel x:Name="Section_privacy" Spacing="10" IsVisible="False">
+                    <TextBlock Text="Privacy &amp; security" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
+                    <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,0,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="TypingCheck" Content="Show when people are typing, and let them see when I am" Click="TypingChanged" />
+                    <TextBlock Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="ReadReceiptsCheck" Content="In direct chats, let people see when I have read their messages, and see when they have read mine" Click="ReadReceiptsChanged" />
+                    <TextBlock Text="Off unless you turn it on, and the same on all your devices. You only see it from people who have it on too." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="LinkPreviewCheck" Content="Show a preview under the links I send" Click="LinkPreviewChanged" />
+                    <TextBlock Text="Sends the page's title and picture with a link you send." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Learn more about link previews" Tag="link-previews" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="RequirePostQuantumCheck" Content="Only connect with post-quantum encryption" Click="RequirePostQuantumChanged" />
+                    <TextBlock Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+
                     <TextBlock Text="App lock" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="{x:Static identity:AppLock.Explanation}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
                     <TextBox x:Name="LockOldBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PasswordChar="•" PlaceholderText="Current passphrase" />
@@ -513,6 +549,9 @@
                     <TextBlock Text="Lets people in your rooms who can't reach each other still chat, call and watch screens, by passing it through your connection. It stays encrypted, so you can't see it. Leave this on: without people helping, some can't connect at all. It pauses by itself on mobile data, other metered networks and battery saver." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="FriendRelayCheck" Content="Relay for friends" Click="RelayChanged" />
                     <TextBlock Text="Friends and your other devices can reach people, and be reached, through your connection, even when you are not in the same room. It stays encrypted, but you can see who they talk to. When a friend's router is hard to get through, your address is listed with theirs, so people looking for them can find you. It pauses on mobile data and battery saver, and only works when your own connection can be reached from outside." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Networks that block UDP" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <CheckBox x:Name="GatewayCheck" Content="Use Yaparr Cloud for messages when this network blocks UDP" Click="GatewayClicked" />
+                    <TextBlock Text="Needs you to be signed in to Yaparr Cloud. Passes Yaparr's traffic on through it when this network blocks UDP: enough for messages and voice, not for screen sharing." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="TURN relay" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="A relay server of your own, or one someone shared with you, for when a direct connection does not work." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="TurnEnabledCheck" Content="Use this TURN relay" />
@@ -543,20 +582,6 @@
                     <Button x:Name="BatteryButton" HorizontalAlignment="Stretch" Content="Let Yaparr run in the background" Click="BatteryClicked" />
                     <TextBlock x:Name="NotificationNote" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
 
-                    <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
-                    <CheckBox x:Name="RequirePostQuantumCheck" Content="Only connect with post-quantum encryption" Click="RequirePostQuantumChanged" />
-                    <TextBlock Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
-
-                    <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
-                    <CheckBox x:Name="TypingCheck" Content="Show when people are typing, and let them see when I am" Click="TypingChanged" />
-                    <TextBlock Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
-                    <CheckBox x:Name="ReadReceiptsCheck" Content="In direct chats, let people see when I have read their messages, and see when they have read mine" Click="ReadReceiptsChanged" />
-                    <TextBlock Text="Off unless you turn it on, and the same on all your devices. You only see it from people who have it on too." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
-                    <CheckBox x:Name="LinkPreviewCheck" Content="Show a preview under the links I send" Click="LinkPreviewChanged" />
-                    <TextBlock Text="Sends the page's title and picture with a link you send." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about link previews" Tag="link-previews" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                         </StackPanel>
                         <StackPanel x:Name="Section_cloud" Spacing="10" IsVisible="False">
                     <TextBlock Text="Yaparr Cloud" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
@@ -571,7 +596,6 @@
                         <TextBlock x:Name="ServerSignedInText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
                         <Button x:Name="BackupToServerButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Sync now" Click="BackupToServerClicked" />
                         <CheckBox x:Name="LeaveForAbsentCheck" Content="Leave messages for people who are away" Click="LeaveForAbsentClicked" />
-                        <CheckBox x:Name="GatewayCheck" Content="Use Yaparr Cloud for messages when this network blocks UDP" Click="GatewayClicked" />
                         <TextBlock Text="Leaves a locked copy for people who are away." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
                         <TextBlock Text="Learn more about messages for people who are away" Tag="cloud-away" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                         <TextBlock x:Name="AutoBackupStatus" IsVisible="False" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
@@ -592,20 +616,8 @@
                     <Button x:Name="PushOnButton" HorizontalAlignment="Stretch" Content="Turn on push notifications" Click="PushOnClicked" />
                     <Button x:Name="PushOffButton" HorizontalAlignment="Stretch" Content="Turn off push notifications" Click="PushOffClicked" />
                         </StackPanel>
-                        <StackPanel x:Name="Section_backup" Spacing="10" IsVisible="False">
-                    <TextBlock Text="Backup" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
-                    <TextBlock Text="A backup is a copy of your account, room keys and message history, to bring back on a new phone if you lose this one." TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about backups" Tag="backups" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
-                    <Button HorizontalAlignment="Stretch" Content="Back up this phone's account" Click="BackupClicked" />
-                        </StackPanel>
-                        <StackPanel x:Name="Section_about" Spacing="10" IsVisible="False">
-                    <TextBlock Text="About" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
-                    <TextBlock x:Name="VersionText" FontSize="13" Foreground="{DynamicResource Ink}" />
-                    <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Accent}" />
-                    <Button x:Name="UpdateButton" HorizontalAlignment="Stretch" Content="Check for updates" Click="UpdateClicked" />
-                    <CheckBox x:Name="UpdateCheck" Content="Look for updates when Yaparr opens" Click="UpdateCheckChanged" />
-                    <TextBlock Text="Updates come from Yaparr's releases on GitHub and are checked before they are installed." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about updates" Tag="updates" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                        <StackPanel x:Name="Section_diagnostics" Spacing="10" IsVisible="False">
+                    <TextBlock Text="Diagnostics" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <StackPanel x:Name="LogSection" Spacing="8" IsVisible="False">
                         <CheckBox x:Name="SendLogsCheck" Content="Send logs to the developer" Click="SendLogsChanged" />
                         <TextBlock Text="On unless you turn it off. Sent when a call or screen share ends, when something fails, when Yaparr is closed and after a crash. Logs say what the app did and how your connections went. Messages, voice and pictures are never included; keys are removed, and names and addresses are hidden or shortened." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
@@ -615,6 +627,15 @@
                     </StackPanel>
                     <Button HorizontalAlignment="Stretch" Content="Copy what this phone is connected to" Click="DiagnosticsClicked" />
                     <TextBlock Text="Copies who this phone is connected to and what it has been doing, for a report of a problem." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                        </StackPanel>
+                        <StackPanel x:Name="Section_about" Spacing="10" IsVisible="False">
+                    <TextBlock Text="About" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
+                    <TextBlock x:Name="VersionText" FontSize="13" Foreground="{DynamicResource Ink}" />
+                    <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Accent}" />
+                    <Button x:Name="UpdateButton" HorizontalAlignment="Stretch" Content="Check for updates" Click="UpdateClicked" />
+                    <CheckBox x:Name="UpdateCheck" Content="Look for updates when Yaparr opens" Click="UpdateCheckChanged" />
+                    <TextBlock Text="Updates come from Yaparr's releases on GitHub and are checked before they are installed." TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Learn more about updates" Tag="updates" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="13" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
