@@ -406,6 +406,19 @@ public sealed partial class ChatNode : IDisposable
         public PeerInfo Info => new(Id, Name ?? Id.Short, Connection.RemoteEndPoint, Connection.IsRelayed, AccountId) { IsPostQuantum = Connection.IsPostQuantum, PostQuantumIdentity = PostQuantumIdentity };
 
         private readonly Dictionary<string, Dictionary<string, string>> _links = new();
+        // When each post-quantum key last went to this peer beside a voice state (see TakeKeyForVoice).
+        private readonly Dictionary<string, long> _voiceKeysSent = new();
+
+        /// <summary>Whether a key has to go along again, noting that it does: not if it went over this connection less than <paramref name="againAfterMs"/> ago.</summary>
+        public bool TakeKeyForVoice(string hash, long now, long againAfterMs)
+        {
+            lock (_gate)
+            {
+                if (_voiceKeysSent.TryGetValue(hash, out var sent) && now - sent < againAfterMs) return false;
+                _voiceKeysSent[hash] = now;
+                return true;
+            }
+        }
         public void SetLinks(string roomKey, Dictionary<string, string> links) { lock (_gate) _links[roomKey] = links; }
         public void ClearLinks(string roomKey) { lock (_gate) _links.Remove(roomKey); }
         public Dictionary<string, string> Links(string roomKey)
@@ -1288,6 +1301,14 @@ public sealed partial class ChatNode : IDisposable
         if (write) _options.Log?.Invoke(message);
     }
 
+    // Someone who closed on us while we have as many connections as we aim for most likely has too many, and would drop us again: dialled straight
+    // back, that went round every few seconds in a call of more than the limit, with everything about the room resent each time. Wait as long as
+    // they refuse to dial us. With fewer connections, or to a friend, hurry: they may only have restarted.
+    private long FirstRedialMs(PeerState peer) =>
+        peer.Connection.ClosedByRemote && _options.TargetConnections > 0 && !IsFriend(peer) && People(_peers.Values) >= _options.TargetConnections
+            ? BackoffMs + Random.Shared.Next(10_000)
+            : 1000;
+
     private const int FastRedialAttempts = 12;
     private const int MaxRedialAttempts = 60;
 
@@ -2127,7 +2148,7 @@ public sealed partial class ChatNode : IDisposable
         FileSwarmPeerGone(id);
         PeerDisconnected?.Invoke(state.Info);
         if (!conn.IsRelayed && !IsBackedOff(id.Value, Environment.TickCount64) && !IsBlocked(id) && !_cts.IsCancellationRequested)
-            _redial[id] = new Redial(conn.RemoteEndPoint) { Next = Environment.TickCount64 + 1000 };
+            _redial[id] = new Redial(conn.RemoteEndPoint) { Next = Environment.TickCount64 + FirstRedialMs(state) };
         if (conn.IsRelayed) ScheduleRelayFallback(id, immediate: true);
         if (_introducedVia.ContainsKey(id) || conn.IsRelayed) ScheduleRelayFallback(id);
     }
@@ -2633,7 +2654,7 @@ public sealed partial class ChatNode : IDisposable
             // A copy: the same message may be on its way to several peers, who do not all take them.
             wire = wire.Copy();
             if (conn.RemoteId is { } to && _peers.TryGetValue(to, out var peer) && peer.TakesContentPq)
-                wire.PqK = PqKeysFor(SignaturesIn(wire)) ?? wire.PqK;   // one passed on keeps the keys it came with
+                wire.PqK = PqKeysFor(wire.Type == Wire.Voice ? VoiceSignaturesNeedingKeys(peer, wire) : SignaturesIn(wire)) ?? wire.PqK;   // one passed on keeps the keys it came with
             else
             {
                 wire.Msgs = wire.Msgs?.Select(m => m with { Pq = null }).ToArray();

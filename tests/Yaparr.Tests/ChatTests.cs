@@ -591,6 +591,31 @@ public class LimitedMeshTests
     });
 
     [Fact]
+    public async Task A_member_dropped_for_being_over_the_limit_does_not_dial_straight_back()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        // Zed takes two people and there are three others, who have each other: one of them is always one too many for zed.
+        using var zed = Node(hub, "zed", target: 2, max: 2);
+        using var x = Node(hub, "x", target: 2, max: 10);
+        using var y = Node(hub, "y", target: 2, max: 10);
+        using var z = Node(hub, "z", target: 2, max: 10);
+        int drops = 0;
+        zed.PeerDisconnected += _ => Interlocked.Increment(ref drops);
+        var others = new List<ChatRoom>();
+        foreach (var n in new[] { x, y, z }) others.Add(await n.JoinRoomAsync("full"));
+        await TestUtil.WaitFor(() => others.All(r => r.Members.Count == 2), 20_000);
+        await zed.JoinRoomAsync("full");
+        foreach (var n in new[] { x, y, z }) await n.ConnectAsync(new IPEndPoint(IPAddress.Loopback, zed.Mux.LocalPort), zed.Id).WaitAsync(TimeSpan.FromSeconds(10));
+        await TestUtil.WaitFor(() => Volatile.Read(ref drops) > 0, 20_000);
+        await Task.Delay(3000);
+        Interlocked.Exchange(ref drops, 0);
+        await Task.Delay(8000);
+
+        // Before, the one dropped was back within a second or two, to be dropped again.
+        Assert.InRange(Volatile.Read(ref drops), 0, 1);
+    }
+
+    [Fact]
     public async Task A_person_on_two_devices_uses_one_slot_of_the_limit()
     {
         var hub = new InMemoryDiscoveryHub();

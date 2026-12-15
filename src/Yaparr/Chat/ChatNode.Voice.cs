@@ -138,6 +138,20 @@ public sealed partial class ChatNode
         if (changed) VoiceRosterChanged(room);
     }
 
+    // A voice state and its post-quantum signature are about 5 KB, and the key that checks it another 2.6 KB. States are repeated every few
+    // seconds and passed on by members, so sending the key with every one was a third or more of what a member of a large call uploaded.
+
+    /// <summary>How long a key that went over a connection beside a voice state is left out. It goes again in case the first one was not kept.</summary>
+    private const long VoiceKeyAgainAfterMs = 30_000;
+
+    private static IEnumerable<PqSignature[]?> VoiceSignaturesNeedingKeys(PeerState peer, Wire wire)
+    {
+        long now = Environment.TickCount64;
+        return (wire.Vox ?? Array.Empty<StoredVoice>())
+            .Select(v => v.Pq?.Where(s => s?.K is { } hash && peer.TakeKeyForVoice(hash, now, VoiceKeyAgainAfterMs)).ToArray())
+            .ToArray();
+    }
+
     private void VoiceRosterChanged(ChatRoom room)
     {
         room.RaiseVoiceChanged();
