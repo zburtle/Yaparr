@@ -21,11 +21,20 @@ public class RosterSyncTests : IDisposable
         _firstId.Dispose(); _secondId.Dispose();
     }
 
-    private ChatNode Node(string name, PeerIdentity? identity = null)
+    private ChatNode Node(string name, PeerIdentity? identity = null, IReadOnlyList<AccountEntry>? entries = null)
     {
-        var node = TestUtil.NewNode(_hub, name, identity: identity);
+        var node = TestUtil.NewNode(_hub, name, identity: identity, accountEntries: entries);
         _nodes.Add(node);
         return node;
+    }
+
+    private static void Seen(ChatRoom room, ChatNode person, long afterLeft)
+    {
+        lock (room.RosterGate)
+        {
+            var entry = room.Roster[person.AccountId.Value];
+            room.Roster[person.AccountId.Value] = entry with { LastSeen = entry.LeftAt + afterLeft };
+        }
     }
 
     private static RotationCandidate? Candidate(ChatRoom room, ChatNode person) => room.RotationCandidates.FirstOrDefault(c => c.Account == person.AccountId);
@@ -56,7 +65,8 @@ public class RosterSyncTests : IDisposable
     public async Task Someone_left_out_is_marked_so_on_both_devices_until_they_are_seen_again()
     {
         var first = Node("alice", _firstId);
-        var second = Node("alice", _secondId);
+        // Linked as the apps link a device: with the account's signing key, or each would make its own and bob could expect the other one.
+        var second = Node("alice", _secondId, first.PostQuantumKeyEntries());
         var bob = Node("bob");
         var carol = Node("carol");
         var key = RoomKey.Generate(first.AccountId);
@@ -73,6 +83,13 @@ public class RosterSyncTests : IDisposable
         Assert.False(Candidate(mine, bob)!.LeftOut);
         Assert.False(Candidate(other, bob)!.LeftOut);
         Assert.NotEqual(invite, carols.Invite);
+
+        // A device that had not yet taken the new secret could see them just after it was replaced: that is not them being back.
+        Seen(mine, carol, afterLeft: 1_000);
+        Assert.True(Candidate(mine, carol)!.LeftOut);
+        Seen(mine, carol, afterLeft: ChatNode.SeenUnderOldSecretMs + 1);
+        Assert.False(Candidate(mine, carol)!.LeftOut);
+        Seen(mine, carol, afterLeft: 0);
 
         // Handed the new invite after all, they are one of the room again.
         await carol.JoinRoomAsync(RoomKey.Parse(invite), "lobby");

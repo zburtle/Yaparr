@@ -1872,6 +1872,8 @@ public sealed partial class ChatNode : IDisposable
             {
                 if (room.Presence.TryGetValue(id, out var old) && old.Beacon.Ts >= b.Ts) continue;
                 if (room.Presence.Count >= 1000 && !room.Presence.ContainsKey(id)) continue;
+                // Looked at under the lock that forgetting everyone takes when the secret is replaced, so none slips in behind it.
+                if (SaidBeforeBeingLeftOut(room, id, b.Ts)) continue;
                 statusChanged = StatusDiffers(old?.Beacon, b);
                 room.Presence[id] = new PresenceEntry(b, Environment.TickCount64);
             }
