@@ -117,6 +117,19 @@ public sealed partial class ChatNode
         return people.Values.ToList();
     }
 
+    // For a short while after the secret is replaced, someone left out can still be seen where the old one is in use: by another of your devices
+    // that has not taken the new one yet, or here while it is being taken. Such a sighting does not mean they are back.
+    internal const long SeenUnderOldSecretMs = 60_000;
+
+    // A presence beacon someone made before the secret was replaced without them can still arrive afterwards: it was on its way, or a member passed
+    // it on while taking the new secret. It must not list them as here. Read without RekeyGate, which is taken before IndirectGate and not after it.
+    private bool SaidBeforeBeingLeftOut(ChatRoom room, PeerId device, long said)
+    {
+        if (room.LastRekey is not { } replaced || said > replaced.Ts + SeenUnderOldSecretMs) return false;
+        var account = AccountOf(device);
+        return account != room.Owner && !replaced.To.Contains(account.Value);
+    }
+
     internal IReadOnlyList<RotationCandidate> GetRotationCandidates(ChatRoom room)
     {
         foreach (var member in room.Members) NoteMember(room, member.Id, member.DisplayName);
@@ -128,7 +141,7 @@ public sealed partial class ChatNode
                 .OrderByDescending(kv => online.Contains(new PeerId(kv.Key))).ThenByDescending(kv => kv.Value.LastSeen)
                 .Take(SignedRekey.MaxRecipients)
                 .Select(kv => new RotationCandidate(new PeerId(kv.Key), kv.Value.Name, online.Contains(new PeerId(kv.Key)), DateTimeOffset.FromUnixTimeMilliseconds(kv.Value.LastSeen),
-                    !online.Contains(new PeerId(kv.Key)) && kv.Value.LeftAt > kv.Value.GivenAt && kv.Value.LastSeen <= kv.Value.LeftAt))
+                    !online.Contains(new PeerId(kv.Key)) && kv.Value.LeftAt > kv.Value.GivenAt && kv.Value.LastSeen <= kv.Value.LeftAt + SeenUnderOldSecretMs))
                 .ToList();
     }
 
@@ -328,8 +341,6 @@ public sealed partial class ChatNode
             if (room.PreviousKeys.Count > 8) room.PreviousKeys.RemoveRange(8, room.PreviousKeys.Count - 8);
         }
         room.SwitchTo(newKey);
-        SaveRekeyState(room);
-        SaveRoster(room);
         // What was heard of people under the old secret is forgotten, or someone left out would go on being listed as here; those with the new one say so again.
         lock (room.IndirectGate) room.Presence.Clear();
         foreach (var member in room.MemberStates.Values.ToList())
@@ -338,6 +349,9 @@ public sealed partial class ChatNode
                 member.ClearLinks(room.Key);
                 room.RaiseLeft(member.Info);
             }
+        // Written only now: it takes a while, and until the people of the old secret are forgotten they pass for members of the new one.
+        SaveRekeyState(room);
+        SaveRoster(room);
 
         foreach (var peer in _peers.Values.ToList())
         {
