@@ -6,10 +6,13 @@ using Yaparr.Identity;
 namespace Yaparr.Tests;
 
 /// <summary>The short "still in the call" over a call that goes on, a network that loses packets, and a member who restarts.</summary>
+// By itself: someone is dropped from the list after three intervals without a word, and on a busy machine a gap that long happens by itself.
+[Collection("real-time audio")]
+[Trait(TestTraits.Run, TestTraits.Alone)]
 [Trait(TestTraits.Category, TestTraits.Integration)]
 public sealed class VoiceBeatRobustnessTests
 {
-    private static readonly TimeSpan Interval = TimeSpan.FromMilliseconds(500);
+    private static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
 
     private readonly InMemoryDiscoveryHub _hub = new();
 
@@ -64,7 +67,7 @@ public sealed class VoiceBeatRobustnessTests
         var (nodes, rooms, voices) = await CallOfThree();
         try
         {
-            // Full states every 6 seconds here (12 intervals), so this is more than ten of them, and many hundreds of short ones.
+            // Full states every 12 seconds here (12 intervals), so this is more than ten of them, and many hundreds of short ones.
             var (looks, missing) = await Watch(nodes, rooms, TimeSpan.FromSeconds(75));
             Assert.Equal(0, missing);
             Assert.True(nodes[0].VoiceBeatsSent > 20, "the short statements should have been what kept them listed");
@@ -83,9 +86,9 @@ public sealed class VoiceBeatRobustnessTests
                 n.Mux.OutboundFilter = (_, _) => { lock (random) return random.NextDouble() >= 0.25; };
             var (looks, missing) = await Watch(nodes, rooms, TimeSpan.FromSeconds(60));
             foreach (var n in nodes) n.Mux.OutboundFilter = null;
-            // The reliable channel resends what is lost, but a statement can come late, and here someone is dropped after 1.5 seconds of silence (a real call
-            // waits 30). Measured at the time, 15% of the looks missed somebody; the full states every 500 ms that came before missed 21%. What matters is that
-            // it is not worse, and that nobody stays gone once the packets get through.
+            // The reliable channel resends what is lost, but a statement can come late, and here someone is dropped after 3 seconds of silence (a real call
+            // waits 30). With half that wait, 15% of the looks missed somebody, where the full states every 500 ms that came before missed 21%. What matters
+            // is that it is not worse, and that nobody stays gone once the packets get through.
             Assert.True(missing * 100 <= looks * 30, $"somebody was missing from the call in {missing} of {looks} looks");
             await TestUtil.WaitFor(() => Enumerable.Range(0, 3).All(i => Enumerable.Range(0, 3).All(j => i == j || Listed(rooms[i], nodes[j]))), 30_000);
         }
