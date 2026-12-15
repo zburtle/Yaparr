@@ -322,6 +322,7 @@ public sealed partial class ChatNode : IDisposable
         public volatile PostQuantumIdentity PostQuantumIdentity;
         public volatile bool TakesContentPq;
         public volatile bool TakesVoiceBeats;
+        public volatile bool TakesCompressed;
 
         private TokenBucket? _voice;
         /// <summary>Set once voice packets over the limit have been logged.</summary>
@@ -2114,7 +2115,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Vb = ShortVoiceStates ? true : null, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Vb = ShortVoiceStates ? true : null, Zp = CompressMessages ? true : null, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -2187,12 +2188,29 @@ public sealed partial class ChatNode : IDisposable
         if (!rate.AdmitFrame(data.Length)) { Dropped(peer, rate, "sent too much"); return; }
 
         Wire? wire;
-        try { wire = JsonSerializer.Deserialize<Wire>(data.Span, Json); }
+        byte[]? inflated = null;
+        try
+        {
+            var json = data.Span;
+            if (json.Length > 1 && json[0] == CompressedFrame)
+            {
+                // The size it grows to is counted against the sender too, and capped.
+                inflated = System.Buffers.ArrayPool<byte>.Shared.Rent(MaxInflatedBytes);
+                if (!System.IO.Compression.BrotliDecoder.TryDecompress(json[1..], inflated, out int n) || !rate.AdmitBytes(n))
+                {
+                    _options.Log?.Invoke($"unreadable or oversized compressed chat data from {id.Short}");
+                    return;
+                }
+                json = inflated.AsSpan(0, n);
+            }
+            wire = JsonSerializer.Deserialize<Wire>(json, Json);
+        }
         catch (JsonException ex)
         {
             _options.Log?.Invoke($"unreadable chat data from {id.Short}: {ex.Message}");
             return;
         }
+        finally { if (inflated != null) System.Buffers.ArrayPool<byte>.Shared.Return(inflated); }
         if (wire == null) return;
 
         switch (wire.Type)
@@ -2208,6 +2226,7 @@ public sealed partial class ChatNode : IDisposable
                 NoteDecodes(peer.Id, wire.Dec);
                 peer.TakesContentPq = wire.Sg == true;
                 peer.TakesVoiceBeats = wire.Vb == true;
+                peer.TakesCompressed = wire.Zp == true;
                 peer.Companion = wire.Cmp == true;
                 peer.Controllable = wire.Ctl == true;
                 peer.WakeUrl = CleanWake(wire.Wake);
@@ -2718,7 +2737,13 @@ public sealed partial class ChatNode : IDisposable
                 wire.PqK = null;
             }
         }
-        try { conn.SendReliable(ChannelIds.Chat, JsonSerializer.SerializeToUtf8Bytes(wire, WireJson)); }
+        try
+        {
+            var frame = JsonSerializer.SerializeToUtf8Bytes(wire, WireJson);
+            if (frame.Length >= CompressAbove && conn.RemoteId is { } dest && _peers.TryGetValue(dest, out var taker) && taker.TakesCompressed)
+                frame = Compressed(frame);
+            conn.SendReliable(ChannelIds.Chat, frame);
+        }
         catch (InvalidOperationException ex)
         {
             _options.Log?.Invoke($"could not send to {conn.RemoteId?.Short}: {ex.Message}");

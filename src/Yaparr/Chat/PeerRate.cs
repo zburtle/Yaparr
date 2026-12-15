@@ -166,6 +166,7 @@ internal sealed class PeerRate
     }
 
     public bool AdmitFrame(int bytes) => _frames.TryTake() && _bytes.TryTake(bytes);
+    public bool AdmitBytes(int bytes) => _bytes.TryTake(bytes);
     public bool AdmitMessages(int count) => _messages.TryTake(count);
     public bool AdmitPlay() => _plays.TryTake();
     public bool AdmitSoundList() => _soundLists.TryTake();
