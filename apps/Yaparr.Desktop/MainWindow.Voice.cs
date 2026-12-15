@@ -127,6 +127,11 @@ public partial class MainWindow
 
     private IDisposable? _pushToTalkHook;
 
+    // Linux: a key the desktop watches for us (PortalShortcut). The window goes on watching its own keys too, since the desktop may give another key or none.
+    private PortalShortcut? _portalShortcut;
+    private int _pushToTalkRound;
+    private CancellationTokenSource? _portalAsking;
+
     private PushToTalkTrigger? PushToTalk => _settings.VoicePushToTalk ? PushToTalkTrigger.Parse(_settings.VoicePushToTalkKey) : null;
 
     // The key or mouse button went down or up. The tick on going down is a setting of its own.
@@ -140,8 +145,7 @@ public partial class MainWindow
     // Listens for the chosen key or mouse button while you are in voice: anywhere in Windows when that is allowed, otherwise while this window is in front.
     private void ApplyPushToTalk()
     {
-        _pushToTalkHook?.Dispose();
-        _pushToTalkHook = null;
+        DropPushToTalkHooks();
         if (_voice is not { } session || _voiceConv is not { } conv) return;
         session.PushToTalkHeld = false;
         if (PushToTalk is not { } trigger) { conv.PushToTalkHint = ""; return; }
@@ -162,8 +166,34 @@ public partial class MainWindow
                 hint += " (while Yaparr is in front)";
             }
         }
-        else hint += " (while Yaparr is in front)";
+        else
+        {
+            hint += " (while Yaparr is in front)";
+            if (OperatingSystem.IsLinux() && !trigger.IsMouse) _ = UseDesktopShortcutAsync(trigger, conv, _pushToTalkRound);
+        }
         conv.PushToTalkHint = hint;
+    }
+
+    private void DropPushToTalkHooks()
+    {
+        _pushToTalkRound++;
+        _portalAsking?.Cancel();   // a dialog of the desktop's still open is no longer wanted
+        _portalAsking = null;
+        _pushToTalkHook?.Dispose();
+        _pushToTalkHook = null;
+        _portalShortcut?.Dispose();
+        _portalShortcut = null;
+    }
+
+    // The desktop may ask the person first, so this can take a while; by then the settings or the call may have changed.
+    private async Task UseDesktopShortcutAsync(PushToTalkTrigger trigger, ConversationVm conv, int round)
+    {
+        var asking = _portalAsking = new CancellationTokenSource();
+        var shortcut = await PortalShortcut.StartAsync(trigger.Key, down => UI(() => { if (round == _pushToTalkRound) SetPushToTalkHeld(down); }), _log.Write, ct: asking.Token);
+        if (shortcut == null) return;
+        if (round != _pushToTalkRound || shortcut.Trigger.Length == 0) { shortcut.Dispose(); return; }
+        _portalShortcut = shortcut;
+        conv.PushToTalkHint = $"Push to talk anywhere: {shortcut.Trigger}";
     }
 
     // The same key seen by this window, which is all that works where the system gives no global key events.
@@ -312,8 +342,7 @@ public partial class MainWindow
         if (session != null) NoteCallEnded(session);
         _voice = null;
         _voiceConv = null;
-        _pushToTalkHook?.Dispose();
-        _pushToTalkHook = null;
+        DropPushToTalkHooks();
         if (conv != null) conv.PushToTalkHint = "";
         StopWatchingCall();
         // Sharing a screen and watching one go with being in voice.

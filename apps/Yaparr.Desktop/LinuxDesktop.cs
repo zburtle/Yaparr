@@ -20,7 +20,7 @@ internal static class LinuxDesktop
 
     public static bool Available => OperatingSystem.IsLinux();
 
-    private static string DesktopId => Updater.IsFlatpak ? "com.yaparr.Yaparr.desktop" : "yaparr.desktop";
+    internal static string DesktopId => Updater.IsFlatpak ? "com.yaparr.Yaparr.desktop" : "yaparr.desktop";
     private static string IconName => Updater.IsFlatpak ? "com.yaparr.Yaparr" : "yaparr";
 
     /// <summary>

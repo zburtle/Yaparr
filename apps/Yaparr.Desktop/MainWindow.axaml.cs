@@ -63,7 +63,7 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, OnPushToTalkPointer, RoutingStrategies.Tunnel);
         AddHandler(PointerReleasedEvent, OnPushToTalkPointer, RoutingStrategies.Tunnel);
         // A key held while this window loses the focus would never be seen coming up.
-        Deactivated += (_, _) => { if (_voice != null && _pushToTalkHook == null) _voice.PushToTalkHeld = false; };
+        Deactivated += (_, _) => { if (_voice != null && _pushToTalkHook == null && _portalShortcut == null) _voice.PushToTalkHeld = false; };
         RoomList.ItemsSource = _roomItems;
         _roomItems.CollectionChanged += (_, _) => NoRoomsHint.IsVisible = _roomItems.Count == 0 && _node != null;
         MessageList.PropertyChanged += (_, e) => { if (e.Property == ItemsControl.ItemCountProperty) UpdateChatEmptyHint(); };

@@ -203,6 +203,7 @@ copyright holders named here):
 
   BouncyCastle.Cryptography   Copyright (c) Legion of the Bouncy Castle Inc.
   Avalonia                    Copyright (c) The AvaloniaUI Project
+  NWayland                    Copyright (c) The NWayland authors
   SkiaSharp, HarfBuzzSharp    Copyright (c) Microsoft Corporation
   Microsoft.Win32.SystemEvents Copyright (c) Microsoft Corporation
   QRCoder                     Copyright (c) 2013-2025 Raffael Herrmann, 2024-2025 Shane Krueger

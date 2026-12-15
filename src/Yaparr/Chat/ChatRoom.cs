@@ -171,6 +171,11 @@ public sealed class ChatRoom
     internal Yaparr.Voice.VoiceSession? ActiveVoice;
     internal bool SelfMuted, SelfDeafened;
     internal long LastVoiceAt;
+    // Our own statement as last sent to everyone and when, which the short ones in between refer to (ChatNode.VoiceBeat.cs).
+    internal volatile StoredVoice? OwnVoice;
+    internal long OwnVoiceAt;
+    // For each person the time of the newest short statement taken from them, and when we last asked for their full one. Under IndirectGate.
+    internal readonly Dictionary<PeerId, (long Beat, long AskedAt)> VoiceBeats = new();
     internal readonly object IndirectGate = new();
     internal readonly Dictionary<string, StoredSound> SoundEntries = new();
     internal readonly object SoundGate = new();

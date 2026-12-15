@@ -344,6 +344,9 @@ public sealed class PeerConnection : IDisposable
 
     private const string ClosedOnPurpose = "closed locally", ClosedByPeer = "was closed by the remote peer";
 
+    /// <summary>The other end said it was closing the connection.</summary>
+    internal bool ClosedByRemote => CloseReason == ClosedByPeer;
+
     /// <summary>
     /// The connection was ended rather than lost, so nothing should take over from it: by us (blocked, over a limit, shutting down), or by the other
     /// end over a direct path, which evidently works (quitting, or it has a connection it likes better).
