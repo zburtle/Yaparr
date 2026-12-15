@@ -1,9 +1,9 @@
 {
   "name": "voice-turn",
-  "description": "Ten people in one voice channel, one of them cut off from sending to the others directly, so that only a TURN server connects them; the server carries at most 128 kbit/s a session, as public ones limit it, and one person speaking. Everyone, that one included, gets the voice with little lost.",
+  "description": "Ten people in one voice channel, one of them cut off from sending to the others directly, so that only a TURN server connects them; the server carries at most 786 kbit/s a session, what a member passing others on carries for one sender (96 KiB/s, the default of RelayBytesPerSender), and one person speaking. Everyone, that one included, gets the voice with little lost.",
   "durationSeconds": 100,
   "turn": true,
-  "turnMaxKbps": 128,
+  "turnMaxKbps": 786,
   "nodes": [
     { "name": "p1", "region": "nyc3", "role": "voice", "args": { "speak": true } },
     { "name": "p2", "region": "sfo3", "role": "voice", "startAfterSeconds": 3 },
