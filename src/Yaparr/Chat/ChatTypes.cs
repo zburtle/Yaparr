@@ -129,6 +129,10 @@ internal sealed class Wire
     public string[]? Have { get; set; }
     public StoredPresence[]? Pres { get; set; }
     public StoredVoice[]? Vox { get; set; }
+    public StoredVoiceBeat[]? Beats { get; set; }
+
+    /// <summary>In a hello: this device takes <see cref="VoiceBeat"/>. Absent from older versions.</summary>
+    public bool? Vb { get; set; }
     public int Deg { get; set; }
 
     /// <summary>Whether the sender's connection is good enough to relay for the other members of a room. Absent from older versions.</summary>
@@ -271,6 +275,9 @@ internal sealed class Wire
 
     public const string Ack = "ack", Hello = "hi", Join = "join", Leave = "leave", Message = "msg", Introduce = "peers", Sync = "sync", Want = "want", History = "hist", Links = "links", Presence = "pres", Voice = "voice";
 
+    /// <summary>"Still in the call, as last stated" (<see cref="Beats"/>), and asking for a statement one of those names that we lack (<see cref="Have"/>: who).</summary>
+    public const string VoiceBeat = "vbeat", VoiceAsk = "vask";
+
     /// <summary>A person is typing: unsigned, never kept, never passed on. In a room <c>Room</c> says which; without it, it is a direct chat with the sender.</summary>
     public const string Typing = "typ";
 
@@ -284,6 +291,8 @@ internal sealed class WirePeer
     public string EndPoint { get; set; } = "";
     public string? Name { get; set; }
     public bool? Cld { get; set; }
+    /// <summary>In links: this member takes <see cref="Wire.VoiceBeat"/> (see <see cref="Wire.Vb"/>).</summary>
+    public bool? Vb { get; set; }
     /// <summary>The peer's router is strict (see <see cref="Wire.Sym"/>), as it told the member that introduces it.</summary>
     public bool? Sym { get; set; }
 }
