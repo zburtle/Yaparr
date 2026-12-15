@@ -273,6 +273,10 @@ public sealed partial class ChatNode : IDisposable
         DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
     };
 
+    // For what goes between nodes: base64 keys and signatures are large, and the web default writes every '+' in them as six characters. Any
+    // version reads either.
+    private static readonly JsonSerializerOptions WireJson = new(Json) { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
     internal sealed class PeerState
     {
         private readonly object _gate = new();
@@ -317,6 +321,7 @@ public sealed partial class ChatNode : IDisposable
         public volatile byte[]? PqSession;
         public volatile PostQuantumIdentity PostQuantumIdentity;
         public volatile bool TakesContentPq;
+        public volatile bool TakesVoiceBeats;
 
         private TokenBucket? _voice;
         /// <summary>Set once voice packets over the limit have been logged.</summary>
@@ -406,8 +411,23 @@ public sealed partial class ChatNode : IDisposable
         public PeerInfo Info => new(Id, Name ?? Id.Short, Connection.RemoteEndPoint, Connection.IsRelayed, AccountId) { IsPostQuantum = Connection.IsPostQuantum, PostQuantumIdentity = PostQuantumIdentity };
 
         private readonly Dictionary<string, Dictionary<string, string>> _links = new();
-        public void SetLinks(string roomKey, Dictionary<string, string> links) { lock (_gate) _links[roomKey] = links; }
-        public void ClearLinks(string roomKey) { lock (_gate) _links.Remove(roomKey); }
+        // When each post-quantum key last went to this peer beside a voice state (see TakeKeyForVoice).
+        private readonly Dictionary<string, long> _voiceKeysSent = new();
+
+        /// <summary>Whether a key has to go along again, noting that it does: not if it went over this connection less than <paramref name="againAfterMs"/> ago.</summary>
+        public bool TakeKeyForVoice(string hash, long now, long againAfterMs)
+        {
+            lock (_gate)
+            {
+                if (_voiceKeysSent.TryGetValue(hash, out var sent) && now - sent < againAfterMs) return false;
+                _voiceKeysSent[hash] = now;
+                return true;
+            }
+        }
+        private readonly Dictionary<string, HashSet<string>> _beatLinks = new();
+        public void SetLinks(string roomKey, Dictionary<string, string> links, HashSet<string>? takeBeats = null) { lock (_gate) { _links[roomKey] = links; _beatLinks[roomKey] = takeBeats ?? new(); } }
+        public void ClearLinks(string roomKey) { lock (_gate) { _links.Remove(roomKey); _beatLinks.Remove(roomKey); } }
+        public bool LinkTakesVoiceBeats(string roomKey, string id) { lock (_gate) return _beatLinks.TryGetValue(roomKey, out var l) && l.Contains(id); }
         public Dictionary<string, string> Links(string roomKey)
         {
             lock (_gate) return _links.TryGetValue(roomKey, out var l) ? new Dictionary<string, string>(l) : new();
@@ -1288,6 +1308,14 @@ public sealed partial class ChatNode : IDisposable
         if (write) _options.Log?.Invoke(message);
     }
 
+    // Someone who closed on us while we have as many connections as we aim for most likely has too many, and would drop us again: dialled straight
+    // back, that went round every few seconds in a call of more than the limit, with everything about the room resent each time. Wait as long as
+    // they refuse to dial us. With fewer connections, or to a friend, hurry: they may only have restarted.
+    private long FirstRedialMs(PeerState peer) =>
+        peer.Connection.ClosedByRemote && _options.TargetConnections > 0 && !IsFriend(peer) && People(_peers.Values) >= _options.TargetConnections
+            ? BackoffMs + Random.Shared.Next(10_000)
+            : 1000;
+
     private const int FastRedialAttempts = 12;
     private const int MaxRedialAttempts = 60;
 
@@ -1770,7 +1798,7 @@ public sealed partial class ChatNode : IDisposable
     private void ForwardToMembers(PeerState from, ChatRoom room, StoredMessage m) =>
         Relay(from, room, m.From, reference => new Wire { Type = Wire.Message, Room = reference, Msgs = new[] { m } });
 
-    private void Relay(PeerState from, ChatRoom room, string authorId, Func<string, Wire> build)
+    private void Relay(PeerState from, ChatRoom room, string authorId, Func<string, Wire> build, Func<PeerState, bool>? only = null)
     {
         var skip = from.Links(room.Key);
         if (room.MemberStates.TryGetValue(new PeerId(authorId), out var author))
@@ -1778,7 +1806,7 @@ public sealed partial class ChatNode : IDisposable
 
         foreach (var member in room.MemberStates.Values)
         {
-            if (member.Id == from.Id || member.Id.Value == authorId || skip.ContainsKey(member.Id.Value)) continue;
+            if (member.Id == from.Id || member.Id.Value == authorId || skip.ContainsKey(member.Id.Value) || only?.Invoke(member) == false) continue;
             Send(member.Connection, build(RefTo(room, member)));
         }
     }
@@ -1786,7 +1814,7 @@ public sealed partial class ChatNode : IDisposable
     private void SendLinks(ChatRoom room)
     {
         var direct = room.MemberStates.Values
-            .Select(s => new WirePeer { Id = s.Id.Value, Name = s.Name, Cld = _cloudDevices.ContainsKey(s.Id.Value) ? true : null })
+            .Select(s => new WirePeer { Id = s.Id.Value, Name = s.Name, Cld = _cloudDevices.ContainsKey(s.Id.Value) ? true : null, Vb = s.TakesVoiceBeats ? true : null })
             .ToArray();
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire
@@ -2075,7 +2103,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Vb = ShortVoiceStates ? true : null, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -2127,7 +2155,7 @@ public sealed partial class ChatNode : IDisposable
         FileSwarmPeerGone(id);
         PeerDisconnected?.Invoke(state.Info);
         if (!conn.IsRelayed && !IsBackedOff(id.Value, Environment.TickCount64) && !IsBlocked(id) && !_cts.IsCancellationRequested)
-            _redial[id] = new Redial(conn.RemoteEndPoint) { Next = Environment.TickCount64 + 1000 };
+            _redial[id] = new Redial(conn.RemoteEndPoint) { Next = Environment.TickCount64 + FirstRedialMs(state) };
         if (conn.IsRelayed) ScheduleRelayFallback(id, immediate: true);
         if (_introducedVia.ContainsKey(id) || conn.IsRelayed) ScheduleRelayFallback(id);
     }
@@ -2165,6 +2193,7 @@ public sealed partial class ChatNode : IDisposable
                 if (wire.Fr != null) OnFriendRelayOffer(peer, wire.Fr);
                 NoteDecodes(peer.Id, wire.Dec);
                 peer.TakesContentPq = wire.Sg == true;
+                peer.TakesVoiceBeats = wire.Vb == true;
                 peer.Companion = wire.Cmp == true;
                 peer.Controllable = wire.Ctl == true;
                 peer.WakeUrl = CleanWake(wire.Wake);
@@ -2320,13 +2349,15 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Links when wire.Room != null && wire.Peers != null
                                  && ResolveRoom(peer, wire.Room) is { } linkRoom && linkRoom.MemberStates.ContainsKey(peer.Id):
                 var links = new Dictionary<string, string>();
+                var takeBeats = new HashSet<string>();
                 foreach (var p in wire.Peers.Take(256))
                     if (IsValidPeerId(p.Id) && p.Id != peer.Id.Value)
                     {
                         if (p.Cld == true) NoteCloudDevice(new PeerId(p.Id), true);
+                        if (p.Vb == true) takeBeats.Add(p.Id);
                         links[p.Id] = string.IsNullOrWhiteSpace(p.Name) ? new PeerId(p.Id).Short : p.Name.Length > 64 ? p.Name[..64] : p.Name;
                     }
-                peer.SetLinks(linkRoom.Key, links);
+                peer.SetLinks(linkRoom.Key, links, takeBeats);
                 if (wire.Deg > 0) peer.Degree = wire.Deg;
                 RefreshIndirect(linkRoom);
                 break;
@@ -2351,6 +2382,16 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Voice when wire.Room != null && wire.Vox != null
                                  && ResolveRoom(peer, wire.Room) is { } voiceRoom && voiceRoom.MemberStates.ContainsKey(peer.Id):
                 OnVoiceState(peer, voiceRoom, wire.Vox, ReadPqKeys(wire.PqK));
+                break;
+
+            case Wire.VoiceBeat when wire.Room != null && wire.Beats != null
+                                     && ResolveRoom(peer, wire.Room) is { } beatRoom && beatRoom.MemberStates.ContainsKey(peer.Id):
+                OnVoiceBeats(peer, beatRoom, wire.Beats);
+                break;
+
+            case Wire.VoiceAsk when wire.Room != null && wire.Have != null
+                                    && ResolveRoom(peer, wire.Room) is { } askRoom && askRoom.MemberStates.ContainsKey(peer.Id):
+                OnVoiceAsk(peer, askRoom, wire.Have);
                 break;
 
             case Wire.Sound when wire.Room != null && wire.Snd != null
@@ -2633,7 +2674,7 @@ public sealed partial class ChatNode : IDisposable
             // A copy: the same message may be on its way to several peers, who do not all take them.
             wire = wire.Copy();
             if (conn.RemoteId is { } to && _peers.TryGetValue(to, out var peer) && peer.TakesContentPq)
-                wire.PqK = PqKeysFor(SignaturesIn(wire)) ?? wire.PqK;   // one passed on keeps the keys it came with
+                wire.PqK = PqKeysFor(wire.Type == Wire.Voice ? VoiceSignaturesNeedingKeys(peer, wire) : SignaturesIn(wire)) ?? wire.PqK;   // one passed on keeps the keys it came with
             else
             {
                 wire.Msgs = wire.Msgs?.Select(m => m with { Pq = null }).ToArray();
@@ -2652,7 +2693,7 @@ public sealed partial class ChatNode : IDisposable
                 wire.PqK = null;
             }
         }
-        try { conn.SendReliable(ChannelIds.Chat, JsonSerializer.SerializeToUtf8Bytes(wire, Json)); }
+        try { conn.SendReliable(ChannelIds.Chat, JsonSerializer.SerializeToUtf8Bytes(wire, WireJson)); }
         catch (InvalidOperationException ex)
         {
             _options.Log?.Invoke($"could not send to {conn.RemoteId?.Short}: {ex.Message}");

@@ -180,8 +180,12 @@ What follows from the rule:
 - Once someone has signed them, their devices on an earlier version are missing from calls for those who saw it. So are your own earlier devices, once one
   is updated.
 - An earlier version that passes one on drops the signature, so those who require it do not take it from that path.
-- A signed state is about 5 KB where it was 400 bytes, plus 2.6 KB for the key beside it. In a call that is about 6 kbit/s for each person on each
-  connection (a state every 10 seconds).
+- While nothing changes, a state is not said again: a short "still as I said" (`Wire.VoiceBeat`, about 300 bytes) takes its place, referring to the
+  signed state by its time and signed with ECDSA only. Someone who has broken ECDSA could use it to keep a person who left listed, but not to say
+  that they joined, muted or unmuted. It is used only when everyone in the room takes it; with anyone on an earlier version the full state goes as
+  before. The full state also goes on every change, to whoever connects or asks for it, and every two minutes.
+- A signed state is about 5 KB where it was 400 bytes, plus 2.6 KB for the key beside it (a state every 10 seconds). The key goes over a
+  connection at most once in 30 seconds; a receiver keeps keys, and it goes again in case the first one was not kept.
 - The bytes come in a burst when many people join a call at once, since states are passed on before it is known who is connected to whom. In a test with
   10 members in one process, two of them started a voice tree each before they heard of one another more often than before, and they took up to about
   5 seconds to settle on one. This has not been measured between real machines.

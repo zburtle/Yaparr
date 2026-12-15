@@ -90,7 +90,8 @@ public sealed partial class ChatNode
         room.SelfMuted = muted;
         room.SelfDeafened = deafened;
         var state = OwnSigned(room.Key, SignedVoice.Create(_identity, room.Key, DisplayName, NextTimestamp(), active, muted, deafened, channel ?? room.ActiveVoice?.ChannelId) with { Up = RelayHint() });
-        room.LastVoiceAt = Environment.TickCount64;
+        room.LastVoiceAt = room.OwnVoiceAt = Environment.TickCount64;
+        room.OwnVoice = active ? state : null;
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Voice, Room = RefTo(room, member), Vox = new[] { state } });
         if (raise) room.RaiseVoiceChanged();
@@ -99,8 +100,8 @@ public sealed partial class ChatNode
     private void SendVoiceStateTo(ChatRoom room, PeerState peer)
     {
         var states = new List<StoredVoice>();
-        if (room.ActiveVoice != null)
-            states.Add(OwnSigned(room.Key, SignedVoice.Create(_identity, room.Key, DisplayName, NextTimestamp(), true, room.SelfMuted, room.SelfDeafened, room.ActiveVoice.ChannelId) with { Up = RelayHint() }));
+        // The same statement everyone else has, so that the short ones that follow it mean the same to this person.
+        if (room.ActiveVoice != null && room.OwnVoice is { } own) states.Add(own);
         long cutoff = Environment.TickCount64 - (long)VoiceLifetime.TotalMilliseconds;
         lock (room.IndirectGate)
             states.AddRange(room.Voice.Values.Where(e => e.State.Active && e.SeenAt >= cutoff && e.State.From != peer.Id.Value).Take(15).Select(e => e.State));
@@ -138,6 +139,20 @@ public sealed partial class ChatNode
         if (changed) VoiceRosterChanged(room);
     }
 
+    // A voice state and its post-quantum signature are about 5 KB, and the key that checks it another 2.6 KB. States are repeated every few
+    // seconds and passed on by members, so sending the key with every one was a third or more of what a member of a large call uploaded.
+
+    /// <summary>How long a key that went over a connection beside a voice state is left out. It goes again in case the first one was not kept.</summary>
+    private const long VoiceKeyAgainAfterMs = 30_000;
+
+    private static IEnumerable<PqSignature[]?> VoiceSignaturesNeedingKeys(PeerState peer, Wire wire)
+    {
+        long now = Environment.TickCount64;
+        return (wire.Vox ?? Array.Empty<StoredVoice>())
+            .Select(v => v.Pq?.Where(s => s?.K is { } hash && peer.TakeKeyForVoice(hash, now, VoiceKeyAgainAfterMs)).ToArray())
+            .ToArray();
+    }
+
     private void VoiceRosterChanged(ChatRoom room)
     {
         room.RaiseVoiceChanged();
@@ -154,8 +169,8 @@ public sealed partial class ChatNode
         if (room.ActiveVoice != null)
             foreach (var id in ActiveVoiceOthers(room))
                 if (_peers.TryGetValue(id, out var voicePeer)) voicePeer.Connection.SendPing();
-        if (room.ActiveVoice != null && now - room.LastVoiceAt >= _options.VoiceInterval.TotalMilliseconds)
-            PublishVoiceState(room, active: true, room.SelfMuted, room.SelfDeafened, raise: false);
+        if (room.ActiveVoice is { } session && now - room.LastVoiceAt >= _options.VoiceInterval.TotalMilliseconds)
+            RepeatVoiceState(room, session, now);
 
         long stale = now - (long)VoiceLifetime.TotalMilliseconds;
         bool removed;

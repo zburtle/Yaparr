@@ -57,6 +57,26 @@ public sealed class PostQuantumStateTests : IDisposable
     }
 
     [Fact]
+    public async Task Signed_states_are_still_checked_once_the_key_no_longer_goes_with_each()
+    {
+        using var bob = TestUtil.NewNode(_hub, "bob");
+        var rb = await bob.JoinRoomAsync("lobby");
+        using var writer = Writer();
+        var rw = await writer.JoinRoomAsync("lobby");
+        await Together(rw, rb);
+        await Verified(bob);
+
+        using var voice = rw.JoinVoice();
+        await TestUtil.WaitFor(() => Remembered(bob, writer), 20_000);
+        // From here on a state comes without the key, and an unsigned one would be refused.
+        foreach (bool muted in new[] { true, false, true })
+        {
+            voice.Muted = muted;
+            await TestUtil.WaitFor(() => InVoice(rb, writer)?.Muted == muted, 20_000);
+        }
+    }
+
+    [Fact]
     public async Task State_from_someone_never_seen_signing_it_is_taken_unsigned()
     {
         using var bob = TestUtil.NewNode(_hub, "bob");

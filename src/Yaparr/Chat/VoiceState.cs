@@ -15,6 +15,40 @@ public sealed record StoredVoice(string From, string Pub, string Name, long Ts, 
 
 internal sealed record VoiceEntry(StoredVoice State, long SeenAt);
 
+/// <summary>A short statement that someone is still in a call as they stated at <paramref name="Of"/> (that <see cref="StoredVoice"/>'s time).</summary>
+/// <param name="Up">As <see cref="StoredVoice.Up"/>, and not signed either.</param>
+public sealed record StoredVoiceBeat(string From, long Of, long Ts, string Sig, int? Up = null);
+
+// Signed with the device's ECDSA key only: a post-quantum signature would make it as large as the statement it stands for. All it can do is
+// keep a statement that is itself fully signed from running out.
+internal static class SignedVoiceBeat
+{
+    private static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(5);
+
+    public static StoredVoiceBeat Create(PeerIdentity identity, string roomKey, long of, long timestamp, int? up) =>
+        new(identity.Id.Value, of, timestamp, Convert.ToBase64String(identity.Sign(Payload(roomKey, identity.Id.Value, of, timestamp))), up);
+
+    /// <param name="publicKey">The key in the statement the beat refers to, which was checked against its sender when it was taken.</param>
+    public static bool Verify(StoredVoiceBeat beat, string roomKey, string publicKey)
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (beat.Sig is null || beat.Ts <= beat.Of || beat.Ts > now.Add(MaxFutureSkew).ToUnixTimeMilliseconds() || beat.Ts < now.Subtract(MaxAge).ToUnixTimeMilliseconds()) return false;
+        try { return PeerIdentity.Verify(Convert.FromBase64String(publicKey), Payload(roomKey, beat.From, beat.Of, beat.Ts), Convert.FromBase64String(beat.Sig)); }
+        catch (FormatException) { return false; }
+    }
+
+    private static byte[] Payload(string roomKey, string from, long of, long timestamp)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write("yaparr-voice-beat-v1"); w.Write(roomKey); w.Write(from); w.Write(of); w.Write(timestamp);
+        }
+        return ms.ToArray();
+    }
+}
+
 /// <summary>Who is in a room's voice channel and whether they have muted themselves.</summary>
 /// <param name="Channel">The voice channel they are in (<see cref="RoomChannels.DefaultVoice"/> for the first one).</param>
 /// <summary>How many people are in the voice channel you are in, and which of them you cannot reach right now.</summary>
