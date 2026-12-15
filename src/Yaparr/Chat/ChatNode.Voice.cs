@@ -133,7 +133,11 @@ public sealed partial class ChatNode
             if (IsVoiceStateKicked(room, id, s.Ts)) continue;
             // Before the post-quantum signature is checked: most of what is passed on has been heard already.
             lock (room.IndirectGate)
-                if (room.Voice.TryGetValue(id, out var held) && Stale(held.State.Ts, held.State.Pq, s.Ts, s.Pq)) continue;
+                if (room.Voice.TryGetValue(id, out var held) && Stale(held.State.Ts, held.State.Pq, s.Ts, s.Pq))
+                {
+                    if (held.State.Ts == s.Ts) NoteHolder(room, "vox", s.From, s.Ts, peer.Id.Value);
+                    continue;
+                }
             var author = AuthorOfDevice(s.From);
             if (!TakesStatePq(author, SignedVoice.PqPayload(room.Key, s), s.Pq, keys)) continue;
             lock (room.IndirectGate)
@@ -144,7 +148,7 @@ public sealed partial class ChatNode
             }
             changed = true;
             newKeys |= KeepPqKeys(author, s.Pq, keys);
-            Relay(peer, room, s.From, reference => new Wire { Type = Wire.Voice, Room = reference, Vox = new[] { s } });
+            RelayOnce(peer, room, "vox", s.From, s.Ts, reference => new Wire { Type = Wire.Voice, Room = reference, Vox = new[] { s } });
         }
         if (newKeys) SavePqKeys();
         if (changed) VoiceRosterChanged(room);

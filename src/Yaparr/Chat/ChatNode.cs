@@ -1875,7 +1875,11 @@ public sealed partial class ChatNode : IDisposable
             var id = new PeerId(b.From);
             lock (room.IndirectGate)
             {
-                if (room.Presence.TryGetValue(id, out var old) && old.Beacon.Ts >= b.Ts) continue;
+                if (room.Presence.TryGetValue(id, out var old) && old.Beacon.Ts >= b.Ts)
+                {
+                    if (old.Beacon.Ts == b.Ts) NoteHolder(room, "pres", b.From, b.Ts, peer.Id.Value);
+                    continue;
+                }
                 if (room.Presence.Count >= 1000 && !room.Presence.ContainsKey(id)) continue;
                 // Looked at under the lock that forgetting everyone takes when the secret is replaced, so none slips in behind it.
                 if (SaidBeforeBeingLeftOut(room, id, b.Ts)) continue;
@@ -1885,7 +1889,7 @@ public sealed partial class ChatNode : IDisposable
             if (statusChanged) StatusSeen?.Invoke(AccountOf(id));
             NoteMember(room, id, b.Name);
             changed = true;
-            Relay(peer, room, b.From, reference => new Wire { Type = Wire.Presence, Room = reference, Pres = new[] { b } });
+            RelayOnce(peer, room, "pres", b.From, b.Ts, reference => new Wire { Type = Wire.Presence, Room = reference, Pres = new[] { b } });
         }
         if (changed) RefreshIndirect(room);
     }

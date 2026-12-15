@@ -82,6 +82,7 @@ public sealed partial class ChatNode
                     continue;
                 }
             }
+            if (beat.Ts == seen.Beat) NoteHolder(room, "vbeat", beat.From, beat.Ts, peer.Id.Value);
             if (held.State.Ts != beat.Of || !held.State.Active || beat.Ts <= seen.Beat || !SignedVoiceBeat.Verify(beat, room.Key, held.State.Pub)) continue;
             lock (room.IndirectGate)
             {
@@ -90,7 +91,7 @@ public sealed partial class ChatNode
                 room.Voice[id] = new VoiceEntry(current.State with { Up = beat.Up }, now);
                 room.VoiceBeats[id] = (beat.Ts, latest.AskedAt);
             }
-            Relay(peer, room, beat.From, reference => new Wire { Type = Wire.VoiceBeat, Room = reference, Beats = new[] { beat } }, member => member.TakesVoiceBeats);
+            RelayOnce(peer, room, "vbeat", beat.From, beat.Ts, reference => new Wire { Type = Wire.VoiceBeat, Room = reference, Beats = new[] { beat } }, member => member.TakesVoiceBeats);
         }
         if (missing == null) return;
         Interlocked.Increment(ref _voiceStatesAsked);
