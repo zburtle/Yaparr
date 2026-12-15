@@ -87,6 +87,42 @@ public sealed class VoiceBeatTests
     }
 
     [Fact]
+    public async Task Someone_who_joins_a_call_is_told_who_is_in_it_and_asks_for_what_they_lack()
+    {
+        using var alice = Node("alice");
+        using var bob = Node("bob");
+        using var carol = Node("carol");
+        var ra = await alice.JoinRoomAsync("lobby");
+        var rb = await bob.JoinRoomAsync("lobby");
+        await TestUtil.WaitFor(() => ra.Members.Count == 1 && rb.Members.Count == 1, 20_000);
+        using var voiceA = ra.JoinVoice();
+        using var voiceB = rb.JoinVoice();
+        await TestUtil.WaitFor(() => InVoice(ra, bob) != null && InVoice(rb, alice) != null, 20_000);
+
+        var rc = await carol.JoinRoomAsync("lobby");
+        await TestUtil.WaitFor(() => InVoice(rc, alice) != null && InVoice(rc, bob) != null, 20_000);
+        Assert.True(carol.VoiceStatesAsked > 0);
+    }
+
+    [Fact]
+    public async Task An_earlier_version_that_joins_a_call_is_sent_the_states_as_before()
+    {
+        using var alice = Node("alice");
+        using var bob = Node("bob");
+        using var old = Node("old", takesBeats: false);
+        var ra = await alice.JoinRoomAsync("lobby");
+        var rb = await bob.JoinRoomAsync("lobby");
+        await TestUtil.WaitFor(() => ra.Members.Count == 1 && rb.Members.Count == 1, 20_000);
+        using var voiceA = ra.JoinVoice();
+        using var voiceB = rb.JoinVoice();
+        await TestUtil.WaitFor(() => InVoice(ra, bob) != null, 20_000);
+
+        var ro = await old.JoinRoomAsync("lobby");
+        await TestUtil.WaitFor(() => InVoice(ro, alice) != null && InVoice(ro, bob) != null, 20_000);
+        Assert.Equal(0, old.VoiceStatesAsked);
+    }
+
+    [Fact]
     public void A_short_statement_holds_only_for_the_key_that_signed_it_and_for_its_time()
     {
         using var writer = Yaparr.Identity.PeerIdentity.Generate();

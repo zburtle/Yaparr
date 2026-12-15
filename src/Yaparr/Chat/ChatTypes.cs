@@ -278,6 +278,9 @@ internal sealed class Wire
     /// <summary>"Still in the call, as last stated" (<see cref="Beats"/>), and asking for a statement one of those names that we lack (<see cref="Have"/>: who).</summary>
     public const string VoiceBeat = "vbeat", VoiceAsk = "vask";
 
+    /// <summary>Who is in the call and as of when, for someone who has just connected (<see cref="Have"/>: each "device id:time of their statement"). They ask for those they lack.</summary>
+    public const string VoiceHave = "vhave";
+
     /// <summary>A person is typing: unsigned, never kept, never passed on. In a room <c>Room</c> says which; without it, it is a direct chat with the sender.</summary>
     public const string Typing = "typ";
 

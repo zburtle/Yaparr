@@ -97,6 +97,31 @@ public sealed partial class ChatNode
         Send(peer.Connection, new Wire { Type = Wire.VoiceAsk, Room = RefTo(room, peer), Have = missing.ToArray() });
     }
 
+    private void OnVoiceHave(PeerState peer, ChatRoom room, string[] have)
+    {
+        List<string>? missing = null;
+        long now = Environment.TickCount64;
+        foreach (var entry in have.Take(16))
+        {
+            int colon = entry?.IndexOf(':') ?? -1;
+            if (colon != 64 || !IsValidPeerId(entry![..colon]) || !long.TryParse(entry.AsSpan(colon + 1), out long ts)) continue;
+            var from = entry[..colon];
+            if (from == Id.Value || IsBannedIn(room, new PeerId(from))) continue;
+            var id = new PeerId(from);
+            lock (room.IndirectGate)
+            {
+                if (room.Voice.TryGetValue(id, out var held) && held.State.Ts >= ts) continue;
+                room.VoiceBeats.TryGetValue(id, out var seen);
+                if (now - seen.AskedAt < AskVoiceStateAgainMs || room.VoiceBeats.Count >= 200 && !room.VoiceBeats.ContainsKey(id)) continue;
+                room.VoiceBeats[id] = (seen.Beat, now);
+            }
+            (missing ??= new()).Add(from);
+        }
+        if (missing == null) return;
+        Interlocked.Increment(ref _voiceStatesAsked);
+        Send(peer.Connection, new Wire { Type = Wire.VoiceAsk, Room = RefTo(room, peer), Have = missing.ToArray() });
+    }
+
     private void OnVoiceAsk(PeerState peer, ChatRoom room, string[] who)
     {
         var states = new List<StoredVoice>();
