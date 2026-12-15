@@ -62,6 +62,9 @@ internal sealed class Scenario
     /// <summary>Start a TURN server (coturn) on its own machine and give the agents its address.</summary>
     public bool Turn { get; set; }
 
+    /// <summary>The most one TURN session may carry each way, in kilobits a second, as a public server limits it; 0 for no limit.</summary>
+    public int TurnMaxKbps { get; set; }
+
     public List<NodeSpec> Nodes { get; set; } = new();
     public List<TimelineEntry> Timeline { get; set; } = new();
     public List<AssertionSpec> Assertions { get; set; } = new();
@@ -129,6 +132,10 @@ internal sealed class NodeSpec
     public string Nat { get; set; } = "none";
 
     public int StartAfterSeconds { get; set; }
+
+    /// <summary>Drop everything this node and the others send straight to each other, from the start, so that they meet only through the TURN server
+    /// (give it "turn-always", so that it has an address there).</summary>
+    public bool TurnOnly { get; set; }
 
     /// <summary>Extra agent arguments, for example { "kbps": 1500, "fanout": 1 }.</summary>
     public Dictionary<string, object> Args { get; set; } = new();

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Net.NetworkInformation;
 using Yaparr.Chat;
 using Yaparr.Voice;
 
@@ -234,13 +235,21 @@ internal static class Roles
 
     // ---- a voice channel ----------------------------------------------------------------------
 
-    public static async Task VoiceAsync(ChatNode node, RoomKey key, AgentArgs a, CancellationToken ct)
+    public static async Task VoiceAsync(ChatNode node, ClockSync clocks, RoomKey key, AgentArgs a, CancellationToken ct)
     {
         var room = await node.JoinRoomAsync(key, a.Str("name"), ct);
         using var session = room.JoinVoice();
         session.Activation = VoiceActivation.Open;
         bool speak = a.Flag("speak");
         double hz = a.Dbl("tone", 440);
+        // For timing the delay: the speaker sends a short beep at the start of each second of its own clock, and a listener told its name
+        // (--time) notes when each one comes out of its mixer. The rest of the channel has to be quiet for that.
+        bool beep = a.Flag("beep");
+        string timed = a.Str("time");
+        var delays = new List<double>();
+        long quietSince = 0, lastAsk = 0, roundTrip = -1;
+        bool dialled = false;
+        var process = Process.GetCurrentProcess();
 
         var buffer = new float[480];
         var tone = new float[480];
@@ -253,13 +262,35 @@ internal static class Roles
         {
             if (speak)
             {
-                for (int i = 0; i < tone.Length; i++) tone[i] = (float)(0.4 * Math.Sin(2 * Math.PI * hz * (i + offset) / 48000));
+                bool sounding = !beep || DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() % 1000 < BeepMs;
+                for (int i = 0; i < tone.Length; i++) tone[i] = sounding ? (float)(0.4 * Math.Sin(2 * Math.PI * hz * (i + offset) / 48000)) : 0;
                 offset += tone.Length;
                 session.PushCapture(tone);
             }
             session.PullPlayback(buffer);
             ticks++;
-            if (buffer.Max(Math.Abs) > 0.05f) heard++;
+            bool loud = buffer.Max(Math.Abs) > 0.05f;
+            if (loud) heard++;
+
+            if (timed.Length > 0)
+            {
+                if (Out.Ms - lastAsk >= 500 && room.VoiceParticipants.FirstOrDefault(p => !p.IsSelf && p.Peer.DisplayName == timed) is { } speaker)
+                {
+                    lastAsk = Out.Ms;
+                    clocks.Ask(speaker.Peer.Id);
+                    // In a big channel the audio goes through the tree, so there may be no connection to time the clock over.
+                    if (!dialled && clocks.Best == null && Out.Ms - started > 15_000) { dialled = true; _ = node.OpenDirectChatAsync(speaker.Peer.Id, ct); }
+                }
+                if (loud && Out.Ms - quietSince >= 300 && clocks.Best is { } clock2)
+                {
+                    double speakers2 = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() + clock2.OffsetMs;
+                    double delay = speakers2 % 1000;
+                    // Past this it cannot be told from a beep that came early by the error of the clocks.
+                    if (delay < 900 && Out.Ms - started > WarmUpMs) delays.Add(delay);
+                    roundTrip = clock2.RoundTripMs;
+                }
+                if (loud) quietSince = Out.Ms;
+            }
 
             var tree = room.VoiceTreeStatus;
             if (tree is { Attached: true } && treeAttachedAt < 0) treeAttachedAt = Out.Ms - started;
@@ -275,7 +306,7 @@ internal static class Roles
                 }
                 Out.Write("stat", ("participants", room.VoiceParticipants.Count), ("heardFrames", heard), ("ticks", ticks),
                     ("tree", tree != null), ("isRoot", tree?.IsRoot ?? false), ("parent", tree?.Parent?.Value), ("children", tree?.Children.Count ?? 0),
-                    ("forwarded", tree?.Forwarded ?? 0), ("speakers", speakers));
+                    ("forwarded", tree?.Forwarded ?? 0), ("dropped", tree?.Dropped ?? 0), ("forwardKBps", node.RelayForwardKilobytes), ("speakers", speakers), ("txBytes", a.Flag("local") ? null : SentBytes()), ("cpuMs", CpuMs(process)));
             }
 
             next += 10;
@@ -295,6 +326,20 @@ internal static class Roles
             ("firstPeerAtMs", Found.FirstPeerAtMs), ("peersMost", Found.PeersMost),
             ("treeAttachedAtMs", treeAttachedAt), ("tree", final != null), ("isRoot", final?.IsRoot ?? false), ("parent", final?.Parent?.Value),
             ("children", final?.Children.Count ?? 0), ("forwarded", final?.Forwarded ?? 0), ("speakers", perSpeaker),
-            ("relayCapable", node.IsRelayCapable), ("nat", node.NetworkStatus.Nat.Type.ToString()));
+            ("relayCapable", node.IsRelayCapable), ("nat", node.NetworkStatus.Nat.Type.ToString()),
+            ("delaySamples", delays.Count), ("delayP50Ms", Maths.Percentile(delays, 0.5)), ("delayP95Ms", Maths.Percentile(delays, 0.95)), ("delayRoundTripMs", roundTrip));
     }
+
+    private const int BeepMs = 100;
+
+    private static long CpuMs(Process process)
+    {
+        process.Refresh();
+        return (long)process.TotalProcessorTime.TotalMilliseconds;
+    }
+
+    // All this machine has sent, headers and everything, which is what an upload has to carry. A test machine does nothing else.
+    private static long SentBytes() => NetworkInterface.GetAllNetworkInterfaces()
+        .Where(i => i.NetworkInterfaceType != NetworkInterfaceType.Loopback && i.OperationalStatus == OperationalStatus.Up)
+        .Sum(i => i.GetIPStatistics().BytesSent);
 }

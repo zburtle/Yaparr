@@ -198,7 +198,7 @@ internal sealed class Runner
             if (baked) lock (bakedNames) bakedNames.Add(name);
             if (snapshot != null && !baked) Log($"  the snapshot is not in {region}; {name} installs its tools at first start (bake with that region to fix).");
             var d = await _api!.CreateAsync(name, region, _settings.Size, baked ? snapshot!.Id : _settings.Image, keyId, tags,
-                Scripts.CloudInit(turn, _turnPassword, _scenario.Timeline.Any(t => t.Action == "netem"), baked), ct);
+                Scripts.CloudInit(turn, _turnPassword, _scenario.Timeline.Any(t => t.Action == "netem"), baked, _scenario.TurnMaxKbps), ct);
             return await _api.WaitActiveAsync(d.Id, ct);
         }
 
@@ -247,6 +247,12 @@ internal sealed class Runner
         {
             var m = _machines[n.Name];
             if (n.Nat != "none") jobs.Add(Task.Run(async () => { await m.RunScriptAsync(Scripts.Nat(n.Nat, _settings.UdpPort), ct); Log($"  {n.Name} is behind a {n.Nat} NAT"); }, ct));
+        }
+        foreach (var name in _scenario.Nodes.Where(n => n.TurnOnly).Select(n => n.Name))
+        {
+            var m = _machines[name];
+            var others = _scenario.Nodes.Where(n => n.Name != name).Select(n => _machines[n.Name].Address!).ToList();
+            jobs.Add(Task.Run(async () => { await m.RunScriptAsync(string.Join("\n", others.Select(ip => Scripts.Block(ip, add: true))), ct); Log($"  {name} can only be reached through the TURN server"); }, ct));
         }
         var shaped = _scenario.Timeline.Where(t => t.Action == "netem").Select(t => t.Node).Distinct();
         foreach (var name in shaped)

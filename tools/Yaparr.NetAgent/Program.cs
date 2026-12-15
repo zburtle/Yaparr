@@ -8,7 +8,7 @@ using Yaparr.Transport;
 //   Yaparr.NetAgent --role share|watch|voice --room <invite> --name <name> [--duration 60] [--port 41000]
 //     share:  --kbps 1500 --fps 15 --key-every 4 [--root-fanout 3] [--unsigned]
 //     watch:  [--fanout 3] [--wait-group 60] [--streams 1] (watch that many streams one after another)
-//     voice:  [--speak] [--tone 440] [--voice-threshold 9]
+//     voice:  [--speak] [--tone 440] [--voice-threshold 9] [--beep] (speak in beeps) [--time name] (time the delay from that beeping speaker)
 //     common: [--local] (find peers through temp files on this machine, for trying it out)
 //             [--identity file] (in the temp folder; made if missing, so that a restarted agent is the same member)
 //             [--turn host:port --turn-user u --turn-pass p [--turn-always]] [--max-metered-kbps 128] [--verbose]
@@ -84,7 +84,7 @@ try
     {
         case "share": await Roles.ShareAsync(node, key, a, cts.Token); break;
         case "watch": await Roles.WatchAsync(node, clocks, key, a, cts.Token); break;
-        case "voice": await Roles.VoiceAsync(node, key, a, cts.Token); break;
+        case "voice": await Roles.VoiceAsync(node, clocks, key, a, cts.Token); break;
         default: Console.Error.WriteLine("The role must be share, watch or voice."); return 2;
     }
 }

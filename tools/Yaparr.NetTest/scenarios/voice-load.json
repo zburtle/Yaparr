@@ -1,0 +1,32 @@
+{
+  "name": "voice-load",
+  "description": "Twenty people in one voice channel with every microphone open: how much the root and the other forwarders send, and what decoding takes. Needs maxDroplets of 20 or more in nettest.json, and a DigitalOcean droplet limit to match.",
+  "durationSeconds": 100,
+  "nodes": [
+    { "name": "p1", "region": "nyc3", "role": "voice", "args": { "speak": true, "tone": 320 } },
+    { "name": "p2", "region": "sfo3", "role": "voice", "startAfterSeconds": 3, "args": { "speak": true, "tone": 340 } },
+    { "name": "p3", "region": "ams3", "role": "voice", "startAfterSeconds": 3, "args": { "speak": true, "tone": 360 } },
+    { "name": "p4", "region": "fra1", "role": "voice", "startAfterSeconds": 4, "args": { "speak": true, "tone": 380 } },
+    { "name": "p5", "region": "lon1", "role": "voice", "startAfterSeconds": 4, "args": { "speak": true, "tone": 400 } },
+    { "name": "p6", "region": "tor1", "role": "voice", "startAfterSeconds": 5, "args": { "speak": true, "tone": 420 } },
+    { "name": "p7", "region": "sgp1", "role": "voice", "startAfterSeconds": 5, "args": { "speak": true, "tone": 440 } },
+    { "name": "p8", "region": "blr1", "role": "voice", "startAfterSeconds": 6, "args": { "speak": true, "tone": 460 } },
+    { "name": "p9", "region": "syd1", "role": "voice", "startAfterSeconds": 6, "args": { "speak": true, "tone": 480 } },
+    { "name": "p10", "region": "nyc1", "role": "voice", "startAfterSeconds": 7, "args": { "speak": true, "tone": 500 } },
+    { "name": "p11", "region": "nyc3", "role": "voice", "startAfterSeconds": 7, "args": { "speak": true, "tone": 520 } },
+    { "name": "p12", "region": "sfo3", "role": "voice", "startAfterSeconds": 8, "args": { "speak": true, "tone": 540 } },
+    { "name": "p13", "region": "ams3", "role": "voice", "startAfterSeconds": 8, "args": { "speak": true, "tone": 560 } },
+    { "name": "p14", "region": "fra1", "role": "voice", "startAfterSeconds": 9, "args": { "speak": true, "tone": 580 } },
+    { "name": "p15", "region": "lon1", "role": "voice", "startAfterSeconds": 9, "args": { "speak": true, "tone": 600 } },
+    { "name": "p16", "region": "tor1", "role": "voice", "startAfterSeconds": 10, "args": { "speak": true, "tone": 620 } },
+    { "name": "p17", "region": "sgp1", "role": "voice", "startAfterSeconds": 10, "args": { "speak": true, "tone": 640 } },
+    { "name": "p18", "region": "blr1", "role": "voice", "startAfterSeconds": 11, "args": { "speak": true, "tone": 660 } },
+    { "name": "p19", "region": "syd1", "role": "voice", "startAfterSeconds": 11, "args": { "speak": true, "tone": 680 } },
+    { "name": "p20", "region": "nyc1", "role": "voice", "startAfterSeconds": 12, "args": { "speak": true, "tone": 700 } }
+  ],
+  "assertions": [
+    { "type": "voiceTreeUsed" },
+    { "type": "voiceAllHeard" },
+    { "type": "voiceLossBelow", "value": 0.05 }
+  ]
+}
