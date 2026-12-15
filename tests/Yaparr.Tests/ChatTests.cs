@@ -577,8 +577,9 @@ public class DiscoveryTests
 [Trait(TestTraits.Category, TestTraits.Integration)]
 public class LimitedMeshTests
 {
-    private static ChatNode Node(InMemoryDiscoveryHub hub, string name, int target, int max) => new(new ChatNodeOptions
+    private static ChatNode Node(InMemoryDiscoveryHub hub, string name, int target, int max, TimeSpan? fallbackDelay = null) => new(new ChatNodeOptions
     {
+        RelayFallbackDelay = fallbackDelay ?? TimeSpan.FromSeconds(8),
         DisplayName = name,
         TargetConnections = target,
         MaxConnections = max,
@@ -613,6 +614,32 @@ public class LimitedMeshTests
 
         // Before, the one dropped was back within a second or two, to be dropped again.
         Assert.InRange(Volatile.Read(ref drops), 0, 1);
+    }
+
+    [Fact]
+    public async Task A_member_dropped_for_being_over_the_limit_does_not_come_back_through_another_member()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        // As above, with the fallback through a member due long before the test ends. The others hold zed's address from each other's introductions.
+        var soon = TimeSpan.FromMilliseconds(500);
+        using var zed = Node(hub, "zed", target: 2, max: 2, soon);
+        using var x = Node(hub, "x", target: 3, max: 10, soon);
+        using var y = Node(hub, "y", target: 3, max: 10, soon);
+        using var z = Node(hub, "z", target: 3, max: 10, soon);
+        int drops = 0;
+        zed.PeerDisconnected += _ => Interlocked.Increment(ref drops);
+        var others = new List<ChatRoom>();
+        foreach (var n in new[] { x, y, z }) others.Add(await n.JoinRoomAsync("full"));
+        await TestUtil.WaitFor(() => others.All(r => r.Members.Count == 2), 20_000);
+        await zed.JoinRoomAsync("full");
+        foreach (var n in new[] { x, y, z }) await n.ConnectAsync(new IPEndPoint(IPAddress.Loopback, zed.Mux.LocalPort), zed.Id).WaitAsync(TimeSpan.FromSeconds(10));
+        await TestUtil.WaitFor(() => Volatile.Read(ref drops) > 0, 20_000);
+        await Task.Delay(3000);
+        Interlocked.Exchange(ref drops, 0);
+        await Task.Delay(8000);
+
+        // Each of the three may try once more at once, in case zed only restarted; then they wait. Before, it was five to seven in these eight seconds.
+        Assert.InRange(Volatile.Read(ref drops), 0, 3);
     }
 
     [Fact]

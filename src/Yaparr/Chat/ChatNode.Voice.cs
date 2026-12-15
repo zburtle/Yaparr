@@ -99,6 +99,17 @@ public sealed partial class ChatNode
 
     private void SendVoiceStateTo(ChatRoom room, PeerState peer)
     {
+        // Most who connect, or connect again, have heard of everyone in the call already, so they are told who is in it and asked what they lack.
+        if (peer.TakesVoiceBeats)
+        {
+            var have = new List<string>();
+            if (room.ActiveVoice != null && room.OwnVoice is { } mine) have.Add($"{mine.From}:{mine.Ts}");
+            long since = Environment.TickCount64 - (long)VoiceLifetime.TotalMilliseconds;
+            lock (room.IndirectGate)
+                have.AddRange(room.Voice.Values.Where(e => e.State.Active && e.SeenAt >= since && e.State.From != peer.Id.Value).Take(15).Select(e => $"{e.State.From}:{e.State.Ts}"));
+            if (have.Count > 0) Send(peer.Connection, new Wire { Type = Wire.VoiceHave, Room = RefTo(room, peer), Have = have.ToArray() });
+            return;
+        }
         var states = new List<StoredVoice>();
         // The same statement everyone else has, so that the short ones that follow it mean the same to this person.
         if (room.ActiveVoice != null && room.OwnVoice is { } own) states.Add(own);

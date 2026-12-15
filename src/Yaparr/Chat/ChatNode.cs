@@ -493,6 +493,8 @@ public sealed partial class ChatNode : IDisposable
         public IPEndPoint EndPoint { get; set; }
         public int Attempts;
         public long Next;
+        /// <summary>Someone we only need when we have too few connections: not a friend. Left alone while we have as many as we aim for.</summary>
+        public bool Optional;
     }
 
     private sealed class Candidate
@@ -1310,9 +1312,9 @@ public sealed partial class ChatNode : IDisposable
 
     // Someone who closed on us while we have as many connections as we aim for most likely has too many, and would drop us again: dialled straight
     // back, that went round every few seconds in a call of more than the limit, with everything about the room resent each time. Wait as long as
-    // they refuse to dial us. With fewer connections, or to a friend, hurry: they may only have restarted.
-    private long FirstRedialMs(PeerState peer) =>
-        peer.Connection.ClosedByRemote && _options.TargetConnections > 0 && !IsFriend(peer) && People(_peers.Values) >= _options.TargetConnections
+    // they refuse to dial us. With fewer connections, or to a friend, hurry: they may only have restarted. But not a second time in a row.
+    private long FirstRedialMs(PeerState peer, bool turnedAwayBefore) =>
+        peer.Connection.ClosedByRemote && _options.TargetConnections > 0 && !IsFriend(peer) && (turnedAwayBefore || People(_peers.Values) >= _options.TargetConnections)
             ? BackoffMs + Random.Shared.Next(10_000)
             : 1000;
 
@@ -1338,6 +1340,9 @@ public sealed partial class ChatNode : IDisposable
                         continue;
                     }
                     if (now < r.Next) continue;
+                    // With as many connections as we aim for there is nobody to make up for. Dialled all the same, a full member let us in for a few
+                    // seconds and then dropped us again, and each time everything about the room went over the connection once more.
+                    if (r.Optional && People(_peers.Values) >= _options.TargetConnections) { r.Next = now + 5_000; continue; }
                     r.Attempts++;
                     r.Next = now + (r.Attempts > FastRedialAttempts ? 300_000 : Math.Min(30_000, 1000L << Math.Min(r.Attempts, 5)));
                     _options.Log?.Invoke($"reconnecting to {id.Short} at {r.EndPoint} (attempt {r.Attempts})");
@@ -2136,6 +2141,9 @@ public sealed partial class ChatNode : IDisposable
         if (!_peers.TryRemove(new KeyValuePair<PeerId, PeerState>(id, state))) return;
         LogPeerEvent(id, $"disconnected from {id.Short} at {conn.RemoteEndPoint}: connection {conn.CloseReason ?? "closed"}");
         ForgetFriendOffer(id);
+        // They closed it on purpose, most often for having enough connections already: that is not someone we cannot reach.
+        bool turnedAwayBefore = TurnedUsAway(id);
+        if (conn.ClosedByRemote && _options.TargetConnections > 0 && !IsFriend(state)) _turnedAway[id] = Environment.TickCount64 + BackoffMs;
 
         foreach (var room in _rooms.Values)
         {
@@ -2157,7 +2165,7 @@ public sealed partial class ChatNode : IDisposable
         FileSwarmPeerGone(id);
         PeerDisconnected?.Invoke(state.Info);
         if (!conn.IsRelayed && !IsBackedOff(id.Value, Environment.TickCount64) && !IsBlocked(id) && !_cts.IsCancellationRequested)
-            _redial[id] = new Redial(conn.RemoteEndPoint) { Next = Environment.TickCount64 + FirstRedialMs(state) };
+            _redial[id] = new Redial(conn.RemoteEndPoint) { Next = Environment.TickCount64 + FirstRedialMs(state, turnedAwayBefore), Optional = _options.TargetConnections > 0 && !IsFriend(state) };
         if (conn.IsRelayed) ScheduleRelayFallback(id, immediate: true);
         if (_introducedVia.ContainsKey(id) || conn.IsRelayed) ScheduleRelayFallback(id);
     }
@@ -2391,6 +2399,11 @@ public sealed partial class ChatNode : IDisposable
                 OnVoiceBeats(peer, beatRoom, wire.Beats);
                 break;
 
+            case Wire.VoiceHave when wire.Room != null && wire.Have != null
+                                     && ResolveRoom(peer, wire.Room) is { } haveRoom && haveRoom.MemberStates.ContainsKey(peer.Id):
+                OnVoiceHave(peer, haveRoom, wire.Have);
+                break;
+
             case Wire.VoiceAsk when wire.Room != null && wire.Have != null
                                     && ResolveRoom(peer, wire.Room) is { } askRoom && askRoom.MemberStates.ContainsKey(peer.Id):
                 OnVoiceAsk(peer, askRoom, wire.Have);
@@ -2621,6 +2634,12 @@ public sealed partial class ChatNode : IDisposable
         id.Length == 64 && id.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f'));
 
     // With immediate set (a path through a member just failed) there is no waiting: another member may already be known.
+    // Going round through a member to someone who closed our connection only gets that one closed as well, and everything the two hand each other
+    // on connecting sent again, for as long as we keep at it.
+    private readonly ConcurrentDictionary<PeerId, long> _turnedAway = new();
+
+    private bool TurnedUsAway(PeerId peer) => _turnedAway.TryGetValue(peer, out var until) && Environment.TickCount64 < until;
+
     private void ScheduleRelayFallback(PeerId target, bool immediate = false)
     {
         var pending = immediate ? _relayPendingNow : _relayPending;
@@ -2631,7 +2650,7 @@ public sealed partial class ChatNode : IDisposable
             {
                 if (!immediate) await Task.Delay(_options.RelayFallbackDelay, _cts.Token).ConfigureAwait(false);
                 int triesWhileOnServer = 0;
-                while (!_cts.IsCancellationRequested && WantsPeerRelay(target) && !IsBackedOff(target.Value, Environment.TickCount64))
+                while (!_cts.IsCancellationRequested && WantsPeerRelay(target) && !IsBackedOff(target.Value, Environment.TickCount64) && !TurnedUsAway(target))
                 {
                     // Already connected through the shared server: try a few times to move off it, then leave it be.
                     bool onServer = _peers.ContainsKey(target);
