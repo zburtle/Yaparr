@@ -22,6 +22,9 @@ public static class AppLock
 {
     public const string FileName = "applock.json";
     public const int MinPassphraseLength = 6;
+
+    /// <summary>Where a phone keeps the key behind its biometric check (see <see cref="ExportKey"/>). Its content means nothing here; turning the lock on or off takes it away.</summary>
+    public const string BiometricFileName = "applock-bio.dat";
     private const int KeyLength = 32, SaltLength = 16, NonceLength = 12, TagLength = 16;
     private const int MemoryKiB = 64 * 1024, Passes = 3, Lanes = 2;
     private static readonly byte[] Magic = "YPLOCK1"u8.ToArray();
@@ -64,6 +67,7 @@ public static class AppLock
         if (IsEnabled(directory)) throw new InvalidOperationException("App lock is already on.");
         if (CheckPassphrase(passphrase) is { } why) throw new ArgumentException(why, nameof(passphrase));
         var key = RandomNumberGenerator.GetBytes(KeyLength);
+        RemoveBiometric(directory);   // a new key: what was kept for the old one opens nothing
         Write(directory, passphrase, key, syncKey);
         s_keys[Full(directory)] = key;
         foreach (var path in ProtectedFiles(directory)) SecretStore.Upgrade(path);
@@ -76,8 +80,34 @@ public static class AppLock
         // Opened first and the lock file taken away last: stopped half way, the lock is still there and every file still opens.
         foreach (var path in ProtectedFiles(directory)) SecretStore.Unlocked(path);
         File.Delete(Path.Combine(directory, FileName));
+        RemoveBiometric(directory);
         s_keys.TryRemove(Full(directory), out _);
         return true;
+    }
+
+    /// <summary>The key that opens the files, while the lock is open: for a phone to keep behind its biometric check, so that this device can be opened without typing. Null when the lock is off or shut. Whoever gets it keeps it as secret as the passphrase.</summary>
+    public static byte[]? ExportKey(string directory) => IsEnabled(directory) && s_keys.TryGetValue(Full(directory), out var key) ? (byte[])key.Clone() : null;
+
+    /// <summary>Opens the lock with the key from <see cref="ExportKey"/>. False if it is not the key of this lock (checked against what is locked), so a stale one is only refused.</summary>
+    public static bool TryUnlockWithKey(string directory, byte[] key)
+    {
+        if (!IsEnabled(directory) || key.Length != KeyLength) return false;
+        var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+        foreach (var path in Directory.EnumerateFiles(directory, "*", options))
+        {
+            if (Path.GetFileName(path) is FileName or BiometricFileName || path.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)) continue;
+            if (SecretStore.KeyOpens(path, key) is not { } opens) continue;
+            if (!opens) return false;
+            break;
+        }
+        s_keys[Full(directory)] = (byte[])key.Clone();
+        return true;
+    }
+
+    private static void RemoveBiometric(string directory)
+    {
+        try { File.Delete(Path.Combine(directory, BiometricFileName)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
     }
 
     /// <summary>Changes the passphrase. False if the old one is wrong.</summary>

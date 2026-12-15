@@ -46,6 +46,14 @@ internal static class AppHost
         return true;
     }
 
+    /// <summary>The same, with the key kept behind the fingerprint or face (see <see cref="BiometricUnlock"/>). False if it is not the lock's key.</summary>
+    public static bool UnlockWithKey(byte[] key)
+    {
+        if (!AppLock.TryUnlockWithKey(Data.Directory, key)) return false;
+        Check(Data);
+        return true;
+    }
+
     /// <summary>What the check at startup has to tell the person, once; null when there is nothing (or it was already told).</summary>
     public static string? TakeRepairNotice() => Interlocked.Exchange(ref s_repairs, null);
 

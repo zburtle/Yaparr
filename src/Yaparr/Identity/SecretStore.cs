@@ -165,6 +165,17 @@ public static class SecretStore
     private static readonly string[] Names = ["identity.key", "settings.json", "account.json", "vpn.conf", "history.key", "backup-server.json",
         "push.json", "notifications.json", "jellyfin.json"];
 
+    /// <summary>Whether the lock key opens this file: null when the file is not one the app lock sealed (or cannot be read at all).</summary>
+    internal static bool? KeyOpens(string path, byte[] key)
+    {
+        byte[] inner;
+        try { inner = Unwrap(File.ReadAllBytes(path)); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException) { return null; }
+        if (!AppLock.IsSealed(inner)) return null;
+        try { AppLock.Open(inner, key); return true; }
+        catch (System.Security.Cryptography.CryptographicException) { return false; }
+    }
+
     internal static bool IsProtected(string path)
     {
         var name = Path.GetFileName(path);

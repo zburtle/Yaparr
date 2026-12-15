@@ -15,6 +15,7 @@
                 <TextBox x:Name="UnlockBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PasswordChar="•" PlaceholderText="Passphrase" />
                 <CheckBox x:Name="UnlockShow" Content="Show what I type" IsCheckedChanged="UnlockShowChanged" />
                 <Button x:Name="UnlockButton" Classes="primary" Content="Unlock" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="UnlockClicked" />
+                <Button x:Name="UnlockBiometricButton" IsVisible="False" Content="Use fingerprint or face" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="UnlockBiometricClicked" />
                 <TextBlock x:Name="UnlockStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
             </StackPanel>
         </ScrollViewer>
@@ -517,6 +518,8 @@
                         <Button x:Name="LockOffButton" Content="Turn off" Click="LockOffClicked" />
                     </StackPanel>
                     <TextBlock x:Name="LockStatus" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource Muted}" />
+                    <Button x:Name="BiometricLockButton" IsVisible="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="BiometricLockClicked" />
+                    <TextBlock x:Name="BiometricLockNote" IsVisible="False" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource Muted}" Text="Opens Yaparr with the fingerprint or face you use for the phone, instead of typing. It stops working when a fingerprint or face is added to the phone, and then the passphrase is needed. The passphrase always works." />
                         </StackPanel>
                         <StackPanel x:Name="Section_voice" Spacing="10" IsVisible="False">
                     <TextBlock Text="Voice" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
