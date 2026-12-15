@@ -7,7 +7,7 @@ internal static class Scripts
     /// <param name="shaping">Whether the scenario degrades the network (tc netem), which needs a large kernel module package.
     /// Installing that on many small machines at once can make them too slow to answer, so it is left out when not needed.</param>
     /// <param name="baked">The machine starts from the snapshot made by 'bake', so nothing needs installing.</param>
-    public static string CloudInit(bool turn, string turnPassword, bool shaping = true, bool baked = false)
+    public static string CloudInit(bool turn, string turnPassword, bool shaping = true, bool baked = false, int turnMaxKbps = 0)
     {
         var sb = new StringBuilder();
         sb.AppendLine("#cloud-config");
@@ -24,6 +24,7 @@ internal static class Scripts
                 "no-tls", "no-dtls", "no-cli", "min-port=49152", "max-port=65535", "simple-log",
             })
                 sb.AppendLine("      " + line);
+            if (turnMaxKbps > 0) sb.AppendLine($"      max-bps={turnMaxKbps * 1000 / 8}");   // coturn counts bytes
         }
         if (baked)
         {

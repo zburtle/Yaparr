@@ -77,6 +77,61 @@ internal static class Analysis
         return states;
     }
 
+    /// <summary>What one voice member did over the last <paramref name="overMs"/> while everyone was still there.</summary>
+    public static VoiceMeasure Voice(NodeResult n, IReadOnlyList<NodeResult> nodes, long overMs = 30_000)
+    {
+        var states = VoiceStates(nodes);
+        double? upload = null, cpu = null;
+        if (states.TryGetValue(n.Name, out var last) && last.TryGetProperty("t", out var t1) && n.StatAt(t1.GetInt64() - overMs) is { } first)
+        {
+            double ms = t1.GetInt64() - first.GetProperty("t").GetInt64();
+            double? Grew(string key) => last.TryGetProperty(key, out var b) && b.ValueKind == JsonValueKind.Number && first.TryGetProperty(key, out var a) && a.ValueKind == JsonValueKind.Number
+                ? b.GetDouble() - a.GetDouble() : null;
+            if (ms > 0)
+            {
+                upload = Grew("txBytes") * 8 / ms;           // kbit/s
+                cpu = Grew("cpuMs") / ms;                    // cores
+            }
+        }
+
+        // What reached it from each speaker, as "received/lost/underruns", while they were all there: the summary only lists who is left at the end.
+        long received = 0, lost = 0;
+        int voices = 0;
+        if (states.TryGetValue(n.Name, out var s) && s.TryGetProperty("speakers", out var speakers) && speakers.ValueKind == JsonValueKind.Object)
+            foreach (var p in speakers.EnumerateObject())
+            {
+                var parts = p.Value.GetString()!.Split('/');
+                long got = long.Parse(parts[0], CultureInfo.InvariantCulture);
+                if (got == 0) continue;
+                voices++;
+                received += got;
+                lost += long.Parse(parts[1], CultureInfo.InvariantCulture);
+            }
+        return new(voices, received + lost == 0 ? null : (double)lost / (received + lost), upload, cpu);
+    }
+
+    /// <summary>How many links the audio crosses from one voice member to another through the tree: up to where their branches meet, and down. Null if unknown.</summary>
+    public static int? VoiceHops(IReadOnlyList<NodeResult> nodes, string from, string to)
+    {
+        var states = VoiceStates(nodes);
+        var names = nodes.Where(n => n.Id != null).ToDictionary(n => n.Id!, n => n.Name);
+        List<string>? Up(string name)
+        {
+            var chain = new List<string> { name };
+            while (chain.Count <= nodes.Count && states.TryGetValue(chain[^1], out var s))
+            {
+                if (s.TryGetProperty("isRoot", out var root) && root.ValueKind == JsonValueKind.True) return chain;
+                if (!s.TryGetProperty("parent", out var p) || p.GetString() is not { } id || !names.TryGetValue(id, out var parent)) return null;
+                chain.Add(parent);
+            }
+            return null;
+        }
+        if (Up(from) is not { } a || Up(to) is not { } b) return null;
+        for (int i = 0; i < a.Count; i++)
+            if (b.IndexOf(a[i]) is var j and >= 0) return i + j;
+        return null;
+    }
+
     /// <summary>Depth of each watcher in the tree: 1 for one directly under the sharer. Zero if it never attached.</summary>
     public static Dictionary<string, int> Depths(IReadOnlyList<NodeResult> nodes)
     {
@@ -226,6 +281,32 @@ internal static class Analysis
                         (n.Num("heardFrames") >= a.Value, $"heard sound in {n.Num("heardFrames"):0} frames"), $"heard at least {a.Value:0} frames of sound"));
                     break;
 
+                case "voiceAllHeard":
+                    {
+                        int speakers = nodes.Count(n => n.Role == "voice" && n.Flag("speaker"));
+                        results.Add(Each(a, Pick(nodes, a, n => n.Role == "voice" && !n.Killed), n =>
+                        {
+                            int expected = speakers - (n.Flag("speaker") ? 1 : 0), got = Voice(n, nodes).Voices;
+                            return (got >= expected, $"got {got} of {expected} voices");
+                        }, "everyone gets audio from every speaker"));
+                        break;
+                    }
+
+                case "voiceLossBelow":
+                    {
+                        // Everyone with someone to hear: a lone speaker is sent nothing.
+                        int speakers = nodes.Count(n => n.Role == "voice" && n.Flag("speaker"));
+                        results.Add(Each(a, Pick(nodes, a, n => n.Role == "voice" && !n.Killed && speakers > (n.Flag("speaker") ? 1 : 0)), n =>
+                            Voice(n, nodes).Loss is { } loss ? (loss <= a.Value, $"lost {loss:P1}") : (false, "got no audio"), $"at most {a.Value:P0} of the voice packets are lost"));
+                        break;
+                    }
+
+                case "voiceDelayBelow":
+                    results.Add(Each(a, Pick(nodes, a, n => n.Role == "voice" && !n.Killed && n.Spec.Args.ContainsKey("time")), n =>
+                        n.Num("delaySamples") >= 5 ? (n.Num("delayP95Ms") <= a.Value, $"{n.Num("delayP95Ms"):0} ms") : (false, $"timed only {n.Num("delaySamples"):0} beeps"),
+                        $"95% of beeps are heard within {a.Value:0} ms"));
+                    break;
+
                 case "voiceTreeUsed":
                     {
                         var voice = nodes.Where(n => n.Role == "voice" && !n.Killed).ToList();
@@ -247,6 +328,8 @@ internal static class Analysis
         return results;
     }
 }
+
+internal sealed record VoiceMeasure(int Voices, double? Loss, double? UploadKbps, double? Cores);
 
 internal static class Report
 {
@@ -284,6 +367,25 @@ internal static class Report
                 sb.AppendLine($"| {n.Name} | share | {n.Spec.Region} | {nat} | {Found(n)} | - | 0 | {n.Num("frames"):0} sent | - | - | - | - | - | {n.Num("retransmitted"):0} / - |");
             else
                 sb.AppendLine($"| {n.Name} | voice{(n.Flag("speaker") ? " (speaks)" : "")} | {n.Spec.Region} | {nat} | {Found(n)} | {parent} | - | heard {n.Num("heardFrames"):0} | - | {(n.Num("treeAttachedAtMs", -1) >= 0 ? (n.Num("treeAttachedAtMs") / 1000).ToString("0.0", CultureInfo.InvariantCulture) : "-")} | - | - | - | - |");
+        }
+
+        var voice = nodes.Where(n => n.Role == "voice").ToList();
+        if (voice.Count > 0)
+        {
+            var timed = voice.FirstOrDefault(n => n.Spec.Args.ContainsKey("beep"))?.Name;
+            sb.AppendLine().AppendLine("## Voice").AppendLine();
+            sb.AppendLine("Upload and CPU are over the last 30 s of the call; upload counts all the machine sent. CPU is the share of one core.").AppendLine();
+            sb.AppendLine("| Node | Children | Links from timed speaker | Delay p50 / p95 ms (beeps, clocks) | Voices | Lost | Upload kbit/s | CPU |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|");
+            foreach (var n in voice)
+            {
+                var m = Analysis.Voice(n, nodes);
+                var state = voiceStates.GetValueOrDefault(n.Name);
+                string children = state.ValueKind == JsonValueKind.Object && state.TryGetProperty("children", out var c) ? c.ToString() : "-";
+                string hops = timed != null && n.Name != timed && Analysis.VoiceHops(nodes, timed, n.Name) is { } h ? h.ToString() : "-";
+                string delay = n.Num("delaySamples") > 0 ? $"{n.Num("delayP50Ms"):0} / {n.Num("delayP95Ms"):0} ({n.Num("delaySamples"):0}, ±{n.Num("delayRoundTripMs") / 2:0})" : "-";
+                sb.AppendLine(string.Create(CultureInfo.InvariantCulture, $"| {n.Name} | {children} | {hops} | {delay} | {m.Voices} | {(m.Loss is { } l ? (l * 100).ToString("0.0", CultureInfo.InvariantCulture) + "%" : "-")} | {(m.UploadKbps is { } up ? up.ToString("0", CultureInfo.InvariantCulture) : "-")} | {(m.Cores is { } cores ? (cores * 100).ToString("0", CultureInfo.InvariantCulture) + "%" : "-")} |"));
+            }
         }
 
         sb.AppendLine().AppendLine("## Checks").AppendLine();

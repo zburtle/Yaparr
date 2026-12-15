@@ -100,6 +100,9 @@ The report of each scenario is shown on the run's page, and the whole `results` 
 | `late` | 6 | Two viewers join after a minute, when the tree is already there: they see video quickly and the others are not disturbed. |
 | `restart` | 5 | The sharer is killed and started again as the same member: every viewer finds the new stream and gets video again. |
 | `voice` | 10 | Ten people in one voice channel: it must switch to a tree and both speakers must be heard. |
+| `voice-delay` | 13 | Thirteen people in one voice channel, one speaking in beeps: how long each beep takes to reach the others through the tree, and how much is lost. |
+| `voice-load` | 20 | Twenty people with every microphone open: loss, what each forwarder uploads and what decoding takes. Needs `maxDroplets` of 20 or more in `nettest.json`, and a DigitalOcean droplet limit to match. |
+| `voice-turn` | 11 | Ten people, one cut off from the others (`turnOnly`), so that it is reached only through a TURN server limited to 128 kbit/s a session (`turnMaxKbps`), one speaking: everyone gets the voice with little lost. |
 | `local-demo` | 0 | For `--local` only: tries the tool on this PC. |
 
 **Settling, then streaming.** On the real DHT a machine that has just been created can take a minute or more to find the others (a cold start: no cached DHT nodes, and each lookup waits on silent nodes). So a run has two parts. First every machine joins the room and the sharer waits (up to `settleSeconds`, default 90) until the others are connected; then it shares for `durationSeconds`. Timeline steps count from the moment sharing starts. The report shows how long each node took to find a first peer ("Found a peer s") separately from the stream figures, and `discoveryWithin` can put a limit on it. Viewers finish a couple of seconds after the stream ends. The agents also record the library's discovery log lines (`"type":"log"` in the `.jsonl` files) and each peer that connects, to see where discovery time goes; pass `--verbose` as an agent argument for everything.
@@ -122,11 +125,11 @@ A scenario is a JSON file (comments allowed). Copy one and change it:
 }
 ```
 
-- **Roles:** `share` (at most one), `watch`, `voice` (`"speak": true` plays a tone).
+- **Roles:** `share` (at most one), `watch`, `voice` (`"speak": true` plays a tone). A speaker with `"beep": true` sends a short beep each second, and a voice node with `"time": "<that node>"` times how long each takes to come out; the rest of the channel has to be quiet then.
 - **Regions:** DigitalOcean slugs such as `nyc1 nyc3 sfo3 tor1 lon1 ams3 fra1 sgp1 blr1 syd1`. Each node gets its own machine.
-- **Agent arguments** (`args`): `kbps`, `fps`, `key-every`, `streams` (how many streams a viewer watches one after another, for a sharer that restarts), `root-fanout`, `fanout`, `unsigned`, `tone`, `voice-threshold`, `max-metered-kbps`, `wait-group`, and anything else the agent takes (see the top of `tools/Yaparr.NetAgent/Program.cs`).
+- **Agent arguments** (`args`): `kbps`, `fps`, `key-every`, `streams` (how many streams a viewer watches one after another, for a sharer that restarts), `root-fanout`, `fanout`, `unsigned`, `tone`, `beep`, `time`, `turn-always`, `voice-threshold`, `max-metered-kbps`, `wait-group`, and anything else the agent takes (see the top of `tools/Yaparr.NetAgent/Program.cs`).
 - **Timeline actions:** `start` (start an agent: a node whose first step this is waits for it, and after a `kill` it comes back as the same member), `kill` (end an agent), `freeze` / `thaw` (stop and continue it without closing its connections), `netem` / `netem-clear` (loss, delay and so on on that machine's network), `block` / `unblock` (drop all UDP between the node and the node named in `other`).
-- **Assertions:** `viewersReceive`, `attachWithin`, `firstFrameWithin`, `treeDepthAtLeast`, `treeDepthAtMost`, `latencyP95Below`, `maxFrameGapBelow`, `discoveryWithin`, `overServer`, `noOverServer`, `retransmitsAtLeast`, `natIs`, `relayCapable`, `parentChangesAtLeast`, `streamsAtLeast`, `resumeWithin` (seconds from the last frame of one stream to the first of the next), `voiceHeard`, `voiceTreeUsed`. An agent that ends without its summary line fails the run. A killed node is left out of the default checks.
+- **Assertions:** `viewersReceive`, `voiceAllHeard`, `voiceLossBelow` (fraction), `voiceDelayBelow` (ms, 95th percentile), `attachWithin`, `firstFrameWithin`, `treeDepthAtLeast`, `treeDepthAtMost`, `latencyP95Below`, `maxFrameGapBelow`, `discoveryWithin`, `overServer`, `noOverServer`, `retransmitsAtLeast`, `natIs`, `relayCapable`, `parentChangesAtLeast`, `streamsAtLeast`, `resumeWithin` (seconds from the last frame of one stream to the first of the next), `voiceHeard`, `voiceTreeUsed`. An agent that ends without its summary line fails the run. A killed node is left out of the default checks.
 
 ## What the NAT settings do
 

@@ -1,0 +1,26 @@
+{
+  "name": "voice-delay",
+  "description": "Thirteen people in one voice channel across the world, so that the tree is two deep, and one of them, who joins last, speaking in beeps. The others time how long each beep takes to come out of their speakers.",
+  "durationSeconds": 100,
+  "nodes": [
+    { "name": "p1", "region": "nyc3", "role": "voice", "args": { "time": "p13" } },
+    { "name": "p2", "region": "sfo3", "role": "voice", "startAfterSeconds": 3, "args": { "time": "p13" } },
+    { "name": "p3", "region": "ams3", "role": "voice", "startAfterSeconds": 3, "args": { "time": "p13" } },
+    { "name": "p4", "region": "fra1", "role": "voice", "startAfterSeconds": 4, "args": { "time": "p13" } },
+    { "name": "p5", "region": "lon1", "role": "voice", "startAfterSeconds": 4, "args": { "time": "p13" } },
+    { "name": "p6", "region": "tor1", "role": "voice", "startAfterSeconds": 5, "args": { "time": "p13" } },
+    { "name": "p7", "region": "sgp1", "role": "voice", "startAfterSeconds": 5, "args": { "time": "p13" } },
+    { "name": "p8", "region": "blr1", "role": "voice", "startAfterSeconds": 6, "args": { "time": "p13" } },
+    { "name": "p9", "region": "syd1", "role": "voice", "startAfterSeconds": 6, "args": { "time": "p13" } },
+    { "name": "p10", "region": "nyc1", "role": "voice", "startAfterSeconds": 7, "args": { "time": "p13" } },
+    { "name": "p11", "region": "nyc3", "role": "voice", "startAfterSeconds": 7, "args": { "time": "p13" } },
+    { "name": "p12", "region": "sfo3", "role": "voice", "startAfterSeconds": 8, "args": { "time": "p13" } },
+    { "name": "p13", "region": "ams3", "role": "voice", "startAfterSeconds": 20, "args": { "speak": true, "beep": true } }
+  ],
+  "assertions": [
+    { "type": "voiceTreeUsed" },
+    { "type": "voiceAllHeard" },
+    { "type": "voiceLossBelow", "value": 0.05 },
+    { "type": "voiceDelayBelow", "value": 600 }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "name": "voice-turn",
+  "description": "Ten people in one voice channel, one of them cut off from sending to the others directly, so that only a TURN server connects them; the server carries at most 128 kbit/s a session, as public ones limit it, and one person speaking. Everyone, that one included, gets the voice with little lost.",
+  "durationSeconds": 100,
+  "turn": true,
+  "turnMaxKbps": 128,
+  "nodes": [
+    { "name": "p1", "region": "nyc3", "role": "voice", "args": { "speak": true } },
+    { "name": "p2", "region": "sfo3", "role": "voice", "startAfterSeconds": 3 },
+    { "name": "p3", "region": "ams3", "role": "voice", "startAfterSeconds": 3 },
+    { "name": "p4", "region": "fra1", "role": "voice", "startAfterSeconds": 4 },
+    { "name": "p5", "region": "lon1", "role": "voice", "startAfterSeconds": 4 },
+    { "name": "p6", "region": "tor1", "role": "voice", "startAfterSeconds": 5 },
+    { "name": "p7", "region": "sgp1", "role": "voice", "startAfterSeconds": 5 },
+    { "name": "p8", "region": "blr1", "role": "voice", "startAfterSeconds": 6 },
+    { "name": "p9", "region": "syd1", "role": "voice", "startAfterSeconds": 6 },
+    { "name": "p10", "region": "nyc1", "role": "voice", "turnOnly": true, "args": { "turn-always": true }, "startAfterSeconds": 15 }
+  ],
+  "assertions": [
+    { "type": "voiceTreeUsed" },
+    { "type": "voiceAllHeard" },
+    { "type": "voiceLossBelow", "value": 0.05 }
+  ]
+}
