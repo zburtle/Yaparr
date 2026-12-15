@@ -1551,22 +1551,23 @@
                 <!-- In a narrow window the list of sections is this drop-down instead. -->
                 <ComboBox x:Name="SettingsPicker" Grid.Row="1" Grid.ColumnSpan="2" IsVisible="False" HorizontalAlignment="Stretch" Margin="18,0,18,10"
                           AutomationProperties.Name="Settings section" SelectionChanged="SettingsPicker_SelectionChanged">
-                    <ComboBoxItem Content="Devices" Tag="devices" />
-                    <ComboBoxItem Content="Appearance" Tag="appearance" />
+                    <ComboBoxItem Content="Account" Tag="account" />
+                    <ComboBoxItem Content="Privacy &amp; security" Tag="privacy" />
+                    <ComboBoxItem Content="General" Tag="general" />
                     <ComboBoxItem Content="Notifications" Tag="notifications" />
                     <ComboBoxItem Content="Voice &amp; audio" Tag="voice" />
                     <ComboBoxItem Content="Jellyfin" Tag="jellyfin" />
                     <ComboBoxItem Content="Network" Tag="network" />
                     <ComboBoxItem Content="VPN" Tag="vpn" />
                     <ComboBoxItem Content="TURN relay" Tag="turn" />
-                    <ComboBoxItem Content="Blocked people" Tag="blocked" />
                     <ComboBoxItem Content="Yaparr Cloud" Tag="cloud" />
-                    <ComboBoxItem Content="Backup" Tag="backup" />
+                    <ComboBoxItem Content="Diagnostics" Tag="diagnostics" />
                     <ComboBoxItem Content="About" Tag="about" />
                 </ComboBox>
                 <TreeView x:Name="SettingsTree" Grid.Row="2" Margin="8,0,0,8" AutomationProperties.Name="Settings sections" SelectionChanged="SettingsTree_SelectionChanged">
-                    <TreeViewItem Header="Devices" Tag="devices" />
-                    <TreeViewItem Header="Appearance" Tag="appearance" />
+                    <TreeViewItem Header="Account" Tag="account" />
+                    <TreeViewItem Header="Privacy &amp; security" Tag="privacy" />
+                    <TreeViewItem Header="General" Tag="general" />
                     <TreeViewItem Header="Notifications" Tag="notifications" />
                     <TreeViewItem Header="Voice &amp; audio" Tag="voice" />
                     <TreeViewItem Header="Jellyfin" Tag="jellyfin" />
@@ -1574,15 +1575,14 @@
                         <TreeViewItem Header="VPN" Tag="vpn" />
                         <TreeViewItem Header="TURN relay" Tag="turn" />
                     </TreeViewItem>
-                    <TreeViewItem Header="Blocked people" Tag="blocked" />
                     <TreeViewItem Header="Yaparr Cloud" Tag="cloud" />
-                    <TreeViewItem Header="Backup" Tag="backup" />
+                    <TreeViewItem Header="Diagnostics" Tag="diagnostics" />
                     <TreeViewItem Header="About" Tag="about" />
                 </TreeView>
                 <ScrollViewer x:Name="SettingsPage" Grid.Row="2" Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <Panel Margin="18,4,18,18">
-                        <StackPanel x:Name="SectionDevices" Spacing="10">
-                            <TextBlock Text="Devices" FontSize="15" FontWeight="SemiBold" />
+                        <StackPanel x:Name="SectionAccount" Spacing="10">
+                            <TextBlock Text="Account" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="One person can use Yaparr on several computers. Your name, rooms and blocks carry over to a linked device." />
                             <Border Classes="details" Padding="10,8">
                                 <StackPanel Spacing="4">
@@ -1614,7 +1614,35 @@
                                        Text="Removes your account, rooms and history from this computer. Your other devices keep the account." />
                                        <local:LearnMoreLink Topic="logout" Text="Learn more about logging out" Foreground="{DynamicResource Accent}" />
                             <Button Content="Log out…" HorizontalAlignment="Left" Foreground="{DynamicResource Bad}" Click="LogOut_Click" />
-                            <TextBlock Text="App lock" FontSize="15" FontWeight="SemiBold" Margin="0,14,0,0" />
+
+                            <TextBlock Text="Backup" FontWeight="SemiBold" Margin="0,14,0,0" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                       Text="Saves a zip of everything Yaparr keeps for you, including your account key. Keep it safe." />
+                                       <local:LearnMoreLink Topic="backups" Text="Learn more about backups" Foreground="{DynamicResource Accent}" />
+                            <Button Content="Back up profile…" HorizontalAlignment="Left" Click="BackupProfile_Click" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap"
+                                       Text="To keep your account in step on Yaparr Cloud, and set up another device from it, see Yaparr Cloud." />
+                        </StackPanel>
+                        <StackPanel x:Name="SectionPrivacy" Spacing="10" IsVisible="False">
+                            <TextBlock Text="Privacy &amp; security" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,4,0,0" />
+                            <CheckBox x:Name="TypingItem" Content="Show when people are typing, and let them see when I am" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." />
+                            <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="ReadReceiptsItem" Content="In direct chats, let people see when I have read their messages, and see when they have read mine" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Off unless you turn it on, and the same on all your devices. You only see it from people who have it on too." />
+                            <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="LinkPreviewItem" Content="Show a preview under the links I send" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Sends the page's title and picture with a link you send." />
+                                       <local:LearnMoreLink Topic="link-previews" Text="Learn more about link previews" Foreground="{DynamicResource Accent}" />
+                            <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="RequirePostQuantumItem" Content="Only connect with post-quantum encryption" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." />
+                            <TextBlock Text="App lock" FontWeight="SemiBold" Margin="0,14,0,0" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="{x:Static identity:AppLock.Explanation}" />
                             <TextBox x:Name="LockOldBox" PasswordChar="•" PlaceholderText="Current passphrase" Width="360" HorizontalAlignment="Left" />
                             <RadioButton x:Name="LockOwnChoice" GroupName="lock" Content="A passphrase of its own" IsChecked="True" IsCheckedChanged="LockChoice_Changed" />
@@ -1628,9 +1656,26 @@
                                 <Button x:Name="LockOffButton" Content="Turn off" Click="LockOff_Click" />
                             </StackPanel>
                             <TextBlock x:Name="LockStatus" Classes="muted small" TextWrapping="Wrap" />
+                            <TextBlock Text="Blocked people" FontWeight="SemiBold" Margin="0,14,0,0" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="You do not see their messages or hear them. Unblocking lets them back into your lists." />
+                            <TextBlock x:Name="BlockedEmpty" Classes="muted" Text="You have not blocked anyone." />
+                            <ItemsControl x:Name="BlockedList">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="local:BlockedRow">
+                                        <Grid ColumnDefinitions="*,Auto" Margin="0,3">
+                                            <StackPanel VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding ShortId}" Classes="muted small" />
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Content="Unblock" MinWidth="80" HorizontalContentAlignment="Center" Click="Unblock_Click" />
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
-                        <StackPanel x:Name="SectionAppearance" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Appearance" FontSize="15" FontWeight="SemiBold" />
+                        <StackPanel x:Name="SectionGeneral" Spacing="10" IsVisible="False">
+                            <TextBlock Text="General" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Appearance" FontWeight="SemiBold" Margin="0,4,0,0" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="The colours Yaparr uses on this computer." />
                             <StackPanel Spacing="6" Margin="0,4,0,0">
                                 <RadioButton x:Name="ThemeSystemItem" GroupName="theme" Content="System default" Tag="System" />
@@ -1645,6 +1690,25 @@
                             </StackPanel>
                             <TextBlock Text="Messages" FontWeight="SemiBold" Margin="0,10,0,0" />
                             <CheckBox x:Name="CompactMessagesBox" Content="Compact: no bubbles, every message on the left, the time beside the name" />
+                            <TextBlock Text="When I close the window" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="CloseToTrayItem" Content="Keep Yaparr running in the background" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap"
+                                       Text="Calls and messages still reach you, and its icon brings the window back. Turned off, closing the window quits Yaparr." />
+                        </StackPanel>
+                        <StackPanel x:Name="SectionNotifications" Spacing="10" IsVisible="False">
+                            <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" />
+                            <CheckBox x:Name="SoundsItem" Content="Play sounds" />
+                            <CheckBox x:Name="FlashItem" Content="Flash the taskbar button" />
+                            <CheckBox x:Name="TaskbarCountItem" Content="Show the unread count on the taskbar" />
+                            <CheckBox x:Name="PopupsItem" Content="Show pop-ups when the window is in the background" IsVisible="False" />
+                            <CheckBox x:Name="MentionsOnlyItem" Content="Only for mentions, replies and direct messages" />
+                            <TextBlock Text="Message sound" FontWeight="SemiBold" Margin="0,6,0,0" />
+                            <ComboBox x:Name="MessageSoundBox" HorizontalAlignment="Left" MinWidth="200" />
+                            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Each sound plays when it is picked." />
+                        </StackPanel>
+                        <StackPanel x:Name="SectionVoice" Spacing="10" IsVisible="False">
+                            <TextBlock Text="Voice &amp; audio" FontSize="15" FontWeight="SemiBold" />
+                            <local:VoiceSettingsView x:Name="VoiceView" />
                         </StackPanel>
                         <StackPanel x:Name="SectionJellyfin" Spacing="10" IsVisible="False">
                             <TextBlock Text="Jellyfin" FontSize="15" FontWeight="SemiBold" />
@@ -1677,22 +1741,6 @@
                             <TextBlock x:Name="JellyfinStatus" TextWrapping="Wrap" IsVisible="False" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap" Text="The sign-in token is kept on this computer, sealed like your other secrets, and is not part of a backup. A server whose certificate does not check out is refused." />
                         </StackPanel>
-                        <StackPanel x:Name="SectionNotifications" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" />
-                            <CheckBox x:Name="CloseToTrayItem" Content="Keep Yaparr running in the notification area when I close the window" />
-                            <CheckBox x:Name="SoundsItem" Content="Play sounds" />
-                            <CheckBox x:Name="FlashItem" Content="Flash the taskbar button" />
-                            <CheckBox x:Name="TaskbarCountItem" Content="Show the unread count on the taskbar" />
-                            <CheckBox x:Name="PopupsItem" Content="Show pop-ups when the window is in the background" IsVisible="False" />
-                            <CheckBox x:Name="MentionsOnlyItem" Content="Only for mentions, replies and direct messages" />
-                            <TextBlock Text="Message sound" FontWeight="SemiBold" Margin="0,6,0,0" />
-                            <ComboBox x:Name="MessageSoundBox" HorizontalAlignment="Left" MinWidth="200" />
-                            <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Each sound plays when it is picked." />
-                        </StackPanel>
-                        <StackPanel x:Name="SectionVoice" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Voice &amp; audio" FontSize="15" FontWeight="SemiBold" />
-                            <local:VoiceSettingsView x:Name="VoiceView" />
-                        </StackPanel>
                         <StackPanel x:Name="SectionNetwork" Spacing="10" IsVisible="False">
                             <TextBlock Text="Network" FontSize="15" FontWeight="SemiBold" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="If people cannot reach you, this shows why. A VPN or a TURN relay, under Network in the list, can help." />
@@ -1711,23 +1759,10 @@
                             <CheckBox x:Name="FriendRelayItem" Content="Relay for friends" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
                                        Text="Friends and your other devices can reach people, and be reached, through your connection, even when you are not in the same room. It stays encrypted, but you can see who they talk to. When a friend's router is hard to get through, your address is listed with theirs, so people looking for them can find you." />
-                            <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,10,0,0" />
-                            <CheckBox x:Name="RequirePostQuantumItem" Content="Only connect with post-quantum encryption" />
+                            <TextBlock Text="Networks that block UDP" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <CheckBox x:Name="GatewayCheck" Content="Use Yaparr Cloud for messages when this network blocks UDP" Click="Gateway_Click" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                       Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." />
-                            <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,10,0,0" />
-                            <CheckBox x:Name="TypingItem" Content="Show when people are typing, and let them see when I am" />
-                            <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                       Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." />
-                            <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,10,0,0" />
-                            <CheckBox x:Name="ReadReceiptsItem" Content="In direct chats, let people see when I have read their messages, and see when they have read mine" />
-                            <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                       Text="Off unless you turn it on, and the same on all your devices. You only see it from people who have it on too." />
-                            <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,10,0,0" />
-                            <CheckBox x:Name="LinkPreviewItem" Content="Show a preview under the links I send" />
-                            <TextBlock Classes="muted small" TextWrapping="Wrap"
-                                       Text="Sends the page's title and picture with a link you send." />
-                                       <local:LearnMoreLink Topic="link-previews" Text="Learn more about link previews" Foreground="{DynamicResource Accent}" />
+                                       Text="Needs you to be signed in to Yaparr Cloud. Passes Yaparr's traffic on through it when this network blocks UDP: enough for messages and voice, not for screen sharing." />
                         </StackPanel>
                         <StackPanel x:Name="SectionVpn" Spacing="10" IsVisible="False">
                             <TextBlock Text="VPN" FontSize="15" FontWeight="SemiBold" />
@@ -1736,24 +1771,6 @@
                         <StackPanel x:Name="SectionTurn" Spacing="10" IsVisible="False">
                             <TextBlock Text="TURN relay" FontSize="15" FontWeight="SemiBold" />
                             <local:TurnView x:Name="TurnPanel" />
-                        </StackPanel>
-                        <StackPanel x:Name="SectionBlocked" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Blocked people" FontSize="15" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="You do not see their messages or hear them. Unblocking lets them back into your lists." />
-                            <TextBlock x:Name="BlockedEmpty" Classes="muted" Text="You have not blocked anyone." />
-                            <ItemsControl x:Name="BlockedList">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="local:BlockedRow">
-                                        <Grid ColumnDefinitions="*,Auto" Margin="0,3">
-                                            <StackPanel VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" />
-                                                <TextBlock Text="{Binding ShortId}" Classes="muted small" />
-                                            </StackPanel>
-                                            <Button Grid.Column="1" Content="Unblock" MinWidth="80" HorizontalContentAlignment="Center" Click="Unblock_Click" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
                         </StackPanel>
                         <StackPanel x:Name="SectionCloud" Spacing="10" IsVisible="False">
                             <TextBlock Text="Yaparr Cloud" FontSize="15" FontWeight="SemiBold" />
@@ -1780,8 +1797,6 @@
                                     <Button x:Name="ServerSignOutButton" Content="Sign out" Click="ServerSignOut_Click" />
                                 </WrapPanel>
                                 <CheckBox x:Name="LeaveForAbsentCheck" Content="Leave messages for people who are away" Margin="0,6,0,0" Click="LeaveForAbsent_Click" />
-                                <CheckBox x:Name="GatewayCheck" Content="Use Yaparr Cloud for messages when this network blocks UDP" Margin="0,6,0,0" Click="Gateway_Click"
-                                          ToolTip.Tip="Passes Yaparr's traffic on through Yaparr Cloud when this network blocks UDP. Enough for messages and voice, not for screen sharing." />
                                 <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
                                            Text="Leaves a locked copy for people who are away." />
                                            <local:LearnMoreLink Topic="cloud-away" Text="Learn more about messages for people who are away" Foreground="{DynamicResource Accent}" />
@@ -1792,20 +1807,9 @@
                             </StackPanel>
                             <TextBlock x:Name="ServerStatus" Classes="muted" TextWrapping="Wrap" IsVisible="False" />
                         </StackPanel>
-                        <StackPanel x:Name="SectionBackup" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Backup" FontSize="15" FontWeight="SemiBold" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap"
-                                       Text="Saves a zip of everything Yaparr keeps for you, including your account key. Keep it safe." />
-                                       <local:LearnMoreLink Topic="backups" Text="Learn more about backups" Foreground="{DynamicResource Accent}" />
-                            <Button Content="Back up profile…" HorizontalAlignment="Left" Click="BackupProfile_Click" />
-                            <TextBlock Classes="muted" TextWrapping="Wrap"
-                                       Text="To keep your account in step on Yaparr Cloud, and set up another device from it, see Yaparr Cloud." />
-                        </StackPanel>
-                        <StackPanel x:Name="SectionAbout" Spacing="10" IsVisible="False">
-                            <TextBlock Text="About" FontSize="15" FontWeight="SemiBold" />
-                            <TextBlock x:Name="AboutText" TextWrapping="Wrap" />
-                            <CheckBox x:Name="UpdateCheckItem" Content="Look for new versions when Yaparr starts and every few hours"
-                                      ToolTip.Tip="This contacts GitHub, which sees the address Yaparr connects from. Help, then Check for updates, still works." />
+                        <StackPanel x:Name="SectionDiagnostics" Spacing="10" IsVisible="False">
+                            <TextBlock Text="Diagnostics" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Classes="muted" TextWrapping="Wrap" Text="What to send, or copy, when something goes wrong." />
                             <StackPanel x:Name="LogReportSettings" Spacing="6" IsVisible="False">
                                 <CheckBox x:Name="SendLogsBox" Content="Send logs to the developer automatically" />
                                 <TextBlock Classes="muted small" TextWrapping="Wrap"
@@ -1817,6 +1821,12 @@
                             <Button Content="Copy sharing diagnostics" Click="CopySharingDiagnostics_Click" ToolTip.Tip="For a problem with sharing a screen or watching one: how this computer shares, what the last share did and the log lines about it" />
                             <Button Content="Open log file" Click="OpenLog_Click" />
                             <Button Content="Open log folder" Click="OpenLogFolder_Click" />
+                        </StackPanel>
+                        <StackPanel x:Name="SectionAbout" Spacing="10" IsVisible="False">
+                            <TextBlock Text="About" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock x:Name="AboutText" TextWrapping="Wrap" />
+                            <CheckBox x:Name="UpdateCheckItem" Content="Look for new versions when Yaparr starts and every few hours"
+                                      ToolTip.Tip="This contacts GitHub, which sees the address Yaparr connects from. Help, then Check for updates, still works." />
                             <Button Content="Open source licences" Click="OpenLicences_Click" />
                         </StackPanel>
                     </Panel>

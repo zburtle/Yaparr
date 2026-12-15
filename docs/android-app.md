@@ -12,7 +12,7 @@ It connects while the app is open, and keeps connected with the screen closed wh
 
 **The tab bar.** Along the bottom, on the chat list and on the three screens below, there are four tabs: **Chats** (the list of rooms and chats, with a round **+** button at the bottom right for a new room, direct chat or group chat, and search and notifications at the top), **Friends** (see Friends below; a number on the tab says how many requests wait for you), **Voice** (the voice channels of all your rooms: the ones with people in them first, then the quiet ones, each with **Join**; a room's own voice channel is listed by the room's name; a tap on a row opens the room), and **You** (your picture, which opens the Settings). The bar is hidden inside a chat and in forms. While you are in a voice call, a green bar above the tabs says where, with **Mute** and **Leave**, and a tap on it opens the room; it stays whichever tab you look at. Back from Friends, Voice or Settings goes to the chats.
 
-**Settings** are a list of sections (You & appearance, Voice, Network, Notifications & links, Yaparr Cloud, Backup, About). On a phone the list and a section's page take turns, and back goes from the page to the list; when the window is at least 640 dp wide (a tablet, a phone on its side) they sit side by side, as on the computer.
+**Settings** are a list of sections (You & appearance, Account, Privacy & security, Voice, Network, Notifications, Yaparr Cloud, Diagnostics, About). On a phone the list and a section's page take turns, and back goes from the page to the list; when the window is at least 640 dp wide (a tablet, a phone on its side) they sit side by side, as on the computer.
 
 ## Build and run
 
@@ -31,7 +31,7 @@ The project is not in `Yaparr.slnx`, so `dotnet build` and `dotnet test` at the 
 
 **The first start is a short wizard.** The first screen asks "Have you used Yaparr before?". **No, I'm new here** goes to "What should people call you?" (the name others see next to your messages; it can be changed in Settings) and then to the rooms. **Yes, I already have an account** goes to "Bring your account here", which asks where the account is now: **On my computer** or **In a backup file**. A phone that already has an account but no name (it was closed before the name was typed) goes straight to the name. The back button, or Back, steps back through the wizard.
 
-**On my computer** takes the account over from a computer: your name, and the account, so people see you as one person. On the computer open Settings, Devices, Link another device: it shows a **code that works once**, as text and as a QR code. On the phone choose **Scan the QR code**, or type the code. The phone then finds the computer over the network and is given its identity, so the computer has to be on and connected; the code works for ten minutes, for one device, and is spent after three wrong tries. Nothing secret is in the code itself. A link code and passphrase from an older version (a file or a QR code made before) can still be pasted: they are in the second box.
+**On my computer** takes the account over from a computer: your name, and the account, so people see you as one person. On the computer open Settings, Account, Link another device: it shows a **code that works once**, as text and as a QR code. On the phone choose **Scan the QR code**, or type the code. The phone then finds the computer over the network and is given its identity, so the computer has to be on and connected; the code works for ten minutes, for one device, and is spent after three wrong tries. Nothing secret is in the code itself. A link code and passphrase from an older version (a file or a QR code made before) can still be pasted: they are in the second box.
 
 Your rooms are not in the code: they follow from the computer once the phone has connected to it, as they do for any linked device. Scanning uses the phone's camera through CameraX (part of Android's own support libraries) and ZXing to read the code, all on the phone: nothing goes through Google Play services, so it works on any Android phone with a camera. Yaparr asks for the camera permission the first time you scan, and only for this; if you refuse, type the code instead.
 
@@ -77,7 +77,7 @@ The colours, corner sizes and layers are the computer's: a deeper dark theme, sh
 
 ## Link previews
 
-A message with a web link carries a card below it with the page's title, description and picture, as on the computer: the phone reads the page when the message is sent, and the people reading it never contact the site. A tap on a card asks first and shows the full address, then opens it in the browser. Settings > **Link previews** turns sending cards off. See [Rooms and messages](rooms-and-messages.md#link-previews).
+A message with a web link carries a card below it with the page's title, description and picture, as on the computer: the phone reads the page when the message is sent, and the people reading it never contact the site. A tap on a card asks first and shows the full address, then opens it in the browser. Settings > Privacy & security > **Link previews** turns sending cards off. See [Rooms and messages](rooms-and-messages.md#link-previews).
 
 ## Sharing the screen
 

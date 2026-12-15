@@ -9,7 +9,7 @@ namespace Yaparr.AndroidApp;
 
 // Keeping a locked backup on a backup server (BackupServerClient), so it can be fetched on any phone or computer. The person is given the server's address and
 // an account on it by whoever runs it; they sign in in the phone's browser, and the backup is locked here with a Sync key the app makes and shows once.
-// It is the Backup page of the computer app on a phone, and it works the same without any of it. The sign-in comes back to a port of this phone (BrowserSignIn),
+// It is the Yaparr Cloud page of the computer app on a phone, and it works the same without any of it. The sign-in comes back to a port of this phone (BrowserSignIn),
 // so the app has to be alive while the browser is in front: signing in takes a minute at most.
 public partial class MainView
 {
@@ -201,6 +201,7 @@ public partial class MainView
         ServerSignedInPanel.IsVisible = _server.SignedIn;
         LeaveForAbsentCheck.IsChecked = _settings.LeaveForAbsent;
         GatewayCheck.IsChecked = _settings.GatewayWhenUdpBlocked;
+        GatewayCheck.IsEnabled = _server.SignedIn;   // the option is under Network, but needs the sign-in
         if (!_server.SignedIn) return;
         var host = Uri.TryCreate(_server.Url, UriKind.Absolute, out var uri) ? uri.Authority : _server.Url;
         ServerSignedInText.Text = $"Signed in to {host} as {_server.Username}.";

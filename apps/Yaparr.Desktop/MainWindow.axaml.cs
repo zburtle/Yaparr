@@ -355,7 +355,7 @@ public partial class MainWindow : Window
             }
             StatusText.Text = copied
                 ? "The bug report is open in your browser. Paste the diagnostics (already copied) into its Diagnostics box and read them first."
-                : "The bug report is open in your browser. The diagnostics could not be copied; use Settings > About > Copy diagnostics and paste them in.";
+                : "The bug report is open in your browser. The diagnostics could not be copied; use Settings > Diagnostics > Copy diagnostics and paste them in.";
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)

@@ -82,7 +82,7 @@ passed on for them.
 
 `ChatNode.GetConnectionPaths()` says how the people you are connected to are reached right now (directly, through a member, or through the shared TURN server) and counts, since the node started, the connections made each way, the connections moved off the shared server onto a member, and the times a standby path took over from one that was lost. They are the numbers to look at to see how much load the members take off the server, and what a standby for every connection would have cost.
 
-The network check (Settings > Network) shows them under "Connected to N people", in "Some connections use the shared server" (only when there are any, with a note that its bandwidth is limited) and "Connections since Yaparr started"; the relay counters of the member relay ("You help others connect") are in the same list. Settings > About > Copy diagnostics has the same figures in one line.
+The network check (Settings > Network) shows them under "Connected to N people", in "Some connections use the shared server" (only when there are any, with a note that its bandwidth is limited) and "Connections since Yaparr started"; the relay counters of the member relay ("You help others connect") are in the same list. Settings > Diagnostics > Copy diagnostics has the same figures in one line.
 
 
 ## Network health (why can't I hear them?)
@@ -91,7 +91,7 @@ The network check (Settings > Network) shows them under "Connected to N people",
 
 `ChatNode.GetRoomGraph(roomId)` says who in a room is connected to whom: this device's own connections plus the connections each member reports to us. `RoomGraph.Groups` splits the members by who can reach whom, and `IsSplit` / `Describe()` tell an owner when the room has fallen into groups that cannot reach each other. A link between two other members only shows once one of them has reported it, so a room can look split for a moment after someone joins.
 
-Settings > About > Copy diagnostics also has a "Network health" section with the same diagnoses and any split rooms.
+Settings > Diagnostics > Copy diagnostics also has a "Network health" section with the same diagnoses and any split rooms.
 
 **Settings > Network** in the Desktop app shows it as the Network Health panel (`NetworkHealthView`), under the connection check: a row for each person with the diagnosis and a button for the fix (the TURN buttons open Settings > TURN relay), and for each room a small graph of who is connected to whom, with members cut off from you drawn in orange and a warning when the room has split. It refreshes every few seconds while it is showing.
 
