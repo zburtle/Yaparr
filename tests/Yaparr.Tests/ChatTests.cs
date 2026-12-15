@@ -636,10 +636,11 @@ public class LimitedMeshTests
         await TestUtil.WaitFor(() => Volatile.Read(ref drops) > 0, 20_000);
         await Task.Delay(3000);
         Interlocked.Exchange(ref drops, 0);
-        await Task.Delay(8000);
+        await Task.Delay(16000);
 
-        // Each of the three may try once more at once, in case zed only restarted; then they wait. Before, it was five to seven in these eight seconds.
-        Assert.InRange(Volatile.Read(ref drops), 0, 3);
+        // Each of the three may try once more at once, in case zed only restarted, and a slow machine can show a few more; then they wait. Before, it was
+        // ten or more in these sixteen seconds (five to seven in the first eight), and on the build machine four were seen in eight with the fix.
+        Assert.InRange(Volatile.Read(ref drops), 0, 5);
     }
 
     [Fact]
