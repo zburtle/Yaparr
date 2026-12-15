@@ -20,6 +20,7 @@ using Avalonia.Android;
 [assembly: UsesPermission(Android.Manifest.Permission.RecordAudio)]
 [assembly: UsesPermission("android.permission.USE_FULL_SCREEN_INTENT")]   // a call that comes in with the phone locked or the app closed shows over the lock screen
 [assembly: UsesPermission(Android.Manifest.Permission.ModifyAudioSettings)]
+[assembly: UsesPermission("android.permission.USE_BIOMETRIC")]   // the fingerprint or face that opens the app lock (BiometricUnlock); granted at install, nothing is asked
 [assembly: UsesFeature("android.hardware.microphone", Required = false)]
 
 // Sharing the screen runs as a foreground service of the media projection kind (Android 14 and newer), with a notification that says so

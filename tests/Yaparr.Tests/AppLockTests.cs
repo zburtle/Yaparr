@@ -55,6 +55,49 @@ public sealed class AppLockTests : IDisposable
         Assert.Equal(before, SecretStore.ReadAllBytes(copy));
     }
 
+    [Fact]
+    public void The_key_can_be_kept_elsewhere_and_opens_the_lock_without_the_passphrase()
+    {
+        var data = new AppData(_dir);
+        var identity = data.LoadOrCreateIdentity();
+        Assert.Null(AppLock.ExportKey(_dir));   // no lock yet
+        AppLock.Enable(_dir, Passphrase);
+        var key = AppLock.ExportKey(_dir)!;
+        Assert.Equal(32, key.Length);
+
+        AppLock.Forget(_dir);   // as after a restart
+        Assert.Null(AppLock.ExportKey(_dir));   // shut: nothing to give
+        Assert.False(AppLock.TryUnlockWithKey(_dir, new byte[32]));   // some other key
+        Assert.False(AppLock.TryUnlockWithKey(_dir, new byte[5]));
+        Assert.True(AppLock.IsLocked(_dir));
+        Assert.True(AppLock.TryUnlockWithKey(_dir, key));
+        Assert.False(AppLock.IsLocked(_dir));
+        Assert.Equal(identity.Id, new AppData(_dir).LoadOrCreateIdentity().Id);
+    }
+
+    [Fact]
+    public void A_changed_passphrase_keeps_the_kept_key_good_and_turning_the_lock_off_or_on_takes_it_away()
+    {
+        new AppData(_dir).LoadOrCreateIdentity();
+        AppLock.Enable(_dir, Passphrase);
+        var key = AppLock.ExportKey(_dir)!;
+        var kept = Path.Combine(_dir, AppLock.BiometricFileName);
+        File.WriteAllBytes(kept, [1, 2, 3]);   // what a phone keeps
+
+        Assert.True(AppLock.Change(_dir, Passphrase, Other));
+        Assert.True(File.Exists(kept));
+        AppLock.Forget(_dir);
+        Assert.True(AppLock.TryUnlockWithKey(_dir, key));
+
+        Assert.True(AppLock.Disable(_dir, Other));
+        Assert.False(File.Exists(kept));
+        File.WriteAllBytes(kept, [1, 2, 3]);
+        AppLock.Enable(_dir, Passphrase);   // a new key: the old one kept would open nothing
+        Assert.False(File.Exists(kept));
+        AppLock.Forget(_dir);
+        Assert.False(AppLock.TryUnlockWithKey(_dir, key));
+    }
+
     [Theory]
     [InlineData("wrong")]
     [InlineData("")]

@@ -13,7 +13,42 @@ public partial class MainView
     private void ShowLockScreen()
     {
         UnlockBox.PlaceholderText = AppLock.UsesSyncKey(_data.Directory) ? "Sync key" : "Passphrase";
+        UnlockBiometricButton.IsVisible = BiometricUnlock.IsOn(_data.Directory);
         ShowOnly(LockPanel);
+        // The fingerprint or face is asked for at once; the passphrase box is there beside it.
+        if (UnlockBiometricButton.IsVisible) Avalonia.Threading.Dispatcher.UIThread.Post(() => UnlockBiometricClicked(null, new RoutedEventArgs()), Avalonia.Threading.DispatcherPriority.Background);
+    }
+
+    private async void UnlockBiometricClicked(object? sender, RoutedEventArgs e)
+    {
+        if (MainActivity.Instance is not { } activity || !LockPanel.IsVisible) return;
+        UnlockBiometricButton.IsEnabled = false;
+        var told = await BiometricUnlock.UnlockAsync(activity, _data.Directory);
+        UnlockBiometricButton.IsEnabled = true;
+        UnlockBiometricButton.IsVisible = BiometricUnlock.IsOn(_data.Directory);
+        UnlockStatus.Text = told ?? "";
+        if (told == null && LockPanel.IsVisible) LoadProfile();
+    }
+
+    private async void BiometricLockClicked(object? sender, RoutedEventArgs e)
+    {
+        if (MainActivity.Instance is not { } activity) return;
+        BiometricLockButton.IsEnabled = false;
+        if (BiometricUnlock.IsOn(_data.Directory)) { BiometricUnlock.TurnOff(_data.Directory); LockStatus.Text = "Unlocking with your fingerprint or face is off."; }
+        else LockStatus.Text = await BiometricUnlock.TurnOnAsync(activity, _data.Directory);
+        BiometricLockButton.IsEnabled = true;
+        ShowBiometricLock();
+    }
+
+    // The button in the settings: only for a lock that is on, on a phone that has a fingerprint or face set up (or one already kept, to be turned off).
+    private void ShowBiometricLock()
+    {
+        var on = AppLock.IsEnabled(_data.Directory);
+        var kept = on && BiometricUnlock.IsOn(_data.Directory);
+        if (!on) BiometricUnlock.TurnOff(_data.Directory);   // the lock was turned off: nothing is kept for it
+        var offer = on && (kept || (MainActivity.Instance is { } activity && BiometricUnlock.Available(activity)));
+        BiometricLockButton.IsVisible = BiometricLockNote.IsVisible = offer;
+        BiometricLockButton.Content = kept ? "Stop unlocking with fingerprint or face" : "Unlock with fingerprint or face";
     }
 
     private async void UnlockClicked(object? sender, RoutedEventArgs e)
@@ -44,6 +79,7 @@ public partial class MainView
         LockSyncNote.IsVisible = byKey;
         LockOldBox.Text = LockNewBox.Text = LockAgainBox.Text = LockSyncBox.Text = "";
         ShowLockChoice();
+        ShowBiometricLock();
     }
 
     private void ShowLockChoice()
