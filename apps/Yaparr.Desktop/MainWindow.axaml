@@ -568,8 +568,7 @@
                                                       ToolTip.Tip="Pinned" />
                                                 <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             </Grid>
-                                            <!-- No line saying what it is: rooms sit under ROOMS and chats under DIRECT CHATS. Who is typing, and syncing, still show here. -->
-                                            <TextBlock Text="{Binding TypingText}" IsVisible="{Binding HasTypingText}" Classes="small" Foreground="{DynamicResource Accent}" FontStyle="Italic" />
+                                            <!-- No line saying what it is: rooms sit under ROOMS and chats under DIRECT CHATS. Syncing still shows here; who is typing shows under the messages. -->
                                             <TextBlock Text="{Binding SyncText}" IsVisible="{Binding HasSyncText}" Classes="small" Foreground="{DynamicResource Accent}" />
                                             <ProgressBar IsVisible="{Binding IsSyncing}" IsIndeterminate="True" Height="2" MinHeight="2" MinWidth="0" Width="64" HorizontalAlignment="Left" Margin="0,2,0,0" />
                                         </StackPanel>
@@ -1128,6 +1127,9 @@
                     </Border>
 
                     <StackPanel Grid.Row="2">
+                    <!-- Who is typing here, at the bottom left of the messages; the line keeps its height so the messages do not jump. -->
+                    <TextBlock x:Name="TypingLine" Text="{Binding TypingText}" Classes="small" Foreground="{DynamicResource Accent}" FontStyle="Italic"
+                               Height="18" Margin="16,2,14,0" MaxLines="1" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
                     <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="12" Background="{DynamicResource BubbleOther}">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Padding="8,2" Background="Transparent" VerticalAlignment="Center"
