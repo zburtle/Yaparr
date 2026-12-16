@@ -31,6 +31,9 @@ internal static class Program
     /// <summary>What happened at start before the log was open; written to it once it is.</summary>
     public static List<string> StartupNotes { get; } = [];
 
+    // Held until the process ends.
+    private static ProfileLock? _profileLock;
+
     [STAThread]
     public static void Main(string[] args)
     {
@@ -51,14 +54,19 @@ internal static class Program
         Environment.SetEnvironmentVariable(RestartVariable, null);
         UpdateFailed = Environment.GetEnvironmentVariable(UpdateFailedVariable) == "1";
         Environment.SetEnvironmentVariable(UpdateFailedVariable, null);
+        var dataIndex = Array.IndexOf(args, "--data");
+        var data = dataIndex >= 0 && dataIndex + 1 < args.Length ? args[dataIndex + 1] : AppData.DefaultDirectory;
         if (!restarted)
         {
-            var dataIndex = Array.IndexOf(args, "--data");
-            var data = dataIndex >= 0 && dataIndex + 1 < args.Length ? args[dataIndex + 1] : AppData.DefaultDirectory;
             // The running copy is told which version this one is: if it is older (an update was installed while it ran), it offers to restart.
             var version = LinkChannel.VersionPrefix + Updater.CurrentVersion.ToString(3);
             if (LinkChannel.TrySend(LinkChannel.NameFor(data), link?.ToAppUri() ?? LinkChannel.ShowLine, link != null ? 1000 : 250, version)) return;
         }
+        // No copy answered. Two copies of one profile would be two members with the same identity, so if another copy holds the profile (it may
+        // still be starting or waiting at the app lock) this one ends at once. A copy started by the other one's restart waits for it to close.
+        var heldByAnother = false;
+        _profileLock = restarted ? ProfileLock.Wait(data, 15_000) : ProfileLock.TryTake(data, out heldByAnother);
+        if (!restarted && _profileLock == null && heldByAnother) return;
         StartupLink = link;
         BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
