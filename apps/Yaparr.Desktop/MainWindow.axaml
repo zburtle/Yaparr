@@ -1128,7 +1128,7 @@
 
                     <StackPanel Grid.Row="2">
                     <!-- Who is typing here, at the bottom left of the messages; the line keeps its height so the messages do not jump. -->
-                    <TextBlock x:Name="TypingLine" Text="{Binding TypingText}" Classes="small" Foreground="{DynamicResource Accent}" FontStyle="Italic"
+                    <TextBlock x:Name="TypingLine" x:DataType="local:ConversationVm" Text="{Binding TypingText}" Classes="small" Foreground="{DynamicResource Accent}" FontStyle="Italic"
                                Height="18" Margin="16,2,14,0" MaxLines="1" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
                     <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="12" Background="{DynamicResource BubbleOther}">
                         <DockPanel>
