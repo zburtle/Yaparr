@@ -59,7 +59,9 @@ In the apps (**Replace the room key…**, in the Desktop app's room settings and
 
 If the owner replaces the key from two devices at once, everyone keeps the order with the lower package hash and passes it on, so the room agrees once that order has arrived; anyone who was only on the other one's list needs the new invite.
 
-Known gaps: someone away for more than 30 days, or never seen by any of the owner's devices, needs the new invite from the owner; a member that joined after the key was replaced cannot recognise holders of keys older than the one it joined with, so only longer-standing members can hand over; only the owner can replace the key, so a lost owner device can still do it; everyone seen in the room is on the list and ticked, so a new identity that slipped in before a ban is given the key unless the owner unticks or bans it. A person banned under one device id whose certificate we have not seen yet can still get through that device until we have.
+A ban is kept against the person's account, and a device is linked to its account when it connects, or by its first presence beacon or something it signed, so a banned person's new device is let through only for the seconds before that.
+
+Known gaps: someone away for more than 30 days, or never seen by any of the owner's devices, needs the new invite from the owner; a member that joined after the key was replaced cannot recognise holders of keys older than the one it joined with, so only longer-standing members can hand over; only the owner can replace the key, so a lost owner device can still do it; everyone seen in the room is on the list and ticked, so a new identity that slipped in before a ban is given the key unless the owner unticks or bans it.
 
 ## Channels
 
