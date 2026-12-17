@@ -34,6 +34,9 @@ internal static class Program
     // Held until the process ends.
     private static ProfileLock? _profileLock;
 
+    /// <summary>Lets go of the lock on the data folder, which stays inside it and so keeps it from being moved.</summary>
+    internal static void ReleaseProfileLock() { _profileLock?.Dispose(); _profileLock = null; }
+
     [STAThread]
     public static void Main(string[] args)
     {
