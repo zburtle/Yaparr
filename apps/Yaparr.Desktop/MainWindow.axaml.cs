@@ -479,7 +479,28 @@ public partial class MainWindow : Window
         try
         {
             _log?.Write("could not start: " + error, important: true);
-            await Dialogs.MessageAsync(this, "Yaparr could not start", StartupFailure.Describe(error, directory));
+            var told = StartupFailure.Describe(error, directory);
+            if (StartupFailure.FilesCannotBeOpened(error) && Directory.Exists(directory))
+            {
+                // The one thing that can be done from here, and it deletes nothing.
+                var choice = await Dialogs.ChoiceAsync(this, "Yaparr could not start", told + "\n\nIf you cannot get them opened again, Yaparr can move the folder aside under a new name (nothing is deleted) and start as new, and you then restore a backup or link this device to your account.",
+                    "Move it aside", "Close");
+                if (choice == "Move it aside")
+                {
+                    try
+                    {
+                        _log?.Write("moving the unreadable data folder aside", important: true);   // before: a line written after would make the old folder again
+                        Program.ReleaseProfileLock();
+                        var moved = StartupFailure.MoveAside(directory);
+                        await Dialogs.MessageAsync(this, "Moved aside", $"The old files are now in:\n\n{moved}\n\nStart Yaparr again to begin as new, and restore a backup or link this device to your account.");
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                    {
+                        await Dialogs.MessageAsync(this, "Could not move it", ex.Message + "\n\nClose every program that has files in the folder open, or move it yourself:\n\n" + directory);
+                    }
+                }
+            }
+            else await Dialogs.MessageAsync(this, "Yaparr could not start", told);
         }
         finally { Environment.Exit(1); }
     }

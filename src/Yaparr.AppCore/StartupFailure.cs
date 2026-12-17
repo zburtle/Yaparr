@@ -3,6 +3,28 @@ namespace Yaparr.AppCore;
 /// <summary>What the person is told when the app cannot start, in place of closing without a word.</summary>
 public static class StartupFailure
 {
+    /// <summary>Whether the files are sealed and this computer cannot open them (Windows after a password reset, or a Linux keyring that was reset): the folder can then only be set aside.</summary>
+    public static bool FilesCannotBeOpened(Exception error)
+    {
+        var inner = error;
+        while (inner is AggregateException or System.Reflection.TargetInvocationException or TypeInitializationException && inner.InnerException != null) inner = inner.InnerException;
+        return inner is Yaparr.Identity.SealedFilesUnreadableException or Yaparr.Identity.KeyringUnavailableException;
+    }
+
+    /// <summary>
+    /// Moves the data folder next to where it was, under a new name that says when, and returns that name. Nothing is deleted: the files stay as they were,
+    /// for a backup, a restored password or a keyring that is unlocked again. The next start finds no folder and starts like a first one.
+    /// </summary>
+    public static string MoveAside(string dataDirectory, DateTime? now = null)
+    {
+        var folder = dataDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string stamp = (now ?? DateTime.Now).ToString("yyyyMMdd-HHmmss");
+        string target = $"{folder}.unreadable-{stamp}";
+        for (int i = 2; Directory.Exists(target) || File.Exists(target); i++) target = $"{folder}.unreadable-{stamp}-{i}";
+        Directory.Move(folder, target);
+        return target;
+    }
+
     /// <summary>The message for <paramref name="error"/>, and what to try. A problem with the history database also has it looked over at the next start.</summary>
     public static string Describe(Exception error, string dataDirectory)
     {
