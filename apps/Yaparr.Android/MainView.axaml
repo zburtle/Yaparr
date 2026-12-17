@@ -178,7 +178,6 @@
                                         <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                                         <TextBlock Grid.Column="2" Text="{Binding LastTimeText}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
                                     </Grid>
-                                    <TextBlock Text="{Binding TypingText}" IsVisible="{Binding HasTypingText}" FontSize="13" FontStyle="Italic" MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Accent}" />
                                     <TextBlock Text="{Binding Preview}" IsVisible="{Binding ShowPreview}" FontSize="13" MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                     <TextBlock Text="{Binding SyncText}" IsVisible="{Binding HasSyncText}" FontSize="13" MaxLines="1" Foreground="{DynamicResource Accent}" />
                                     <ProgressBar IsVisible="{Binding IsSyncing}" IsIndeterminate="True" Height="2" MinHeight="2" MinWidth="0" Width="64" HorizontalAlignment="Left" />
@@ -964,6 +963,9 @@
             </Border>
 
             <StackPanel Grid.Row="3">
+            <!-- Who is typing here, at the bottom left of the messages; the line keeps its height so the messages do not jump. -->
+            <TextBlock x:Name="TypingLine" Text="{Binding TypingText}" FontSize="13" FontStyle="Italic" Height="20" Margin="14,2,14,0" MaxLines="1"
+                       TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Foreground="{DynamicResource Accent}" />
             <Border x:Name="ReplyBar" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,6">
                 <Grid ColumnDefinitions="*,Auto">
                     <StackPanel>

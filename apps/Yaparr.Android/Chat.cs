@@ -480,15 +480,15 @@ public sealed class Chat : Observable
     // The latest message is always what the list shows; what the room is doing to get going is only said while there is no message to show.
     public bool HasSyncText => _syncText.Length > 0 && _preview.Length == 0;
 
-    public bool ShowPreview => _typingText.Length == 0 && (_preview.Length > 0 || _syncText.Length == 0);
+    public bool ShowPreview => _preview.Length > 0 || _syncText.Length == 0;
 
     private string _typingText = "";
 
-    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown in place of the last message in the list.</summary>
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown under the messages, at the bottom left.</summary>
     public string TypingText
     {
         get => _typingText;
-        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); Raise(nameof(ShowPreview)); }
+        private set { if (_typingText == value) return; _typingText = value; Raise(); Raise(nameof(HasTypingText)); }
     }
 
     public bool HasTypingText => _typingText.Length > 0;
