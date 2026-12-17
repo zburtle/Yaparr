@@ -23,7 +23,7 @@ What happens within a few seconds goes in one report, with several triggers. A r
 
 ## What is in it
 
-The app, its version and the system; the name the person typed for their reports, if any; the triggers; a short summary (how long the call was, packets lost and how each person was reached, what a share or a watch did, and on a computer how it shares a screen); what the person said was wrong; and the last 2000 lines of the log.
+The app, its version and the system; the name the person typed for their reports, if any; the triggers; a short summary (how long the call was, packets lost and how each person was reached, how the people connected then are reached (directly, through members or through the shared server) and how connections were made since the app started, what a share or a watch did, and on a computer how it shares a screen); what the person said was wrong; and the last 2000 lines of the log.
 
 Messages, pictures, voice and shared screens are never in it. Before it is written, keys and passwords are removed, ids and IP addresses are shortened (`LogScrubber`), the user's folder name is hidden, and the names of the people and rooms the app knows are replaced by `<name>`. Names shorter than three letters, and names the app does not know, can be left in.
 
