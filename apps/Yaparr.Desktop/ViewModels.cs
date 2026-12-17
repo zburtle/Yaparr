@@ -916,7 +916,7 @@ public sealed class ConversationVm : Observable
 
     private string _typingText = "";
 
-    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown under the name in the list.</summary>
+    /// <summary>Who is typing here ("Ann is typing…"); empty when nobody is. Shown under the messages, at the bottom left.</summary>
     public string TypingText
     {
         get => _typingText;
