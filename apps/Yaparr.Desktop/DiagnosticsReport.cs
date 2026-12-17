@@ -49,7 +49,8 @@ public static class DiagnosticsReport
         Line($"  Upload speed: {(node.MeasuredUploadBytesPerSecond is { } up ? $"about {up * 8 / 1_000_000.0:0.0} Mbit/s (passing on {node.RelayForwardKilobytes} KB/s of streams)" : "not measured yet")}");
         var paths = node.GetConnectionPaths();
         Line($"  Reached now: {paths.Describe()}; made since start: {paths.MadeDirect} direct, {paths.MadeViaMember} through members, {paths.MadeViaServer} through the shared server; "
-             + $"{paths.MovedOffServer} moved off the server, standby took over {paths.StandbyTookOver}x");
+             + $"{paths.MovedOffServer} moved off the server, standby took over {paths.StandbyTookOver}x; "
+             + $"strict routers tried to meet {paths.PortPunchesTried}x, {paths.PortPunchesWorked} worked");
         Line($"  Post-quantum keys (ML-KEM): {paths.PostQuantum} of {paths.Total} connections (the others run an older version)");
         Line($"  Helps others connect: {(node.IsRelayCapable ? "yes" : "no")}; forwarded {relay.ForwardedFrames} frames ({relay.ForwardedBytes / 1024} KB), dropped {relay.DroppedFrames}, {relay.ActivePairs} active");
         Line();

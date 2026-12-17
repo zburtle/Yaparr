@@ -78,6 +78,16 @@ The relay cannot tell a screen share from anything else, so what it passes on to
 shared screens described above, on top of the ordinary caps. A stranger who is let in over the connection limit to reach a friend stays only if something is
 passed on for them.
 
+## Meeting through two strict routers
+
+A router of the strict kind gives a new public port to every destination, so two members behind such routers cannot guess each other's ports from far away (`PeerNetwork.GuessPorts` tries the ports around the one they were told, and only works when nothing else was sent in between). While they are connected through a member or the shared server, they try again, and measure first (`ChatNode.Punch.cs`, `PortPunch.cs`):
+
+1. The one with the lower id sends `pnch` `req|round` over the path they have. The other asks two STUN servers it has not just used (new destinations, so the router gives each a new port) and sees how its router counts: the step between the two ports (1 to 16) and the next port (`PortPrediction`). A router that picks random ports gives a jump, and nothing is tried.
+2. It answers `inf|round|address|next port|step`. The asker measures the same way, answers the same, and at once sends one hello to each of the other's next 24 ports, in order. The other does the same when it hears it. Each hello is a new destination, so the i-th one leaves from the port the other side aims its i-th at, and the two meet if the routers gave no port to anyone else in between.
+3. If a hello is answered from the port that was aimed at, the connection is direct, and replaces the relayed one as any direct connection does; otherwise the attempt is closed after 4 s. Up to five tries 6 s apart, then 15 minutes' rest.
+
+Only to an address we already know for that person (a candidate or their direct address), so the message cannot make us send packets to someone else. The numbers are `ChatNode.PunchCounts` and "strict routers tried to meet" in the diagnostics. It is not tried unless both are strict (a member says so in its hello, `Sym`), and `ChatNodeOptions.PunchPorts` turns it off. A port given to anyone else between the measurement and the sending (a DHT query to a new address, a new person dialled) spoils one try, which is why it is tried again; a router that picks random ports is not helped. It has been tested against a model of such routers and between two nodes on one computer, not against real ones yet.
+
 ## How connections end up
 
 `ChatNode.GetConnectionPaths()` says how the people you are connected to are reached right now (directly, through a member, or through the shared TURN server) and counts, since the node started, the connections made each way, the connections moved off the shared server onto a member, and the times a standby path took over from one that was lost. They are the numbers to look at to see how much load the members take off the server, and what a standby for every connection would have cost.

@@ -67,7 +67,7 @@ public sealed partial class ChatNode
         return new ConnectionPaths(direct, member, server,
             Interlocked.Read(ref _madeDirect), Interlocked.Read(ref _madeViaMember), Interlocked.Read(ref _madeViaServer),
             Interlocked.Read(ref _movedOffServer), Interlocked.Read(ref _standbyTookOver))
-            { PostQuantum = postQuantum };
+            { PostQuantum = postQuantum, PortPunchesTried = PunchCounts.Tried, PortPunchesWorked = PunchCounts.Worked };
     }
 
     // Counts a connection that has just been made, and notes when it replaces one that ran through the shared server.
