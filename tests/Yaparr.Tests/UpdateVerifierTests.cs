@@ -90,7 +90,9 @@ public class UpdateVerifierTests : IDisposable
         var bin = Path.Combine(_dir, "bin");
         Directory.CreateDirectory(bin);
         var record = Slashes(Path.Combine(_dir, "installed.txt"));
-        File.WriteAllText(Path.Combine(bin, "apt-get"), "#!/bin/sh\nfor last; do :; done\necho \"$last\" > '" + record + "'\n");
+        var aptGet = Path.Combine(bin, "apt-get");
+        File.WriteAllText(aptGet, "#!/bin/sh\nfor last; do :; done\necho \"$last\" > '" + record + "'\n");
+        if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(aptGet, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);   // a script has to be executable to be found on the PATH
         var work = Path.Combine(_dir, "work");
         Directory.CreateDirectory(work);
 

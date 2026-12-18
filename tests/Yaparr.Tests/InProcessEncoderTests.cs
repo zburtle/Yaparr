@@ -58,7 +58,7 @@ public class InProcessEncoderTests
             string installed = Path.Combine(root, "installed");
             Assert.Null(FfmpegLibraries.Find(app, explicitFolder: Path.Combine(root, "nothing"), installDirectory: installed));
 
-            string library = OperatingSystem.IsWindows() ? "avcodec-63.dll" : "libavcodec.so.63";
+            string library = OperatingSystem.IsWindows() ? "avcodec-63.dll" : OperatingSystem.IsMacOS() ? "libavcodec.63.dylib" : "libavcodec.so.63";
             File.WriteAllText(Path.Combine(app, "ffmpeg", library), "");
             Assert.Equal(Path.Combine(app, "ffmpeg"), FfmpegLibraries.Find(app, explicitFolder: Path.Combine(root, "nothing"), installDirectory: installed));
 
