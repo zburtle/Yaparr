@@ -1,0 +1,37 @@
+using Yaparr.Screen;
+
+namespace Yaparr.Tests;
+
+// The runner has no one to allow the Screen Recording permission, so a capture is either refused with the sentence that says how to allow it, or it works
+// (a runner that has the permission). What it did is in the log. Runs only on macOS with YAPARR_MAC_SMOKE=1, like MacFfmpegSmokeTests.
+[Trait(TestTraits.Category, TestTraits.Integration)]
+public class MacScreenSmokeTests(Xunit.Abstractions.ITestOutputHelper output)
+{
+    private static bool Enabled => OperatingSystem.IsMacOS() && Environment.GetEnvironmentVariable("YAPARR_MAC_SMOKE") == "1";
+
+    [Fact]
+    public async Task A_screen_capture_starts_or_says_that_the_permission_is_missing()
+    {
+        if (!Enabled) return;
+        var package = FfmpegPackage.ForThisSystem;
+        Assert.NotNull(package);
+        var folder = Path.Combine(Path.GetTempPath(), "yaparr-mac-screen-" + Guid.NewGuid().ToString("N"));
+        string installed = await FfmpegInstaller.InstallAsync(package!, directory: folder);
+        Environment.SetEnvironmentVariable("YAPARR_FFMPEG_LIBS", installed);
+        FfmpegLibraries.LookAgain();
+        Assert.True(FfmpegLibraries.TryLoad(out var why), why);
+        var screens = Displays.List();
+        output.WriteLine($"screens: {string.Join(", ", screens.Select(d => $"{d.Name} {d.Width}x{d.Height} at {d.X},{d.Y}{(d.Primary ? " (main)" : "")}"))}");
+        Assert.NotEmpty(screens);
+        try
+        {
+            using var capture = new InProcessCapture(new ScreenOptions { Fps = 10, Display = screens[0], MaxWidth = 1280, MaxHeight = 720 });
+            await capture.WaitForFirstAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
+            output.WriteLine($"capture works: {capture.Width}x{capture.Height}");
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("Screen Recording"))
+        {
+            output.WriteLine("permission missing, as expected on a runner: " + ex.Message);
+        }
+    }
+}

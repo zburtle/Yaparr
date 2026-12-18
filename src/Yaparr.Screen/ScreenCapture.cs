@@ -1,14 +1,14 @@
 namespace Yaparr.Screen;
 
 /// <summary>
-/// Whether this computer can share its screen, and how. Windows uses Graphics Capture; Linux under X11 copies the X display; Linux
+/// Whether this computer can share its screen, and how. Windows uses Graphics Capture; a Mac copies a screen with FFmpeg's avfoundation device (a whole screen, not a window); Linux under X11 copies the X display; Linux
 /// under Wayland asks the desktop's ScreenCast portal (see <see cref="PortalScreenCast"/>).
 /// </summary>
 public static class ScreenCapture
 {
     /// <summary>Null when a screen can be shared from here; otherwise a plain sentence saying why not.</summary>
     public static string? WhyNotSupported => Why(OperatingSystem.IsWindows(), OperatingSystem.IsLinux(),
-        Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), Environment.GetEnvironmentVariable("DISPLAY"));
+        Environment.GetEnvironmentVariable("XDG_SESSION_TYPE"), Environment.GetEnvironmentVariable("WAYLAND_DISPLAY"), Environment.GetEnvironmentVariable("DISPLAY"), OperatingSystem.IsMacOS());
 
     public static bool Supported => WhyNotSupported == null;
 
@@ -41,9 +41,9 @@ public static class ScreenCapture
     /// The decision, apart from the environment so that it can be checked on any system. Under Wayland sharing is offered; whether
     /// the portal and GStreamer are there is found out when it starts, with a message saying what to install.
     /// </summary>
-    public static string? Why(bool windows, bool linux, string? sessionType, string? waylandDisplay, string? display)
+    public static string? Why(bool windows, bool linux, string? sessionType, string? waylandDisplay, string? display, bool macos = false)
     {
-        if (windows) return null;
+        if (windows || macos) return null;
         if (!linux) return "Sharing a screen works on Windows and Linux only for now.";
         if (IsWayland(sessionType, waylandDisplay)) return null;
         if (string.IsNullOrEmpty(display)) return "There is no X11 display to share (the DISPLAY variable is not set).";
