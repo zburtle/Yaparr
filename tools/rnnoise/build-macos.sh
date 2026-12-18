@@ -21,7 +21,7 @@ flags=(-O2 -fPIC -fvisibility=hidden -DRNNOISE_BUILD -DNDEBUG -mmacosx-version-m
 build() {
   local rid=$1 arch=$2 kind=$3
   local obj; obj=$(mktemp -d)
-  local defs=()
+  local defs=(-DNDEBUG)   # never empty: the Mac's bash 3.2 calls an empty array unset
   [ "$kind" = x86 ] && defs=(-DRNN_ENABLE_X86_RTCD -DCPU_INFO_BY_C)
   for f in "${common[@]}"; do clang -arch "$arch" "${flags[@]}" "${defs[@]}" -c "$src/src/$f" -o "$obj/${f%.c}.o"; done
   if [ "$kind" = x86 ]; then
