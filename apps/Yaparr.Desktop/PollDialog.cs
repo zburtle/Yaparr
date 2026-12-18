@@ -70,7 +70,7 @@ public static class PollDialog
         dialog.KeyDown += (_, e) =>
         {
             if (e.Key == Avalonia.Input.Key.Escape) { dialog.Close(); e.Handled = true; }
-            else if (e.Key == Avalonia.Input.Key.Enter && e.KeyModifiers == Avalonia.Input.KeyModifiers.Control) { Create(); e.Handled = true; }
+            else if (e.Key == Avalonia.Input.Key.Enter && PrimaryKey.Is(e.KeyModifiers)) { Create(); e.Handled = true; }
         };
         dialog.Opened += (_, _) => question.Focus();
         dialog.Content = new StackPanel

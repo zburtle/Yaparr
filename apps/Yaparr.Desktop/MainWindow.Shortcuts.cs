@@ -10,7 +10,7 @@ namespace Yaparr.Desktop;
 /// <summary>Every keyboard shortcut of the window, as Help > Keyboard shortcuts lists them (Ctrl+/ opens it too).</summary>
 public static class KeyboardShortcuts
 {
-    public static readonly IReadOnlyList<(string Group, string Keys, string What)> All = new[]
+    public static readonly IReadOnlyList<(string Group, string Keys, string What)> All = new (string Group, string Keys, string What)[]
     {
         ("Moving around", "Ctrl+K", "Go to a room, chat or channel by name"),
         ("Moving around", "Alt+Up / Alt+Down", "Open the room or chat above or below in the sidebar"),
@@ -28,7 +28,7 @@ public static class KeyboardShortcuts
         ("Opening", "Ctrl+Shift+N", "Notifications"),
         ("Opening", "Ctrl+,", "Settings"),
         ("Opening", "Ctrl+/", "This list"),
-    };
+    }.Select(s => (s.Group, PrimaryKey.Text(s.Keys), s.What)).ToArray();
 }
 
 // The list of shortcuts, and moving between rooms and chats with the keyboard.
@@ -36,9 +36,10 @@ public partial class MainWindow
 {
     private void SetUpShortcuts()
     {
+        Opened += (_, _) => PrimaryKey.Rename(this);
         AddHandler(KeyDownEvent, (object? _, KeyEventArgs e) =>
         {
-            if (e.Key == Key.Oem2 && e.KeyModifiers == KeyModifiers.Control)
+            if (e.Key == Key.Oem2 && PrimaryKey.Is(e.KeyModifiers))
             {
                 e.Handled = true;
                 _ = ShowShortcutsAsync();

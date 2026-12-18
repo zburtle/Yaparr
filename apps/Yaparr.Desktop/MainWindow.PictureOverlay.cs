@@ -179,7 +179,7 @@ public partial class MainWindow
 
     private void PictureOverlay_KeyDown(object? sender, KeyEventArgs e)
     {
-        if ((e.KeyModifiers & (KeyModifiers.Control | KeyModifiers.Alt)) != 0) return;   // Ctrl+= and the like are the window's
+        if ((e.KeyModifiers & (PrimaryKey.Key | KeyModifiers.Alt)) != 0) return;   // Ctrl+= and the like are the window's
         switch (e.Key)
         {
             case Key.Escape: ClosePicture(); break;

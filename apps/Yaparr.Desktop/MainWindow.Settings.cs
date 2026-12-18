@@ -228,25 +228,25 @@ public partial class MainWindow
     // Ctrl+, opens the settings from anywhere in the window.
     private void OnSettingsKey(object? sender, KeyEventArgs e)
     {
-        if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.N)
+        if (PrimaryKey.Is(e.KeyModifiers, KeyModifiers.Shift) && e.Key == Key.N)
         {
             e.Handled = true;
             if (NotificationsOverlay.IsVisible) CloseNotificationList(); else ShowNotificationList();
             return;
         }
-        if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && e.Key == Key.F)
+        if (PrimaryKey.Is(e.KeyModifiers, KeyModifiers.Shift) && e.Key == Key.F)
         {
             e.Handled = true;
             if (SearchOverlay.IsVisible) CloseSearch(); else ShowSearch();
             return;
         }
-        if (e.KeyModifiers == KeyModifiers.Control && e.Key == Key.K)
+        if (PrimaryKey.Is(e.KeyModifiers) && e.Key == Key.K)
         {
             e.Handled = true;
             _ = ShowChannelSwitcherAsync();
             return;
         }
-        if (e.KeyModifiers != KeyModifiers.Control || e.Key != Key.OemComma) return;
+        if (!PrimaryKey.Is(e.KeyModifiers) || e.Key != Key.OemComma) return;
         e.Handled = true;
         if (SettingsOverlay.IsVisible) CloseSettings(); else ShowSettings();
     }

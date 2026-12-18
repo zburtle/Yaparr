@@ -17,7 +17,7 @@ public partial class MainWindow
     {
         AddHandler(KeyDownEvent, (object? _, KeyEventArgs e) =>
         {
-            if (e.Key == Key.D && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift)) { ToggleSidebar(); e.Handled = true; }
+            if (e.Key == Key.D && PrimaryKey.Is(e.KeyModifiers, KeyModifiers.Shift)) { ToggleSidebar(); e.Handled = true; }
         }, RoutingStrategies.Tunnel);
         // Dragging stops before the chat gets too narrow to read.
         MainColumns.ColumnDefinitions[1].MinWidth = 320;
