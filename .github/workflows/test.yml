@@ -88,6 +88,12 @@ jobs:
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone"
 
+      # Downloads the macOS FFmpeg build from the Yaparr.FFmpeg release and checks that it loads, encodes and has the Mac's capture device.
+      - name: FFmpeg on the Mac
+        env:
+          YAPARR_MAC_SMOKE: "1"
+        run: dotnet test tests/Yaparr.Tests -c Release --no-build --filter "FullyQualifiedName~MacFfmpegSmokeTests" --logger "console;verbosity=detailed"
+
   test-alone:
     needs: changes
     if: needs.changes.outputs.code == 'true'
