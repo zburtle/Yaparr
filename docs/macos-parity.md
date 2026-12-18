@@ -6,6 +6,22 @@ There is no macOS app yet. This page is the plan for one that does what the Wind
 
 "Parity" here means the Windows app as it is today: what the Linux app already has (Avalonia, the same library, the deb and Flatpak) is not repeated, and Linux-only code is not a template for everything, since Linux and macOS differ most where the Windows and Linux code differ from each other (capture, global keys, tray, notifications, installers).
 
+## Status, 2026-12-18
+
+Done in the repository (all written and built without a Mac; the Mac CI job has had trouble getting a runner, so most of it has not yet run on a Mac):
+
+- The app builds and about 2,290 of 2,300 tests ran on a Mac runner before the fixes below (issue 601 tracks the rest).
+- macOS FFmpeg libraries for both chips (release `ffmpeg-13` of Yaparr.FFmpeg), downloaded by `FfmpegInstaller`.
+- RNNoise for both chips, shipped in `Yaparr.Voice.Rnnoise`.
+- The key that seals the secret files is kept in the login Keychain (`MacKeychain`).
+- Command and Option instead of Control and Alt in the shortcuts, tooltips and menus (`PrimaryKey`).
+- New-message pop-ups through `osascript` (they show as Script Editor until the app is signed).
+- `installer/build-macos.sh` makes `Yaparr.app` (ad hoc signed) and the `macos-app` CI job keeps it for a week.
+- Sharing a whole screen: `avfoundation` capture, the screen list from CoreGraphics, the Screen Recording permission check, VideoToolbox as the encoder.
+- A camera through `avfoundation`.
+
+Not done: sharing one window and the sound of a share (ScreenCaptureKit), push-to-talk outside the window, `yaparr://` links, Velopack updates and release builds, Developer ID signing and notarization (needs the Apple Developer membership), the menu-bar and Dock polish, Touch ID for the app lock.
+
 ## What already works, or nearly
 
 - **The library** (`src/Yaparr`: transport, chat, crypto, DHT, relaying, post-quantum, voice codec with Concentus) is managed code and runs wherever .NET does. Only `UdpMux` and `WireGuardTunnel` set a Windows socket option (guarded by `IsWindows`), which macOS does not need.
@@ -32,7 +48,7 @@ Size: S is days, M is one to two weeks, L is several weeks. These are guesses fo
 | Notifications, with a box to type a reply | `WindowsToast.cs`, `WindowsPopups.cs`, `Yaparr.WindowsToast`; plain pop-up elsewhere | `UNUserNotificationCenter` with a text-input action (needs a native bridge, and the app must be a signed bundle for the system to deliver notifications at all). Until then the plain in-app pop-up is what other systems get | L |
 | Global push-to-talk (keyboard and mouse) | `GlobalKeyHook`, `GlobalMouseHook` (Windows); portal shortcut (Linux) | A `CGEventTap` or `NSEvent` global monitor, which macOS only allows after the user grants Input Monitoring (and for some uses Accessibility) in System Settings: the app has to ask, explain, and say what to do when it is refused. Until then "while Yaparr is in front" | L |
 | Microphone and camera | SoundFlow (miniaudio) for audio; FFmpeg `dshow`/`video4linux2` for cameras (`Cameras.cs`) | CoreAudio works through miniaudio. Usage strings in `Info.plist` (`NSMicrophoneUsageDescription`, `NSCameraUsageDescription`) and the audio-input and camera entitlements under the hardened runtime, or the system never asks and the device stays silent. Cameras through FFmpeg `avfoundation`, and the device list | M |
-| Echo cancellation | `Yaparr.Voice.WebRtc` with `SoundFlow.Extensions.WebRtc.Apm` | The package's project file says it carries native libraries for Windows and Linux only (to check against the package). So: build WebRTC's audio processing for `osx-arm64` and `osx-x64` (BSD-3), or use the system's voice processing audio unit. This is the biggest risk for call quality | L |
+| Echo cancellation | `Yaparr.Voice.WebRtc` with `SoundFlow.Extensions.WebRtc.Apm` | Checked on 2026-12-18: the package (1.4.2) already ships `osx-arm64` and `osx-x64` natives (`libwebrtc-apm.dylib`), and `WebRtcVoiceProcessorTests` pass on a Mac runner. Nothing to build. What is left is judging the sound with a headset on a Mac | S |
 | Noise removal (RNNoise) | `Yaparr.Voice.Rnnoise`, `tools/rnnoise` | `RnnoiseDenoiser` already looks for `librnnoise.dylib` under `osx`. Build it for both architectures (`build.sh` on a Mac, or cross-compile), add to `Rnnoise.Native.targets` and the README table | S |
 | Screen and window capture | Windows Graphics Capture through Yaparr's own FFmpeg (`InProcessCapture`, `ShareWindows`, `Displays`); Linux X11 and the portal | The share dialog and `ScreenCapture.WhyNotSupported` say not supported. Needs: a display list and a window list (CoreGraphics `CGWindowListCopyWindowInfo`), capture (FFmpeg `avfoundation`, or ScreenCaptureKit through a native shim for per-window capture and system audio), and the Screen Recording permission, which the system asks for the first time and again after an update in some versions | L |
 | Sound of the shared window or screen | `ProcessLoopback` (Windows), `PulseAppCapture` (Linux) | macOS has no loopback of its own: ScreenCaptureKit (macOS 13 and up) can give an application's audio; older systems would need a virtual audio device the user installs, which is not worth offering | L |
