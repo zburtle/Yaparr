@@ -101,9 +101,9 @@ public class ChatReadingTests
     {
         var keys = KeyboardShortcuts.All.Select(s => s.Keys).ToList();
         Assert.Equal(keys.Count, keys.Distinct().Count());
-        Assert.Contains("Ctrl+K", keys);
-        Assert.Contains("Ctrl+Shift+D", keys);
-        Assert.Contains("Ctrl+/", keys);
+        Assert.Contains(PrimaryKey.Text("Ctrl+K"), keys);
+        Assert.Contains(PrimaryKey.Text("Ctrl+Shift+D"), keys);
+        Assert.Contains(PrimaryKey.Text("Ctrl+/"), keys);
     }
 
     // In ChatReadingTests, not a class of its own: the compact layout is one setting for the whole window (static), and the tests of one class do not

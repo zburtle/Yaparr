@@ -116,7 +116,7 @@ public class DesktopViewTests
     public void The_shortcuts_list_has_the_text_size_keys()
     {
         var keys = KeyboardShortcuts.All.Select(s => s.Keys).ToList();
-        Assert.Contains("Ctrl+= / Ctrl+-", keys);
-        Assert.Contains("Ctrl+0", keys);
+        Assert.Contains(PrimaryKey.Text("Ctrl+= / Ctrl+-"), keys);
+        Assert.Contains(PrimaryKey.Text("Ctrl+0"), keys);
     }
 }
