@@ -1,9 +1,13 @@
 name: RNNoise for macOS
 
 # Builds librnnoise.dylib for Apple silicon and Intel from the RNNoise 0.2 release (tools/rnnoise/README.md) and keeps them as an artifact, to be
-# committed into src/Yaparr.Voice.Rnnoise/native/. Started by hand: the libraries are in the repository and only change with RNNoise.
+# committed into src/Yaparr.Voice.Rnnoise/native/. Started by hand, or by a change to the script: the libraries are in the repository and only change with RNNoise.
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - 'tools/rnnoise/build-macos.sh'
+      - '.github/workflows/rnnoise-macos.yml'
 
 permissions:
   contents: read
