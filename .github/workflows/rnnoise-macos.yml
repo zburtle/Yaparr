@@ -1,0 +1,39 @@
+name: RNNoise for macOS
+
+# Builds librnnoise.dylib for Apple silicon and Intel from the RNNoise 0.2 release (tools/rnnoise/README.md) and keeps them as an artifact, to be
+# committed into src/Yaparr.Voice.Rnnoise/native/. Started by hand: the libraries are in the repository and only change with RNNoise.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Get RNNoise 0.2 and check it
+        run: |
+          curl -fsSL -o rnnoise-0.2.tar.gz https://github.com/xiph/rnnoise/releases/download/v0.2/rnnoise-0.2.tar.gz
+          echo "90fce4b00b9ff24c08dbfe31b82ffd43bae383d85c5535676d28b0a2b11c0d37  rnnoise-0.2.tar.gz" | shasum -a 256 -c -
+          tar xzf rnnoise-0.2.tar.gz
+
+      - name: Build
+        run: bash tools/rnnoise/build-macos.sh rnnoise-0.2 "$RUNNER_TEMP/native"
+
+      - name: Check
+        run: |
+          for rid in osx-arm64 osx-x64; do
+            f="$RUNNER_TEMP/native/$rid/librnnoise.dylib"
+            file "$f"
+            otool -L "$f"
+            nm -gU "$f" | grep -E "rnnoise_(create|destroy|process_frame|get_frame_size)$"
+            codesign --verify "$f"
+          done
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rnnoise-macos
+          path: ${{ runner.temp }}/native
