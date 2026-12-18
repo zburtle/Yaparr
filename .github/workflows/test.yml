@@ -115,7 +115,7 @@ jobs:
         run: |
           app=artifacts/macos-arm64/Yaparr.app
           plutil -lint "$app/Contents/Info.plist"
-          codesign --verify --strict --verbose=2 "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
           codesign -d --entitlements - "$app" 2>&1 | head -20
           file "$app/Contents/MacOS/Yaparr.Desktop"
           ls "$app/Contents/MacOS" | grep -E "librnnoise|libwebrtc-apm|libminiaudio|libSkiaSharp|libHarfBuzzSharp" || true
