@@ -77,7 +77,7 @@ public static class FfmpegInstaller
     /// <summary>Whether a folder has FFmpeg's libraries in it (libavcodec, by whichever version it has).</summary>
     public static bool HasLibraries(string folder)
     {
-        try { return Directory.Exists(folder) && Directory.EnumerateFiles(folder, OperatingSystem.IsWindows() ? "avcodec-*.dll" : "libavcodec.so*").Any(); }
+        try { return Directory.Exists(folder) && Directory.EnumerateFiles(folder, OperatingSystem.IsWindows() ? "avcodec-*.dll" : OperatingSystem.IsMacOS() ? "libavcodec.*dylib" : "libavcodec.so*").Any(); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
@@ -168,7 +168,7 @@ public static class FfmpegInstaller
         }
     }
 
-    // The libraries (the DLLs, or the .so files) of the folder libavcodec is in, and nothing else of it: the app loads them from where they land.
+    // The libraries (the DLLs, the .so files, or the .dylib files) of the folder libavcodec is in, and nothing else of it: the app loads them from where they land.
     private static void ExtractLibraries(ZipArchive archive, string libraryPathInZip, string destination)
     {
         int slash = libraryPathInZip.LastIndexOf('/');
@@ -178,7 +178,7 @@ public static class FfmpegInstaller
             if (entry.FullName.EndsWith('/') || !entry.FullName.StartsWith(folder, StringComparison.Ordinal)) continue;
             string name = entry.FullName[folder.Length..];
             if (name.Contains('/') || name.Length == 0) continue;
-            if (!(name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || name.Contains(".so", StringComparison.Ordinal))) continue;
+            if (!(name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".dylib", StringComparison.Ordinal) || name.Contains(".so", StringComparison.Ordinal))) continue;
             entry.ExtractToFile(Path.Combine(destination, name), overwrite: true);
         }
     }
