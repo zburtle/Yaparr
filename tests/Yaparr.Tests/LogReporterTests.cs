@@ -50,6 +50,18 @@ public sealed class LogReporterTests : IDisposable
         () => _on, () => " Sam ", () => _log, () => ["Alice", "Bo"], new HttpClient(_server), () => _now);
 
     [Fact]
+    public async Task How_people_are_connected_goes_in_the_summary_of_every_report()
+    {
+        var reporter = new LogReporter(_dir, new Uri("https://logs.example"), "desktop", "1.0.0", "Windows", () => true, () => null,
+            () => _log, null, new HttpClient(_server), () => _now, context: () => ["paths: 2 directly, 1 through other members"]);
+        reporter.Note(LogTrigger.ConnectionFailed, "could not connect");
+        Assert.True(reporter.Flush());
+        await reporter.SendAsync();
+
+        Assert.Equal(["could not connect", "paths: 2 directly, 1 through other members"], Assert.Single(_server.Got).Summary);
+    }
+
+    [Fact]
     public async Task What_happens_close_together_is_one_report()
     {
         var reporter = Reporter();

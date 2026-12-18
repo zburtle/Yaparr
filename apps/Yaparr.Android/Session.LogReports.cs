@@ -33,7 +33,8 @@ public sealed partial class Session
         _reports = new LogReporter(Path.Combine(_data.Directory, "log-reports"), ReleaseConfig.Current.LogServer,
             "android", typeof(Session).Assembly.GetName().Version?.ToString() ?? "?",
             $"Android {Android.OS.Build.VERSION.Release} on {Android.OS.Build.Manufacturer} {Android.OS.Build.Model}",
-            () => _settings.SendLogs, () => _settings.LogReportName, () => _fileLog.Tail(ReportLogLines), NamesToHide);
+            () => _settings.SendLogs, () => _settings.LogReportName, () => _fileLog.Tail(ReportLogLines), NamesToHide,
+            context: () => _node is { } node ? [node.GetConnectionPaths().Summary()] : []);
         _reports.Noted += () => UI(() => { if (!_closing) { _reportSoon.Stop(); _reportSoon.Start(); } });
         _reportSoon.Tick += (_, _) => { _reportSoon.Stop(); FlushAndSendReports(); };
         _reportRetry.Tick += (_, _) => SendReports();

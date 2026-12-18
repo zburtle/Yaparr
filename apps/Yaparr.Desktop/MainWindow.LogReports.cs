@@ -28,7 +28,8 @@ public partial class MainWindow
     {
         _reports = new LogReporter(Path.Combine(_data.Directory, "log-reports"), ReleaseConfig.Current.LogServer,
             "desktop", Updater.CurrentVersion.ToString(), $"{RuntimeInformation.OSDescription} ({RuntimeInformation.OSArchitecture})",
-            () => _settings.SendLogs, () => _settings.LogReportName, () => _log.Tail(ReportLogLines), NamesToHide);
+            () => _settings.SendLogs, () => _settings.LogReportName, () => _log.Tail(ReportLogLines), NamesToHide,
+            context: () => _node is { } node ? [node.GetConnectionPaths().Summary()] : []);
         _reports.Noted += () => UI(() => { if (!_closing) { _reportSoon.Stop(); _reportSoon.Start(); } });
         _reportSoon.Tick += (_, _) => { _reportSoon.Stop(); FlushAndSendReports(); };
         _reportRetry.Tick += (_, _) => SendReports();

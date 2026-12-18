@@ -67,6 +67,7 @@ public sealed class LogReporter
     private readonly Func<string?> _name;
     private readonly Func<IReadOnlyList<string>> _log;
     private readonly Func<IEnumerable<string>> _namesToHide;
+    private readonly Func<IReadOnlyList<string>> _context;
     private readonly string _app, _version, _system;
     private readonly Uri? _server;
     private readonly HttpClient _http;
@@ -81,8 +82,10 @@ public sealed class LogReporter
     /// <param name="server">Where they go, or null when this build has nowhere to send them.</param>
     /// <param name="log">The recent log lines, oldest first.</param>
     /// <param name="namesToHide">Names of people and rooms, taken out of everything sent.</param>
+    /// <param name="context">Lines about how things stand when a report is made (how people are connected), added to its summary.</param>
     public LogReporter(string folder, Uri? server, string app, string version, string system, Func<bool> enabled, Func<string?> name,
-        Func<IReadOnlyList<string>> log, Func<IEnumerable<string>>? namesToHide = null, HttpClient? http = null, Func<DateTimeOffset>? now = null)
+        Func<IReadOnlyList<string>> log, Func<IEnumerable<string>>? namesToHide = null, HttpClient? http = null, Func<DateTimeOffset>? now = null,
+        Func<IReadOnlyList<string>>? context = null)
     {
         _folder = folder;
         _server = server;
@@ -93,6 +96,7 @@ public sealed class LogReporter
         _name = name;
         _log = log;
         _namesToHide = namesToHide ?? (() => []);
+        _context = context ?? (() => []);
         _http = http ?? new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
         _now = now ?? (() => DateTimeOffset.Now);
     }
@@ -178,7 +182,7 @@ public sealed class LogReporter
             Name = _name() is { } n && !string.IsNullOrWhiteSpace(n) ? n.Trim() : null,
             Triggers = triggers,
             Comment = string.IsNullOrWhiteSpace(comment) ? null : comment.Trim(),
-            Summary = summary.Select(Clean).ToList(),
+            Summary = summary.Concat(_context()).Select(Clean).ToList(),
             Log = log,
         };
         try
