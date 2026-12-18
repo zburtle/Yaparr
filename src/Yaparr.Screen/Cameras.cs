@@ -4,13 +4,13 @@ using FFmpeg.AutoGen;
 namespace Yaparr.Screen;
 
 /// <summary>
-/// One camera, as FFmpeg's input device for this system names it: <c>dshow</c> (DirectShow) on Windows, <c>v4l2</c> (Video4Linux) on Linux. <see cref="Name"/>
+/// One camera, as FFmpeg's input device for this system names it: <c>dshow</c> (DirectShow) on Windows, <c>v4l2</c> (Video4Linux) on Linux, <c>avfoundation</c> on a Mac. <see cref="Name"/>
 /// is what the device is opened with (DirectShow's unique name, or a path like /dev/video0), <see cref="Description"/> what a person calls it.
 /// </summary>
 public sealed record CameraDevice(string Format, string Name, string Description)
 {
-    /// <summary>The text FFmpeg opens the device with: <c>video=</c> and the name for DirectShow, the name itself for Video4Linux.</summary>
-    public string Url => Format == "dshow" ? "video=" + Name : Name;
+    /// <summary>The text FFmpeg opens the device with: <c>video=</c> and the name for DirectShow, the name itself for Video4Linux, the number and <c>:none</c> (no microphone) for a Mac.</summary>
+    public string Url => Format == "dshow" ? "video=" + Name : Format == "avfoundation" ? Name + ":none" : Name;
 
     public override string ToString() => Description;
 }
@@ -19,14 +19,14 @@ public sealed record CameraDevice(string Format, string Name, string Description
 public static unsafe class Cameras
 {
     /// <summary>FFmpeg's input device for cameras on this system, or null where there is none (Android has its own camera code).</summary>
-    public static string? DeviceFormat => OperatingSystem.IsWindows() ? "dshow" : OperatingSystem.IsLinux() ? "video4linux2" : null;
+    public static string? DeviceFormat => OperatingSystem.IsWindows() ? "dshow" : OperatingSystem.IsLinux() ? "video4linux2" : OperatingSystem.IsMacOS() ? "avfoundation" : null;
 
     /// <summary>Why a camera cannot be used here, or null when it can (it may still be that there is no camera: see <see cref="List"/>).</summary>
     public static string? WhyNotSupported
     {
         get
         {
-            if (DeviceFormat == null) return "Video calls with a camera are for Windows and Linux here.";
+            if (DeviceFormat == null) return "Video calls with a camera are for Windows, Linux and the Mac here.";
             if (!FfmpegLibraries.TryLoad(out var why)) return why;
             ffmpeg.avdevice_register_all();
             return ffmpeg.av_find_input_format(DeviceFormat) == null
@@ -50,6 +50,7 @@ public static unsafe class Cameras
             {
                 var device = list->devices[i];
                 if (!IsVideo(device)) continue;
+                if (DeviceFormat == "avfoundation" && Marshal.PtrToStringUTF8((IntPtr)device->device_description) is { } screen && screen.StartsWith("Capture screen", StringComparison.Ordinal)) continue;   // a Mac lists its screens with its cameras
                 string? name = Marshal.PtrToStringUTF8((IntPtr)device->device_name);
                 if (string.IsNullOrEmpty(name)) continue;
                 string description = Marshal.PtrToStringUTF8((IntPtr)device->device_description) is { Length: > 0 } d ? d : name;
