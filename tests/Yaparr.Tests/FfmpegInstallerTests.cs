@@ -33,8 +33,8 @@ public class FfmpegInstallerTests
         return ms.ToArray();
     }
 
-    private static readonly string Codec = OperatingSystem.IsWindows() ? "avcodec-63.dll" : "libavcodec.so.63";
-    private static readonly string Util = OperatingSystem.IsWindows() ? "avutil-61.dll" : "libavutil.so.61";
+    private static readonly string Codec = OperatingSystem.IsWindows() ? "avcodec-63.dll" : OperatingSystem.IsMacOS() ? "libavcodec.63.dylib" : "libavcodec.so.63";
+    private static readonly string Util = OperatingSystem.IsWindows() ? "avutil-61.dll" : OperatingSystem.IsMacOS() ? "libavutil.61.dylib" : "libavutil.so.61";
 
     private static FfmpegPackage Package(byte[] zip, string? sha = null) => new(
         "test-1", new Uri("https://example.invalid/ffmpeg.zip"), sha ?? Convert.ToHexString(SHA256.HashData(zip)), zip.Length,

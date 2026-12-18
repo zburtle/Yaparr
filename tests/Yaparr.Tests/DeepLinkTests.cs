@@ -86,7 +86,7 @@ public class DeepLinkTests
     [Fact]
     public void With_nothing_listening_a_launch_just_starts()
     {
-        Assert.False(LinkChannel.TrySend("yaparr-link-nobody-" + Guid.NewGuid().ToString("N"), "yaparr://chat/" + Peer, timeoutMs: 100));
+        Assert.False(LinkChannel.TrySend("yaparr-link-nobody-" + Guid.NewGuid().ToString("N")[..8], "yaparr://chat/" + Peer, timeoutMs: 100));
     }
 
     [Fact]
