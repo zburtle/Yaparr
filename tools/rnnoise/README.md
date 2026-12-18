@@ -12,6 +12,7 @@ The RNNoise libraries in `src/Yaparr.Voice.Rnnoise/native/` are built here from 
 | win-x64 | `rnnoise.dll` | `build-windows.cmd`, Visual Studio 2022's compiler (x64 Native Tools prompt) |
 | linux-x64 | `librnnoise.so` | `build.sh`, gcc 13 on Ubuntu 24.04 (needs glibc 2.14 or newer) |
 | linux-arm64 | `librnnoise.so` | `build.sh`, `gcc-aarch64-linux-gnu` (needs glibc 2.17 or newer) |
+| osx-arm64, osx-x64 | `librnnoise.dylib` | `build-macos.sh` with the Xcode command line tools' clang, for macOS 12 and up (the `RNNoise for macOS` workflow builds them on a Mac runner), ad hoc signed |
 | android-arm64, android-x64 | `librnnoise.so` | `build.sh` with the Android NDK r27c, for Android 7.0 (API 24) and up, aligned for 16 KB pages |
 
 On x64 the libraries carry SSE4.1 and AVX2 versions of the network and pick one when they start, as the release's own build does with
@@ -23,6 +24,7 @@ To build them again:
 tar xzf rnnoise-0.2.tar.gz
 tools/rnnoise/build.sh path/to/rnnoise-0.2 path/to/android-ndk-r27c      # on Linux or WSL
 tools\rnnoise\build-windows.cmd path\to\rnnoise-0.2                       # in an x64 Native Tools Command Prompt
+tools/rnnoise/build-macos.sh path/to/rnnoise-0.2                          # on a Mac
 ```
 
 The release leaves out two small headers that come from Opus (`opus_defines.h`, which the x86 code includes, and `os_support.h`, which the arm code
