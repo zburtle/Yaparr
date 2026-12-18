@@ -190,6 +190,21 @@ public class FfmpegInstallerTests
     }
 
     [Fact]
+    public void The_macos_packages_point_at_a_yaparr_release_and_have_hashes()
+    {
+        foreach (var p in new[] { FfmpegPackage.MacArm64, FfmpegPackage.MacX64 })
+        {
+            Assert.Equal("https", p.Url.Scheme);
+            Assert.Contains("zburtle/Yaparr.FFmpeg/releases", p.Url.AbsoluteUri);
+            Assert.Contains("macos", p.Url.AbsoluteUri);
+            Assert.Equal(64, p.Sha256.Length);
+            Assert.Equal(p.NoticesRoot + "/bin/libavcodec.63.dylib", p.LibraryPathInZip);
+            Assert.Equal(p.NoticesRoot + "/LICENSE.txt", p.LicensePathInZip);
+        }
+        Assert.NotEqual(FfmpegPackage.MacArm64.Sha256, FfmpegPackage.MacX64.Sha256);
+    }
+
+    [Fact]
     public void The_built_in_package_points_at_a_yaparr_release_and_has_a_hash()
     {
         var p = FfmpegPackage.Default;
