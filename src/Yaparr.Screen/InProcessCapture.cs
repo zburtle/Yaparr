@@ -76,11 +76,13 @@ public sealed unsafe class InProcessCapture : IDisposable
         bool camera = options.Camera != null;
         if (camera && onCard) throw new InvalidOperationException("A camera's pictures are read from memory: there is no graphics card to keep them on.");
         bool x11 = !camera && OperatingSystem.IsLinux() && options.X11Display is { Length: > 0 };
-        if (!camera && !x11 && !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Capture in this program is for Windows Graphics Capture and, on Linux, for an X11 screen.");
-        if (x11 && onCard) throw new InvalidOperationException("An X11 screen is read from memory: there is no graphics card to keep its pictures on.");
+        bool mac = !camera && OperatingSystem.IsMacOS();
+        if (mac) x11 = true;   // a Mac screen is read like an X11 one: pictures of plain pixels from an FFmpeg device, in memory
+        if (!camera && !x11 && !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Capture in this program is for Windows Graphics Capture, a Mac screen and, on Linux, an X11 screen.");
+        if (x11 && onCard) throw new InvalidOperationException("A copied screen is read from memory: there is no graphics card to keep its pictures on.");
         if (!FfmpegLibraries.TryLoad(out var why)) throw new PlatformNotSupportedException(why);
         Graph = camera ? CameraGraphText(options)
-              : x11 ? X11GraphText(options)
+              : x11 ? (mac ? MacGraphText(options) : X11GraphText(options))
                     : (onCard ? FfmpegArgs.CaptureFilterOnCard(options) : FfmpegArgs.CaptureFilter(options))
                       ?? throw new InvalidOperationException("The size of the picture is not known, so it cannot be scaled on the graphics card.");
         _graph = ffmpeg.avfilter_graph_alloc();
@@ -90,7 +92,7 @@ public sealed unsafe class InProcessCapture : IDisposable
             Check(ffmpeg.avfilter_graph_create_filter(&sink, ffmpeg.avfilter_get_by_name("buffersink"), "out", null, null, _graph), "creating the end of the capture graph");
             _sink = sink;
             if (camera) OpenCamera(options);
-            else if (x11) BuildX11(options, sink);
+            else if (x11) BuildX11(options, sink, mac);
             else
             {
                 var inputs = ffmpeg.avfilter_inout_alloc();
@@ -272,6 +274,16 @@ public sealed unsafe class InProcessCapture : IDisposable
     // The filter chain after the grabber, the same text the command line uses (FfmpegArgs.CaptureX11): scale to fit the box (never up, the shape kept, even numbers), NV12.
     private static string X11Scale(ScreenOptions o) => $"scale='min({o.MaxWidth},iw)':'min({o.MaxHeight},ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,format=nv12";
 
+    // A Mac screen is named "Capture screen N" and no sound is taken from the device ("none" after the colon).
+    private static string MacInput(ScreenOptions o) => $"Capture screen {MacScreenNumber(o)}:none";
+
+    private static int MacScreenNumber(ScreenOptions o) => OperatingSystem.IsMacOS() ? MacScreen.NumberOf(o.Display) : 0;
+
+    private static bool MacHasAccess() => !OperatingSystem.IsMacOS() || MacScreen.HasAccess();
+
+    private static string MacGraphText(ScreenOptions o)
+        => $"avfoundation -framerate {o.Fps} -capture_cursor {(o.ShowCursor ? 1 : 0)} -pixel_format bgr0 -i \"{MacInput(o)}\"  ->  {X11Scale(o)}";
+
     private static string X11GraphText(ScreenOptions o)
     {
         if (o.WindowHandle == null && o.Display == null) throw new ArgumentException("Choose a monitor or a window to share.", nameof(o));
@@ -280,21 +292,28 @@ public sealed unsafe class InProcessCapture : IDisposable
     }
 
     // Opens the screen grabber with the options of the command line, and makes the graph its pictures go through.
-    private void BuildX11(ScreenOptions o, AVFilterContext* sink)
+    private void BuildX11(ScreenOptions o, AVFilterContext* sink, bool mac = false)
     {
         ffmpeg.avdevice_register_all();
-        var format = ffmpeg.av_find_input_format("x11grab");
-        if (format == null) throw new PlatformNotSupportedException("These FFmpeg libraries cannot copy an X11 screen (no x11grab).");
+        var format = ffmpeg.av_find_input_format(mac ? "avfoundation" : "x11grab");
+        if (format == null) throw new PlatformNotSupportedException(mac ? "These FFmpeg libraries cannot copy a Mac screen (no avfoundation)." : "These FFmpeg libraries cannot copy an X11 screen (no x11grab).");
+        if (mac && !MacHasAccess()) throw new InvalidOperationException("Yaparr may not record the screen yet. Allow it under System Settings, Privacy & Security, Screen Recording, then start sharing again (Yaparr may need to be opened again for it to count).");
         AVDictionary* options = null;
         var c = System.Globalization.CultureInfo.InvariantCulture;
         ffmpeg.av_dict_set(&options, "framerate", o.Fps.ToString(c), 0);
-        ffmpeg.av_dict_set(&options, "draw_mouse", o.ShowCursor ? "1" : "0", 0);
-        if (o.WindowHandle is { } window) ffmpeg.av_dict_set(&options, "window_id", "0x" + window.ToString("X", c), 0);   // the window keeps the size it had when sharing began
+        if (mac)
+        {
+            ffmpeg.av_dict_set(&options, "pixel_format", "bgr0", 0);
+            ffmpeg.av_dict_set(&options, "capture_cursor", o.ShowCursor ? "1" : "0", 0);
+        }
+        else ffmpeg.av_dict_set(&options, "draw_mouse", o.ShowCursor ? "1" : "0", 0);
+        if (mac) { }
+        else if (o.WindowHandle is { } window) ffmpeg.av_dict_set(&options, "window_id", "0x" + window.ToString("X", c), 0);   // the window keeps the size it had when sharing began
         else if (o.Display is { Width: > 0, Height: > 0 } shown) ffmpeg.av_dict_set(&options, "video_size", $"{shown.Width}x{shown.Height}", 0);
         AVFormatContext* context = null;
-        int opened = ffmpeg.avformat_open_input(&context, X11Input(o), format, &options);
+        int opened = ffmpeg.avformat_open_input(&context, mac ? MacInput(o) : X11Input(o), format, &options);
         ffmpeg.av_dict_free(&options);
-        Check(opened, "opening the X11 screen");
+        Check(opened, mac ? "opening the Mac screen" : "opening the X11 screen");
         _x11 = context;
         if (context->nb_streams < 1) throw new InvalidOperationException("The X11 screen gave no picture.");
         var parameters = context->streams[0]->codecpar;

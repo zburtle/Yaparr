@@ -29,6 +29,7 @@ public static class Displays
     public static IReadOnlyList<Display> List()
     {
         if (OperatingSystem.IsLinux()) return ListX11();
+        if (OperatingSystem.IsMacOS()) return Order(MacScreen.List());
         if (!OperatingSystem.IsWindows()) return Array.Empty<Display>();
         var found = new List<Display>();
         EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr monitor, IntPtr dc, ref Rect rect, IntPtr data) =>

@@ -282,6 +282,9 @@ public class LinuxScreenTests(Xunit.Abstractions.ITestOutputHelper output)
         (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries)
             .Select(dir => Path.Combine(dir, program)).FirstOrDefault(File.Exists);
 
+    [Fact]
+    public void A_mac_can_share_a_screen() => Assert.Null(ScreenCapture.Why(false, false, null, null, null, macos: true));
+
     [Theory]
     [InlineData(true, false, null, null, null, null)]
     [InlineData(false, true, "x11", null, ":0", null)]
