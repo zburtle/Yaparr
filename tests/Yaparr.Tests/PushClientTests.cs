@@ -150,6 +150,7 @@ public class PushClientTests
     [Fact]
     public void The_registration_is_kept_sealed_and_comes_back()
     {
+        using var sealing = new SealedForTest();
         var dir = Path.Combine(Path.GetTempPath(), "yaparr-push-" + Guid.NewGuid().ToString("N"));
         try
         {

@@ -12,9 +12,8 @@ public sealed class SealedFilesUnreadableException() : Exception(
 /// Keeps files with keys in them (the identity, private room keys, a VPN configuration) from being read by anything
 /// that is not you. On Windows the contents are sealed with DPAPI, so only the same Windows user on the same computer
 /// can open them: a stolen copy of the folder, a backup of it or another account on the machine gets nothing. On
-/// Linux the same is done with a key kept in the system keyring, once the app has asked for it
-/// (<see cref="StartKeyring"/>); without a keyring, and on macOS, the files stay as they are but can only be read by
-/// their owner.
+/// Linux the same is done with a key kept in the system keyring, and on macOS in the login Keychain, once the app has asked for it
+/// (<see cref="StartKeyring"/>); without a keyring the files stay as they are but can only be read by their owner.
 /// Files written by earlier versions are plain and are still read; <see cref="Upgrade"/> seals them.
 /// </summary>
 public static class SecretStore
@@ -25,7 +24,7 @@ public static class SecretStore
 
     public static bool IsSealed(ReadOnlySpan<byte> data) => data.StartsWith(Magic) || KeyringSeal.IsSealed(data);
 
-    private static readonly KeyringSeal? s_linux = OperatingSystem.IsLinux() ? new KeyringSeal(new LibSecretKeyring()) : null;
+    private static readonly KeyringSeal? s_linux = OperatingSystem.IsLinux() ? new KeyringSeal(new LibSecretKeyring()) : OperatingSystem.IsMacOS() ? new KeyringSeal(new MacKeychain()) : null;
 
     // A test's own keyring, seen by that test only, so that the Linux behaviour can be run anywhere.
     internal static readonly AsyncLocal<KeyringSeal?> TestKeyring = new();
