@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Builds Yaparr.app for macOS and zips it: artifacts/Yaparr-<version>-macos-<arch>.zip
+# Usage: installer/build-macos.sh <version> [arm64|x64]
+# Run on a Mac (it needs sips, iconutil, codesign and ditto, which come with macOS and its command line tools, and the .NET SDK).
+#
+# The app is signed ad hoc (no Developer ID yet: docs/macos-parity.md, distribution). That is enough to run it on the Mac that built it and, once
+# a person has opened it with right-click > Open (or removed the quarantine mark with xattr -dr com.apple.quarantine Yaparr.app), on another.
+set -euo pipefail
+
+version="${1:?usage: build-macos.sh <version> [arm64|x64]}"
+arch="${2:-arm64}"
+case "$arch" in
+  arm64) rid=osx-arm64 ;;
+  x64) rid=osx-x64 ;;
+  *) echo "unknown architecture: $arch" >&2; exit 1 ;;
+esac
+
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+out="$root/artifacts"
+stage="$out/macos-$arch"
+app="$stage/Yaparr.app"
+repo="${GITHUB_REPOSITORY:-}"
+
+rm -rf "${stage:?}"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+
+echo "Building Yaparr $version ($rid)"
+# Invariant globalization removes the dependency on ICU, as on Linux.
+dotnet publish "$root/apps/Yaparr.Desktop/Yaparr.Desktop.csproj" -c Release -r "$rid" --self-contained true \
+  -p:Version="$version" -p:UpdateRepository="$repo" -p:InvariantGlobalization=true -p:DebugType=None \
+  -o "$app/Contents/MacOS"
+chmod 755 "$app/Contents/MacOS/Yaparr.Desktop"
+
+# The icon: the logo's PNGs as an iconset (each size once, and again at twice the size for Retina screens).
+iconset="$stage/Yaparr.iconset"
+mkdir -p "$iconset"
+png="$root/assets/logo/png"
+cp "$png/yaparr-16.png" "$iconset/icon_16x16.png"
+cp "$png/yaparr-32.png" "$iconset/icon_16x16@2x.png"
+cp "$png/yaparr-32.png" "$iconset/icon_32x32.png"
+sips -z 64 64 "$png/yaparr-128.png" --out "$iconset/icon_32x32@2x.png" >/dev/null
+cp "$png/yaparr-128.png" "$iconset/icon_128x128.png"
+cp "$png/yaparr-256.png" "$iconset/icon_128x128@2x.png"
+cp "$png/yaparr-256.png" "$iconset/icon_256x256.png"
+cp "$png/yaparr-512.png" "$iconset/icon_256x256@2x.png"
+cp "$png/yaparr-512.png" "$iconset/icon_512x512.png"
+sips -z 1024 1024 "$png/yaparr-512.png" --out "$iconset/icon_512x512@2x.png" >/dev/null
+iconutil -c icns "$iconset" -o "$app/Contents/Resources/Yaparr.icns"
+rm -rf "${iconset:?}"
+
+cp "$root/LICENSE.txt" "$root/COPYING" "$root/THIRD-PARTY-NOTICES.txt" "$root/THIRD-PARTY-NOTICES-SkiaSharp.txt" "$app/Contents/Resources/"
+
+cat > "$app/Contents/Info.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Yaparr</string>
+  <key>CFBundleDisplayName</key><string>Yaparr</string>
+  <key>CFBundleIdentifier</key><string>com.yaparr.Yaparr</string>
+  <key>CFBundleExecutable</key><string>Yaparr.Desktop</string>
+  <key>CFBundleIconFile</key><string>Yaparr</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>$version</string>
+  <key>CFBundleVersion</key><string>$version</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.social-networking</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Yaparr uses the microphone for voice calls.</string>
+  <key>NSCameraUsageDescription</key><string>Yaparr uses the camera for video calls.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Yaparr finds friends on your local network.</string>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>Yaparr link</string>
+      <key>CFBundleURLSchemes</key><array><string>yaparr</string></array>
+    </dict>
+  </array>
+</dict>
+</plist>
+EOF
+
+# What the hardened runtime must allow: .NET compiles code as it runs, FFmpeg's libraries are loaded from the app's data folder (they are downloaded, so
+# they are not signed with the app), and the microphone and camera are asked for.
+cat > "$stage/Yaparr.entitlements" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key><true/>
+  <key>com.apple.security.cs.allow-unsigned-executable-memory</key><true/>
+  <key>com.apple.security.cs.disable-library-validation</key><true/>
+  <key>com.apple.security.device.audio-input</key><true/>
+  <key>com.apple.security.device.camera</key><true/>
+</dict>
+</plist>
+EOF
+
+# Every library and the program, then the bundle.
+identity="${CODESIGN_IDENTITY:--}"
+while IFS= read -r -d '' file; do
+  if file "$file" | grep -q "Mach-O"; then
+    codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$file"
+  fi
+done < <(find "$app/Contents" -type f -print0)
+codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$app"
+codesign --verify --strict "$app"
+
+zip="$out/Yaparr-$version-macos-$arch.zip"
+rm -f "$zip"
+ditto -c -k --keepParent "$app" "$zip"
+echo "Built $zip"
