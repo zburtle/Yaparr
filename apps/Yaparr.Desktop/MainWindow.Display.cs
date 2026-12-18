@@ -56,7 +56,7 @@ public partial class MainWindow
 
     private void OnTextScaleKey(object? sender, KeyEventArgs e)
     {
-        if ((e.KeyModifiers & KeyModifiers.Control) == 0 || (e.KeyModifiers & KeyModifiers.Alt) != 0) return;
+        if ((e.KeyModifiers & PrimaryKey.Key) == 0 || (e.KeyModifiers & KeyModifiers.Alt) != 0) return;
         int? step = e.Key switch
         {
             Key.OemPlus or Key.Add => 1,

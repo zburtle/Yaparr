@@ -65,7 +65,7 @@ public partial class MainWindow
         Activated += (_, _) => MarkSeenAtEnd();
         AddHandler(KeyDownEvent, (object? _, KeyEventArgs e) =>
         {
-            if (e.Key == Key.End && e.KeyModifiers == KeyModifiers.Control && _selected != null && JumpToLatestButton.IsVisible)
+            if (e.Key == Key.End && PrimaryKey.Is(e.KeyModifiers) && _selected != null && JumpToLatestButton.IsVisible)
             {
                 e.Handled = true;
                 JumpToLatest();
