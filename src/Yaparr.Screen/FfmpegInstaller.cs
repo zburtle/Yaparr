@@ -61,10 +61,35 @@ public sealed record FfmpegPackage(string Version, Uri Url, string Sha256, long 
         "ffmpeg-yaparr-g17a4a474f4-linux-arm64/LICENSE.txt",
         "ffmpeg-yaparr-g17a4a474f4-linux-arm64");
 
+    /// <summary>
+    /// Yaparr's own macOS build for Apple silicon, the asset of the Yaparr.FFmpeg release ffmpeg-13 (the same FFmpeg commit as the others):
+    /// FFmpeg's shared libraries (libavcodec.63.dylib and the others) with the VideoToolbox encoders and decoders and the AVFoundation capture,
+    /// which Yaparr loads into itself. It needs macOS 12 or newer.
+    /// </summary>
+    public static FfmpegPackage MacArm64 { get; } = new(
+        "g17a4a474f4-yaparr-13-macos-arm64",
+        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-13/ffmpeg-yaparr-g17a4a474f4-macos-arm64.zip"),
+        "b4d001a88e43879f7d199fe7e987ffce5d87eca22e48efa8730c97ce5d9aea03",
+        3_102_892,
+        "ffmpeg-yaparr-g17a4a474f4-macos-arm64/bin/libavcodec.63.dylib",
+        "ffmpeg-yaparr-g17a4a474f4-macos-arm64/LICENSE.txt",
+        "ffmpeg-yaparr-g17a4a474f4-macos-arm64");
+
+    /// <summary>Yaparr's own macOS build for Intel Macs, from the same release as <see cref="MacArm64"/>.</summary>
+    public static FfmpegPackage MacX64 { get; } = new(
+        "g17a4a474f4-yaparr-13-macos-x64",
+        new Uri("https://github.com/zburtle/Yaparr.FFmpeg/releases/download/ffmpeg-13/ffmpeg-yaparr-g17a4a474f4-macos-x64.zip"),
+        "14d6327d7b4ee59dbaa3540b7a0218c446f6d17b321a61e44314d3f13fdb57f4",
+        3_766_551,
+        "ffmpeg-yaparr-g17a4a474f4-macos-x64/bin/libavcodec.63.dylib",
+        "ffmpeg-yaparr-g17a4a474f4-macos-x64/LICENSE.txt",
+        "ffmpeg-yaparr-g17a4a474f4-macos-x64");
+
     /// <summary>The build to download for the system this runs on, or null if there is none (another system, or a processor there is no build for).</summary>
     public static FfmpegPackage? ForThisSystem =>
         OperatingSystem.IsWindows() ? Default
         : OperatingSystem.IsLinux() ? RuntimeInformation.OSArchitecture switch { Architecture.X64 => LinuxX64, Architecture.Arm64 => LinuxArm64, _ => null }
+        : OperatingSystem.IsMacOS() ? RuntimeInformation.OSArchitecture switch { Architecture.X64 => MacX64, Architecture.Arm64 => MacArm64, _ => null }
         : null;
 }
 
