@@ -224,6 +224,21 @@ public sealed class PeerNetwork : IDisposable
         });
     }
 
+    /// <summary>
+    /// Sends a hello to each of the <paramref name="ports"/> at <paramref name="address"/>, in that order and one each, for the meeting of two strict routers
+    /// (<see cref="PortPunch"/>); the order matters, since each hello is a new destination and gets the router's next port. The first to be answered from the
+    /// port that was aimed at becomes the connection. Returns the connection that sent them, which is still waiting if nothing answered (close it then).
+    /// </summary>
+    internal PeerConnection? Punch(PeerId target, IPAddress address, IReadOnlyList<int> ports)
+    {
+        if (ports.Count == 0) return null;
+        var endPoints = ports.Select(p => new IPEndPoint(address, p)).ToList();
+        var conn = Connect(endPoints[0], target);
+        if (conn.State != ConnectionState.Connecting) return null;
+        conn.SendHelloTo(endPoints);
+        return conn;
+    }
+
     public PeerConnection ConnectVia(PeerConnection relay, PeerId target)
     {
         if (relay.IsRelayed || relay.State != ConnectionState.Established || relay.RemoteId is not { } relayId)

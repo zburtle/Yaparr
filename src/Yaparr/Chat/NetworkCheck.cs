@@ -31,6 +31,10 @@ public sealed record ConnectionPaths(
 {
     public int Total => Direct + ViaMember + ViaServer;
 
+    /// <summary>Times two strict routers tried to meet by each other's next ports since the node started, and how many of them ended in a direct connection (<c>ChatNode.Punch.cs</c>).</summary>
+    public long PortPunchesTried { get; init; }
+    public long PortPunchesWorked { get; init; }
+
     /// <summary>How many of the people reached now are on connections whose keys include ML-KEM.</summary>
     public int PostQuantum { get; init; }
 

@@ -41,6 +41,9 @@ public sealed class ChatNodeOptions
 
     public bool EnableRelaying { get; init; } = true;
 
+    /// <summary>Two members behind strict routers who are connected through a member try to meet directly, by sending to the ports each other's routers will give next (<c>ChatNode.Punch.cs</c>).</summary>
+    public bool PunchPorts { get; init; } = true;
+
     /// <summary>
     /// Whether this node passes things on for others: relays connections between members who cannot reach each other, and passes streams on
     /// further down their tree. Off, it still connects through other people's relays itself. Can be changed while running
@@ -2115,7 +2118,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Vb = ShortVoiceStates ? true : null, Zp = CompressMessages ? true : null, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Sym = HasStrictRouter ? true : null, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Vb = ShortVoiceStates ? true : null, Zp = CompressMessages ? true : null, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -2222,6 +2225,7 @@ public sealed partial class ChatNode : IDisposable
                 peer.Degree = wire.Deg;
                 peer.CanRelay = wire.Rly;
                 peer.StrictRouter = wire.Sym == true;
+                ConsiderPunch(peer);
                 if (wire.Fr != null) OnFriendRelayOffer(peer, wire.Fr);
                 NoteDecodes(peer.Id, wire.Dec);
                 peer.TakesContentPq = wire.Sg == true;
@@ -2336,13 +2340,17 @@ public sealed partial class ChatNode : IDisposable
                 if (wire.Mx != null) OnMediaControl(peer, mediaRoom, wire.Mx);
                 break;
 
+            case Wire.Punch when wire.Pm != null:
+                OnPunch(peer, wire.Pm);
+                break;
+
             case Wire.Caps when wire.Fr != null:
                 OnFriendRelayOffer(peer, wire.Fr);
                 break;
 
             case Wire.Caps when wire.Rly != null:
                 peer.CanRelay = wire.Rly;
-                if (wire.Sym != null) peer.StrictRouter = wire.Sym == true;
+                if (wire.Sym != null) { peer.StrictRouter = wire.Sym == true; ConsiderPunch(peer); }
                 // A member that can now relay may be the way to someone we could not reach.
                 foreach (var target in _introducedVia.Where(kv => kv.Value.ContainsKey(peer.Id)).Select(kv => kv.Key).ToList())
                     if (wire.Rly == true && WantsPeerRelay(target)) ScheduleRelayFallback(target);

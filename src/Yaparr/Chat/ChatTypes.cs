@@ -144,6 +144,9 @@ internal sealed class Wire
     /// <summary>The sender's router gives a new public port for every destination (symmetric NAT), so others reach it only if they guess the port. Absent from older versions.</summary>
     public bool? Sym { get; set; }
 
+    /// <summary>With <see cref="Wire.Punch"/>: "req|round", or "inf|round|address|next port|step" (or "inf|round" alone when the sender cannot say), see <c>ChatNode.Punch.cs</c>.</summary>
+    [JsonPropertyName("pm")] public string? Pm { get; set; }
+
     /// <summary>Where to ask for the sender's phone to be woken (a wake address), in a hello or when it changes; empty says there is none. Absent from older versions.</summary>
     public string? Wake { get; set; }
 
@@ -286,6 +289,9 @@ internal sealed class Wire
 
     /// <summary>A person is typing: unsigned, never kept, never passed on. In a room <c>Room</c> says which; without it, it is a direct chat with the sender.</summary>
     public const string Typing = "typ";
+
+    /// <summary>Two members behind strict routers, reached through a member, say which ports their routers will give next so that they can meet (<c>Pm</c>). Unsigned, never kept, never passed on.</summary>
+    public const string Punch = "pnch";
 
     /// <summary>How far the sender has read the direct chat with you (<c>Ts</c>, the time of the newest of your messages they read), or, with <c>On</c> false, that they stopped saying so. Unsigned, never passed on; sent only with read receipts on.</summary>
     public const string ReadReceipt = "rr";
