@@ -149,6 +149,7 @@ public class JellyfinClientTests
     [Fact]
     public void The_sign_in_is_kept_sealed_on_this_device_and_left_out_of_a_backup()
     {
+        using var sealing = new SealedForTest();
         var dir = Path.Combine(Path.GetTempPath(), "yaparr-jellyfin-" + Guid.NewGuid().ToString("N"));
         try
         {
