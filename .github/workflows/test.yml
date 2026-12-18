@@ -67,6 +67,27 @@ jobs:
       - name: Build the desktop app
         run: dotnet build apps/Yaparr.Desktop -c Release
 
+  # The macOS app is not built yet (docs/macos-parity.md). This job builds the desktop app for macOS and runs the tests there, to show what
+  # breaks first. It is not a required check, and a failure does not fail the pull request (continue-on-error) until it passes; then
+  # the line can go and the job can be made required.
+  macos:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the desktop app
+        run: dotnet build apps/Yaparr.Desktop -c Release
+
+      - name: Test
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone"
+
   test-alone:
     needs: changes
     if: needs.changes.outputs.code == 'true'
