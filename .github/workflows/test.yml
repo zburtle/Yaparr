@@ -90,6 +90,7 @@ jobs:
 
       # Downloads the macOS FFmpeg build from the Yaparr.FFmpeg release and checks that it loads, encodes and has the Mac's capture device.
       - name: FFmpeg on the Mac
+        if: ${{ !cancelled() }}
         env:
           YAPARR_MAC_SMOKE: "1"
         run: dotnet test tests/Yaparr.Tests -c Release --no-build --filter "FullyQualifiedName~MacFfmpegSmokeTests" --logger "console;verbosity=detailed"
