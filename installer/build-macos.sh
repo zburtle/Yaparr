@@ -106,8 +106,13 @@ while IFS= read -r -d '' file; do
     codesign --force --sign "$identity" "$file"
   fi
 done < <(find "$app/Contents" -type f -print0)
-codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$app"
-codesign --verify --strict "$app"
+codesign --force --deep --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$app"
+if ! codesign --verify --deep --strict "$app"; then
+  # Say which part is unsigned, since the message alone does not.
+  codesign -dvv "$app/Contents/MacOS/System.Security.Cryptography.OpenSsl.dll" || true
+  xattr -l "$app/Contents/MacOS/System.Security.Cryptography.OpenSsl.dll" || true
+  exit 1
+fi
 
 zip="$out/Yaparr-$version-macos-$arch.zip"
 rm -f "$zip"
