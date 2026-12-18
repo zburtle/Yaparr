@@ -101,6 +101,9 @@ identity="${CODESIGN_IDENTITY:--}"
 while IFS= read -r -d '' file; do
   if file "$file" | grep -q "Mach-O"; then
     codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$file"
+  elif [[ "$file" == "$app/Contents/MacOS/"* ]]; then
+    # The managed .dll files sit next to the program, so macOS counts each as part of the code and wants it signed too.
+    codesign --force --sign "$identity" "$file"
   fi
 done < <(find "$app/Contents" -type f -print0)
 codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$app"
