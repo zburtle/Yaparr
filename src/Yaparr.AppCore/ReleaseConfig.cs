@@ -26,7 +26,23 @@ public sealed class ReleaseConfig
     private static ReleaseConfig? s_current;
 
     /// <summary>The config this program was released with: the file beside it, or what the platform gave to <see cref="Use"/> (Android keeps it in the package).</summary>
-    public static ReleaseConfig Current => s_current ??= Load(AppContext.BaseDirectory);
+    public static ReleaseConfig Current => s_current ??= Load(DataFilesDirectory);
+
+    /// <summary>
+    /// Where the files that ship beside the program are (this file, the licence texts): its own folder, except in a Mac app bundle, where macOS signs only code in
+    /// <c>Contents/MacOS</c> and the files are in <c>Contents/Resources</c>.
+    /// </summary>
+    public static string DataFilesDirectory
+    {
+        get
+        {
+            string here = AppContext.BaseDirectory;
+            if (!OperatingSystem.IsMacOS()) return here;
+            var folder = new DirectoryInfo(here.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
+            return folder.Name == "MacOS" && folder.Parent is { Name: "Contents" } contents && Directory.Exists(Path.Combine(contents.FullName, "Resources"))
+                ? Path.Combine(contents.FullName, "Resources") : here;
+        }
+    }
 
     /// <summary>For a platform where the file cannot sit beside the program: sets what <see cref="Current"/> is.</summary>
     public static void Use(ReleaseConfig config) => s_current = config;

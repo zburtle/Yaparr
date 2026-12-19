@@ -236,7 +236,7 @@ public partial class MainWindow : Window
 
     private async void OpenLicences_Click(object? sender, RoutedEventArgs e)
     {
-        var path = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
+        var path = Path.Combine(Yaparr.AppCore.ReleaseConfig.DataFilesDirectory, "THIRD-PARTY-NOTICES.txt");
         try
         {
             if (!await Launcher.LaunchFileInfoAsync(new FileInfo(path)))
