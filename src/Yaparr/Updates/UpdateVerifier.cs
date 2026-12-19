@@ -53,6 +53,40 @@ public static class UpdateVerifier
     public static string LinuxUpdateRunnerScript { get; } = UpdateRunnerScript.Replace("\r", "");
 
     /// <summary>
+    /// What runs, detached, after the app has asked to be closed for an update on a Mac. Arguments: the app's process id, the Yaparr.app that is running, the
+    /// downloaded zip and its SHA-256. It waits for the app to end (thirty seconds at most), checks the zip again, unpacks it into a folder of its own, checks
+    /// that what came out is a Yaparr.app with an intact signature, swaps it for the old one (put back if the swap fails) and starts the app again, with the
+    /// failure marked for it if anything went wrong (the same variables as on Linux).
+    /// </summary>
+    private const string MacRunnerScript = """
+        pid=$1; bundle=$2; zip=$3; sha=$4
+        n=0
+        while kill -0 "$pid" 2>/dev/null; do
+          n=$((n+1))
+          [ "$n" -gt 300 ] && exit 4
+          sleep 0.1
+        done
+        ok=0
+        work=$(mktemp -d "${TMPDIR:-/tmp}/yaparr-update.XXXXXX") || work=
+        if [ -n "$work" ]; then
+          have=$(/usr/bin/shasum -a 256 "$zip" 2>/dev/null | cut -d' ' -f1 | tr 'A-F' 'a-f')
+          want=$(printf '%s' "$sha" | tr 'A-F' 'a-f')
+          if [ -n "$have" ] && [ "$have" = "$want" ] && /usr/bin/ditto -x -k "$zip" "$work" && [ -d "$work/Yaparr.app/Contents/MacOS" ]              && /usr/bin/codesign --verify --deep --strict "$work/Yaparr.app" 2>/dev/null; then
+            old="$bundle.old.$$"
+            if mv "$bundle" "$old"; then
+              if mv "$work/Yaparr.app" "$bundle"; then ok=1; rm -rf "$old"; else mv "$old" "$bundle"; fi
+            fi
+          fi
+          rm -rf "$work"
+        fi
+        [ "$ok" = 1 ] || { YAPARR_UPDATE_FAILED=1; export YAPARR_UPDATE_FAILED; }
+        YAPARR_RESTARTED=1; export YAPARR_RESTARTED
+        exec "$bundle/Contents/MacOS/Yaparr.Desktop"
+        """;
+
+    public static string MacUpdateRunnerScript { get; } = MacRunnerScript.Replace("\r", "");
+
+    /// <summary>
     /// What runs, detached, after the app has asked to be closed for an update on Windows: it runs the installer with the arguments it was given and waits for it,
     /// and then starts the app again, with the failure marked for it if the installer did not succeed (the same variables as on Linux). Without it an update
     /// would leave the person to find the app again, because a quiet install has no last page with a "Launch Yaparr" box. 0 and 3010 (done, a restart would

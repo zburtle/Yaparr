@@ -22,7 +22,7 @@ public static partial class Updater
     /// <summary>Where the steps of an update are written (the log), so a failed update can be understood afterwards.</summary>
     public static Action<string>? Log { get; set; }
 
-    /// <summary>Windows ships an MSI and Debian/Ubuntu a .deb; on other systems there is no installer to update from.</summary>
+    /// <summary>Windows ships an MSI, Debian/Ubuntu a .deb and a Mac a zipped app; on other systems there is no installer to update from.</summary>
     public static string? Repository => InstallerExtension is null || IsFlatpak ? null : ProjectRepository;
 
     // The repository this build's releases are in, whether or not it can install them itself.
@@ -57,7 +57,7 @@ public static partial class Updater
     public const string VelopackFeedName = "releases.win.json";
 
     private static string? InstallerExtension =>
-        OperatingSystem.IsWindows() ? (IsVelopack ? "-full.nupkg" : ".msi") : OperatingSystem.IsLinux() ? ".deb" : null;
+        OperatingSystem.IsWindows() ? (IsVelopack ? "-full.nupkg" : ".msi") : OperatingSystem.IsLinux() ? ".deb" : MacBundle != null ? ".zip" : null;
 
     /// <summary>
     /// True for Velopack's installer of a release (installer/build.ps1). A copy installed from the MSI updates by running it, which moves it to
@@ -65,6 +65,18 @@ public static partial class Updater
     /// </summary>
     public static bool IsVelopackSetup(string name) =>
         OperatingSystem.IsWindows() && !IsVelopack && name.StartsWith("Yaparr-", StringComparison.OrdinalIgnoreCase) && name.EndsWith("-x64-setup.exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The Yaparr.app this copy runs from on a Mac; null elsewhere, and for a copy that is not in an app (one started from the build folder, which has nothing to replace).</summary>
+    public static string? MacBundle => OperatingSystem.IsMacOS() ? MacBundleOf(AppContext.BaseDirectory) : null;
+
+    internal static string? MacBundleOf(string baseDirectory)
+    {
+        var dir = Path.TrimEndingDirectorySeparator(baseDirectory);
+        if (!dir.EndsWith(".app/Contents/MacOS", StringComparison.Ordinal)) return null;
+        return dir[..^"/Contents/MacOS".Length];
+    }
+
+    private static string MacArchitecture => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
 
     /// <summary>Debian architecture name of this process, as used in the .deb file name.</summary>
     private static string DebArchitecture => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "amd64";
@@ -74,6 +86,7 @@ public static partial class Updater
     {
         if (InstallerExtension is not { } ext || !name.EndsWith(ext, StringComparison.OrdinalIgnoreCase)) return false;
         if (IsVelopack) return name.StartsWith(VelopackPackageId + "-", StringComparison.OrdinalIgnoreCase);
+        if (ext == ".zip") return name.StartsWith("Yaparr-", StringComparison.OrdinalIgnoreCase) && name.EndsWith($"-macos-{MacArchitecture}.zip", StringComparison.OrdinalIgnoreCase);
         return ext != ".deb" || name.EndsWith($"_{DebArchitecture}.deb", StringComparison.OrdinalIgnoreCase);
     }
 
@@ -256,6 +269,19 @@ public static partial class Updater
             Log?.Invoke("update: the quiet update did not start, so the installer is run with its pages");
             using var msiexec = Process.Start(new ProcessStartInfo("msiexec.exe", $"/i \"{path}\"") { UseShellExecute = false });
             await WaitUntilOpenedByAnotherAsync(path, ct);
+            return true;
+        }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // The app is replaced by a helper once it has closed: the files of a running program are not swapped under it. The helper checks the zip again.
+            await UpdateVerifier.VerifyAsync(path, sha256, ct);
+            var bundle = MacBundle ?? throw new InvalidOperationException("This copy of Yaparr is not in an app that can be replaced.");
+            var program = Environment.ProcessPath ?? throw new InvalidOperationException("Could not find the program to start again.");
+            var mac = new ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+            foreach (var arg in new[] { "-c", UpdateVerifier.MacUpdateRunnerScript, "yaparr-update", Environment.ProcessId.ToString(), bundle, path, sha256 }) mac.ArgumentList.Add(arg);
+            using var helper = Process.Start(mac) ?? throw new InvalidOperationException("Could not start the update.");
+            Log?.Invoke("update: Yaparr is replaced once it has closed, and then starts again (" + program + ")");
             return true;
         }
 
