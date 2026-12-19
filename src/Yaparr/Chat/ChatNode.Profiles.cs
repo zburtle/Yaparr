@@ -38,50 +38,7 @@ public sealed partial class ChatNode
     public event Action<PeerId>? StatusSeen;
 
     private static bool StatusDiffers(StoredPresence? old, StoredPresence now) =>
-        (old?.Status, old?.Emoji, old?.Dnd == true, old?.Game, old?.GameId) != (now.Status, now.Emoji, now.Dnd == true, now.Game, now.GameId);
-
-    private GameActivity? _myGame;
-
-    /// <summary>The game you are sharing as playing now, or null. Kept on this device only (it is the game this computer runs, so it is not copied to your other devices).</summary>
-    public GameActivity? MyGame { get { lock (_beaconGate) return _myGame; } }
-
-    /// <summary>
-    /// Says which game you are playing, or null for none. It goes on your presence in every room, so everyone in them sees it; call it only when the person has chosen to share it.
-    /// </summary>
-    public void SetPlaying(GameActivity? game)
-    {
-        if (game != null)
-        {
-            var name = game.Name.Trim();
-            if (name.Length == 0 || name.Any(char.IsControl)) game = null;
-            else game = new GameActivity(name.Length <= SignedPresence.MaxGame ? name : name[..SignedPresence.MaxGame], game.AppId);
-        }
-        lock (_beaconGate)
-        {
-            if (_myGame == game) return;
-            _myGame = game;
-        }
-        foreach (var room in _rooms.Values) SendPresence(room);
-        StatusChanged?.Invoke();
-    }
-
-    /// <summary>The game a person (an account) is playing, from their newest presence beacon; null when they share none, are not online, or we have not heard. Only a game the person signed for is shown.</summary>
-    public GameActivity? PlayingOf(PeerId account)
-    {
-        if (account == AccountId) return MyGame;
-        StoredPresence? best = null;
-        long cutoff = Environment.TickCount64 - (long)PresenceLifetime.TotalMilliseconds;
-        foreach (var room in _rooms.Values)
-            lock (room.IndirectGate)
-                foreach (var entry in room.Presence.Values)
-                {
-                    var b = entry.Beacon;
-                    if (b.Gone || entry.SeenAt < cutoff || best != null && b.Ts <= best.Ts) continue;
-                    PeerId owner = SignedPresence.TryGetAccount(b, out _, out var acct) ? acct : new PeerId(b.From);
-                    if (owner == account) best = b;
-                }
-        return best?.Game is { } name ? new GameActivity(name, best.GameId) : null;
-    }
+        (old?.Status, old?.Emoji, old?.Dnd == true) != (now.Status, now.Emoji, now.Dnd == true);
 
     /// <summary>Your custom status changed, here or on another of your devices.</summary>
     public event Action? StatusChanged;

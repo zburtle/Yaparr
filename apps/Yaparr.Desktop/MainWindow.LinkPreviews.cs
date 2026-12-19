@@ -60,7 +60,6 @@ public partial class MainWindow
 
     private async Task OpenLinkAsync(string url)
     {
-        if (SteamLink.Classify(url) != null) { await OpenSteamLinkAsync(url); return; }
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https")) return;
         if (!await Dialogs.ConfirmAsync(this, "Open this link?", url + "\n\nIt opens in your browser, and the site will see your address.", "Open", "Cancel")) return;
         try
@@ -69,18 +68,5 @@ public partial class MainWindow
                 await Dialogs.MessageAsync(this, "Open link", "Open " + url + " in a browser.");
         }
         catch (Exception ex) { StatusText.Text = "Couldn't open the link: " + ex.Message; }
-    }
-
-    // A steam:// link is the sender's word for what Steam should do, so only the few allowed forms open, and each says what it will do first.
-    private async Task OpenSteamLinkAsync(string url)
-    {
-        var what = SteamLink.Describe(url, id => SteamDetector.NameOf(id));
-        if (!await Dialogs.ConfirmAsync(this, "Open this in Steam?", url + "\n\n" + what + " Only open it if you know the person who sent it.", "Open", "Cancel")) return;
-        try
-        {
-            if (!await Launcher.LaunchUriAsync(new Uri(url)))
-                await Dialogs.MessageAsync(this, "Open in Steam", "Steam did not open. Is it installed? The link is " + url);
-        }
-        catch (Exception ex) { StatusText.Text = "Couldn't open Steam: " + ex.Message; }
     }
 }
