@@ -34,4 +34,34 @@ public class MacScreenSmokeTests(Xunit.Abstractions.ITestOutputHelper output)
             output.WriteLine("permission missing, as expected on a runner: " + ex.Message);
         }
     }
+
+    [Fact]
+    public async Task A_window_is_listed_and_a_picture_of_it_is_taken()
+    {
+        if (!Enabled) return;
+        var folder = Path.Combine(Path.GetTempPath(), "yaparr-mac-window-" + Guid.NewGuid().ToString("N"));
+        string installed = await FfmpegInstaller.InstallAsync(FfmpegPackage.ForThisSystem!, directory: folder);
+        Environment.SetEnvironmentVariable("YAPARR_FFMPEG_LIBS", installed);
+        FfmpegLibraries.LookAgain();
+        Assert.True(FfmpegLibraries.TryLoad(out var why), why);
+        // A window of our own to look at: Calculator, which has a window as soon as it starts and is closed again below.
+        using (var open = System.Diagnostics.Process.Start("/usr/bin/open", ["-a", "Calculator"])) await open!.WaitForExitAsync();
+        try
+        {
+            await Task.Delay(4000);
+            var windows = ShareWindows.List(Environment.ProcessId);
+            output.WriteLine($"windows: {windows.Count}: {string.Join("; ", windows.Select(w => w.Label))}");
+            var calculator = windows.FirstOrDefault(w => w.Program.Contains("Calculator", StringComparison.OrdinalIgnoreCase));
+            if (calculator == null) { output.WriteLine("no Calculator window was listed (titles need the Screen Recording permission)"); return; }
+            Assert.True(ShareWindows.Exists(calculator.Handle));
+            using var capture = new InProcessCapture(new ScreenOptions { Fps = 10, WindowHandle = calculator.Handle, MaxWidth = 1280, MaxHeight = 720 });
+            await capture.WaitForFirstAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
+            output.WriteLine($"window capture works: {capture.Width}x{capture.Height}");
+        }
+        finally
+        {
+            using var quit = System.Diagnostics.Process.Start("/usr/bin/osascript", ["-e", "tell application \"Calculator\" to quit"]);
+            await quit!.WaitForExitAsync();
+        }
+    }
 }

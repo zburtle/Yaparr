@@ -614,7 +614,7 @@ public sealed partial class ScreenSharer : IDisposable
         if (_levelRestart) { _levelRestart = false; _switch = true; }
         // x11grab cannot follow a window that changes size: it stops, and the capture starts again at the new size (viewers pick the new size up at the next key frame).
         // Only if pictures were flowing for a while and the window is still open; otherwise this is a real failure and ends the share.
-        if (!ct.IsCancellationRequested && !_switch && OperatingSystem.IsLinux() && started && run.WindowHandle is { } window
+        if (!ct.IsCancellationRequested && !_switch && (OperatingSystem.IsLinux() || OperatingSystem.IsMacOS()) && started && run.WindowHandle is { } window
             && Environment.TickCount64 - startedAtMs > 1000 && ShareWindows.Exists(window))
         {
             await Task.Delay(300, ct).ConfigureAwait(false);

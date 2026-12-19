@@ -36,6 +36,7 @@ public static class ShareWindows
     public static int ProcessId(long handle)
     {
         if (OperatingSystem.IsLinux()) return X11Windows.ProcessId(handle);
+        if (OperatingSystem.IsMacOS()) return MacWindows.ProcessId(handle);
         if (!OperatingSystem.IsWindows()) return 0;
         GetWindowThreadProcessId((IntPtr)handle, out uint pid);
         return (int)pid;
@@ -56,7 +57,7 @@ public static class ShareWindows
     /// <summary>On Linux, the window's class names (see <see cref="X11Windows.Classes"/>); empty elsewhere.</summary>
     public static IReadOnlyList<string> Classes(long handle) => OperatingSystem.IsLinux() ? X11Windows.Classes(handle) : Array.Empty<string>();
 
-    public static bool Exists(long handle) => OperatingSystem.IsLinux() ? X11Windows.Exists(handle) : OperatingSystem.IsWindows() && IsWindow((IntPtr)handle);
+    public static bool Exists(long handle) => OperatingSystem.IsLinux() ? X11Windows.Exists(handle) : OperatingSystem.IsMacOS() ? MacWindows.ProcessId(handle) != 0 : OperatingSystem.IsWindows() && IsWindow((IntPtr)handle);
 
     /// <summary>
     /// The windows you could share: visible, not minimised, with a title, and not hidden helper windows (tool windows, and
@@ -65,6 +66,7 @@ public static class ShareWindows
     public static IReadOnlyList<ShareWindow> List(int? exceptProcessId = null)
     {
         if (OperatingSystem.IsLinux()) return X11Windows.List(exceptProcessId);
+        if (OperatingSystem.IsMacOS()) return MacWindows.List(exceptProcessId);
         if (!OperatingSystem.IsWindows()) return Array.Empty<ShareWindow>();
         var found = new List<ShareWindow>();
         EnumWindows((hwnd, _) =>
