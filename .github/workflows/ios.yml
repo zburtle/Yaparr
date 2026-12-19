@@ -34,14 +34,16 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The iOS workload is built for one Xcode (26.x for .NET 10): use the newest the runner has.
-      - name: Choose the newest Xcode
+      # The iOS workload of the 10.0.3xx SDK is the one for iOS 26.5, so Xcode 26.5.
+      - name: Choose Xcode 26.5
         run: |
           ls -d /Applications/Xcode*.app
-          newest=$(ls -d /Applications/Xcode_2[67]*.app 2>/dev/null | sort -V | tail -1)
+          newest=$(ls -d /Applications/Xcode_26.5*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
           xcode-select -p
+          sudo xcodebuild -runFirstLaunch || true
           xcodebuild -version
+          xcrun -f install_name_tool || true
           xcrun simctl list runtimes
 
       # The runner has SDKs from 8 to 11 and uses the newest, whose iOS workload wants an Xcode (27) that does not exist on the runners yet. The 10.0.4xx SDK's
