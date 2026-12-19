@@ -74,6 +74,28 @@ jobs:
       - name: Build the iPhone app for the simulator
         run: dotnet build apps/Yaparr.iOS -c Debug -r iossimulator-arm64 -bl:ios.binlog
 
+      # Starts the app in an iPhone simulator, waits a few seconds and takes a picture of the screen.
+      - name: Run it in the simulator
+        run: |
+          app=$(find apps/Yaparr.iOS/bin -name '*.app' -type d | head -1)
+          echo "app: $app"
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if 'iPhone' in x['name']))")
+          echo "simulator: $udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          xcrun simctl launch "$udid" org.yaparr.ios
+          sleep 8
+          xcrun simctl io "$udid" screenshot ios-start.png
+          xcrun simctl spawn "$udid" launchctl list | grep -i yaparr || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-start-screen
+          path: ios-start.png
+          retention-days: 7
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
