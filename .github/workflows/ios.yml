@@ -31,7 +31,7 @@ jobs:
 
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.4xx
+          dotnet-version: 10.0.x
 
       # The iOS workload is built for one Xcode (26.x for .NET 10): use the newest the runner has.
       - name: Choose the newest Xcode
@@ -42,6 +42,14 @@ jobs:
           xcode-select -p
           xcodebuild -version
           xcrun simctl list runtimes
+
+      # The runner has SDKs from 8 to 11 and uses the newest, whose iOS workload wants an Xcode (27) that does not exist on the runners yet. The 10.0.4xx SDK's
+      # workload is for Xcode 26. (This file is only made on the runner.)
+      - name: Use the 10.0.4xx SDK
+        run: |
+          dotnet new globaljson --sdk-version "$(dotnet --list-sdks | grep -E '^10\.0\.4' | sort -V | tail -1 | cut -d' ' -f1)" --roll-forward disable
+          cat global.json
+          dotnet --version
 
       # The workload comes from Microsoft's servers, which now and then answer with server errors for a while: try a few times, waiting longer each time.
       - name: Install the iOS workload
@@ -55,14 +63,10 @@ jobs:
           done
           exit 1
 
-      - name: Which workload versions exist
+      - name: Which iOS workload is installed
         run: |
-          which dotnet; dotnet --list-sdks; dotnet --version
-          dotnet workload search version --take 80 | grep -E '^10\.' | head -30 || true
-          for v in $(dotnet workload search version --take 80 | grep -E '^10\.' | head -14); do
-            dotnet workload install ios --version "$v" >/dev/null 2>&1 && echo "$v -> $(ls ~/.dotnet/packs | grep -i 'Microsoft.iOS.Sdk' | tr '\n' ' ')" || echo "$v -> install failed"
-            dotnet workload clean >/dev/null 2>&1 || true
-          done
+          dotnet workload list
+          ls ~/.dotnet/packs | grep -i 'Microsoft.iOS' || true
 
       - name: Build the iPhone app for the simulator
         run: dotnet build apps/Yaparr.iOS -c Debug -r iossimulator-arm64 -bl:ios.binlog
