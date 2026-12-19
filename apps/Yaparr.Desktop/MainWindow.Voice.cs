@@ -166,6 +166,15 @@ public partial class MainWindow
                 hint += " (while Yaparr is in front)";
             }
         }
+        else if (OperatingSystem.IsMacOS())
+        {
+            try { _pushToTalkHook = new MacGlobalKeyHook(trigger, down => UI(() => SetPushToTalkHeld(down))); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+            {
+                _log.Write("push to talk works only while Yaparr is in front: " + ex.Message);
+                hint += " (while Yaparr is in front)";
+            }
+        }
         else
         {
             hint += " (while Yaparr is in front)";
