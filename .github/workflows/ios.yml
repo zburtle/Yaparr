@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-26]
+        runner: [macos-26]
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,7 +56,12 @@ jobs:
           exit 1
 
       - name: Which workload versions exist
-        run: dotnet workload search version --take 12 || true
+        run: dotnet --version
+          dotnet workload search version --take 80 | grep -E '^10\.' | head -30 || true
+          for v in $(dotnet workload search version --take 80 | grep -E '^10\.' | head -14); do
+            dotnet workload install ios --version "$v" >/dev/null 2>&1 && echo "$v -> $(ls ~/.dotnet/packs | grep -i 'Microsoft.iOS.Sdk' | tr '\n' ' ')" || echo "$v -> install failed"
+            dotnet workload clean >/dev/null 2>&1 || true
+          done
 
       - name: Build the iPhone app for the simulator
         run: dotnet build apps/Yaparr.iOS -c Debug -r iossimulator-arm64 -bl:ios.binlog
