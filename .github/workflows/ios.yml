@@ -56,7 +56,8 @@ jobs:
           exit 1
 
       - name: Which workload versions exist
-        run: dotnet --version
+        run: |
+          dotnet --version
           dotnet workload search version --take 80 | grep -E '^10\.' | head -30 || true
           for v in $(dotnet workload search version --take 80 | grep -E '^10\.' | head -14); do
             dotnet workload install ios --version "$v" >/dev/null 2>&1 && echo "$v -> $(ls ~/.dotnet/packs | grep -i 'Microsoft.iOS.Sdk' | tr '\n' ' ')" || echo "$v -> install failed"
