@@ -1,6 +1,6 @@
 // More stand-ins for what the Android app does with Android (see Stubs.cs): the activity, notifications, push, the app's own updates, the fingerprint, and what
 // the session does with the camera and screen sharing. Each does nothing or says it is not available, so the shared screens run and show it.
-#pragma warning disable CA1822, CA1823, IDE0060, CS0067, CS1998
+#pragma warning disable CA1822, CA1823, IDE0060, CS0067, CS1998, CS0649, CS0169, CS0414
 
 using Android.Content;
 using Android.Views;
