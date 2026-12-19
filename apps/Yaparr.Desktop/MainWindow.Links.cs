@@ -23,6 +23,22 @@ public partial class MainWindow
         StartViewing();
         if (Program.StartupLink is { } first) _waitingLinks.Enqueue(first);
         ListenForOtherCopies();
+        ListenForMacLinks();
+    }
+
+    // On a Mac a click on a yaparr:// link reaches the program as an Apple Event, never as a command line argument (so Program.Main sees nothing, whether the
+    // program is running or is being started by the click). Avalonia hands it over as a protocol activation.
+    private bool _macLinksHeard;
+
+    private void ListenForMacLinks()
+    {
+        if (!OperatingSystem.IsMacOS() || _macLinksHeard) return;
+        if (Avalonia.Application.Current?.TryGetFeature(typeof(Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime)) is not Avalonia.Controls.ApplicationLifetimes.IActivatableLifetime lifetime) return;
+        _macLinksHeard = true;
+        lifetime.Activated += (_, e) =>
+        {
+            if (e is Avalonia.Controls.ApplicationLifetimes.ProtocolActivatedEventArgs { Uri: { } uri } && DeepLink.Parse(uri.ToString()) is { } link) UI(() => { QueueLink(link); });
+        };
     }
 
     // Also while the app lock is asking, so that a second start brings this window up instead of running beside it.
