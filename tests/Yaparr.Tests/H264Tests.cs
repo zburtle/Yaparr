@@ -117,7 +117,7 @@ public class H264Tests
         var auto = ScreenSharer.Plan(new ScreenOptions { X11Display = null, Display = display }, new[] { GpuVendor.Nvidia, GpuVendor.Amd, GpuVendor.Intel }, adaptersGiven: true, h265: false);
         // The cards tried depend on the system: NVIDIA, AMD and Intel on Windows; NVIDIA and VA-API on Linux.
         Assert.Equal(HardwareEncoders.InOrder.Select(card => (ScreenCodec.H264, (HardwareEncoder?)card)).Append((ScreenCodec.Vp8, (HardwareEncoder?)null)), auto);
-        Assert.Equal(OperatingSystem.IsLinux() ? 3 : 4, auto.Count);
+        Assert.Equal(OperatingSystem.IsLinux() ? 3 : OperatingSystem.IsMacOS() ? 2 : 4, auto.Count);
 
         // Asking for H.264 never falls back to VP8; asking for VP8 never tries a card; naming a card tries only that one.
         Assert.DoesNotContain(ScreenSharer.Plan(new ScreenOptions { X11Display = null, Display = display, Codec = ScreenCodec.H264 }), p => p.Codec == ScreenCodec.Vp8);

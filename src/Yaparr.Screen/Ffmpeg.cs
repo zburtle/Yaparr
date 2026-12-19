@@ -12,7 +12,7 @@ namespace Yaparr.Screen;
 public enum ScreenCodec { Auto, Vp8, H264, Av1, H265 }
 
 /// <summary>The graphics card encoders FFmpeg can drive for H.264.</summary>
-public enum HardwareEncoder { Nvenc, Amf, Qsv, Vaapi }
+public enum HardwareEncoder { Nvenc, Amf, Qsv, Vaapi, VideoToolbox }
 
 public static class HardwareEncoders
 {
@@ -22,6 +22,7 @@ public static class HardwareEncoders
     /// </summary>
     public static IReadOnlyList<HardwareEncoder> InOrder { get; } = OperatingSystem.IsLinux()
         ? new[] { HardwareEncoder.Nvenc, HardwareEncoder.Vaapi }
+        : OperatingSystem.IsMacOS() ? new[] { HardwareEncoder.VideoToolbox }   // on a Mac, Apple's encoder is the only card there is
         : new[] { HardwareEncoder.Nvenc, HardwareEncoder.Amf, HardwareEncoder.Qsv };
 
     /// <summary>FFmpeg's name for the H.264 encoder.</summary>
@@ -36,6 +37,7 @@ public static class HardwareEncoders
             HardwareEncoder.Nvenc => kind + "_nvenc",
             HardwareEncoder.Amf => kind + "_amf",
             HardwareEncoder.Vaapi => kind + "_vaapi",
+            HardwareEncoder.VideoToolbox => kind + "_videotoolbox",
             _ => kind + "_qsv",
         };
     }
@@ -46,6 +48,7 @@ public static class HardwareEncoders
         HardwareEncoder.Nvenc => "NVIDIA",
         HardwareEncoder.Amf => "AMD",
         HardwareEncoder.Vaapi => "Intel or AMD",
+        HardwareEncoder.VideoToolbox => "Apple",
         _ => "Intel",
     };
 
@@ -76,6 +79,7 @@ public static class HardwareEncoders
             case "amf" or "amd": encoder = HardwareEncoder.Amf; return true;
             case "qsv" or "intel": encoder = HardwareEncoder.Qsv; return true;
             case "vaapi" or "va-api": encoder = HardwareEncoder.Vaapi; return true;
+            case "videotoolbox" or "apple": encoder = HardwareEncoder.VideoToolbox; return true;
             default: encoder = default; return false;
         }
     }

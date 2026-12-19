@@ -192,6 +192,7 @@ public sealed unsafe class InProcessEncoder : IDisposable
         Codec = codec;
         Card = codec == ScreenCodec.Vp8 ? null : card ?? HardwareEncoder.Nvenc;
         if (Card == HardwareEncoder.Vaapi && !OperatingSystem.IsLinux()) throw new PlatformNotSupportedException("VA-API is for Linux.");
+        if (Card == HardwareEncoder.VideoToolbox && !OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException("VideoToolbox is for the Mac.");
         if (Card is HardwareEncoder.Amf or HardwareEncoder.Qsv && !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException($"{HardwareEncoders.Maker(Card.Value)}'s encoder is driven this way on Windows only.");
         string name = Card is { } c ? HardwareEncoders.Name(codec, c) : "libvpx";
         var encoder = ffmpeg.avcodec_find_encoder_by_name(name);
@@ -257,6 +258,9 @@ public sealed unsafe class InProcessEncoder : IDisposable
         (ScreenCodec.H264, HardwareEncoder.Nvenc) => FfmpegArgs.NvencH264Options.Append(("delay", "0")).ToArray(),
         (ScreenCodec.H264, HardwareEncoder.Amf) => new[] { ("usage", "ultralowlatency"), ("quality", "speed"), ("rc", "vbr_latency"), ("profile", "high"), ("forced_idr", "1"), ("aud", "1"), ("async_depth", "1") },
         (ScreenCodec.H264, HardwareEncoder.Qsv) => new[] { ("preset", "veryfast"), ("scenario", "displayremoting"), ("async_depth", "1"), ("profile", "high"), ("forced_idr", "1"), ("aud", "1") },
+        // VideoToolbox: Apple's encoder; realtime and speed over quality, never in software (a share that cannot have the hardware goes on in VP8).
+        (ScreenCodec.H264, HardwareEncoder.VideoToolbox) => new[] { ("realtime", "1"), ("prio_speed", "1"), ("allow_sw", "0"), ("profile", "high") },
+        (ScreenCodec.H265, HardwareEncoder.VideoToolbox) => new[] { ("realtime", "1"), ("prio_speed", "1"), ("allow_sw", "0"), ("profile", "main") },
         (ScreenCodec.H264, HardwareEncoder.Vaapi) => new[] { ("profile", "high"), ("aud", "1"), ("async_depth", "1") },
         // H.265: the same low latency settings as for H.264, by the names the HEVC encoders use. Only graphics cards encode it here.
         (ScreenCodec.H265, HardwareEncoder.Nvenc) => new[] { ("preset", "p4"), ("tune", "ll"), ("rc", "vbr"), ("rc-lookahead", "0"), ("profile", "main"), ("forced-idr", "1"), ("aud", "1"), ("zerolatency", "1"), ("delay", "0") },

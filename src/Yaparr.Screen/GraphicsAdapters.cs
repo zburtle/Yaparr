@@ -56,6 +56,7 @@ public static class GraphicsAdapters
             HardwareEncoder.Amf => vendors.Contains(GpuVendor.Amd),
             HardwareEncoder.Qsv => vendors.Contains(GpuVendor.Intel),
             HardwareEncoder.Vaapi => vendors.Contains(GpuVendor.Intel) || vendors.Contains(GpuVendor.Amd) || vendors.Contains(GpuVendor.Other),
+            HardwareEncoder.VideoToolbox => OperatingSystem.IsMacOS(),
             _ => true,
         };
     }

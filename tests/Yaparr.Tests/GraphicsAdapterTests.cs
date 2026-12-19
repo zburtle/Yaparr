@@ -77,7 +77,7 @@ public class GraphicsAdapterTests(Xunit.Abstractions.ITestOutputHelper output)
         // Never NVIDIA's or AMD's on a computer with Intel graphics only; VP8 still last.
         Assert.DoesNotContain(intelOnly, p => p.Encoder is HardwareEncoder.Nvenc or HardwareEncoder.Amf);
         Assert.Equal((ScreenCodec.Vp8, (HardwareEncoder?)null), intelOnly[^1]);
-        Assert.Contains(intelOnly, p => p.Encoder == (OperatingSystem.IsLinux() ? HardwareEncoder.Vaapi : HardwareEncoder.Qsv));
+        Assert.Contains(intelOnly, p => p.Encoder == (OperatingSystem.IsLinux() ? HardwareEncoder.Vaapi : OperatingSystem.IsMacOS() ? HardwareEncoder.VideoToolbox : HardwareEncoder.Qsv));
 
         // No adapter of a maker whose encoders there are: software only.
         var none = ScreenSharer.Plan(new ScreenOptions { X11Display = null, Display = Monitor }, new[] { GpuVendor.Other }, adaptersGiven: true);
@@ -93,7 +93,8 @@ public class GraphicsAdapterTests(Xunit.Abstractions.ITestOutputHelper output)
 
         // AV1 asked for: on the same cards only, and then what Auto would have done.
         var av1 = ScreenSharer.Plan(new ScreenOptions { X11Display = null, Display = Monitor, Codec = ScreenCodec.Av1 }, new[] { GpuVendor.Nvidia }, adaptersGiven: true);
-        Assert.Equal(new (ScreenCodec, HardwareEncoder?)[] { (ScreenCodec.Av1, HardwareEncoder.Nvenc), (ScreenCodec.H264, HardwareEncoder.Nvenc), (ScreenCodec.Vp8, null) }, av1);
+        if (!OperatingSystem.IsMacOS())   // a Mac has Apple's encoder only, whatever the adapters say
+            Assert.Equal(new (ScreenCodec, HardwareEncoder?)[] { (ScreenCodec.Av1, HardwareEncoder.Nvenc), (ScreenCodec.H264, HardwareEncoder.Nvenc), (ScreenCodec.Vp8, null) }, av1);
     }
 
     [Fact]
@@ -102,6 +103,7 @@ public class GraphicsAdapterTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Contains("not known", GraphicsAdapters.Describe(null));   // when the real ask fails too, it says so
         var line = GraphicsAdapters.Describe(new[] { GpuVendor.Intel });
         Assert.Contains("Intel", line);
+        if (OperatingSystem.IsMacOS()) return;   // the only encoder of a Mac is never left out
         Assert.Contains("h264_nvenc", line);
         Assert.Contains("left out", line);
     }
