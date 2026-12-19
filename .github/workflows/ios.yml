@@ -97,7 +97,25 @@ jobs:
           echo "--- crash reports (host and simulator)"
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null || true
           ls ~/Library/Developer/CoreSimulator/Devices/"$udid"/data/Library/Logs/CrashReporter 2>/dev/null || true
-          for f in ~/Library/Logs/DiagnosticReports/*Yaparr* ~/Library/Developer/CoreSimulator/Devices/"$udid"/data/Library/Logs/CrashReporter/*Yaparr*; do [ -f "$f" ] && head -c 8000 "$f"; done
+          for f in ~/Library/Logs/DiagnosticReports/*Yaparr*; do
+            [ -f "$f" ] || continue
+            echo "=== $f"
+            python3 - "$f" <<'PY'
+          import json, sys
+          t = open(sys.argv[1]).read()
+          body = json.loads(t[t.index("\n") + 1:])
+          print("exception:", json.dumps(body.get("exception")))
+          print("termination:", json.dumps(body.get("termination")))
+          print("asi:", json.dumps(body.get("asi"))[:1500])
+          imgs = body.get("usedImages", [])
+          for th in body.get("threads", []):
+              if th.get("triggered"):
+                  print("triggered thread:", th.get("name") or th.get("queue"))
+                  for fr in th["frames"][:40]:
+                      im = imgs[fr["imageIndex"]] if fr.get("imageIndex") is not None and fr["imageIndex"] < len(imgs) else {}
+                      print("  ", im.get("name"), fr.get("symbol"), fr.get("imageOffset"))
+          PY
+          done
           echo "--- host log of the app"; log show --last 6m --style compact --predicate 'process == "Yaparr.iOS" OR (process == "SpringBoard" AND eventMessage CONTAINS "yaparr")' 2>/dev/null | tail -80 || true
           xcrun simctl io "$udid" screenshot ios-start.png
           
