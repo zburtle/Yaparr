@@ -28,7 +28,10 @@ echo "Building Yaparr $version ($rid)"
 # Invariant globalization removes the dependency on ICU, as on Linux.
 dotnet publish "$root/apps/Yaparr.Desktop/Yaparr.Desktop.csproj" -c Release -r "$rid" --self-contained true \
   -p:Version="$version" -p:UpdateRepository="$repo" -p:InvariantGlobalization=true -p:DebugType=None \
+  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false \
   -o "$app/Contents/MacOS"
+# One program with the managed libraries inside it: macOS signs only Mach-O files in Contents/MacOS, and a loose .dll there makes the bundle unsignable.
+ls -1 "$app/Contents/MacOS"
 chmod 755 "$app/Contents/MacOS/Yaparr.Desktop"
 
 # The icon: the logo's PNGs as an iconset (each size once, and again at twice the size for Retina screens).
@@ -101,16 +104,12 @@ identity="${CODESIGN_IDENTITY:--}"
 while IFS= read -r -d '' file; do
   if file "$file" | grep -q "Mach-O"; then
     codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$file"
-  elif [[ "$file" == "$app/Contents/MacOS/"* ]]; then
-    # The managed .dll files sit next to the program, so macOS counts each as part of the code and wants it signed too.
-    codesign --force --sign "$identity" "$file"
   fi
 done < <(find "$app/Contents" -type f -print0)
-codesign --force --deep --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$app"
+codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$app"
 if ! codesign --verify --deep --strict "$app"; then
   # Say which part is unsigned, since the message alone does not.
-  codesign -dvv "$app/Contents/MacOS/System.Security.Cryptography.OpenSsl.dll" || true
-  xattr -l "$app/Contents/MacOS/System.Security.Cryptography.OpenSsl.dll" || true
+  file "$app/Contents/MacOS/"* || true
   exit 1
 fi
 
