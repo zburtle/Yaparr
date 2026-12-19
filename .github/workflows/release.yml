@@ -1,6 +1,6 @@
 name: Release installer
 
-# The computer app: the MSI, the .deb packages and the Flatpak bundles, with its own version (v1.2.3). The Android app has its own release, with its own
+# The computer app: the MSI, the .deb packages, the Mac app (zipped) and the Flatpak bundles, with its own version (v1.2.3). The Android app has its own release, with its own
 # version (android-v1.2.3), in release-android.yml. Each looks only at the commits that concern it (.github/release/track-filter.js).
 #
 # It runs only when started by hand (Actions, Run workflow, on master), so that many merged changes go out as one release, with the version the
@@ -195,8 +195,36 @@ jobs:
           path: artifacts/flatpak-repo-${{ matrix.arch }}
           if-no-files-found: error
 
+  # The Mac app, zipped (installer/build-macos.sh), for Apple chips and Intel. Signed ad hoc only: there is no Apple Developer ID yet, so a person opens
+  # it the first time with right-click > Open (docs/macos-parity.md). The update is checked against the signed manifest like the others.
+  macos:
+    needs: version
+    if: needs.version.outputs.version != ''
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        arch: [arm64, x64]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the app
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash installer/build-macos.sh '${{ needs.version.outputs.version }}' ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-macos-${{ matrix.arch }}
+          path: artifacts/Yaparr-*-macos-*.zip
+          if-no-files-found: error
+
   publish:
-    needs: [version, windows, deb, flatpak]
+    needs: [version, windows, deb, macos, flatpak]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
     # Where the secret UPDATE_SIGNING_KEY is kept: limited to master in the repository's settings (docs/installer-and-updates.md).
@@ -229,7 +257,7 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           VERSION: ${{ needs.version.outputs.version }}
-        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*.msi installers/*-setup.exe installers/*-full.nupkg installers/releases.win.json installers/*.deb
+        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*.msi installers/*-setup.exe installers/*-full.nupkg installers/releases.win.json installers/*.deb installers/*-macos-*.zip
 
       # Tags the built commit, writes the release notes and uploads installers/* (see .github/release/desktop.json). If
       # master has moved on since the build, semantic-release refuses and the next run releases everything.
