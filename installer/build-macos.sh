@@ -105,12 +105,21 @@ EOF
 
 # Every library and the program, then the bundle.
 identity="${CODESIGN_IDENTITY:--}"
+# Signing the biggest libraries has failed on a runner whose clock jumped ("timestamps differ"), so each is tried a few times.
+sign() {
+  local try
+  for try in 1 2 3; do
+    codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$1" && return 0
+    sleep 3
+  done
+  return 1
+}
 while IFS= read -r -d '' file; do
   if file "$file" | grep -q "Mach-O"; then
-    codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$file"
+    sign "$file"
   fi
 done < <(find "$app/Contents" -type f -print0)
-codesign --force --sign "$identity" --options runtime --entitlements "$stage/Yaparr.entitlements" "$app"
+sign "$app"
 if ! codesign --verify --deep --strict "$app"; then
   # Say which part is unsigned, since the message alone does not.
   file "$app/Contents/MacOS/"* || true
