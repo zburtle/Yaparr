@@ -502,9 +502,22 @@ public class DiscoveryTests
         Assert.Contains(ep, await composite.FindPeersAsync(topic));
     }
 
+    // A computer, or a build machine's network, with no route for multicast (a Mac runner says "No route to host") cannot run these two.
+    private static bool MulticastReachable()
+    {
+        try
+        {
+            using var probe = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp);
+            probe.SendTo(new byte[] { 0 }, new IPEndPoint(IPAddress.Parse("239.192.152.143"), 6771));
+            return true;
+        }
+        catch (System.Net.Sockets.SocketException) { return false; }
+    }
+
     [Fact]
     public async Task Local_service_discovery_finds_peers_on_the_lan()
     {
+        if (!MulticastReachable()) return;
         if (!System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(n =>
                 n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up && n.SupportsMulticast &&
                 n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback))
@@ -525,6 +538,7 @@ public class DiscoveryTests
     [Fact]
     public async Task Local_service_discovery_does_not_grow_without_limit_when_other_programs_announce_many_topics()
     {
+        if (!MulticastReachable()) return;
         using var listener = new LocalServiceDiscovery(41011);
         using var socket = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork, System.Net.Sockets.SocketType.Dgram, System.Net.Sockets.ProtocolType.Udp);
         var group = new IPEndPoint(IPAddress.Parse("239.192.152.143"), 6771);
