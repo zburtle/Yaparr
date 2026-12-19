@@ -31,6 +31,10 @@ dotnet publish "$root/apps/Yaparr.Desktop/Yaparr.Desktop.csproj" -c Release -r "
   -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=false \
   -o "$app/Contents/MacOS"
 # One program with the managed libraries inside it: macOS signs only Mach-O files in Contents/MacOS, and a loose .dll there makes the bundle unsignable.
+mkdir -p "$app/Contents/Resources"
+for f in "$app/Contents/MacOS/"*; do
+  file "$f" | grep -q "Mach-O" || mv "$f" "$app/Contents/Resources/"
+done
 ls -1 "$app/Contents/MacOS"
 chmod 755 "$app/Contents/MacOS/Yaparr.Desktop"
 
