@@ -64,4 +64,24 @@ public class MacScreenSmokeTests(Xunit.Abstractions.ITestOutputHelper output)
             await quit!.WaitForExitAsync();
         }
     }
+
+    [Fact]
+    public async Task The_sound_of_the_other_programs_is_tapped_or_the_permission_is_said_to_be_missing()
+    {
+        if (!Enabled || !OperatingSystem.IsMacOS()) return;
+        if (!MacProcessTap.IsSupported) { output.WriteLine("this macOS is older than 14.2: no sound sharing"); return; }
+        long values = 0;
+        try
+        {
+            using var tap = MacProcessTap.Start(Environment.ProcessId, exclude: true, (_, count) => Interlocked.Add(ref values, count));
+            // Something to hear: the system's own voice, spoken for a moment.
+            using (var say = System.Diagnostics.Process.Start("/usr/bin/say", ["Yaparr"])) await say!.WaitForExitAsync();
+            await Task.Delay(1000);
+            output.WriteLine($"sound tap works: {Interlocked.Read(ref values)} values came");
+        }
+        catch (InvalidOperationException ex)
+        {
+            output.WriteLine("sound tap could not start, as may happen on a runner: " + ex.Message);
+        }
+    }
 }

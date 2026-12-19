@@ -75,6 +75,7 @@ cat > "$app/Contents/Info.plist" <<EOF
   <key>NSHighResolutionCapable</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Yaparr uses the microphone for voice calls.</string>
   <key>NSCameraUsageDescription</key><string>Yaparr uses the camera for video calls.</string>
+  <key>NSAudioCaptureUsageDescription</key><string>Yaparr records the sound of a window or screen you share, so the people watching can hear it.</string>
   <key>NSLocalNetworkUsageDescription</key><string>Yaparr finds friends on your local network.</string>
   <key>CFBundleURLTypes</key>
   <array>
