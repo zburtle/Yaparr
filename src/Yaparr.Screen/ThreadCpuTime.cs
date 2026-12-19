@@ -16,6 +16,11 @@ internal static partial class ThreadCpuTime
     [LibraryImport("libc", EntryPoint = "clock_gettime")]
     private static partial int ClockGetTime(int clock, out Timespec time);
 
+    private const int ClockThreadCpuTimeIdMac = 16;   // CLOCK_THREAD_CPUTIME_ID on macOS
+
+    [LibraryImport("/usr/lib/libSystem.B.dylib", EntryPoint = "clock_gettime")]
+    private static partial int ClockGetTimeMac(int clock, out Timespec time);
+
     [LibraryImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetThreadTimes(nint thread, out long creation, out long exit, out long kernel, out long user);
@@ -34,6 +39,8 @@ internal static partial class ThreadCpuTime
                 return GetThreadTimes(GetCurrentThread(), out _, out _, out long kernel, out long user) ? kernel + user : -1;   // both in 100 ns units, as TimeSpan ticks
             if (OperatingSystem.IsLinux())
                 return ClockGetTime(ClockThreadCpuTimeId, out var t) == 0 ? (long)t.Seconds * TimeSpan.TicksPerSecond + (long)t.Nanoseconds / 100 : -1;
+            if (OperatingSystem.IsMacOS())
+                return ClockGetTimeMac(ClockThreadCpuTimeIdMac, out var m) == 0 ? (long)m.Seconds * TimeSpan.TicksPerSecond + (long)m.Nanoseconds / 100 : -1;
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
         _unavailable = true;
