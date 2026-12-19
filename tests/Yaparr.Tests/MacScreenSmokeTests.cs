@@ -64,4 +64,21 @@ public class MacScreenSmokeTests(Xunit.Abstractions.ITestOutputHelper output)
             await quit!.WaitForExitAsync();
         }
     }
+
+    [Fact]
+    public async Task A_mac_can_decode_on_VideoToolbox_or_says_why_not()
+    {
+        if (!Enabled || !OperatingSystem.IsMacOS()) return;
+        var folder = Path.Combine(Path.GetTempPath(), "yaparr-mac-decode-" + Guid.NewGuid().ToString("N"));
+        string installed = await FfmpegInstaller.InstallAsync(FfmpegPackage.ForThisSystem!, directory: folder);
+        Environment.SetEnvironmentVariable("YAPARR_FFMPEG_LIBS", installed);
+        FfmpegLibraries.LookAgain();
+        Assert.True(FfmpegLibraries.TryLoad(out var why), why);
+        try
+        {
+            using var decoder = new InProcessDecoder(ScreenCodec.H264, DecodeDevice.VideoToolbox);
+            output.WriteLine("decoder: " + decoder.Description);
+        }
+        catch (PlatformNotSupportedException ex) { output.WriteLine("VideoToolbox decoder could not be opened: " + ex.Message); }
+    }
 }

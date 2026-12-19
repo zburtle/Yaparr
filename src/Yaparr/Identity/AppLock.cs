@@ -30,7 +30,7 @@ public static class AppLock
     private static readonly byte[] Magic = "YPLOCK1"u8.ToArray();
     private static readonly ConcurrentDictionary<string, byte[]> s_keys = new(PathComparer);
 
-    private static StringComparer PathComparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+    private static StringComparer PathComparer => OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     private sealed record LockFile(int V, byte[] Salt, byte[] Nonce, byte[] Wrapped, byte[] Tag, bool Code = false);
 
