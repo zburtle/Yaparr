@@ -88,8 +88,14 @@ jobs:
           echo "booting..."
           timeout 240 xcrun simctl bootstatus "$udid" -b || echo "boot status timed out"
           xcrun simctl install "$udid" "$app"
-          xcrun simctl launch "$udid" org.yaparr.ios
-          sleep 8
+          # Starts the app with its output kept in a file, so that a crash says why.
+          xcrun simctl launch --console-pty --terminate-running-process "$udid" org.yaparr.ios > ios-console.txt 2>&1 &
+          sleep 15
+          echo "--- console"; cat ios-console.txt || true
+          echo "--- running?"; xcrun simctl spawn "$udid" launchctl list | grep -i yaparr || echo "not running"
+          echo "--- crash reports"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i yaparr || true
+          for f in ~/Library/Logs/DiagnosticReports/Yaparr*; do [ -f "$f" ] && head -c 6000 "$f"; done
+          echo "--- log"; xcrun simctl spawn "$udid" log show --last 2m --style compact --predicate 'process == "Yaparr.iOS" OR eventMessage CONTAINS "Yaparr"' 2>/dev/null | tail -60 || true
           xcrun simctl io "$udid" screenshot ios-start.png
           xcrun simctl spawn "$udid" launchctl list | grep -i yaparr || true
 
