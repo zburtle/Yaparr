@@ -98,6 +98,7 @@ public sealed unsafe class InProcessDecoder : IDisposable
                     DecodeDevice.D3d12 => AVHWDeviceType.AV_HWDEVICE_TYPE_D3D12VA,
                     DecodeDevice.Cuda => AVHWDeviceType.AV_HWDEVICE_TYPE_CUDA,
                     DecodeDevice.Vaapi => AVHWDeviceType.AV_HWDEVICE_TYPE_VAAPI,
+                    DecodeDevice.VideoToolbox => AVHWDeviceType.AV_HWDEVICE_TYPE_VIDEOTOOLBOX,
                     _ => AVHWDeviceType.AV_HWDEVICE_TYPE_D3D11VA,
                 };
                 AVBufferRef* hardware = null;
@@ -127,7 +128,7 @@ public sealed unsafe class InProcessDecoder : IDisposable
     /// <summary>How a device is named in a log.</summary>
     public static string Name(DecodeDevice device) => device switch
     {
-        DecodeDevice.D3d12 => "Direct3D 12", DecodeDevice.D3d11 => "Direct3D 11", DecodeDevice.Cuda => "NVIDIA's decoder (NVDEC)", DecodeDevice.Vaapi => "VA-API", _ => "the processor",
+        DecodeDevice.D3d12 => "Direct3D 12", DecodeDevice.D3d11 => "Direct3D 11", DecodeDevice.Cuda => "NVIDIA's decoder (NVDEC)", DecodeDevice.Vaapi => "VA-API", DecodeDevice.VideoToolbox => "VideoToolbox", _ => "the processor",
     };
 
     /// <summary>Whether <paramref name="device"/> is one of this system's: Direct3D on Windows, NVDEC and VA-API on Linux, the processor everywhere.</summary>
@@ -135,6 +136,7 @@ public sealed unsafe class InProcessDecoder : IDisposable
     {
         DecodeDevice.D3d11 or DecodeDevice.D3d12 => OperatingSystem.IsWindows(),
         DecodeDevice.Cuda or DecodeDevice.Vaapi => OperatingSystem.IsLinux(),
+        DecodeDevice.VideoToolbox => OperatingSystem.IsMacOS(),
         _ => true,
     };
 
@@ -146,9 +148,9 @@ public sealed unsafe class InProcessDecoder : IDisposable
         _ => DecodeDevice.Processor,
     };
 
-    /// <summary>The first card to try on this system: Direct3D 12 or 11 on Windows (as asked), NVIDIA's decoder on Linux (VA-API after it), or the processor elsewhere.</summary>
+    /// <summary>The first card to try on this system: Direct3D 12 or 11 on Windows (as asked), NVIDIA's decoder on Linux (VA-API after it), VideoToolbox on a Mac, or the processor elsewhere.</summary>
     public static DecodeDevice FirstCard(bool preferD3d12) =>
-        OperatingSystem.IsWindows() ? (preferD3d12 ? DecodeDevice.D3d12 : DecodeDevice.D3d11) : OperatingSystem.IsLinux() ? DecodeDevice.Cuda : DecodeDevice.Processor;
+        OperatingSystem.IsWindows() ? (preferD3d12 ? DecodeDevice.D3d12 : DecodeDevice.D3d11) : OperatingSystem.IsLinux() ? DecodeDevice.Cuda : OperatingSystem.IsMacOS() ? DecodeDevice.VideoToolbox : DecodeDevice.Processor;
 
     /// <summary>Whether a picture has come out of the card (rather than from the processor, which the decoder falls back to by itself for a stream the card cannot take).</summary>
     public bool LastOnCard { get; private set; }
@@ -370,4 +372,4 @@ public sealed unsafe class InProcessDecoder : IDisposable
 }
 
 /// <summary>Where <see cref="InProcessDecoder"/> decodes: the processor, or the graphics card (H.264): through Direct3D 12 or 11 on Windows, NVIDIA's NVDEC (through CUDA) or VA-API on Linux.</summary>
-public enum DecodeDevice { Processor, D3d11, D3d12, Cuda, Vaapi }
+public enum DecodeDevice { Processor, D3d11, D3d12, Cuda, Vaapi, VideoToolbox }
