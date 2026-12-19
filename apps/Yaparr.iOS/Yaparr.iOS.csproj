@@ -11,7 +11,7 @@
     <OutputType>Exe</OutputType>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <RootNamespace>Yaparr.IosApp</RootNamespace>
+    <RootNamespace>Yaparr.AndroidApp</RootNamespace>
     <AssemblyName>Yaparr.iOS</AssemblyName>
     <ApplicationId>org.yaparr.ios</ApplicationId>
     <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
@@ -33,9 +33,79 @@
     <EnableAotAnalyzer>false</EnableAotAnalyzer>
   </PropertyGroup>
 
+  <!--
+    The screens and the session are the Android app's files, compiled again here: the ones with no Android code of their own (the 58 files that do not have a
+    "using Android..." line). What they call by name in Android (the activity, notifications, the call's audio...) is in Compat/, as stand-ins that do nothing yet.
+    A new file there that has no Android code is added to this list. See docs/ios-app.md.
+  -->
+  <ItemGroup>
+    <Compile Include="..\Yaparr.Android\AnimatedImage.cs" Link="Shared\AnimatedImage.cs" />
+    <Compile Include="..\Yaparr.Android\AvatarBrushes.cs" Link="Shared\AvatarBrushes.cs" />
+    <Compile Include="..\Yaparr.Android\CameraGridPanel.cs" Link="Shared\CameraGridPanel.cs" />
+    <Compile Include="..\Yaparr.Android\CameraTileView.cs" Link="Shared\CameraTileView.cs" />
+    <Compile Include="..\Yaparr.Android\Chat.cs" Link="Shared\Chat.cs" />
+    <Compile Include="..\Yaparr.Android\ChatInbox.cs" Link="Shared\ChatInbox.cs" />
+    <Compile Include="..\Yaparr.Android\EmojiPictures.cs" Link="Shared\EmojiPictures.cs" />
+    <Compile Include="..\Yaparr.Android\Line.Display.cs" Link="Shared\Line.Display.cs" />
+    <Compile Include="..\Yaparr.Android\Line.Emoji.cs" Link="Shared\Line.Emoji.cs" />
+    <Compile Include="..\Yaparr.Android\Line.File.cs" Link="Shared\Line.File.cs" />
+    <Compile Include="..\Yaparr.Android\Line.Poll.cs" Link="Shared\Line.Poll.cs" />
+    <Compile Include="..\Yaparr.Android\Line.cs" Link="Shared\Line.cs" />
+    <Compile Include="..\Yaparr.Android\LinkInbox.cs" Link="Shared\LinkInbox.cs" />
+    <Compile Include="..\Yaparr.Android\LinkText.cs" Link="Shared\LinkText.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.BackupServer.cs" Link="Shared\MainView.BackupServer.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Calls.cs" Link="Shared\MainView.Calls.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.ChannelList.cs" Link="Shared\MainView.ChannelList.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Devices.cs" Link="Shared\MainView.Devices.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Emoji.cs" Link="Shared\MainView.Emoji.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Files.cs" Link="Shared\MainView.Files.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Forward.cs" Link="Shared\MainView.Forward.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Friends.cs" Link="Shared\MainView.Friends.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Invites.cs" Link="Shared\MainView.Invites.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Lock.cs" Link="Shared\MainView.Lock.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.LogReports.cs" Link="Shared\MainView.LogReports.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.ManageChannels.cs" Link="Shared\MainView.ManageChannels.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.MessagePins.cs" Link="Shared\MainView.MessagePins.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.NetworkOptions.cs" Link="Shared\MainView.NetworkOptions.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.NotificationList.cs" Link="Shared\MainView.NotificationList.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Notifications.cs" Link="Shared\MainView.Notifications.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Pictures.cs" Link="Shared\MainView.Pictures.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Polls.cs" Link="Shared\MainView.Polls.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Push.cs" Link="Shared\MainView.Push.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Reactions.cs" Link="Shared\MainView.Reactions.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Reading.cs" Link="Shared\MainView.Reading.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.RoomKey.cs" Link="Shared\MainView.RoomKey.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Search.cs" Link="Shared\MainView.Search.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Security.cs" Link="Shared\MainView.Security.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.SettingsLayout.cs" Link="Shared\MainView.SettingsLayout.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Tabs.cs" Link="Shared\MainView.Tabs.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Updates.cs" Link="Shared\MainView.Updates.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.axaml.cs" Link="Shared\MainView.axaml.cs" />
+    <Compile Include="..\Yaparr.Android\Observable.cs" Link="Shared\Observable.cs" />
+    <Compile Include="..\Yaparr.Android\Reactions.cs" Link="Shared\Reactions.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Calls.cs" Link="Shared\Session.Calls.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Earlier.cs" Link="Shared\Session.Earlier.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Files.cs" Link="Shared\Session.Files.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Friends.cs" Link="Shared\Session.Friends.cs" />
+    <Compile Include="..\Yaparr.Android\Session.LogReports.cs" Link="Shared\Session.LogReports.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Profile.cs" Link="Shared\Session.Profile.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Quotes.cs" Link="Shared\Session.Quotes.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Reactions.cs" Link="Shared\Session.Reactions.cs" />
+    <Compile Include="..\Yaparr.Android\Session.cs" Link="Shared\Session.cs" />
+    <Compile Include="..\Yaparr.Android\SnippetText.cs" Link="Shared\SnippetText.cs" />
+    <Compile Include="..\Yaparr.Android\SoundDraft.cs" Link="Shared\SoundDraft.cs" />
+    <Compile Include="..\Yaparr.Android\Theme.cs" Link="Shared\Theme.cs" />
+    <Compile Include="..\Yaparr.Android\VoiceChannelVm.cs" Link="Shared\VoiceChannelVm.cs" />
+    <Compile Include="..\Yaparr.Android\VoiceMember.cs" Link="Shared\VoiceMember.cs" />
+    <AvaloniaXaml Include="..\Yaparr.Android\App.axaml" Link="Shared\App.axaml" />
+    <AvaloniaXaml Include="..\Yaparr.Android\MainView.axaml" Link="Shared\MainView.axaml" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Yaparr\Yaparr.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.AppCore\Yaparr.AppCore.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.Screen\Yaparr.Screen.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.Voice.Rnnoise\Yaparr.Voice.Rnnoise.csproj" />
   </ItemGroup>
 
   <ItemGroup>

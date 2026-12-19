@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.iOS;
 using Foundation;
+using Yaparr.AndroidApp;
 
 namespace Yaparr.IosApp;
 
