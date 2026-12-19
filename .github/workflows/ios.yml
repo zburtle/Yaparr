@@ -25,6 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         runner: [macos-26]
+        band: ['10.0.1', '10.0.2', '10.0.3', '10.0.4']
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,9 +46,9 @@ jobs:
 
       # The runner has SDKs from 8 to 11 and uses the newest, whose iOS workload wants an Xcode (27) that does not exist on the runners yet. The 10.0.4xx SDK's
       # workload is for Xcode 26. (This file is only made on the runner.)
-      - name: Use the 10.0.4xx SDK
+      - name: Use the ${{ matrix.band }}xx SDK
         run: |
-          dotnet new globaljson --sdk-version "$(dotnet --list-sdks | grep -E '^10\.0\.4' | sort -V | tail -1 | cut -d' ' -f1)" --roll-forward disable
+          dotnet new globaljson --sdk-version "$(dotnet --list-sdks | grep -E '^${{ matrix.band }}' | sort -V | tail -1 | cut -d' ' -f1)" --roll-forward disable
           cat global.json
           dotnet --version
 
@@ -74,6 +75,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: ios-build-log-${{ matrix.runner }}
+          name: ios-build-log-${{ matrix.band }}
           path: ios.binlog
           retention-days: 7
