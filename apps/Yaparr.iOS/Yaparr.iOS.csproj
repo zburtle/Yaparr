@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The iPhone and iPad app (docs/ios-app.md). It is built with Avalonia like the Android app, and uses the same library (Yaparr, Yaparr.AppCore). It can only be built
+    on a Mac (the iOS workload needs Xcode), which is what the "iOS" workflow does on GitHub's Mac runners. It is not in Yaparr.slnx, so the build and the tests at the
+    root of the repository do not need the workload.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-ios</TargetFramework>
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Yaparr.IosApp</RootNamespace>
+    <AssemblyName>Yaparr.iOS</AssemblyName>
+    <ApplicationId>org.yaparr.ios</ApplicationId>
+    <ApplicationDisplayVersion>0.1.0</ApplicationDisplayVersion>
+    <ApplicationVersion Condition="'$(ApplicationVersion)' == ''">1</ApplicationVersion>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+    <Product>Yaparr</Product>
+    <Company>Yaparr</Company>
+    <!-- No Apple account yet: nothing is signed, so it runs in the simulator but not on a phone. -->
+    <EnableCodeSigning>false</EnableCodeSigning>
+    <CodesignRequireProvisioningProfile>false</CodesignRequireProvisioningProfile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Yaparr\Yaparr.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.AppCore\Yaparr.AppCore.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.1" />
+    <PackageReference Include="Avalonia.iOS" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.1" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.1" />
+  </ItemGroup>
+
+</Project>
