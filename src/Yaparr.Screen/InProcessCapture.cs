@@ -76,12 +76,14 @@ public sealed unsafe class InProcessCapture : IDisposable
         bool camera = options.Camera != null;
         if (camera && onCard) throw new InvalidOperationException("A camera's pictures are read from memory: there is no graphics card to keep them on.");
         bool x11 = !camera && OperatingSystem.IsLinux() && options.X11Display is { Length: > 0 };
-        bool mac = !camera && OperatingSystem.IsMacOS();
+        bool mac = !camera && OperatingSystem.IsMacOS(), macWindow;
         if (mac) x11 = true;   // a Mac screen is read like an X11 one: pictures of plain pixels from an FFmpeg device, in memory
+        macWindow = mac && options.WindowHandle != null;   // a Mac window is not an FFmpeg device: it is asked for as pictures (MacWindows)
         if (!camera && !x11 && !OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Capture in this program is for Windows Graphics Capture, a Mac screen and, on Linux, an X11 screen.");
         if (x11 && onCard) throw new InvalidOperationException("A copied screen is read from memory: there is no graphics card to keep its pictures on.");
         if (!FfmpegLibraries.TryLoad(out var why)) throw new PlatformNotSupportedException(why);
         Graph = camera ? CameraGraphText(options)
+              : macWindow ? MacWindowGraphText(options)
               : x11 ? (mac ? MacGraphText(options) : X11GraphText(options))
                     : (onCard ? FfmpegArgs.CaptureFilterOnCard(options) : FfmpegArgs.CaptureFilter(options))
                       ?? throw new InvalidOperationException("The size of the picture is not known, so it cannot be scaled on the graphics card.");
@@ -92,6 +94,7 @@ public sealed unsafe class InProcessCapture : IDisposable
             Check(ffmpeg.avfilter_graph_create_filter(&sink, ffmpeg.avfilter_get_by_name("buffersink"), "out", null, null, _graph), "creating the end of the capture graph");
             _sink = sink;
             if (camera) OpenCamera(options);
+            else if (macWindow) BuildMacWindow(options, sink);
             else if (x11) BuildX11(options, sink, mac);
             else
             {
@@ -124,7 +127,7 @@ public sealed unsafe class InProcessCapture : IDisposable
         // Without this the wait for the next picture is a sleep of up to 15 ms, which is nearly a whole picture at 60 a second (Windows).
         if (OperatingSystem.IsWindows() && timeBeginPeriod(1) == 0) _timerRaised = true;
         if (camera) _camera = options;
-        _thread = new Thread(camera ? PullCamera : x11 ? PullX11 : Pull) { IsBackground = true, Name = camera ? "Camera capture" : "Screen capture" };
+        _thread = new Thread(camera ? PullCamera : macWindow ? PullMacWindow : x11 ? PullX11 : Pull) { IsBackground = true, Name = camera ? "Camera capture" : "Screen capture" };
         _thread.Start();
     }
 
@@ -264,6 +267,90 @@ public sealed unsafe class InProcessCapture : IDisposable
             _first.TrySetResult();
         }
         return true;
+    }
+
+    // ---- A Mac window
+
+    private static string MacWindowGraphText(ScreenOptions o) => $"CGWindowListCreateImage {o.WindowHandle} every 1/{o.Fps} s  ->  {X11Scale(o)}";
+
+    private long _macWindow;
+    private int _macWidth, _macHeight, _macFps;
+    private (byte[] Pixels, int Width, int Height, int RowBytes)? _macFirst;
+
+    private void BuildMacWindow(ScreenOptions o, AVFilterContext* sink)
+    {
+        if (!OperatingSystem.IsMacOS()) throw new PlatformNotSupportedException();
+        if (!MacScreen.HasAccess()) throw new InvalidOperationException("Yaparr may not record the screen yet. Allow it under System Settings, Privacy & Security, Screen Recording, then start sharing again (Yaparr may need to be opened again for it to count).");
+        _macWindow = o.WindowHandle!.Value;
+        _macFps = Math.Max(1, o.Fps);
+        _macFirst = MacWindows.Picture(_macWindow) ?? throw new InvalidOperationException("That window is not open any more, or Yaparr may not copy it.");
+        // Even sizes: the picture is scaled to even ones anyway, and a plain-pixel source of odd ones is fine, but it is kept as the window gave it.
+        (_macWidth, _macHeight) = (_macFirst.Value.Width, _macFirst.Value.Height);
+        _x11Format = AVPixelFormat.AV_PIX_FMT_BGR0;
+        string args = $"video_size={_macWidth}x{_macHeight}:pix_fmt={(int)_x11Format}:time_base=1/1000000:pixel_aspect=1/1";
+        AVFilterContext* source = null;
+        Check(ffmpeg.avfilter_graph_create_filter(&source, ffmpeg.avfilter_get_by_name("buffer"), "in", args, null, _graph), "creating the start of the capture graph");
+        _x11Source = source;
+        var inputs = ffmpeg.avfilter_inout_alloc();
+        var outputs = ffmpeg.avfilter_inout_alloc();
+        outputs->name = ffmpeg.av_strdup("in");
+        outputs->filter_ctx = source;
+        outputs->pad_idx = 0;
+        outputs->next = null;
+        inputs->name = ffmpeg.av_strdup("out");
+        inputs->filter_ctx = sink;
+        inputs->pad_idx = 0;
+        inputs->next = null;
+        int parsed = ffmpeg.avfilter_graph_parse_ptr(_graph, X11Scale(o), &inputs, &outputs, null);
+        ffmpeg.avfilter_inout_free(&inputs);
+        ffmpeg.avfilter_inout_free(&outputs);
+        Check(parsed, "building the capture graph");
+        Check(ffmpeg.avfilter_graph_config(_graph, null), "starting the capture");
+    }
+
+    // The thread of a Mac window share: asks for a picture of the window at the share's frame rate, puts it through the graph and keeps the newest. It ends
+    // when the window is gone or has another size (the share then starts again at the new size, as on X11).
+    private void PullMacWindow()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var raw = ffmpeg.av_frame_alloc();
+        var frame = ffmpeg.av_frame_alloc();
+        var clock = Stopwatch.StartNew();
+        long next = 0;
+        try
+        {
+            var picture = _macFirst;
+            _macFirst = null;
+            while (!_stop)
+            {
+                picture ??= MacWindows.Picture(_macWindow);
+                if (picture is not { } p) { Finish("The capture ended (the window was closed, or may not be copied any more)."); return; }
+                if (p.Width != _macWidth || p.Height != _macHeight) { Finish("The capture ended (the window changed size)."); return; }
+                fixed (byte* pixels = p.Pixels)
+                {
+                    raw->format = (int)_x11Format;
+                    raw->width = _macWidth;
+                    raw->height = _macHeight;
+                    raw->data[0] = pixels;
+                    raw->linesize[0] = p.RowBytes;
+                    raw->pts = clock.ElapsedTicks * 1_000_000 / Stopwatch.Frequency;
+                    int added = ffmpeg.av_buffersrc_add_frame_flags(_x11Source, raw, BuffersrcKeepRef);
+                    raw->data[0] = null;
+                    ffmpeg.av_frame_unref(raw);
+                    if (added < 0) { Finish("The capture stopped: " + Error(added)); return; }
+                }
+                picture = null;
+                if (!Drain(frame)) return;
+                next += 1000 / _macFps;
+                long wait = next - clock.ElapsedMilliseconds;
+                if (wait > 0) Thread.Sleep((int)wait); else if (wait < -1000) next = clock.ElapsedMilliseconds;
+            }
+        }
+        finally
+        {
+            var r = raw; ffmpeg.av_frame_free(&r);
+            var f = frame; ffmpeg.av_frame_free(&f);
+        }
     }
 
     // ---- X11
