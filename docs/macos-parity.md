@@ -6,21 +6,23 @@ There is no macOS app yet. This page is the plan for one that does what the Wind
 
 "Parity" here means the Windows app as it is today: what the Linux app already has (Avalonia, the same library, the deb and Flatpak) is not repeated, and Linux-only code is not a template for everything, since Linux and macOS differ most where the Windows and Linux code differ from each other (capture, global keys, tray, notifications, installers).
 
-## Status, 2026-12-18
+## Status, 2026-12-19
 
-Done in the repository (all written and built without a Mac; the Mac CI job has had trouble getting a runner, so most of it has not yet run on a Mac):
+Everything below has run on a Mac runner in CI (the whole test suite passes there, 2,309 tests, and a set of smoke tests exercises FFmpeg, VideoToolbox, the Keychain and screen capture). No real person's Mac has run it yet.
 
-- The app builds and about 2,290 of 2,300 tests ran on a Mac runner before the fixes below (issue 601 tracks the rest).
 - macOS FFmpeg libraries for both chips (release `ffmpeg-13` of Yaparr.FFmpeg), downloaded by `FfmpegInstaller`.
 - RNNoise for both chips, shipped in `Yaparr.Voice.Rnnoise`.
 - The key that seals the secret files is kept in the login Keychain (`MacKeychain`).
 - Command and Option instead of Control and Alt in the shortcuts, tooltips and menus (`PrimaryKey`).
 - New-message pop-ups through `osascript` (they show as Script Editor until the app is signed).
-- `installer/build-macos.sh` makes `Yaparr.app` (ad hoc signed) and the `macos-app` CI job keeps it for a week.
-- Sharing a whole screen: `avfoundation` capture, the screen list from CoreGraphics, the Screen Recording permission check, VideoToolbox as the encoder.
-- A camera through `avfoundation`.
+- `installer/build-macos.sh` makes `Yaparr.app` (single-file, ad hoc signed); the `macos-app` CI job keeps it for a week.
+- Releases build the app for both chips as zips; the signed manifest lists them and a running copy replaces its own app (`Updater`, `UpdateVerifier.MacUpdateRunnerScript`). Not yet run for real.
+- Sharing a whole screen (`avfoundation`, CoreGraphics screen list, Screen Recording check) or one window (`MacWindows`, `CGWindowListCreateImage`), encoded and decoded with VideoToolbox.
+- A camera through `avfoundation`, listed through AVFoundation.
+- Push-to-talk outside the window (`MacGlobalKeyHook`) and `yaparr://` links.
+- The sound of a share (`MacProcessTap`, macOS 14.2 or newer). The CI runner could not start the tap, so it has never been heard working.
 
-Not done: sharing one window and the sound of a share (ScreenCaptureKit), push-to-talk outside the window, `yaparr://` links, Velopack updates and release builds, Developer ID signing and notarization (needs the Apple Developer membership), the menu-bar and Dock polish, Touch ID for the app lock.
+Not done: Developer ID signing and notarization (needs the Apple Developer membership; updates and first launch are ad hoc until then), the menu-bar and Dock polish (the tray icon is not a monochrome template image), native notifications with actions. Touch ID is not on the list: the desktop app lock has no biometric option on Windows either.
 
 ## What already works, or nearly
 
