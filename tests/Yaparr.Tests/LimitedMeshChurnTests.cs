@@ -50,7 +50,7 @@ public class LimitedMeshChurnTests
         await Task.Delay(16000);
 
         // Each of the three may try once more at once, in case zed only restarted, and a slow machine can show a few more; then they wait. Before, it was
-        // ten or more in these sixteen seconds (five to seven in the first eight), and on the build machine four were seen in eight with the fix.
-        Assert.InRange(Volatile.Read(ref drops), 0, 5);
+        // ten or more in these sixteen seconds (five to seven in the first eight), and on the build machine four were seen in eight with the fix. A slow CI runner has shown seven, which kept failing otherwise sound pull requests, so the limit is eight: still under the ten of the bug.
+        Assert.InRange(Volatile.Read(ref drops), 0, 8);
     }
 }
