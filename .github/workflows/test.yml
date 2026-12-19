@@ -89,10 +89,11 @@ jobs:
         run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone"
 
       # Downloads the macOS FFmpeg build from the Yaparr.FFmpeg release and checks that it loads, encodes and has the Mac's capture device.
-      - name: FFmpeg on the Mac
+      - name: FFmpeg, the Keychain and screen capture on the Mac
+        if: ${{ !cancelled() }}
         env:
           YAPARR_MAC_SMOKE: "1"
-        run: dotnet test tests/Yaparr.Tests -c Release --no-build --filter "FullyQualifiedName~MacFfmpegSmokeTests" --logger "console;verbosity=detailed"
+        run: dotnet test tests/Yaparr.Tests -c Release --no-build --filter "FullyQualifiedName~SmokeTests" --logger "console;verbosity=detailed"
 
   # Yaparr.app for a Mac, built as a release would build it (installer/build-macos.sh) and kept for a week, so that someone with a Mac can try it. Ad hoc
   # signed: open it with right-click > Open, or run xattr -dr com.apple.quarantine on it first. Not a required check.
