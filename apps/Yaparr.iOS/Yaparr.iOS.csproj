@@ -19,8 +19,7 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <Product>Yaparr</Product>
     <Company>Yaparr</Company>
-    <!-- No Apple account yet: nothing is signed, so it runs in the simulator but not on a phone. -->
-    <EnableCodeSigning>false</EnableCodeSigning>
+    <!-- No Apple account yet: the simulator build is signed ad hoc (the simulator kills a program whose signature is not valid), and nothing is signed for a phone. -->
     <CodesignRequireProvisioningProfile>false</CodesignRequireProvisioningProfile>
   </PropertyGroup>
 
