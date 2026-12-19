@@ -28,8 +28,8 @@
     and the trim analysis, which would fail the build on every one of those places, is off.
   -->
   <PropertyGroup>
-    <!-- ONNX Runtime (the background blur in Yaparr.Screen) makes the linker ask for a function of its optional extensions library, which is not in the package and which nothing calls: let it be missing. -->
-    <MtouchExtraArgs>--gcc_flags="-Wl,-undefined,dynamic_lookup"</MtouchExtraArgs>
+    <!-- ONNX Runtime (the background blur in Yaparr.Screen) makes the linker ask for a function of its optional extensions library, which is not in the package and which nothing calls: the symbol is made an alias of abort, so it exists. -->
+    <MtouchExtraArgs>--gcc_flags="-Wl,-alias,_abort,_RegisterCustomOps"</MtouchExtraArgs>
     <MtouchLink>None</MtouchLink>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <EnableAotAnalyzer>false</EnableAotAnalyzer>
