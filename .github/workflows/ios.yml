@@ -20,7 +20,11 @@ permissions:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +37,7 @@ jobs:
       - name: Choose the newest Xcode
         run: |
           ls -d /Applications/Xcode*.app
-          newest=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          newest=$(ls -d /Applications/Xcode_2[67]*.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
           xcode-select -p
           xcodebuild -version
@@ -51,12 +55,15 @@ jobs:
           done
           exit 1
 
+      - name: Which workload versions exist
+        run: dotnet workload search version --take 12 || true
+
       - name: Build the iPhone app for the simulator
         run: dotnet build apps/Yaparr.iOS -c Debug -r iossimulator-arm64 -bl:ios.binlog
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
-          name: ios-build-log
+          name: ios-build-log-${{ matrix.runner }}
           path: ios.binlog
           retention-days: 7
