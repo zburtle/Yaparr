@@ -29,7 +29,7 @@ public class SecretStoreTests : IDisposable
             Assert.True(SecretStore.IsSealed(raw));
             Assert.DoesNotContain("secret room", Encoding.UTF8.GetString(raw));
         }
-        else Assert.Equal(secret, raw);
+        else if (!SecretStore.IsSealed(raw)) Assert.Equal(secret, raw);   // sealed too where the system keyring (Linux) or the Keychain (Mac) works
         Assert.False(File.Exists(path + ".tmp"));
     }
 
@@ -40,10 +40,11 @@ public class SecretStoreTests : IDisposable
         File.WriteAllText(path, "[Interface]\nPrivateKey = abc");
 
         Assert.Equal("[Interface]\nPrivateKey = abc", SecretStore.ReadAllText(path));
-        Assert.Equal(OperatingSystem.IsWindows(), SecretStore.Upgrade(path));
+        bool upgraded = SecretStore.Upgrade(path);
+        Assert.True(upgraded || !OperatingSystem.IsWindows());
         Assert.Equal("[Interface]\nPrivateKey = abc", SecretStore.ReadAllText(path));
         Assert.False(SecretStore.Upgrade(path));
-        Assert.Equal(OperatingSystem.IsWindows(), SecretStore.IsSealed(File.ReadAllBytes(path)));
+        Assert.Equal(upgraded, SecretStore.IsSealed(File.ReadAllBytes(path)));   // sealed where the system keyring or the Keychain protects, as well as on Windows
     }
 
     [Fact]
