@@ -26,12 +26,21 @@ public static partial class SteamDetector
         try
         {
             if (source.RunningAppId() is not { } id || id <= 0) return null;
+            // A game with no manifest here (a non-Steam shortcut, or Steam still setting it up): better to say nothing than a number.
+            return NameOf(id, source) is { } name ? new GameActivity(name, id) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return null; }
+    }
+
+    /// <summary>The name of an installed Steam game, from its manifest; null when it is not installed here (or Steam is not). Never throws.</summary>
+    public static string? NameOf(long appId, ISource? source = null)
+    {
+        source ??= new LocalSource();
+        try
+        {
             foreach (var lib in source.LibraryFolders())
-            {
-                var text = source.ReadFile(Path.Combine(lib, "steamapps", $"appmanifest_{id}.acf"));
-                if (text != null && ManifestName(text) is { } name) return new GameActivity(name, id);
-            }
-            return null;   // a game with no manifest here (a non-Steam shortcut, or Steam still setting it up): better to say nothing than a number
+                if (source.ReadFile(Path.Combine(lib, "steamapps", $"appmanifest_{appId}.acf")) is { } text && ManifestName(text) is { } name) return name;
+            return null;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { return null; }
     }
