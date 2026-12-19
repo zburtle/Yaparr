@@ -72,7 +72,7 @@ jobs:
           ls ~/.dotnet/packs | grep -i 'Microsoft.iOS' || true
 
       - name: Build the iPhone app for the simulator
-        run: dotnet build apps/Yaparr.iOS -c Debug -r iossimulator-arm64 -bl:ios.binlog
+        run: dotnet build apps/Yaparr.iOS -c Debug -r iossimulator-arm64 -bl:ios.binlog -v:n
 
       # Starts the app in an iPhone simulator, waits a few seconds and takes a picture of the screen.
       - name: Run it in the simulator

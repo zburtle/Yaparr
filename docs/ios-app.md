@@ -1,6 +1,6 @@
 # iPhone and iPad app
 
-`apps/Yaparr.iOS` is the start of an iPhone and iPad app, built with Avalonia like the [Android app](android-app.md) and on the same library (`Yaparr`, `Yaparr.AppCore`). It does not exist as an app yet: today it starts and shows whether the phone has an account.
+`apps/Yaparr.iOS` is the start of an iPhone and iPad app, built with Avalonia like the [Android app](android-app.md) and on the same library (`Yaparr`, `Yaparr.AppCore`). It is not a finished app: it compiles the Android app's screens and session (see below), so it opens on the same first screen, and most of what needs the phone's own features does nothing yet.
 
 There is no Mac and no Apple Developer membership behind it, so the plan is built around that.
 
@@ -19,6 +19,10 @@ The iOS workload needs Xcode, so the app can only be built on a Mac. The **iOS**
 - Signing for a phone, TestFlight and the App Store.
 - Sharing the phone's own screen (a broadcast extension that has to be signed).
 - Anything that depends on real hardware: the microphone and camera, voice quality, cellular and Wi-Fi handover, behavior in the background.
+
+## How the screens are shared
+
+The Android app's screens (`MainView`), the session and the chat classes have no Android code of their own except a few calls spelled out in full. The iPhone project compiles those same files in place (`Shared\` in `Yaparr.iOS.csproj`, 58 files; none is copied), and `apps/Yaparr.iOS/Compat/` gives them what they call by name: a small `Android.*` namespace of stand-ins (logging, the application context, the device's name) and stand-in classes for what is written for Android (the activity, notifications, push, the call's audio, the network and battery watches, the camera, screen sharing and the fingerprint). They do nothing, or answer "not available", until the iPhone app does the thing. Each is meant to be replaced, one at a time, by a real iPhone version and then by a seam both apps share. A new Android file with no Android code in it has to be added to the list in the project file.
 
 ## Order of work
 
