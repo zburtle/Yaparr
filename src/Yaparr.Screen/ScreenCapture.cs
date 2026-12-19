@@ -54,5 +54,5 @@ public static class ScreenCapture
 /// <summary>Whether the sound of a shared screen can be shared too: per program on Windows 10 2004 or newer, and on Linux where the sound server's tools are installed.</summary>
 public static class ScreenSound
 {
-    public static bool IsSupported => ProcessLoopback.IsSupported || PulseAppCapture.IsSupported;
+    public static bool IsSupported => ProcessLoopback.IsSupported || PulseAppCapture.IsSupported || OperatingSystem.IsMacOS() && MacProcessTap.IsSupported;
 }

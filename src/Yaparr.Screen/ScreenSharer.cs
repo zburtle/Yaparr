@@ -169,6 +169,19 @@ public sealed partial class ScreenSharer : IDisposable
             else _soundCapture = PulseAppCapture.StartAllExceptThisProgram(push, failed);
             return;
         }
+        if (OperatingSystem.IsMacOS())
+        {
+            var mac = _options;
+            var macSender = _soundSender ?? throw new InvalidOperationException("The sound is not being shared.");
+            int owner = mac.WindowHandle is { } window ? ShareWindows.ProcessId(window) : Environment.ProcessId;
+            if (owner == 0) throw new InvalidOperationException("That window is not open any more.");
+            _soundCapture = MacProcessTap.Start(owner, mac.WindowHandle == null, (samples, count) => macSender.Push(samples.AsSpan(0, count)), ex =>
+            {
+                SoundProblem = ex.Message;
+                SoundFailed?.Invoke(ex);
+            });
+            return;
+        }
         if (!ProcessLoopback.IsSupported) throw new PlatformNotSupportedException("Sharing sound needs Windows 10 version 2004 or newer.");
         var options = _options;
         int pid = options.WindowHandle is { } handle ? ShareWindows.ProcessId(handle) : Environment.ProcessId;
