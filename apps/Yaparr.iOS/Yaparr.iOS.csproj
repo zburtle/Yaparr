@@ -24,6 +24,17 @@
     <CodesignRequireProvisioningProfile>false</CodesignRequireProvisioningProfile>
   </PropertyGroup>
 
+  <!--
+    The library reads and writes its files with System.Text.Json by reflection, which trimming would break (it cannot see what is read by name). So nothing is trimmed,
+    and the trim analysis, which would fail the build on every one of those places, is off.
+  -->
+  <PropertyGroup>
+    <MtouchLink>None</MtouchLink>
+    <PublishTrimmed>false</PublishTrimmed>
+    <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
+    <EnableAotAnalyzer>false</EnableAotAnalyzer>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\Yaparr\Yaparr.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.AppCore\Yaparr.AppCore.csproj" />
