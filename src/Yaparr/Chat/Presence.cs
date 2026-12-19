@@ -9,8 +9,11 @@ namespace Yaparr.Chat;
 /// <param name="Emoji">The emoji shown with the status, if any.</param>
 /// <param name="Dnd">Do Not Disturb: the person has silenced notifications and says so (null when off).</param>
 /// <param name="Sig2">Only with a status or Do Not Disturb: a signature that also covers them. <paramref name="Sig"/> stays the one older versions check, so they still see the person as online, without the status.</param>
+/// <param name="Game">Only when the person has chosen to share it: the name of the game they are playing now.</param>
+/// <param name="GameId">The game's Steam app id, when it is a Steam game (so a reader can build a store link); null otherwise.</param>
+/// <param name="Sig3">Only with a game: a signature that also covers it, in the same way <paramref name="Sig2"/> covers a status.</param>
 public sealed record StoredPresence(string From, string Pub, string Name, long Ts, bool Gone, string Sig, string? Acct = null, string? Cert = null,
-    string? Status = null, string? Emoji = null, bool? Dnd = null, string? Sig2 = null);
+    string? Status = null, string? Emoji = null, bool? Dnd = null, string? Sig2 = null, string? Game = null, long? GameId = null, string? Sig3 = null);
 
 internal sealed record PresenceEntry(StoredPresence Beacon, long SeenAt);
 
@@ -19,10 +22,12 @@ internal static class SignedPresence
     private const int MaxName = 64;
     /// <summary>Longest custom status text, and longest emoji (a few code points with joiners), in characters.</summary>
     public const int MaxStatus = 80, MaxEmoji = 16;
+    /// <summary>Longest game name, in characters.</summary>
+    public const int MaxGame = 80;
     private static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(10);
 
-    public static StoredPresence Create(PeerIdentity identity, string roomKey, string name, long timestamp, bool gone, UserStatus? status = null)
+    public static StoredPresence Create(PeerIdentity identity, string roomKey, string name, long timestamp, bool gone, UserStatus? status = null, GameActivity? game = null)
     {
         var unsigned = new StoredPresence(
             identity.Id.Value, Convert.ToBase64String(identity.PublicKey),
@@ -32,6 +37,11 @@ internal static class SignedPresence
         {
             var withStatus = signed with { Status = status.Text.Length > 0 ? status.Text : null, Emoji = status.Emoji.Length > 0 ? status.Emoji : null, Dnd = status.Dnd ? true : null };
             signed = withStatus with { Sig2 = Convert.ToBase64String(identity.Sign(Payload2(roomKey, withStatus))) };
+        }
+        if (!gone && game != null)
+        {
+            var withGame = signed with { Game = game.Name, GameId = game.AppId };
+            signed = withGame with { Sig3 = Convert.ToBase64String(identity.Sign(Payload3(roomKey, withGame))) };
         }
         // A linked device says whose it is, so that a block of the person reaches it even before we have ever connected to it.
         return identity.DeviceCertificate == null ? signed
@@ -58,7 +68,8 @@ internal static class SignedPresence
     public static bool Verify(StoredPresence p, string roomKey)
     {
         if (p.Name.Length > MaxName) return false;
-        if ((p.Status?.Length ?? 0) > MaxStatus || (p.Emoji?.Length ?? 0) > MaxEmoji || (p.Sig2?.Length ?? 0) > 200) return false;
+        if ((p.Status?.Length ?? 0) > MaxStatus || (p.Emoji?.Length ?? 0) > MaxEmoji || (p.Sig2?.Length ?? 0) > 200
+            || (p.Game?.Length ?? 0) > MaxGame || (p.Sig3?.Length ?? 0) > 200) return false;
         var now = DateTimeOffset.UtcNow;
         if (p.Ts > now.Add(MaxFutureSkew).ToUnixTimeMilliseconds() || p.Ts < now.Subtract(MaxAge).ToUnixTimeMilliseconds()) return false;
         try
@@ -70,16 +81,34 @@ internal static class SignedPresence
         catch (FormatException) { return false; }
     }
 
-    /// <summary>The beacon as it is to be trusted: without the status and Do Not Disturb unless the second signature covers them (the person still counts as online).</summary>
+    /// <summary>The beacon as it is to be trusted: without the status and Do Not Disturb unless the second signature covers them, and without the game unless the third does (the person still counts as online).</summary>
     public static StoredPresence Trusted(StoredPresence p, string roomKey)
     {
-        if (p.Status == null && p.Emoji == null && p.Dnd != true) return p with { Sig2 = null };
         try
         {
-            if (p.Sig2 != null && PeerIdentity.Verify(Convert.FromBase64String(p.Pub), Payload2(roomKey, p), Convert.FromBase64String(p.Sig2))) return p;
+            var pub = Convert.FromBase64String(p.Pub);
+            if ((p.Status != null || p.Emoji != null || p.Dnd == true)
+                && !(p.Sig2 != null && PeerIdentity.Verify(pub, Payload2(roomKey, p), Convert.FromBase64String(p.Sig2))))
+                p = p with { Status = null, Emoji = null, Dnd = null };
+            if (p.Status == null && p.Emoji == null && p.Dnd != true) p = p with { Sig2 = null };
+            if ((p.Game != null || p.GameId != null)
+                && !(p.Sig3 != null && p.Game != null && PeerIdentity.Verify(pub, Payload3(roomKey, p), Convert.FromBase64String(p.Sig3))))
+                p = p with { Game = null, GameId = null };
+            if (p.Game == null) p = p with { Sig3 = null };
+            return p;
         }
-        catch (FormatException) { }
-        return p with { Status = null, Emoji = null, Dnd = null, Sig2 = null };
+        catch (FormatException) { return p with { Status = null, Emoji = null, Dnd = null, Sig2 = null, Game = null, GameId = null, Sig3 = null }; }
+    }
+
+    private static byte[] Payload3(string roomKey, StoredPresence p)
+    {
+        using var ms = new MemoryStream();
+        using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write("yaparr-presence-v3"); w.Write(roomKey); w.Write(p.From); w.Write(p.Name); w.Write(p.Ts); w.Write(p.Gone);
+            w.Write(p.Game ?? ""); w.Write(p.GameId ?? 0L);
+        }
+        return ms.ToArray();
     }
 
     private static byte[] Payload2(string roomKey, StoredPresence p)
@@ -109,3 +138,6 @@ public sealed record UserStatus(string Text = "", string Emoji = "", bool Dnd = 
 {
     public bool IsEmpty => Text.Length == 0 && Emoji.Length == 0 && !Dnd;
 }
+
+/// <summary>A game a person is playing right now and has chosen to share. <paramref name="AppId"/> is its Steam app id when it comes from Steam.</summary>
+public sealed record GameActivity(string Name, long? AppId = null);
