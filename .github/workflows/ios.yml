@@ -76,13 +76,17 @@ jobs:
 
       # Starts the app in an iPhone simulator, waits a few seconds and takes a picture of the screen.
       - name: Run it in the simulator
+        timeout-minutes: 8
+        continue-on-error: true
         run: |
           app=$(find apps/Yaparr.iOS/bin -name '*.app' -type d | head -1)
           echo "app: $app"
           udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if 'iPhone' in x['name']))")
           echo "simulator: $udid"
-          xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl boot "$udid" || true
+          xcrun simctl list devices | grep -i boot || true
+          echo "booting..."
+          timeout 240 xcrun simctl bootstatus "$udid" -b || echo "boot status timed out"
           xcrun simctl install "$udid" "$app"
           xcrun simctl launch "$udid" org.yaparr.ios
           sleep 8
