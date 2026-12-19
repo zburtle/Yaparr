@@ -39,6 +39,7 @@ public static unsafe class Cameras
     public static IReadOnlyList<CameraDevice> List()
     {
         if (WhyNotSupported != null) return [];
+        if (OperatingSystem.IsMacOS()) return MacList();
         var format = ffmpeg.av_find_input_format(DeviceFormat!);
         AVDeviceInfoList* list = null;
         if (ffmpeg.avdevice_list_input_sources(format, null, null, &list) < 0 || list == null) return [];
@@ -61,6 +62,12 @@ public static unsafe class Cameras
         }
         finally { ffmpeg.avdevice_free_list_devices(&list); }
     }
+
+    // FFmpeg's avfoundation cannot list its devices (-78), so a Mac's cameras come from AVFoundation itself.
+    internal static IReadOnlyList<string> MacNamesForTest() => OperatingSystem.IsMacOS() ? MacCameras.Names() : [];
+
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+    private static IReadOnlyList<CameraDevice> MacList() => MacCameras.Names().Select(name => new CameraDevice("avfoundation", name, name)).ToList();
 
     // A device that gives pictures (DirectShow lists microphones in the same list); one that does not say is taken to.
     private static bool IsVideo(AVDeviceInfo* device)
