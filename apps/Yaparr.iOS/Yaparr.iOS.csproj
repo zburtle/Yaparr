@@ -29,7 +29,7 @@
   -->
   <PropertyGroup>
     <!-- ONNX Runtime (the background blur in Yaparr.Screen) makes the linker ask for a function of its optional extensions library, which is not in the package and which nothing calls: let it be missing. -->
-    <MtouchExtraArgs>--gcc_flags=-Wl,-U,_RegisterCustomOps</MtouchExtraArgs>
+    <MtouchExtraArgs>--gcc_flags="-Wl,-undefined,dynamic_lookup"</MtouchExtraArgs>
     <MtouchLink>None</MtouchLink>
     <EnableTrimAnalyzer>false</EnableTrimAnalyzer>
     <EnableAotAnalyzer>false</EnableAotAnalyzer>
