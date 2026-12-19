@@ -12,6 +12,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Yaparr.Desktop" />
     <InternalsVisibleTo Include="Yaparr.Android" />
+    <InternalsVisibleTo Include="Yaparr.iOS" />
     <InternalsVisibleTo Include="Yaparr.Tests" />
   </ItemGroup>
 

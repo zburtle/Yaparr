@@ -1,0 +1,104 @@
+name: iOS
+
+# Builds the iPhone app for the simulator on a Mac runner (the iOS workload needs Xcode, so it cannot be built anywhere else), starts it in the simulator and keeps
+# a screenshot. Nothing is signed: there is no Apple Developer account yet, so this is as far as it goes (docs/ios-app.md). Not a required check for merging.
+on:
+  pull_request:
+    paths:
+      - 'apps/Yaparr.iOS/**'
+      - 'src/Yaparr/**'
+      - 'src/Yaparr.AppCore/**'
+      - 'Directory.Build.props'
+      - '.github/workflows/ios.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-26]
+        band: ['10.0.3']
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      # The iOS workload of the 10.0.3xx SDK is the one for iOS 26.5, which wants Xcode 26.6.
+      - name: Choose Xcode 26.6
+        run: |
+          ls -d /Applications/Xcode*.app
+          newest=$(ls -d /Applications/Xcode_26.6.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+          xcode-select -p
+          sudo xcodebuild -runFirstLaunch || true
+          xcodebuild -version
+          xcrun -f install_name_tool || true
+          xcrun simctl list runtimes
+
+      # The runner has SDKs from 8 to 11 and uses the newest, whose iOS workload wants an Xcode (27) that does not exist on the runners yet. The 10.0.4xx SDK's
+      # workload is for Xcode 26. (This file is only made on the runner.)
+      - name: Use the ${{ matrix.band }}xx SDK
+        run: |
+          dotnet new globaljson --sdk-version "$(dotnet --list-sdks | grep -E '^${{ matrix.band }}' | sort -V | tail -1 | cut -d' ' -f1)" --roll-forward disable
+          cat global.json
+          dotnet --version
+
+      # The workload comes from Microsoft's servers, which now and then answer with server errors for a while: try a few times, waiting longer each time.
+      - name: Install the iOS workload
+        run: |
+          for attempt in 1 2 3 4; do
+            dotnet workload install ios && exit 0
+            if [ "$attempt" -lt 4 ]; then
+              echo "::warning::Installing the iOS workload failed (attempt $attempt of 4). Trying again in $attempt minute(s)."
+              sleep $((attempt * 60))
+            fi
+          done
+          exit 1
+
+      - name: Which iOS workload is installed
+        run: |
+          dotnet workload list
+          ls ~/.dotnet/packs | grep -i 'Microsoft.iOS' || true
+
+      - name: Build the iPhone app for the simulator
+        run: dotnet build apps/Yaparr.iOS -c Debug -r iossimulator-arm64 -bl:ios.binlog
+
+      # Starts the app in an iPhone simulator, waits a few seconds and takes a picture of the screen.
+      - name: Run it in the simulator
+        run: |
+          app=$(find apps/Yaparr.iOS/bin -name '*.app' -type d | head -1)
+          echo "app: $app"
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for r in sorted(d, reverse=True) if 'iOS' in r for x in d[r] if 'iPhone' in x['name']))")
+          echo "simulator: $udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" "$app"
+          xcrun simctl launch "$udid" org.yaparr.ios
+          sleep 8
+          xcrun simctl io "$udid" screenshot ios-start.png
+          xcrun simctl spawn "$udid" launchctl list | grep -i yaparr || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-start-screen
+          path: ios-start.png
+          retention-days: 7
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: ios-build-log-${{ matrix.band }}
+          path: ios.binlog
+          retention-days: 7
