@@ -34,7 +34,10 @@ public class MediaCountersTests
 
             var s = views[0].Status;
             Assert.True(s.PacketsSeen >= 31, $"{s.PacketsSeen} packets came");
-            Assert.Equal((0, 0, 0, 0, 0, 0, 0), (s.GapsNoticed, s.BigGaps, s.ArrivedLate, s.RepairedAfterAsking, s.GaveUp, s.NacksSent, s.PacketsAsked));
+            // A Mac's loopback hands some packets over out of order (CI saw 3 to 5 of them). Each was noticed as a gap and then came, with nothing asked for
+            // or lost, which the counters have to show as exactly that: a gap that arrived late.
+            long late = OperatingSystem.IsMacOS() ? s.GapsNoticed : 0;
+            Assert.Equal((late, 0, late, 0, 0, 0, 0), (s.GapsNoticed, s.BigGaps, s.ArrivedLate, s.RepairedAfterAsking, s.GaveUp, s.NacksSent, s.PacketsAsked));
         }
         finally { foreach (var v in views) v.Dispose(); }
     }
