@@ -128,8 +128,8 @@ public sealed unsafe class MacProcessTap : IDisposable
         if (_format.SampleRate <= 0 || _format.ChannelsPerFrame == 0) throw new InvalidOperationException("The sound has no usable format.");
 
         _self = GCHandle.Alloc(this);
-        Check(AudioDeviceCreateIOProcID(_device, &OnAudio, (void*)GCHandle.ToIntPtr(_self), out _procId), "starting to read the sound");
-        Check(AudioDeviceStart(_device, _procId), "starting to read the sound");
+        Check(AudioDeviceCreateIOProcID(_device, &OnAudio, (void*)GCHandle.ToIntPtr(_self), out _procId), "setting up the reading of the sound");
+        Check(AudioDeviceStart(_device, _procId), "reading the sound (the device would not start)");
     }
 
     [UnmanagedCallersOnly]
