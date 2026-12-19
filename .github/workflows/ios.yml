@@ -34,11 +34,11 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
-      # The iOS workload of the 10.0.3xx SDK is the one for iOS 26.5, so Xcode 26.5.
-      - name: Choose Xcode 26.5
+      # The iOS workload of the 10.0.3xx SDK is the one for iOS 26.5, which wants Xcode 26.6.
+      - name: Choose Xcode 26.6
         run: |
           ls -d /Applications/Xcode*.app
-          newest=$(ls -d /Applications/Xcode_26.5*.app 2>/dev/null | sort -V | tail -1)
+          newest=$(ls -d /Applications/Xcode_26.6.app 2>/dev/null | sort -V | tail -1)
           if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
           xcode-select -p
           sudo xcodebuild -runFirstLaunch || true
