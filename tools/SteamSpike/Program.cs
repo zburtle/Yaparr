@@ -20,17 +20,25 @@ SteamID? me = null;
 manager.Subscribe<SteamClient.ConnectedCallback>(async _ =>
 {
     Console.WriteLine("Connected to Steam. Starting QR sign-in...");
-    var session = await client.Authentication.BeginAuthSessionViaQRAsync(new AuthSessionDetails { DeviceFriendlyName = "Yaparr spike" });
-    void Show()
+    // A code is kept fresh while you scan, and a missed scan starts a new session, for up to 15 minutes.
+    var until = DateTime.UtcNow.AddMinutes(15);
+    AuthPollResult? result = null;
+    while (result == null && DateTime.UtcNow < until)
     {
-        Console.WriteLine("\nApprove this in the Steam mobile app (Steam Guard > scan a QR code):");
-        using var data = new QRCodeGenerator().CreateQrCode(session.ChallengeURL, QRCodeGenerator.ECCLevel.L);
-        Console.WriteLine(new AsciiQRCode(data).GetGraphic(1, "██", "  ", false));
-        Console.WriteLine(session.ChallengeURL);
+        var session = await client.Authentication.BeginAuthSessionViaQRAsync(new AuthSessionDetails { DeviceFriendlyName = "Yaparr spike" });
+        void Show()
+        {
+            Console.WriteLine("\nApprove this in the Steam mobile app (Steam Guard > scan a QR code). The code changes about every 30 seconds:");
+            using var data = new QRCodeGenerator().CreateQrCode(session.ChallengeURL, QRCodeGenerator.ECCLevel.L);
+            Console.WriteLine(new AsciiQRCode(data).GetGraphic(1, "██", "  ", false));
+            Console.WriteLine(session.ChallengeURL);
+        }
+        session.ChallengeURLChanged = Show;
+        Show();
+        try { result = await session.PollingWaitForResultAsync(); }
+        catch (Exception ex) { Console.WriteLine($"\nNo approval yet ({ex.GetType().Name}); starting a new session..."); }
     }
-    session.ChallengeURLChanged = Show;
-    Show();
-    var result = await session.PollingWaitForResultAsync();
+    if (result == null) { Console.WriteLine("Gave up: nobody approved the sign-in in 15 minutes."); done.TrySetResult(); return; }
     Console.WriteLine($"Approved as {result.AccountName}. Logging on...");
     user.LogOn(new SteamUser.LogOnDetails { Username = result.AccountName, AccessToken = result.RefreshToken, ShouldRememberPassword = false });
 });
