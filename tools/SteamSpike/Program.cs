@@ -20,32 +20,36 @@ SteamID? me = null;
 manager.Subscribe<SteamClient.ConnectedCallback>(async _ =>
 {
     Console.WriteLine("Connected to Steam. Starting QR sign-in...");
-    // A code is kept fresh while you scan, and a missed scan starts a new session, for up to 15 minutes.
-    var until = DateTime.UtcNow.AddMinutes(15);
-    AuthPollResult? result = null;
-    while (result == null && DateTime.UtcNow < until)
+    // Steam drops a connection that sits unused for a couple of minutes, so a missed scan ends with a disconnect and a new connection (and code) is made below.
+    var session = await client.Authentication.BeginAuthSessionViaQRAsync(new AuthSessionDetails { DeviceFriendlyName = "Yaparr spike" });
+    void Show()
     {
-        var session = await client.Authentication.BeginAuthSessionViaQRAsync(new AuthSessionDetails { DeviceFriendlyName = "Yaparr spike" });
-        void Show()
-        {
-            Console.WriteLine("\nApprove this in the Steam mobile app (Steam Guard > scan a QR code). The code changes about every 30 seconds:");
-            using var data = new QRCodeGenerator().CreateQrCode(session.ChallengeURL, QRCodeGenerator.ECCLevel.L);
-            Console.WriteLine(new AsciiQRCode(data).GetGraphic(1, "██", "  ", false));
-            Console.WriteLine(session.ChallengeURL);
-        }
-        session.ChallengeURLChanged = Show;
-        Show();
-        try { result = await session.PollingWaitForResultAsync(); }
-        catch (Exception ex) { Console.WriteLine($"\nNo approval yet ({ex.GetType().Name}); starting a new session..."); }
+        Console.WriteLine("\nApprove this in the Steam mobile app (Steam Guard > scan a QR code). The code changes about every 30 seconds:");
+        using var data = new QRCodeGenerator().CreateQrCode(session.ChallengeURL, QRCodeGenerator.ECCLevel.L);
+        Console.WriteLine(new AsciiQRCode(data).GetGraphic(1, "██", "  ", false));
+        Console.WriteLine(session.ChallengeURL);
     }
-    if (result == null) { Console.WriteLine("Gave up: nobody approved the sign-in in 15 minutes."); done.TrySetResult(); return; }
+    session.ChallengeURLChanged = Show;
+    Show();
+    AuthPollResult result;
+    try { result = await session.PollingWaitForResultAsync(); }
+    catch (Exception ex) { Console.WriteLine($"\nNo approval yet ({ex.GetType().Name}); connecting again..."); return; }
     Console.WriteLine($"Approved as {result.AccountName}. Logging on...");
     user.LogOn(new SteamUser.LogOnDetails { Username = result.AccountName, AccessToken = result.RefreshToken, ShouldRememberPassword = false });
 });
-manager.Subscribe<SteamClient.DisconnectedCallback>(_ => { Console.WriteLine("Disconnected."); done.TrySetResult(); });
+var until = DateTime.UtcNow.AddMinutes(15);
+var signedIn = false;
+manager.Subscribe<SteamClient.DisconnectedCallback>(async _ =>
+{
+    Console.WriteLine("Disconnected.");
+    if (signedIn || DateTime.UtcNow > until) { done.TrySetResult(); return; }
+    await Task.Delay(1000);
+    client.Connect();
+});
 manager.Subscribe<SteamUser.LoggedOnCallback>(cb =>
 {
     if (cb.Result != EResult.OK) { Console.WriteLine("Logon failed: " + cb.Result); done.TrySetResult(); return; }
+    signedIn = true;
     me = cb.ClientSteamID;
     Console.WriteLine($"Logged on as {me!.ConvertToUInt64()}. Setting persona state online and asking for our own info.");
     friends.SetPersonaState(EPersonaState.Invisible);   // so nobody sees this session come online
