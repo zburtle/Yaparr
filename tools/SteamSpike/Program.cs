@@ -48,7 +48,7 @@ manager.Subscribe<SteamClient.DisconnectedCallback>(async _ =>
 });
 manager.Subscribe<SteamUser.LoggedOnCallback>(cb =>
 {
-    if (cb.Result != EResult.OK) { Console.WriteLine("Logon failed: " + cb.Result); done.TrySetResult(); return; }
+    if (cb.Result != EResult.OK) { Console.WriteLine("Logon result: " + cb.Result); return; }   // a refused logon ends in a disconnect, which reconnects or finishes
     signedIn = true;
     me = cb.ClientSteamID;
     Console.WriteLine($"Logged on as {me!.ConvertToUInt64()}. Setting persona state online and asking for our own info.");
