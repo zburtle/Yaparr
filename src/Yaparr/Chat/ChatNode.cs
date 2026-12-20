@@ -1843,7 +1843,7 @@ public sealed partial class ChatNode : IDisposable
         lock (_beaconGate)
         {
             var status = MyStatus;
-            return SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, status, MyGame);
+            return SignedPresence.Create(_identity, room.Key, DisplayName, NextTimestamp(), gone: false, status);
         }
     }
 

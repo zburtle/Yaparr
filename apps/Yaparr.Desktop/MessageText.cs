@@ -113,7 +113,7 @@ public sealed class MessageText : SelectableTextBlock
             else
             {
                 int at = 0;
-                foreach (var link in LinkPreview.LinksIn(f.Text).Concat(SteamLink.In(f.Text)).OrderBy(l => l.Start))
+                foreach (var link in LinkPreview.LinksIn(f.Text))
                 {
                     if (link.Start > at) Words(f.Text[at..link.Start]);
                     Inlines.Add(Styled(f.Text.Substring(link.Start, link.Length), f, false, underline: true));

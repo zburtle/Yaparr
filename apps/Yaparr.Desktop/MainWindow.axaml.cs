@@ -538,7 +538,6 @@ public partial class MainWindow : Window
         SetUpNotifications();
         SetUpLinkPreviews();
         SetUpTyping();
-        SetUpGames();
         SetUpRelaying();
         SetUpSecurity();
         ShowLockState();
@@ -1144,7 +1143,7 @@ public partial class MainWindow : Window
         var banned = open.Banned.Where(b => !listed.Contains(b.Account.Value) && !blocked.Contains(b.Account.Value))
             .Select(b => new PeerVm(b.Account.Value, b.Name, false, now, BannedHere: true));
         var people = online.Concat(offline).Concat(banned).Concat(shut)
-            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)), Status = p.Online ? _node.StatusOf(new PeerId(p.Id)) : null, Profile = _node.ProfileOf(new PeerId(p.Id)), Game = p.Online ? _node.PlayingOf(new PeerId(p.Id)) : null })
+            .Select(p => p.Blocked ? p : p with { Security = _node.GetPersonSecurity(new PeerId(p.Id)), Status = p.Online ? _node.StatusOf(new PeerId(p.Id)) : null, Profile = _node.ProfileOf(new PeerId(p.Id)) })
             .OrderByDescending(p => p.Online)
             .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
             .ToList();

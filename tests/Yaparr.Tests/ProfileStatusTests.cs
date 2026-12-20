@@ -47,26 +47,6 @@ public class ProfileStatusTests
     }
 
     [Fact]
-    public async Task A_game_reaches_the_room_and_clears_again()
-    {
-        var hub = new InMemoryDiscoveryHub();
-        using var alice = TestUtil.NewNode(hub, "alice");
-        using var bob = TestUtil.NewNode(hub, "bob");
-        var ra = await alice.JoinRoomAsync("lobby");
-        var rb = await bob.JoinRoomAsync("lobby");
-        await TestUtil.WaitFor(() => ra.Members.Count == 1 && rb.Members.Count == 1);
-        Assert.Null(bob.PlayingOf(alice.AccountId));
-
-        alice.SetPlaying(new GameActivity("Portal 2", 620));
-        await TestUtil.WaitFor(() => bob.PlayingOf(alice.AccountId) != null);
-        Assert.Equal(new GameActivity("Portal 2", 620), bob.PlayingOf(alice.AccountId));
-        Assert.True(bob.StatusOf(alice.AccountId) == null);   // a game is not a status
-
-        alice.SetPlaying(null);
-        await TestUtil.WaitFor(() => bob.PlayingOf(alice.AccountId) == null);
-    }
-
-    [Fact]
     public async Task A_status_is_passed_on_to_a_member_only_connected_through_someone_else()
     {
         var hub = new InMemoryDiscoveryHub();
