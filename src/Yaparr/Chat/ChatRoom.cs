@@ -699,6 +699,9 @@ public sealed class ChatRoom : IActivityHost
     /// <summary>Where an activity has got to (its state, the moves that counted and the key the next move follows), or null when it cannot be played here (not held, or its plugin is not on this device).</summary>
     public ActivityGame? GetActivity(string activityKey) => _node.GetActivity(this, activityKey);
 
+    /// <summary>A room has no one opponent, so no record.</summary>
+    public ActivityRecord? GetRecord(string plugin) => null;
+
     /// <summary>Raised with the key of an activity when a move has been made in it (by anyone, on any device of yours), including moves that arrive with the history.</summary>
     public event Action<string>? ActivityChanged;
     internal void RaiseActivityChanged(string key) => ActivityChanged?.Invoke(key);
@@ -854,6 +857,9 @@ public sealed class DirectChat : IActivityHost
 
     /// <summary>Where the activity has got to, or null when this device cannot play it.</summary>
     public ActivityGame? GetActivity(string activityKey) => _node.GetDirectActivity(PeerId, activityKey);
+
+    /// <summary>Your wins, losses and draws against this person in the finished games of a plugin held here, all time (what history was removed, or has not reached this device, is not counted).</summary>
+    public ActivityRecord? GetRecord(string plugin) => IsNotes ? null : _node.GetDirectRecord(PeerId, plugin);
 
     /// <summary>A move was made in an activity of this chat (the key of the message that started it).</summary>
     public event Action<string>? ActivityChanged;

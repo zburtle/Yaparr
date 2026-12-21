@@ -316,6 +316,12 @@ function view(state, selection, viewer) {
   return JSON.stringify({ status: words(s, viewer), over: !!s.r, columns: 8, cells: cells, buttons: buttons });
 }
 
+// How it ended, for the record against an opponent; the players are not known until black has moved.
+function outcome(state) {
+  var s = parse(state);
+  return JSON.stringify({ over: !!s.r, players: [s.w, s.k], winner: s.r === '1-0' ? s.w : (s.r === '0-1' ? s.k : null) });
+}
+
 function tap(state, selection, cell, viewer) {
   var s = parse(state), sel = JSON.parse(selection || '[]');
   if (cell === '!resign') return JSON.stringify({ selection: [], move: apply(state, 'resign', viewer) === null ? null : 'resign' });

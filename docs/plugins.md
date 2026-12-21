@@ -77,6 +77,10 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
   the host plays white and the first other member to move takes black, and everyone else only watches), but no screen offers it there, because in a big room anyone could take the
   second seat before the person it was meant for. In a direct chat the message and its moves are named by the key of the device that wrote them (the same on both sides, as
   edits are), and `DirectChat.ActivityChanged` is raised when a move arrives or is made.
+- **Record against an opponent.** A plugin may also have an `outcome(state)` function (who played and who won, or a draw). In a direct chat `DirectChat.GetRecord("chess")` adds
+  up the finished games held on this device (won, lost, drawn; a game nobody has finished, or where black never moved, is not counted), and both apps show it under the board
+  ("Against Ana, all time: 3 won, 1 lost, 2 drawn"). It is worked out from the messages, not stored, so it is the same on your devices and the other person's, and it only
+  counts what history is still held (a deleted chat or a disappearing message takes its games with it).
 - **Not done:** draw offers, takebacks, clocks, choosing the piece for a promotion (a pawn becomes a queen), choosing a side, and a way to invite a chosen person in a room.
   A game never carries a disappearing-message timer.
 

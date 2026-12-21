@@ -40,7 +40,23 @@ public sealed record ActivityMove(string Target, string Parent, string Move)
 public sealed record ActivityCell(string Id, string Text, string Shade, bool Selected, bool Tappable, string Ink = "");
 
 /// <summary>What a plugin draws for one person: a line saying what is going on, a grid of cells and some buttons. <see cref="Over"/> is true when nothing more can be done.</summary>
-public sealed record ActivityView(string Status, bool Over, int Columns, IReadOnlyList<ActivityCell> Cells, IReadOnlyList<ActivityButton> Buttons);
+public sealed record ActivityView(string Status, bool Over, int Columns, IReadOnlyList<ActivityCell> Cells, IReadOnlyList<ActivityButton> Buttons)
+{
+    /// <summary>A small line under the buttons that the app adds (the record against this opponent); not from the plugin.</summary>
+    public string Footer { get; init; } = "";
+}
+
+/// <summary>How a finished activity ended: who played (accounts) and who won, or null for a draw. Only an activity with two players that is over has one.</summary>
+public sealed record ActivityOutcome(IReadOnlyList<string> Players, string? Winner);
+
+/// <summary>Wins, losses and draws of this person against one opponent, over the finished games of one plugin held on this device.</summary>
+public sealed record ActivityRecord(int Won, int Lost, int Drawn)
+{
+    public int Total => Won + Lost + Drawn;
+
+    /// <summary>"Against Bob, all time: 3 won, 1 lost, 2 drawn", or empty when no game has finished.</summary>
+    public string Describe(string opponent) => Total == 0 ? "" : $"Against {opponent}, all time: {Won} won, {Lost} lost, {Drawn} drawn";
+}
 
 /// <summary>A button under the grid (resigning, say). Tapping it is told to the plugin as a cell with the id given here.</summary>
 public sealed record ActivityButton(string Id, string Text);
@@ -74,6 +90,9 @@ public interface IActivityPlugin
 
     /// <summary>What happens when <paramref name="viewer"/> taps <paramref name="cell"/> with <paramref name="selection"/> already chosen.</summary>
     ActivityTap Tap(string state, IReadOnlyList<string> selection, string cell, string viewer);
+
+    /// <summary>How the activity ended, or null while it is going on or when the plugin does not keep score.</summary>
+    ActivityOutcome? Outcome(string state);
 }
 
 /// <summary>The plugins this device knows, by id. A message that names a plugin that is not here is shown with its words only.</summary>
@@ -115,6 +134,9 @@ public interface IActivityHost
 
     /// <summary>Makes a move in the activity.</summary>
     Task<string> MoveAsync(string activityKey, string move);
+
+    /// <summary>Your record against the other person in this chat for a plugin, or null where there is no one opponent (a room).</summary>
+    ActivityRecord? GetRecord(string plugin);
 }
 
 /// <summary>

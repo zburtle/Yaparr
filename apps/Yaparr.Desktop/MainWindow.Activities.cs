@@ -61,7 +61,7 @@ public partial class MainWindow
         if (_node == null || vm.Key == null || vm.ActivityHost is not { } host || vm.ActivityPlugin is not { } plugin) return;
         try
         {
-            vm.ActivityView = host.GetActivity(vm.Key) is { } game ? plugin.View(game.State, vm.ActivitySelection, _node.AccountId.Value) : null;
+            vm.ActivityView = host.GetActivity(vm.Key) is { } game ? WithRecord(plugin.View(game.State, vm.ActivitySelection, _node.AccountId.Value), host, plugin) : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
@@ -69,6 +69,10 @@ public partial class MainWindow
             vm.ActivityView = null;
         }
     }
+
+    // Under the board: how you stand against this opponent so far (a direct chat only).
+    private static ActivityView WithRecord(ActivityView view, IActivityHost host, IActivityPlugin plugin) =>
+        host is DirectChat direct && direct.GetRecord(plugin.Id) is { Total: > 0 } record ? view with { Footer = record.Describe(direct.DisplayName) } : view;
 
     // A tap: the plugin says what it means (a cell chosen, or a move to make).
     private async void ActivityCell_Tapped(object? sender, CellTappedEventArgs e)

@@ -95,6 +95,22 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         return new ActivityTap((tapped.Selection ?? new()).Take(8).ToList(), tapped.Move is { } m && ActivityMove.IsAcceptable(m) ? m : null);
     }
 
+    public ActivityOutcome? Outcome(string state)
+    {
+        var json = Call("outcome", state);
+        if (json == null) return null;
+        var o = JsonSerializer.Deserialize<DrawnOutcome>(json, Json);
+        if (o is not { Over: true, Players: { Count: 2 } } || o.Players.Any(string.IsNullOrEmpty)) return null;
+        return new ActivityOutcome(o.Players!, o.Winner is { Length: > 0 } w && o.Players.Contains(w) ? w : null);
+    }
+
+    private sealed class DrawnOutcome
+    {
+        public bool Over { get; set; }
+        public List<string?>? Players { get; set; }
+        public string? Winner { get; set; }
+    }
+
     private const int MaxCells = 256;
 
     private static string Clip(string text, int max) => text.Length <= max ? text : text[..max];

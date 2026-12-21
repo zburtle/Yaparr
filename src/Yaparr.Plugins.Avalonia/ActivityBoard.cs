@@ -95,6 +95,8 @@ public sealed class ActivityBoard : Border
         var stack = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Left };
         stack.Children.Add(grid);
         stack.Children.Add(new TextBlock { Text = view.Status, TextWrapping = TextWrapping.Wrap, MaxWidth = CellSize * view.Columns, FontWeight = FontWeight.SemiBold });
+        if (view.Footer.Length > 0)
+            stack.Children.Add(new TextBlock { Text = view.Footer, TextWrapping = TextWrapping.Wrap, MaxWidth = CellSize * view.Columns, FontSize = 12, Opacity = 0.75 });
         if (view.Buttons.Count > 0)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };

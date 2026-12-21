@@ -538,4 +538,51 @@ public class ActivityRoomTests
         Assert.Single(toAlice.History, m => m.Parts.Activity != null);
         Assert.DoesNotContain(toAlice.History, m => m.Text.Contains("e7e5"));
     }
+
+    [Fact]
+    public async Task The_record_against_an_opponent_counts_finished_games_on_both_sides()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var a = TestUtil.NewNode(hub, "alice");
+        using var b = TestUtil.NewNode(hub, "bob");
+        BuiltInPlugins.Register(a);
+        BuiltInPlugins.Register(b);
+        a.Start(); b.Start();
+        await Task.Delay(100);
+        var incoming = new TaskCompletionSource<DirectChat>();
+        b.IncomingDirectChat += c => incoming.TrySetResult(c);
+        var toBob = await a.OpenDirectChatAsync(b.Id).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(0, toBob.GetRecord("chess")!.Total);
+
+        // Game 1: Alice (white) plays, Bob answers, Bob resigns: Alice wins.
+        var g1 = await toBob.StartActivityAsync("chess");
+        var toAlice = await incoming.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await TestUtil.WaitFor(() => toAlice.History.Any(m => m.Parts.Activity != null), 20_000);
+        var g1b = toAlice.History.Single(m => m.Parts.Activity != null).Key;
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g1b) != null, 20_000);
+        await toBob.MoveAsync(g1, "e2e4");
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g1b)?.Steps.Count == 1, 20_000);
+        await toAlice.MoveAsync(g1b, "e7e5");
+        await TestUtil.WaitFor(() => toBob.GetActivity(g1)?.Steps.Count == 2, 20_000);
+        Assert.Equal(0, toBob.GetRecord("chess")!.Total);          // not finished: not counted
+        await toAlice.MoveAsync(g1b, "resign");
+        await TestUtil.WaitFor(() => toBob.GetActivity(g1)?.Steps.Count == 3, 20_000);
+
+        // Game 2: a game in which Alice resigns after Bob has taken black: Bob wins.
+        var g2 = await toBob.StartActivityAsync("chess");
+        await TestUtil.WaitFor(() => toAlice.History.Count(m => m.Parts.Activity != null) == 2, 20_000);
+        var g2b = toAlice.History.Where(m => m.Parts.Activity != null).Single(m => m.Key != g1b).Key;
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g2b) != null, 20_000);
+        await toBob.MoveAsync(g2, "d2d4");
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g2b)?.Steps.Count == 1, 20_000);
+        await toAlice.MoveAsync(g2b, "d7d5");
+        await TestUtil.WaitFor(() => toBob.GetActivity(g2)?.Steps.Count == 2, 20_000);
+        await toBob.MoveAsync(g2, "resign");
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g2b)?.Steps.Count == 3, 20_000);
+
+        await Task.Delay(100);
+        // The record is kept for a moment and cleared by a move, so wait for it to settle on both sides.
+        await TestUtil.WaitFor(() => toBob.GetRecord("chess") is { Won: 1, Lost: 1, Drawn: 0 } && toAlice.GetRecord("chess") is { Won: 1, Lost: 1, Drawn: 0 }, 30_000);
+        Assert.Equal("Against " + toBob.DisplayName + ", all time: 1 won, 1 lost, 0 drawn", toBob.GetRecord("chess")!.Describe(toBob.DisplayName));
+    }
 }

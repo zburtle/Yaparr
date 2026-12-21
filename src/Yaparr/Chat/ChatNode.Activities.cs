@@ -86,13 +86,58 @@ public sealed partial class ChatNode
         catch (Exception ex) when (ex is not OutOfMemoryException) { after = null; }
         if (after == null) throw new InvalidOperationException("That move is not allowed now.");
         var id = SendDirectMessage(person, MessageEnvelope.WrapMove(DirectWriterKey(start), game.Head, move));
+        _records.Clear();
         GetDirectChat(person).RaiseActivityChanged(DirectKeyOnThisDevice(start, person));
         return id;
+    }
+
+    private readonly ConcurrentDictionary<string, (ActivityRecord Record, long At)> _records = new();
+    private const long RecordKeptMs = 20_000;
+
+    /// <summary>Counts the finished games of a plugin in a direct chat: won, lost and drawn by this account. Kept for a short while and forgotten whenever a move is made or arrives.</summary>
+    internal ActivityRecord GetDirectRecord(PeerId person, string pluginId)
+    {
+        var cacheKey = person.Value + "/" + pluginId;
+        long now = Environment.TickCount64;
+        if (_records.TryGetValue(cacheKey, out var kept) && now - kept.At < RecordKeptMs) return kept.Record;
+        int won = 0, lost = 0, drawn = 0;
+        var plugin = Plugins.Find(pluginId);
+        if (plugin != null)
+        {
+            long ts = long.MaxValue - 1;
+            string cursor = "";
+            for (int read = 0; read < DirectKeyScanMax; )
+            {
+                var page = _directHistory.Before(person.Value, ts, cursor, 500);
+                if (page.Count == 0) break;
+                foreach (var r in page)
+                {
+                    if (MessageEnvelope.AnnotationTarget(r.Text) != null || !r.Text.Contains("\"g\":", StringComparison.Ordinal) || !IsShownDirect(r, person)) continue;
+                    if (MessageEnvelope.Parse(r.Text).Activity is not { } a || a.Plugin != pluginId) continue;
+                    if (GetDirectActivity(person, DirectKeyOnThisDevice(r, person)) is not { } game) continue;
+                    ActivityOutcome? outcome;
+                    try { outcome = plugin.Outcome(game.State); }
+                    catch (Exception ex) when (ex is not OutOfMemoryException) { outcome = null; }
+                    if (outcome == null || !outcome.Players.Contains(AccountId.Value) || !outcome.Players.Contains(person.Value)) continue;
+                    if (outcome.Winner == null) drawn++;
+                    else if (outcome.Winner == AccountId.Value) won++;
+                    else lost++;
+                }
+                read += page.Count;
+                var last = page[^1];
+                ts = last.Ts;
+                cursor = DirectHistory.Key(last);
+            }
+        }
+        var record = new ActivityRecord(won, lost, drawn);
+        _records[cacheKey] = (record, now);
+        return record;
     }
 
     // A move arrived: the activity it is in is announced under the key this device shows it by.
     internal void AnnounceDirectActivity(PeerId person, string writerKey)
     {
+        _records.Clear();
         if (FindDirectByKeys(person.Value, new HashSet<string> { writerKey }).FirstOrDefault() is { } start) GetDirectChat(person).RaiseActivityChanged(DirectKeyOnThisDevice(start, person));
     }
 

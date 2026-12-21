@@ -46,13 +46,17 @@ public sealed partial class Session
         if (_node == null || line.ActivityHost is not { } host || line.ActivityPlugin is not { } plugin) return;
         try
         {
-            line.ActivityView = host.GetActivity(line.Id) is { } game ? plugin.View(game.State, line.ActivitySelection, _node.AccountId.Value) : null;
+            line.ActivityView = host.GetActivity(line.Id) is { } game ? WithRecord(plugin.View(game.State, line.ActivitySelection, _node.AccountId.Value), host, plugin) : null;
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             line.ActivityView = null;
         }
     }
+
+    // Under the board: how you stand against this opponent so far.
+    private static ActivityView WithRecord(ActivityView view, IActivityHost host, IActivityPlugin plugin) =>
+        host is DirectChat direct && direct.GetRecord(plugin.Id) is { Total: > 0 } record ? view with { Footer = record.Describe(direct.DisplayName) } : view;
 
     /// <summary>A tap on a cell or button of an activity: the plugin says what it means (a cell chosen, or a move to make). A move that is not allowed throws and nothing is sent.</summary>
     public async Task TapActivityAsync(Line line, string cell)
