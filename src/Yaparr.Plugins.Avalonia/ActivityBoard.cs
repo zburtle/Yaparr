@@ -111,18 +111,25 @@ public sealed class ActivityBoard : Border
             }
             grid.Children.Add(tile);
         }
+        var width = view.Canvas != null ? (MaxBoardWidth > 0 ? MaxBoardWidth : CellSize * 12) : size * view.Columns;
         var stack = new StackPanel { Spacing = 6, HorizontalAlignment = HorizontalAlignment.Left };
-        stack.Children.Add(grid);
-        stack.Children.Add(new TextBlock { Text = view.Status, TextWrapping = TextWrapping.Wrap, MaxWidth = size * view.Columns, FontWeight = FontWeight.SemiBold });
+        if (view.Cells.Count > 0) stack.Children.Add(grid);
+        if (view.Canvas is { } canvas)
+        {
+            var page = new StrokeCanvas(canvas, width);
+            page.StrokeDrawn += text => Raise("stroke:" + text);
+            stack.Children.Add(page);
+        }
+        stack.Children.Add(new TextBlock { Text = view.Status, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontWeight = FontWeight.SemiBold });
         if (view.Footer.Length > 0)
-            stack.Children.Add(new TextBlock { Text = view.Footer, TextWrapping = TextWrapping.Wrap, MaxWidth = size * view.Columns, FontSize = 12, Opacity = 0.75 });
+            stack.Children.Add(new TextBlock { Text = view.Footer, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontSize = 12, Opacity = 0.75 });
         if (view.Buttons.Count > 0)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            var row = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = width };
             foreach (var button in view.Buttons)
             {
                 var id = button.Id;
-                var b = new Button { Content = button.Text, Padding = new Thickness(10, 3) };
+                var b = new Button { Content = button.Text, Padding = new Thickness(10, 3), Margin = new Thickness(0, 0, 6, 6) };
                 b.Click += (_, e) => { e.Handled = true; Raise(id); };
                 row.Children.Add(b);
             }

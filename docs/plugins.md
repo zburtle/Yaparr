@@ -93,6 +93,18 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
     (`init`), so the same game is the same on every device.
   - **Limits worked into the screens:** 15 columns need small squares, so `ActivityBoard.MaxBoardWidth` shrinks the cells to fit a phone (about 22 points a side).
   - **Not done:** challenges (there is nothing to judge them), choosing the first player, a clock, and a count of the tiles left in the other rack.
+- **Whiteboard** (`whiteboard.js`) is the first **shared** activity (`Shared = true` in the script): everyone in a room or a direct chat draws on one page at the same time, so it is
+  offered in rooms as well as in direct chats (the games are direct chats only).
+  - **No chain of moves.** A game takes turns, so its moves follow each other and a clash is settled by the lowest key. On a whiteboard that would throw strokes away, so every
+    move the plugin accepts counts, in the order of the time the sender signed it (then the move's key, so every device has the same order). `ActivityTally.BuildShared` keeps what
+    it worked out and only plays the new strokes unless an older one turns up late.
+  - **A stroke** is one move of at most 45 points: `sk3` (colour k, pen 3) and then four characters a point (x and y, base 36, on a page 1000 by 750). A long drag is sent as several
+    strokes that follow on. **Undo** takes back your own last stroke; only whoever started the page can **Clear** it; a page holds 400 strokes.
+  - **The page** is `ActivityView.Canvas` (strokes in the plugin's units), drawn by `StrokeCanvas` in `Yaparr.Plugins.Avalonia`, which turns a drag into the text of a stroke (the
+    cell `stroke:...` is what the plugin is told). On a phone it holds back the list's touch scrolling while a finger is down on it, or the drag would scroll the chat.
+  - The pen colour and width are on your device only (the plugin keeps them in the selection, which is not cleared when someone draws, as a game's is).
+  - Raised for this: `MaxResult` 256 KB, up to 12 buttons, `IActivityPlugin.Shared` and `KeepsScore`.
+  - **Not done:** shapes, text, images, a pointer showing where others are drawing, saving the page as a picture, and taking a stroke back from someone else.
 - **Not done:** draw offers, takebacks, clocks, choosing the piece for a promotion (a pawn becomes a queen), choosing a side, and a way to invite a chosen person in a room.
   A game never carries a disappearing-message timer.
 

@@ -27,7 +27,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     public const int MaxStatements = 20_000_000;
 
     /// <summary>The longest text a script may give back (a state is also carried around and kept, so it must stay small).</summary>
-    public const int MaxResult = 64 * 1024;
+    public const int MaxResult = 256 * 1024;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -42,11 +42,17 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         _engine = Create(script);
         Id = _engine.GetValue("Id").AsString();
         Title = _engine.GetValue("Title").AsString();
+        var sharedFlag = _engine.GetValue("Shared");
+        Shared = sharedFlag.IsBoolean() && sharedFlag.AsBoolean();
     }
 
     public string Id { get; }
 
     public string Title { get; }
+
+    public bool Shared { get; }
+
+    public bool KeepsScore => DefinesOutcome;
 
     /// <summary>The scripts that come with the app: the text of the one called <paramref name="name"/> (<c>chess</c>).</summary>
     public static string BuiltInScript(string name)
@@ -59,6 +65,9 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
 
     /// <summary>The chess plugin that comes with the app.</summary>
     public static ScriptActivityPlugin Chess() => new(BuiltInScript("chess"));
+
+    /// <summary>The whiteboard plugin that comes with the app.</summary>
+    public static ScriptActivityPlugin Whiteboard() => new(BuiltInScript("whiteboard"));
 
     /// <summary>The Scrabble plugin that comes with the app.</summary>
     public static ScriptActivityPlugin Scrabble() => new(BuiltInScript("scrabble"));
@@ -87,8 +96,8 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         var json = Call("view", state, JsonSerializer.Serialize(selection), viewer) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var drawn = JsonSerializer.Deserialize<DrawnView>(json, Json) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var cells = (drawn.Cells ?? new()).Take(MaxCells).Select(c => new ActivityCell(c.Id ?? "", c.Text ?? "", c.Shade ?? "light", c.Selected, c.Tappable, c.Ink ?? "")).ToList();
-        var buttons = (drawn.Buttons ?? new()).Take(8).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "")).ToList();
-        return new ActivityView(Clip(drawn.Status ?? "", 200), drawn.Over, Math.Clamp(drawn.Columns, 1, 16), cells, buttons);
+        var buttons = (drawn.Buttons ?? new()).Take(12).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "")).ToList();
+        return new ActivityView(Clip(drawn.Status ?? "", 200), drawn.Over, Math.Clamp(drawn.Columns, 1, 16), cells, buttons) { Canvas = ReadCanvas(drawn.Canvas) };
     }
 
     public ActivityTap Tap(string state, IReadOnlyList<string> selection, string cell, string viewer)
@@ -100,6 +109,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
 
     public ActivityOutcome? Outcome(string state)
     {
+        if (!DefinesOutcome) return null;
         var json = Call("outcome", state);
         if (json == null) return null;
         var o = JsonSerializer.Deserialize<DrawnOutcome>(json, Json);
@@ -107,11 +117,52 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         return new ActivityOutcome(o.Players!, o.Winner is { Length: > 0 } w && o.Players.Contains(w) ? w : null);
     }
 
+    // Only a plugin that keeps score has an outcome function.
+    private bool DefinesOutcome
+    {
+        get
+        {
+            lock (_gate)
+            {
+                _engine ??= Create(_script);
+                return !_engine.GetValue("outcome").IsUndefined();
+            }
+        }
+    }
+
     private sealed class DrawnOutcome
     {
         public bool Over { get; set; }
         public List<string?>? Players { get; set; }
         public string? Winner { get; set; }
+    }
+
+    private const int MaxStrokes = 1000, MaxPoints = 100;
+
+    private static ActivityCanvas? ReadCanvas(DrawnCanvas? c)
+    {
+        if (c == null) return null;
+        var strokes = (c.Strokes ?? new()).Take(MaxStrokes).Select(s => new ActivityStroke(Colour(s.C), Math.Clamp(s.W, 0.5, 64), (s.P ?? new()).Take(MaxPoints * 2 & ~1).ToList())).Where(s => s.Points.Count >= 2).ToList();
+        return new ActivityCanvas(Math.Clamp(c.Width, 100, 4000), Math.Clamp(c.Height, 100, 4000), strokes, Colour(c.InkColor), Math.Clamp(c.InkWidth, 0.5, 64));
+    }
+
+    // A colour from a plugin is #rrggbb or it is black: nothing else is passed to the screen.
+    private static string Colour(string? text) => text is { Length: 7 } && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit) ? text : "#000000";
+
+    private sealed class DrawnCanvas
+    {
+        public int Width { get; set; }
+        public int Height { get; set; }
+        public string? InkColor { get; set; }
+        public double InkWidth { get; set; }
+        public List<DrawnStroke>? Strokes { get; set; }
+    }
+
+    private sealed class DrawnStroke
+    {
+        public string? C { get; set; }
+        public double W { get; set; }
+        public List<double>? P { get; set; }
     }
 
     private const int MaxCells = 256;
@@ -149,6 +200,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         public int Columns { get; set; }
         public List<DrawnCell>? Cells { get; set; }
         public List<DrawnButton>? Buttons { get; set; }
+        public DrawnCanvas? Canvas { get; set; }
     }
 
     private sealed class DrawnCell

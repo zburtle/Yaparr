@@ -37,11 +37,14 @@ public sealed partial class ChatNode
         if (MessageEnvelope.Parse(start.Text).Activity is not { } activity || Plugins.Find(activity.Plugin) is not { } plugin) return null;
         var moves = room.History.ReactionsTo(new[] { key })
             .Where(m => MessageEnvelope.IsMoveText(m.Text) && !IsBlocked(new PeerId(m.From)))
-            .Select(m => (Key: SignedMessage.Key(m), Account: ActorOf(m.From), m.Text))
+            .Select(m => (Key: SignedMessage.Key(m), Account: ActorOf(m.From), m.Text, m.Ts))
             .Where(m => !IsBannedIn(room, m.Account) && MessageEnvelope.TryReadMove(m.Text, out _))
-            .Select(m => { MessageEnvelope.TryReadMove(m.Text, out var move); return (m.Key, Actor: m.Account.Value, Move: move); });
+            .Select(m => { MessageEnvelope.TryReadMove(m.Text, out var move); return (m.Key, Actor: m.Account.Value, m.Ts, Move: move); });
         var tally = _activityTallies.GetOrAdd(room.Key + "/" + key, _ => new ActivityTally());
-        lock (tally) return tally.Build(plugin, key, activity.Init, ActorOf(start.From).Value, moves);
+        lock (tally)
+            return plugin.Shared
+                ? tally.BuildShared(plugin, key, activity.Init, ActorOf(start.From).Value, moves)
+                : tally.Build(plugin, key, activity.Init, ActorOf(start.From).Value, moves.Select(m => (m.Key, m.Actor, m.Move)));
     }
 
     /// <summary>Starts an activity of a plugin in a direct chat and returns the key its message has on this device.</summary>
@@ -70,9 +73,13 @@ public sealed partial class ChatNode
         var gameKey = DirectWriterKey(start);
         var moves = _directHistory.ReactionsTo(person.Value, MessageKeysOf(start, person).ToList())
             .Where(m => MessageEnvelope.IsMoveText(m.Text) && IsShownDirect(m, person) && MessageEnvelope.TryReadMove(m.Text, out _))
-            .Select(m => { MessageEnvelope.TryReadMove(m.Text, out var move); return (Key: DirectWriterKey(m), Actor: DirectAuthor(m, person).Value, Move: move); });
+            // Ordered by the time the sender signed, not the one this device corrected it to, so both sides have the same order.
+            .Select(m => { MessageEnvelope.TryReadMove(m.Text, out var move); return (Key: DirectWriterKey(m), Actor: DirectAuthor(m, person).Value, Ts: m.St > 0 ? m.St : m.Ts, Move: move); });
         var tally = _activityTallies.GetOrAdd("d:" + person.Value + "/" + gameKey, _ => new ActivityTally());
-        lock (tally) return tally.Build(plugin, gameKey, activity.Init, DirectAuthor(start, person).Value, moves);
+        lock (tally)
+            return plugin.Shared
+                ? tally.BuildShared(plugin, gameKey, activity.Init, DirectAuthor(start, person).Value, moves)
+                : tally.Build(plugin, gameKey, activity.Init, DirectAuthor(start, person).Value, moves.Select(m => (m.Key, m.Actor, m.Move)));
     }
 
     /// <summary>Makes a move in an activity of a direct chat (see <see cref="MakeMove"/>).</summary>
@@ -102,7 +109,7 @@ public sealed partial class ChatNode
         if (_records.TryGetValue(cacheKey, out var kept) && now - kept.At < RecordKeptMs) return kept.Record;
         int won = 0, lost = 0, drawn = 0;
         var plugin = Plugins.Find(pluginId);
-        if (plugin != null)
+        if (plugin is { KeepsScore: true })
         {
             long ts = long.MaxValue - 1;
             string cursor = "";

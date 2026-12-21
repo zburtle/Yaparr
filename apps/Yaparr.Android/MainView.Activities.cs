@@ -9,6 +9,8 @@ public sealed partial class MainView
     private void StartChessClicked() => StartGame("chess", "");
 
     // The bag of a game of Scrabble is shuffled from a seed that goes in the message that starts it.
+    private void StartWhiteboardClicked() => StartGame("whiteboard", "");
+
     private void StartScrabbleClicked() => StartGame("scrabble", Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)).ToLowerInvariant());
 
     private async void StartGame(string plugin, string init)

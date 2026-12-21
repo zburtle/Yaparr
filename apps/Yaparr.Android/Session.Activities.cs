@@ -11,9 +11,23 @@ public sealed partial class Session
     /// <summary>Starts an activity of a plugin in the room, in the channel on show, and shows it.</summary>
     public async Task StartActivityAsync(Chat chat, string plugin, string init = "")
     {
-        if (_node == null || chat.Direct is not { IsNotes: false } direct) throw new InvalidOperationException("A game is played in a direct chat with someone.");
-        var key = await direct.StartActivityAsync(plugin, init);
-        if (direct.GetMessage(key) is not { } message) return;
+        // A game is for two, in a direct chat; a shared activity (a whiteboard) is for everyone, in a room as well.
+        var shared = _node?.Plugins.Find(plugin)?.Shared == true;
+        if (_node == null || !(shared && chat.Room != null || chat.Direct is { IsNotes: false })) throw new InvalidOperationException(shared ? "A whiteboard is for a room or a chat with someone." : "A game is played in a direct chat with someone.");
+        string key;
+        ChatMessage? message;
+        if (shared && chat.Room is { } room)
+        {
+            var channel = chat.CurrentChannel;
+            key = await room.StartActivityAsync(plugin, init, channel == RoomChannels.DefaultText ? null : channel);
+            message = room.GetMessage(key);
+        }
+        else
+        {
+            key = await chat.Direct!.StartActivityAsync(plugin, init);
+            message = chat.Direct.GetMessage(key);
+        }
+        if (message == null) return;
         var line = ToLine(message);
         chat.Add(line);
         line.SetReactions(Array.Empty<ReactionSummary>(), _node.AccountId);
@@ -36,7 +50,7 @@ public sealed partial class Session
     private void RefreshActivity(Chat chat, string key)
     {
         if (chat.FindByKey(key) is not { ActivityHost: not null } line) return;
-        line.ActivitySelection.Clear();
+        if (line.ActivityPlugin?.Shared != true) line.ActivitySelection.Clear();   // what you chose in a game is dropped when it moves; a pen colour is kept
         DrawActivity(line);
     }
 

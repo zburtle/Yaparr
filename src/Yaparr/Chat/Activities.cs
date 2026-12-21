@@ -44,7 +44,22 @@ public sealed record ActivityView(string Status, bool Over, int Columns, IReadOn
 {
     /// <summary>A small line under the buttons that the app adds (the record against this opponent); not from the plugin.</summary>
     public string Footer { get; init; } = "";
+
+    /// <summary>A drawing area to draw on, in place of (or as well as) the grid of cells; null for none.</summary>
+    public ActivityCanvas? Canvas { get; init; }
 }
+
+/// <summary>
+/// A page to draw on. Its size is in the plugin's own units (a stroke's points are in them too); the app scales it to fit. A stroke the person draws is told to the plugin as a cell
+/// called <c>stroke:</c> and its points (each two characters for x and two for y, in base 36, scaled to <see cref="Width"/> by <see cref="Height"/>).
+/// </summary>
+/// <param name="Strokes">What is drawn so far, oldest first.</param>
+/// <param name="InkColor">The colour a stroke the person is drawing now shows in, as #rrggbb.</param>
+/// <param name="InkWidth">How wide it is, in the plugin's units.</param>
+public sealed record ActivityCanvas(int Width, int Height, IReadOnlyList<ActivityStroke> Strokes, string InkColor, double InkWidth);
+
+/// <summary>A line drawn on an <see cref="ActivityCanvas"/>: its colour (#rrggbb), how wide it is, and its points as x, y, x, y ...</summary>
+public sealed record ActivityStroke(string Color, double Width, IReadOnlyList<double> Points);
 
 /// <summary>How a finished activity ended: who played (accounts) and who won, or null for a draw. Only an activity with two players that is over has one.</summary>
 public sealed record ActivityOutcome(IReadOnlyList<string> Players, string? Winner);
@@ -93,6 +108,15 @@ public interface IActivityPlugin
 
     /// <summary>How the activity ended, or null while it is going on or when the plugin does not keep score.</summary>
     ActivityOutcome? Outcome(string state);
+
+    /// <summary>
+    /// Whether everyone may add to it at the same time, in any room or chat (a whiteboard), rather than taking turns (a game). A shared activity has no chain of moves: every move that the plugin
+    /// accepts counts, in the order of their times, and is offered in rooms as well as in direct chats.
+    /// </summary>
+    bool Shared { get; }
+
+    /// <summary>Whether the plugin says how an activity ended (<see cref="Outcome"/>), so that a record can be kept.</summary>
+    bool KeepsScore { get; }
 }
 
 /// <summary>The plugins this device knows, by id. A message that names a plugin that is not here is shown with its words only.</summary>
@@ -221,6 +245,41 @@ internal sealed class ActivityTally
         }
         return new ActivityGame(state, steps, head);
     }
+
+    private readonly List<string> _sharedSeen = new();
+    private readonly List<ActivityStep> _sharedSteps = new();
+    private string? _sharedState;
+
+    /// <summary>
+    /// The same for a shared activity (<see cref="IActivityPlugin.Shared"/>): there is no chain. Every move filed under it is tried in the order of its time (then its key, so every device
+    /// has the same order), and those the plugin accepts count. What was worked out before is reused while the moves seen so far are still the first ones in the order.
+    /// </summary>
+    public ActivityGame? BuildShared(IActivityPlugin plugin, string key, string init, string host, IEnumerable<(string Key, string Actor, long Ts, ActivityMove Move)> moves)
+    {
+        var ordered = moves.Where(m => m.Move.Target == key && m.Key != key)
+            .OrderBy(m => m.Ts).ThenBy(m => m.Key, StringComparer.Ordinal).Take(MaxShared).ToList();
+        if (_beginKey != key || _sharedState == null || _sharedSeen.Count > ordered.Count || !ordered.Take(_sharedSeen.Count).Select(m => m.Key).SequenceEqual(_sharedSeen))
+        {
+            _sharedSeen.Clear();
+            _sharedSteps.Clear();
+            _beginKey = key;
+            _sharedState = Safe(() => plugin.Begin(init, host));
+        }
+        if (_sharedState == null) return null;
+        for (int i = _sharedSeen.Count; i < ordered.Count; i++)
+        {
+            var (k, actor, _, move) = ordered[i];
+            var next = Safe(() => plugin.Apply(_sharedState, move.Move, actor));
+            _sharedSeen.Add(k);
+            if (next == null) continue;
+            _sharedState = next;
+            _sharedSteps.Add(new ActivityStep(k, actor, move.Move));
+        }
+        return new ActivityGame(_sharedState, _sharedSteps.ToList(), key);
+    }
+
+    /// <summary>The most moves of a shared activity that count.</summary>
+    public const int MaxShared = 2000;
 
     // A plugin that fails (a mistake in it, or it ran out of time or memory) refuses, as if it had said no.
     private static string? Safe(Func<string?> run)
