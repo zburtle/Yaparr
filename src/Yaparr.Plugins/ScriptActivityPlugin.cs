@@ -60,6 +60,9 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     /// <summary>The chess plugin that comes with the app.</summary>
     public static ScriptActivityPlugin Chess() => new(BuiltInScript("chess"));
 
+    /// <summary>The Scrabble plugin that comes with the app.</summary>
+    public static ScriptActivityPlugin Scrabble() => new(BuiltInScript("scrabble"));
+
     /// <summary>A new interpreter with the script loaded and the limits on. Nothing from .NET is given to it (see the class remarks).</summary>
     public static Engine Create(string script)
     {
@@ -92,7 +95,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     {
         var json = Call("tap", state, JsonSerializer.Serialize(selection), cell, viewer) ?? throw new InvalidOperationException("The plugin did not answer.");
         var tapped = JsonSerializer.Deserialize<Tapped>(json, Json) ?? throw new InvalidOperationException("The plugin did not answer.");
-        return new ActivityTap((tapped.Selection ?? new()).Take(8).ToList(), tapped.Move is { } m && ActivityMove.IsAcceptable(m) ? m : null);
+        return new ActivityTap((tapped.Selection ?? new()).Take(MaxSelection).ToList(), tapped.Move is { } m && ActivityMove.IsAcceptable(m) ? m : null);
     }
 
     public ActivityOutcome? Outcome(string state)
@@ -112,6 +115,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     }
 
     private const int MaxCells = 256;
+    private const int MaxSelection = 40;
 
     private static string Clip(string text, int max) => text.Length <= max ? text : text[..max];
 

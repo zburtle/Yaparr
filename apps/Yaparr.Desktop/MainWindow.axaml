@@ -1006,7 +1006,7 @@
                                                     </ItemsControl>
                                                 </StackPanel>
                                             </Border>
-                                            <plugins:ActivityBoard IsVisible="{Binding HasActivity}" View="{Binding ActivityView}" HorizontalAlignment="Left" Margin="0,2,0,2" />
+                                            <plugins:ActivityBoard IsVisible="{Binding HasActivity}" View="{Binding ActivityView}" MaxBoardWidth="540" HorizontalAlignment="Left" Margin="0,2,0,2" />
                                             <local:MessageText Classes="body" Classes.bigemoji="{Binding IsBigEmoji}" EmojiImages="{Binding EmojiImages}" IsVisible="{Binding HasPlainText}" Body="{Binding Text}" Marks="{Binding MentionMarks}" TextWrapping="Wrap" LinkClicked="MessageLink_Clicked"
                                                                MaxLines="{Binding BodyMaxLines}" TextTrimming="CharacterEllipsis" />
                                             <!-- A long message is folded to its first lines; this opens it out and folds it again. -->
@@ -1245,8 +1245,11 @@
                                 <Button x:Name="ComposerEmojiButton" Classes="pick" Click="ComposerEmoji_Click" ToolTip.Tip="Emoji (or type : and a name, like :thumbs_up:)">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M8,1.5 A6.5,6.5 0 1 0 8,14.5 A6.5,6.5 0 1 0 8,1.5 M5.5,9.5 Q8,12.5 10.5,9.5 M5.8,6 V6.6 M10.2,6 V6.6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Emoji" VerticalAlignment="Center" /></Grid>
                                 </Button>
-                                <Button x:Name="ChessButton" Classes="pick" Click="Chess_Click" ToolTip.Tip="Start a game of chess in this room">
+                                <Button x:Name="ChessButton" Classes="pick" Click="Chess_Click" ToolTip.Tip="Start a game of chess in this chat">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="&#x265F;&#xFE0E;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Chess" VerticalAlignment="Center" /></Grid>
+                                </Button>
+                                <Button x:Name="ScrabbleButton" Classes="pick" Click="Scrabble_Click" ToolTip.Tip="Start a game of Scrabble in this chat">
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="Aa" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Scrabble" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="PollButton" Classes="pick" Click="Poll_Click" ToolTip.Tip="Ask a question with answers to vote on">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M3.5,12.5 V8 M8,12.5 V3.5 M12.5,12.5 V6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Poll" VerticalAlignment="Center" /></Grid>

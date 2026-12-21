@@ -9,7 +9,13 @@ public partial class MainWindow
 {
     private void WireActivities() => AddHandler(ActivityBoard.CellTappedEvent, ActivityCell_Tapped);
 
-    private async void Chess_Click(object? sender, RoutedEventArgs e)
+    private void Chess_Click(object? sender, RoutedEventArgs e) => StartGame("chess", "");
+
+    // The bag of a game of Scrabble is shuffled from a seed that goes in the message that starts it.
+    private void Scrabble_Click(object? sender, RoutedEventArgs e) =>
+        StartGame("scrabble", Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)).ToLowerInvariant());
+
+    private async void StartGame(string plugin, string init)
     {
         PlusPopup.IsOpen = false;
         var conv = _selected;
@@ -22,7 +28,7 @@ public partial class MainWindow
         }
         try
         {
-            var key = await direct.StartActivityAsync("chess");
+            var key = await direct.StartActivityAsync(plugin, init);
             if (_selected != conv || direct.GetMessage(key) is not { } message) return;
             var vm = ToVm(message);
             conv.Add(vm);

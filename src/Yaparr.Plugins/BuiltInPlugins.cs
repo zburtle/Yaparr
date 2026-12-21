@@ -9,5 +9,6 @@ public static class BuiltInPlugins
     public static void Register(ChatNode node)
     {
         node.Plugins.Register(ScriptActivityPlugin.Chess());
+        node.Plugins.Register(ScriptActivityPlugin.Scrabble());
     }
 }
