@@ -30,7 +30,7 @@ public sealed record Mention(PeerId Account, string Name)
 /// What a message says besides its words: which earlier message it answers, and which people it names.
 /// <see cref="ReplyTo"/> is the <see cref="ChatMessage.Key"/> of that message.
 /// </summary>
-public sealed record MessageParts(string Body, string? ReplyTo, IReadOnlyList<Mention> Mentions, LinkPreview? Preview = null, ReactionEvent? Reaction = null, IReadOnlyList<CustomEmoji>? Emoji = null, Poll? Poll = null, string? Edit = null, TimeSpan? DisappearAfter = null)
+public sealed record MessageParts(string Body, string? ReplyTo, IReadOnlyList<Mention> Mentions, LinkPreview? Preview = null, ReactionEvent? Reaction = null, IReadOnlyList<CustomEmoji>? Emoji = null, Poll? Poll = null, string? Edit = null, TimeSpan? DisappearAfter = null, Activity? Activity = null, ActivityMove? Move = null)
 {
     public static readonly MessageParts None = new("", null, Array.Empty<Mention>());
 }
@@ -155,6 +155,47 @@ public static class MessageEnvelope
     }
 
     /// <summary>
+    /// The text of a message that starts a shared activity of a plugin (a game of chess, say): an ordinary, shown message whose header names the plugin and carries what it needs to
+    /// begin (<paramref name="init"/>, at most <see cref="Activity.MaxInit"/> characters). <paramref name="words"/> are what a version that does not know the plugin shows. The moves
+    /// that follow are messages of their own filed under this one (see <see cref="WrapMove"/>).
+    /// </summary>
+    public static string WrapActivity(Activity activity, string words)
+    {
+        if (!activity.IsValid) throw new ArgumentException("That is not an activity a plugin can start.", nameof(activity));
+        var text = Marker + JsonSerializer.Serialize(new Header { G = new HeaderActivity { P = activity.Plugin, V = activity.Version, I = activity.Init.Length == 0 ? null : activity.Init } }, Json) + End + words;
+        if (text.Length > MaxText) throw new InvalidOperationException("That message is too long.");
+        return text;
+    }
+
+    /// <summary>
+    /// The text of one move in the activity that the message with key <paramref name="target"/> started. It names the move it follows (<paramref name="parent"/>: the key of the
+    /// previous move, or of the activity itself for the first), so the order comes from what each player had seen and not from clocks, which differ. It is a message of its
+    /// own that is not shown as one, filed under its target like a reaction; what it means is for the plugin to say (see <see cref="ActivityTally"/>).
+    /// </summary>
+    public static string WrapMove(string target, string parent, string move)
+    {
+        if (!IsKey(target) || !IsKey(parent)) throw new ArgumentException("That is not the key of a message.", nameof(target));
+        if (!ActivityMove.IsAcceptable(move)) throw new ArgumentException("That is not a move a plugin can make.", nameof(move));
+        return Marker + JsonSerializer.Serialize(new Header { A = new HeaderMove { T = target.ToLowerInvariant(), P = parent.ToLowerInvariant() } }, Json) + End + move;
+    }
+
+    private static readonly string MoveStart = Marker + "{\"a\":";
+
+    /// <summary>Whether a message text is a move of an activity (see <see cref="WrapMove"/>), told cheaply. It is not checked to be a good one.</summary>
+    public static bool IsMoveText(string text) => text.StartsWith(MoveStart, StringComparison.Ordinal);
+
+    /// <summary>Reads a move out of a message text: false when it is not one.</summary>
+    public static bool TryReadMove(string text, out ActivityMove move)
+    {
+        move = null!;
+        if (!IsMoveText(text)) return false;
+        var parts = Parse(text);
+        if (parts.Move == null) return false;
+        move = parts.Move;
+        return true;
+    }
+
+    /// <summary>
     /// What a message is filed under when it is not a message of its own but changes another (a reaction, an edit): the key of the message it is about, or "" when it is
     /// one of those without a good target. Null for an ordinary message. The history keeps these apart from the messages (see <c>RoomHistory.ReactionsTo</c>), so a
     /// feature that adds a new kind (a pin, an expiry) only has to be listed here.
@@ -162,7 +203,8 @@ public static class MessageEnvelope
     public static string? AnnotationTarget(string text) =>
         TryReadReaction(text, out var reaction) ? reaction.Target
         : TryReadEdit(text, out var edited, out _) ? edited
-        : IsReactionText(text) || IsEditText(text) ? "" : null;
+        : TryReadMove(text, out var move) ? move.Target
+        : IsReactionText(text) || IsEditText(text) || IsMoveText(text) ? "" : null;
 
     // The header of a reaction starts with its field, so a reaction can be told from any other message without reading it all.
     private static readonly string ReactionStart = Marker + "{\"x\":";
@@ -234,6 +276,10 @@ public static class MessageEnvelope
             var preview = ReadPreview(header.P);
             var reaction = ReadReaction(header.X);
             var edit = header.U?.T is { } et && IsKey(et) ? et.ToLowerInvariant() : null;
+            var move = header.A?.T is { } mt && header.A.P is { } mp && IsKey(mt) && IsKey(mp) ? new ActivityMove(mt.ToLowerInvariant(), mp.ToLowerInvariant(), text[(end + 1)..]) : null;
+            if (move != null && !ActivityMove.IsAcceptable(move.Move)) move = null;
+            var activity = header.G?.P is { } gp ? new Activity(gp, header.G.V, header.G.I ?? "") : null;
+            if (activity is { IsValid: false }) activity = null;
             var mentions = (header.M ?? Array.Empty<HeaderMention>())
                 .Where(m => m.A != null && IsAccount(m.A) && CleanName(m.N ?? "").Length > 0)
                 .Select(m => new Mention(new PeerId(m.A!.ToLowerInvariant()), CleanName(m.N!)))
@@ -241,7 +287,7 @@ public static class MessageEnvelope
             var body = text[(end + 1)..];
             // A card is for a link that is in the words; a card for some other address is not shown.
             if (preview != null && !body.Contains(preview.Url, StringComparison.Ordinal)) preview = null;
-            return new MessageParts(body, reply, mentions, preview, reaction, ReadEmoji(header.E, body), ReadPoll(header.L), edit, Disappearing.FromSeconds(header.D));
+            return new MessageParts(body, reply, mentions, preview, reaction, ReadEmoji(header.E, body), ReadPoll(header.L), edit, Disappearing.FromSeconds(header.D), activity, move);
         }
         catch (JsonException) { return new MessageParts(text, null, Array.Empty<Mention>()); }
     }
@@ -322,12 +368,27 @@ public static class MessageEnvelope
         public HeaderReaction? X { get; set; }   // first, see ReactionStart
         public HeaderStart? S { get; set; }      // second, see StartHeader (a start record has nothing else)
         public HeaderEdit? U { get; set; }       // third, see EditStart (an edit has nothing else)
+        public HeaderMove? A { get; set; }       // fourth, see MoveStart (a move has nothing else)
         public string? R { get; set; }
         public int? D { get; set; }   // seconds after the message's time that it disappears (see Disappearing)
         public HeaderMention[]? M { get; set; }
         public HeaderPreview? P { get; set; }
         public HeaderEmoji[]? E { get; set; }   // custom emoji the words use
         public HeaderPoll? L { get; set; }      // the poll this message asks
+        public HeaderActivity? G { get; set; }  // the activity of a plugin this message starts
+    }
+
+    private sealed class HeaderMove
+    {
+        public string? T { get; set; }   // the key of the message that started the activity
+        public string? P { get; set; }   // the key of the move it follows (or of the activity)
+    }
+
+    private sealed class HeaderActivity
+    {
+        public string? P { get; set; }   // the plugin's id
+        public int V { get; set; }       // its version
+        public string? I { get; set; }   // what it needs to begin
     }
 
     private sealed class HeaderPoll

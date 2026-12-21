@@ -34,7 +34,7 @@ public sealed partial class Line
     public string PollQuestion => Poll?.Question ?? "";
 
     /// <summary>The words are shown as they are unless the message asks a poll (that is shown as its question and answers).</summary>
-    public bool HasPlainText => HasText && Poll == null;
+    public bool HasPlainText => HasText && Poll == null && !HasActivity;
 
     public ObservableCollection<PollOption> PollOptions { get; } = new();
 

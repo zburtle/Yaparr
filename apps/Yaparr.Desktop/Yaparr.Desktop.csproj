@@ -53,6 +53,8 @@
     <ProjectReference Include="..\..\src\Yaparr.AppCore\Yaparr.AppCore.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.Voice.WebRtc\Yaparr.Voice.WebRtc.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.Screen\Yaparr.Screen.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.Plugins\Yaparr.Plugins.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.Plugins.Avalonia\Yaparr.Plugins.Avalonia.csproj" />
   </ItemGroup>
 
   <!-- Windows toasts with a box to type a reply into (see WindowsPopups): a Windows-only library, built beside the program on Windows and copied next to it (and into the

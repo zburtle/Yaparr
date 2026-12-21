@@ -5,7 +5,7 @@ using Yaparr.Identity;
 
 namespace Yaparr.Chat;
 
-public sealed class ChatRoom
+public sealed class ChatRoom : IActivityHost
 {
     private readonly ChatNode _node;
     internal readonly ConcurrentDictionary<PeerId, ChatNode.PeerState> MemberStates = new();
@@ -687,11 +687,28 @@ public sealed class ChatRoom
 
     public Task LeaveAsync() => _node.LeaveRoomAsync(this);
 
+    /// <summary>
+    /// Starts an activity of a plugin (<see cref="ChatNode.Plugins"/>), such as a game of chess, and returns the key of its message (<see cref="ChatMessage.Key"/>), which the moves and
+    /// <see cref="GetActivity"/> name. <paramref name="init"/> is what the plugin needs to begin, or empty. Everyone who has the plugin plays it from the moves; everyone else sees the words.
+    /// </summary>
+    public Task<string> StartActivityAsync(string plugin, string init = "", string? channelId = null) => Task.FromResult(_node.StartActivity(this, plugin, init, channelId));
+
+    /// <summary>Makes a move in the activity that the message with this key started. It must be one the plugin accepts from you now, or this throws and nothing is sent.</summary>
+    public Task<string> MoveAsync(string activityKey, string move) => Task.FromResult(_node.MakeMove(this, activityKey, move));
+
+    /// <summary>Where an activity has got to (its state, the moves that counted and the key the next move follows), or null when it cannot be played here (not held, or its plugin is not on this device).</summary>
+    public ActivityGame? GetActivity(string activityKey) => _node.GetActivity(this, activityKey);
+
+    /// <summary>Raised with the key of an activity when a move has been made in it (by anyone, on any device of yours), including moves that arrive with the history.</summary>
+    public event Action<string>? ActivityChanged;
+    internal void RaiseActivityChanged(string key) => ActivityChanged?.Invoke(key);
+
     // A reaction arrives as a message but is not shown as one: it changes what the message it is on shows.
     internal void RaiseMessage(ChatMessage m)
     {
         if (m.Parts.Reaction is { } reaction) ReactionsChanged?.Invoke(reaction.Target);
         else if (m.Parts.Edit is { } edited) MessageEdited?.Invoke(edited);
+        else if (m.Parts.Move is { } move) ActivityChanged?.Invoke(move.Target);
         else MessageReceived?.Invoke(m);
     }
     internal void RaiseJoined(PeerInfo p) => MemberJoined?.Invoke(p);
@@ -700,7 +717,7 @@ public sealed class ChatRoom
     internal void RaiseDelivery(DeliveryStatus s) => DeliveryChanged?.Invoke(s);
 }
 
-public sealed class DirectChat
+public sealed class DirectChat : IActivityHost
 {
     private readonly ChatNode _node;
 
@@ -829,6 +846,19 @@ public sealed class DirectChat
 
     public Task<string> SendAsync(string text) => Task.FromResult(_node.SendDirectMessage(PeerId, text));
 
+    /// <summary>Starts an activity of a plugin (a game of chess) with this person, as <see cref="ChatRoom.StartActivityAsync"/> does in a room. Returns the key of its message.</summary>
+    public Task<string> StartActivityAsync(string plugin, string init = "") => Task.FromResult(_node.StartDirectActivity(PeerId, plugin, init));
+
+    /// <summary>Makes a move in an activity of this chat, given the key of the message that started it.</summary>
+    public Task<string> MoveAsync(string activityKey, string move) => Task.FromResult(_node.MakeDirectMove(PeerId, activityKey, move));
+
+    /// <summary>Where the activity has got to, or null when this device cannot play it.</summary>
+    public ActivityGame? GetActivity(string activityKey) => _node.GetDirectActivity(PeerId, activityKey);
+
+    /// <summary>A move was made in an activity of this chat (the key of the message that started it).</summary>
+    public event Action<string>? ActivityChanged;
+    internal void RaiseActivityChanged(string key) => ActivityChanged?.Invoke(key);
+
     /// <summary>Someone changed the words of a message (its key on this device, <see cref="ChatMessage.Key"/>): read it again with <see cref="GetMessage"/>.</summary>
     public event Action<string>? MessageEdited;
     internal void RaiseEdited(string key) => MessageEdited?.Invoke(key);
@@ -855,6 +885,7 @@ public sealed class DirectChat
     {
         if (m.Parts.Reaction is { } reaction) ReactionsChanged?.Invoke(reaction.Target);
         else if (m.Parts.Edit is { } edited) _node.AnnounceDirectEdit(PeerId, edited);
+        else if (m.Parts.Move is { } move) _node.AnnounceDirectActivity(PeerId, move.Target);
         else MessageReceived?.Invoke(m);
     }
     internal void RaiseDelivery(DeliveryStatus s) => DeliveryChanged?.Invoke(s);

@@ -1629,7 +1629,7 @@ public sealed partial class ChatNode : IDisposable
 
     // Only the words of a plain message can be replaced; what it carries (a picture, a file, a poll) stays as it was sent.
     internal static bool CanBeEdited(ChatMessage m) =>
-        m.Attachment == null && m.File == null && m.Parts is { Poll: null, Reaction: null, Edit: null };
+        m.Attachment == null && m.File == null && m.Parts is { Poll: null, Reaction: null, Edit: null, Activity: null, Move: null };
 
     // The new words in the place of the old, with the reply and the names the message had (the edit does not carry them).
     internal static ChatMessage Edited(ChatMessage m, MessageEdit edit)
