@@ -9,10 +9,10 @@ public sealed partial class Session
     public bool CanStartActivity(string plugin) => _node?.Plugins.Find(plugin) != null;
 
     /// <summary>Starts an activity of a plugin in the room, in the channel on show, and shows it.</summary>
-    public async Task StartActivityAsync(Chat chat, string plugin)
+    public async Task StartActivityAsync(Chat chat, string plugin, string init = "")
     {
         if (_node == null || chat.Direct is not { IsNotes: false } direct) throw new InvalidOperationException("A game is played in a direct chat with someone.");
-        var key = await direct.StartActivityAsync(plugin);
+        var key = await direct.StartActivityAsync(plugin, init);
         if (direct.GetMessage(key) is not { } message) return;
         var line = ToLine(message);
         chat.Add(line);

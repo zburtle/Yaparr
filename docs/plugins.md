@@ -81,6 +81,18 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
   up the finished games held on this device (won, lost, drawn; a game nobody has finished, or where black never moved, is not counted), and both apps show it under the board
   ("Against Ana, all time: 3 won, 1 lost, 2 drawn"). It is worked out from the messages, not stored, so it is the same on your devices and the other person's, and it only
   counts what history is still held (a deleted chat or a disappearing message takes its games with it).
+- **Scrabble** (`scrabble.js`) is the second bundled plugin, for two players in a direct chat. It has the standard board, the 100 tiles and their values, double and triple
+  letter and word squares, blanks, the 50-point bonus for using all seven tiles, words made across a new tile scored too, swapping, passing, resigning, and the usual ends (someone
+  uses their last tile; six turns in a row with no points; the tiles left count against each player). A move is `h8>HELLO` (across from square h8; the letters of the whole word,
+  those already on the board included; a lower case letter is a blank) or `h8vHELLO` (down), `swap ABC`, `pass` or `resign`. On the screen you tap a tile of your rack and then a
+  square, **Play** sends the word, **Recall** takes the tiles back, **Swap** picks tiles to exchange, and a blank asks which letter it stands for.
+  - **No word list.** Nothing checks that what is played is a word, as at a table with friends; a dictionary would have to be downloaded and kept. The rules around the words
+    (tiles from your rack, a first word through the star, later words touching one already there) are checked.
+  - **The racks are not secret.** The game is replayed from public moves, so the racks and the order of the bag are in the state on both devices; the app only draws your own. It
+    is a friendly game, not one that is safe against someone who changed their app. The bag is shuffled from a seed that the person who starts the game puts in the message
+    (`init`), so the same game is the same on every device.
+  - **Limits worked into the screens:** 15 columns need small squares, so `ActivityBoard.MaxBoardWidth` shrinks the cells to fit a phone (about 22 points a side).
+  - **Not done:** challenges (there is nothing to judge them), choosing the first player, a clock, and a count of the tiles left in the other rack.
 - **Not done:** draw offers, takebacks, clocks, choosing the piece for a promotion (a pawn becomes a queen), choosing a side, and a way to invite a chosen person in a room.
   A game never carries a disappearing-message timer.
 

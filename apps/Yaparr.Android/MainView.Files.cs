@@ -20,7 +20,7 @@ public sealed partial class MainView
         AddAction("GIF", () => ShelfClicked(null, new RoutedEventArgs()));
         AddAction("Emoji", () => EmojiButtonClicked(null, new RoutedEventArgs()));
         AddAction("Poll", ShowPollForm);
-        if (_session.CanStartActivity("chess") && _current.Direct is { IsNotes: false }) AddAction("Chess", () => StartChessClicked());
+        if (_session.CanStartActivity("chess") && _current.Direct is { IsNotes: false }) { AddAction("Chess", () => StartChessClicked()); if (_session.CanStartActivity("scrabble")) AddAction("Scrabble", () => StartScrabbleClicked()); }
         ActionPanel.IsVisible = true;
     }
 
