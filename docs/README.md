@@ -26,6 +26,7 @@ Yaparr is a serverless chat, voice and screen sharing library for .NET with a de
 - [Voice channels](voice.md)
 - [Companion mode](companion-mode.md): controlling a call from the phone while the computer runs the game ([what is verified and how to check the rest](companion-mode-verification.md)).
 - [Soundboard](soundboard.md)
+- [Plugins](plugins.md): shared activities such as chess, run by a plugin in a sandbox (the first one is built, installing others is not).
 - [Sharing a screen](screen-sharing.md)
 - [Moderation and blocking](moderation.md): blocks, owners, admins, bans, replacing the room secret and channels.
 - [Yaparr Relay](headless.md), an always-on device: a Docker container or a Windows service linked to your account on a machine that never sleeps.

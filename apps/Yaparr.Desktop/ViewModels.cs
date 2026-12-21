@@ -207,7 +207,7 @@ public sealed class MessageVm : Observable
     public bool HasAttachment => Attachment != null;
     public bool HasText => Text.Length > 0;
     /// <summary>The words are shown as they are unless the message asks a poll (that is shown as its question and answers).</summary>
-    public bool HasPlainText => HasText && Poll == null;
+    public bool HasPlainText => HasText && Poll == null && !HasActivity;
 
     // ---- long messages ----
 
@@ -295,6 +295,23 @@ public sealed class MessageVm : Observable
     public FileOffer? File { get; init; }
     public bool HasFile => File != null;
     public string FileName => File?.Name ?? "";
+
+    /// <summary>The activity of a plugin (a game of chess) this message starts, or null.</summary>
+    public Activity? Activity { get; init; }
+
+    /// <summary>The room it is played in, and the plugin that plays it: both set when this device has the plugin (otherwise the words are shown).</summary>
+    public Yaparr.Chat.IActivityHost? ActivityHost { get; set; }
+    public IActivityPlugin? ActivityPlugin { get; set; }
+
+    /// <summary>The cells this person has chosen so far in the activity (kept on this device only).</summary>
+    public List<string> ActivitySelection { get; } = new();
+
+    private ActivityView? _activityView;
+
+    /// <summary>What the plugin draws for this person now, or null when the activity cannot be played here.</summary>
+    public ActivityView? ActivityView { get => _activityView; set { _activityView = value; Raise(); Raise(nameof(HasActivity)); Raise(nameof(HasPlainText)); } }
+
+    public bool HasActivity => _activityView != null;
 
     /// <summary>The poll this message asks, or null.</summary>
     public Yaparr.Chat.Poll? Poll { get; init; }

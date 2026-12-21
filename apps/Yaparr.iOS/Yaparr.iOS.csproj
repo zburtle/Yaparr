@@ -51,6 +51,7 @@
     <Compile Include="..\Yaparr.Android\Line.Display.cs" Link="Shared\Line.Display.cs" />
     <Compile Include="..\Yaparr.Android\Line.Emoji.cs" Link="Shared\Line.Emoji.cs" />
     <Compile Include="..\Yaparr.Android\Line.File.cs" Link="Shared\Line.File.cs" />
+    <Compile Include="..\Yaparr.Android\Line.Activity.cs" Link="Shared\Line.Activity.cs" />
     <Compile Include="..\Yaparr.Android\Line.Poll.cs" Link="Shared\Line.Poll.cs" />
     <Compile Include="..\Yaparr.Android\Line.cs" Link="Shared\Line.cs" />
     <Compile Include="..\Yaparr.Android\LinkInbox.cs" Link="Shared\LinkInbox.cs" />
@@ -72,6 +73,7 @@
     <Compile Include="..\Yaparr.Android\MainView.NotificationList.cs" Link="Shared\MainView.NotificationList.cs" />
     <Compile Include="..\Yaparr.Android\MainView.Notifications.cs" Link="Shared\MainView.Notifications.cs" />
     <Compile Include="..\Yaparr.Android\MainView.Pictures.cs" Link="Shared\MainView.Pictures.cs" />
+    <Compile Include="..\Yaparr.Android\MainView.Activities.cs" Link="Shared\MainView.Activities.cs" />
     <Compile Include="..\Yaparr.Android\MainView.Polls.cs" Link="Shared\MainView.Polls.cs" />
     <Compile Include="..\Yaparr.Android\MainView.Push.cs" Link="Shared\MainView.Push.cs" />
     <Compile Include="..\Yaparr.Android\MainView.Reactions.cs" Link="Shared\MainView.Reactions.cs" />
@@ -85,6 +87,7 @@
     <Compile Include="..\Yaparr.Android\MainView.axaml.cs" Link="Shared\MainView.axaml.cs" />
     <Compile Include="..\Yaparr.Android\Observable.cs" Link="Shared\Observable.cs" />
     <Compile Include="..\Yaparr.Android\Reactions.cs" Link="Shared\Reactions.cs" />
+    <Compile Include="..\Yaparr.Android\Session.Activities.cs" Link="Shared\Session.Activities.cs" />
     <Compile Include="..\Yaparr.Android\Session.Calls.cs" Link="Shared\Session.Calls.cs" />
     <Compile Include="..\Yaparr.Android\Session.Earlier.cs" Link="Shared\Session.Earlier.cs" />
     <Compile Include="..\Yaparr.Android\Session.Files.cs" Link="Shared\Session.Files.cs" />
@@ -106,6 +109,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Yaparr\Yaparr.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.AppCore\Yaparr.AppCore.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.Plugins\Yaparr.Plugins.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.Plugins.Avalonia\Yaparr.Plugins.Avalonia.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.Screen\Yaparr.Screen.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.Voice.Rnnoise\Yaparr.Voice.Rnnoise.csproj" />
   </ItemGroup>

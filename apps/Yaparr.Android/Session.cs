@@ -244,6 +244,7 @@ public sealed partial class Session : IDisposable
             Dht = new Yaparr.Discovery.Dht.DhtOptions { NodeCachePath = Path.Combine(_data.Directory, "dht-nodes.txt") },
             Log = Log,
         });
+        Yaparr.Plugins.BuiltInPlugins.Register(node);
         // Where the people in the rooms can ask for this phone to be woken, when push is on (see PushManager).
         if (_data.LoadPush() is { Registered: true } push) node.WakeAddressOfMine = push.WakeAddress;
         node.AttachmentChanged += update => UI(() => OnAttachmentChanged(update));
@@ -386,6 +387,7 @@ public sealed partial class Session : IDisposable
         });
         if (room.Invite != invite) SaveNewInvite(chat, room.Invite);   // it changed while the room was being joined
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        room.ActivityChanged += key => UI(() => RefreshActivity(chat, key));
         room.MessageEdited += key => UI(() => ApplyEdit(chat, key, room.GetMessage(key)));
         room.TypingChanged += () => UI(() => chat.SetTyping(room.Typing.Select(p => p.DisplayName).ToList()));
         room.ChannelsChanged += () => UI(() => RefreshChannels(chat, room));
@@ -1084,6 +1086,7 @@ public sealed partial class Session : IDisposable
         _directs[direct.PeerId.Value] = chat;
         direct.MessageReceived += m => UI(() => OnMessage(chat, m));
         direct.ReactionsChanged += _ => UI(() => ScheduleReactions(chat));
+        direct.ActivityChanged += key => UI(() => RefreshActivity(chat, key));
         direct.MessageEdited += key => UI(() => ApplyEdit(chat, key, direct.GetMessage(key)));
         direct.TypingChanged += () => UI(() => chat.SetTyping(direct.IsTyping ? new[] { direct.DisplayName } : Array.Empty<string>()));
         direct.TheyReadChanged += () => UI(() => chat.SetTheyRead(direct.TheyReadUpTo));
@@ -1144,11 +1147,12 @@ public sealed partial class Session : IDisposable
             Friend = friend,
             FriendOpen = friend is { Kind: FriendMessageKind.Ask } && !mine && Friends.StateOf(_settings, m.From.Account.Value) == FriendStates.AskedYou,
             SentHere = _node != null && m.From.Id == _node.Id, Edited = m.Edited,
-            Poll = parts.Poll, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
+            Poll = parts.Poll, PluginActivity = parts.Activity, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && !mine && (m.Room != null && _rooms.Keys.FirstOrDefault(r => r.Name == m.Room) is { } named
                 ? named.Names(m, _node.AccountId)
                 : parts.Mentions.Any(x => x.Account == _node.AccountId)),
         };
+        if (parts.Activity != null) SetUpActivity(line, m);
         return line;
     }
 

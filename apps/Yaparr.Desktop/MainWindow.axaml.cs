@@ -37,6 +37,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         WirePlusPicker();
+        WireActivities();
         WireMessageScroll();
         ShipPanel.IsVisible = EmptyPanel.IsVisible && FitzgeraldShip.IsHerDay(DateTime.Now);
         Ship.ShipClicked += () => _ = OpenLinkAsync(FitzgeraldShip.SongUrl);
@@ -602,6 +603,7 @@ public partial class MainWindow : Window
             Log = line => { _log.Write(line); _reports?.Observe(line, inCall: _voice != null); },
         });
         _node.AllowRemoteVoiceControl = _settings.AllowRemoteVoiceControl;
+        Yaparr.Plugins.BuiltInPlugins.Register(_node);
         _node.NetworkStatusChanged += _ => UI(UpdateStatus);
         _node.GatewayStateChanged += _ => UI(UpdateStatus);
         // A network that does not let UDP out: signed in to Yaparr Cloud, messages go through its gateway (if the person allows it).
@@ -918,6 +920,7 @@ public partial class MainWindow : Window
 
         room.MessageReceived += m => UI(() => OnMessage(conv, ToVm(m), announce: !m.IsCatchUp));
         room.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
+        room.ActivityChanged += key => UI(() => RefreshActivity(conv, key));
         room.MessageEdited += key => UI(() =>
         {
             if (conv.FindByKey(key) is { } shown && room.GetMessage(key) is { Edited: true } edited) shown.ApplyEdit(edited.Parts.Body);
@@ -1218,6 +1221,7 @@ public partial class MainWindow : Window
         var kept = chat.History;
         chat.MessageReceived += m => UI(() => OnMessage(conv, ToVm(m), announce: !m.IsCatchUp));
         chat.ReactionsChanged += _ => UI(() => ScheduleReactions(conv));
+        chat.ActivityChanged += key => UI(() => RefreshActivity(conv, key));
         chat.MessageEdited += key => UI(() =>
         {
             if (conv.FindByKey(key) is { } shown && chat.GetMessage(key) is { Edited: true } edited) shown.ApplyEdit(edited.Parts.Body);
@@ -1278,12 +1282,13 @@ public partial class MainWindow : Window
         var friend = m.Friend;
         var vm = new MessageVm(m.Timestamp, m.From.DisplayName, invite != null || friend != null ? "" : m.File != null ? m.FileCaption : parts.Body, m.IsCatchUp, isMine: mine, id: m.Id, attachment: m.Attachment)
         {
-            Poll = parts.Poll, Invite = invite, Friend = friend, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
+            Poll = parts.Poll, Activity = parts.Activity, Invite = invite, Friend = friend, File = m.File, Source = m, IsEdited = m.Edited, Account = m.From.Account.Value, Key = m.Key, ReplyKey = parts.ReplyTo, Mentions = parts.Mentions, Card = parts.Preview, Emoji = parts.Emoji, DisappearAfter = parts.DisappearAfter,
             MentionsMe = _node != null && NamesMe(m),
             Channel = m.Channel,
         };
         if (m.Attachment != null) TrackAttachment(vm);
         if (m.File != null) TrackFile(vm);
+        if (parts.Activity != null) SetUpActivity(vm, m);
         // What became of a message of yours, from this run or an earlier one.
         if (mine && _node?.GetDelivery(m.Id) is { } status)
         {

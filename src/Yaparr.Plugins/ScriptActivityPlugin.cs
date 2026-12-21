@@ -1,0 +1,171 @@
+using System.Text.Json;
+using Jint;
+using Yaparr.Chat;
+
+namespace Yaparr.Plugins;
+
+/// <summary>
+/// A plugin written in JavaScript, run in a sandbox: a Jint interpreter (no native code, so it behaves the same on every platform the app runs on) that has nothing but the language
+/// itself. There is no way in it to reach the file system, the network, the clock or the app: .NET types are not exposed to it, and the script cannot import anything. What it can
+/// use is capped: one call may run for <see cref="TimeLimit"/>, take <see cref="MemoryLimit"/> bytes and run <see cref="MaxStatements"/> statements, and a script that goes past
+/// any of them is stopped and its call counts as a refusal. After any failure the interpreter is thrown away and made again from the script, so one bad call cannot leave
+/// anything behind for the next.
+///
+/// The script defines <c>Id</c>, <c>Title</c> and the functions <c>startWords(init, by)</c>, <c>begin(init, host)</c>, <c>apply(state, move, actor)</c>,
+/// <c>view(state, selection, viewer)</c> and <c>tap(state, selection, cell, viewer)</c>, which take and give text (the state, the selection and what is drawn are JSON); see
+/// <c>docs/plugins.md</c>. It must give the same answer to the same arguments on every device, so it has no randomness and no clock.
+/// </summary>
+public sealed class ScriptActivityPlugin : IActivityPlugin
+{
+    /// <summary>The longest one call may run.</summary>
+    public static readonly TimeSpan TimeLimit = TimeSpan.FromSeconds(3);
+
+    /// <summary>The most memory the interpreter may hold.</summary>
+    public const long MemoryLimit = 64L * 1024 * 1024;
+
+    /// <summary>The most statements one call may run.</summary>
+    public const int MaxStatements = 20_000_000;
+
+    /// <summary>The longest text a script may give back (a state is also carried around and kept, so it must stay small).</summary>
+    public const int MaxResult = 64 * 1024;
+
+    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+
+    private readonly string _script;
+    private readonly object _gate = new();
+    private Engine? _engine;
+
+    /// <summary>Loads a script. It is run once to read its id and title; it throws when it does not define them or cannot be run.</summary>
+    public ScriptActivityPlugin(string script)
+    {
+        _script = script;
+        _engine = Create(script);
+        Id = _engine.GetValue("Id").AsString();
+        Title = _engine.GetValue("Title").AsString();
+    }
+
+    public string Id { get; }
+
+    public string Title { get; }
+
+    /// <summary>The scripts that come with the app: the text of the one called <paramref name="name"/> (<c>chess</c>).</summary>
+    public static string BuiltInScript(string name)
+    {
+        using var stream = typeof(ScriptActivityPlugin).Assembly.GetManifestResourceStream("Yaparr.Plugins.Scripts." + name + ".js")
+            ?? throw new ArgumentException("There is no plugin called " + name + ".", nameof(name));
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
+    /// <summary>The chess plugin that comes with the app.</summary>
+    public static ScriptActivityPlugin Chess() => new(BuiltInScript("chess"));
+
+    /// <summary>A new interpreter with the script loaded and the limits on. Nothing from .NET is given to it (see the class remarks).</summary>
+    public static Engine Create(string script)
+    {
+        var engine = new Engine(options => options
+            .Strict()
+            .TimeoutInterval(TimeLimit)
+            .LimitMemory(MemoryLimit)
+            .LimitRecursion(256)
+            .MaxStatements(MaxStatements));
+        engine.Execute(script);
+        return engine;
+    }
+
+    public string Words(string init, string startedBy) => Call("startWords", init, startedBy) ?? Title;
+
+    public string? Begin(string init, string host) => Call("begin", init, host);
+
+    public string? Apply(string state, string move, string actor) => Call("apply", state, move, actor);
+
+    public ActivityView View(string state, IReadOnlyList<string> selection, string viewer)
+    {
+        var json = Call("view", state, JsonSerializer.Serialize(selection), viewer) ?? throw new InvalidOperationException("The plugin drew nothing.");
+        var drawn = JsonSerializer.Deserialize<DrawnView>(json, Json) ?? throw new InvalidOperationException("The plugin drew nothing.");
+        var cells = (drawn.Cells ?? new()).Take(MaxCells).Select(c => new ActivityCell(c.Id ?? "", c.Text ?? "", c.Shade ?? "light", c.Selected, c.Tappable, c.Ink ?? "")).ToList();
+        var buttons = (drawn.Buttons ?? new()).Take(8).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "")).ToList();
+        return new ActivityView(Clip(drawn.Status ?? "", 200), drawn.Over, Math.Clamp(drawn.Columns, 1, 16), cells, buttons);
+    }
+
+    public ActivityTap Tap(string state, IReadOnlyList<string> selection, string cell, string viewer)
+    {
+        var json = Call("tap", state, JsonSerializer.Serialize(selection), cell, viewer) ?? throw new InvalidOperationException("The plugin did not answer.");
+        var tapped = JsonSerializer.Deserialize<Tapped>(json, Json) ?? throw new InvalidOperationException("The plugin did not answer.");
+        return new ActivityTap((tapped.Selection ?? new()).Take(8).ToList(), tapped.Move is { } m && ActivityMove.IsAcceptable(m) ? m : null);
+    }
+
+    public ActivityOutcome? Outcome(string state)
+    {
+        var json = Call("outcome", state);
+        if (json == null) return null;
+        var o = JsonSerializer.Deserialize<DrawnOutcome>(json, Json);
+        if (o is not { Over: true, Players: { Count: 2 } } || o.Players.Any(string.IsNullOrEmpty)) return null;
+        return new ActivityOutcome(o.Players!, o.Winner is { Length: > 0 } w && o.Players.Contains(w) ? w : null);
+    }
+
+    private sealed class DrawnOutcome
+    {
+        public bool Over { get; set; }
+        public List<string?>? Players { get; set; }
+        public string? Winner { get; set; }
+    }
+
+    private const int MaxCells = 256;
+
+    private static string Clip(string text, int max) => text.Length <= max ? text : text[..max];
+
+    // Calls a function of the script with text and gives back its text, or null when it gave nothing (null or undefined). One call at a time: the interpreter is not thread safe.
+    private string? Call(string function, params string[] arguments)
+    {
+        lock (_gate)
+        {
+            _engine ??= Create(_script);
+            try
+            {
+                var result = _engine.Invoke(function, arguments.Cast<object>().ToArray());
+                if (result.IsNull() || result.IsUndefined()) return null;
+                var text = result.AsString();
+                if (text.Length > MaxResult) throw new InvalidOperationException("The plugin gave back too much.");
+                return text;
+            }
+            catch
+            {
+                // Whatever went wrong (a mistake in the script, the time or memory ran out), start again from the script next time.
+                _engine = null;
+                throw;
+            }
+        }
+    }
+
+    private sealed class DrawnView
+    {
+        public string? Status { get; set; }
+        public bool Over { get; set; }
+        public int Columns { get; set; }
+        public List<DrawnCell>? Cells { get; set; }
+        public List<DrawnButton>? Buttons { get; set; }
+    }
+
+    private sealed class DrawnCell
+    {
+        public string? Id { get; set; }
+        public string? Text { get; set; }
+        public string? Shade { get; set; }
+        public string? Ink { get; set; }
+        public bool Selected { get; set; }
+        public bool Tappable { get; set; }
+    }
+
+    private sealed class DrawnButton
+    {
+        public string? Id { get; set; }
+        public string? Text { get; set; }
+    }
+
+    private sealed class Tapped
+    {
+        public List<string>? Selection { get; set; }
+        public string? Move { get; set; }
+    }
+}

@@ -33,6 +33,7 @@
     <ProjectReference Include="..\..\tools\Yaparr.NetTest\Yaparr.NetTest.csproj" />
     <ProjectReference Include="..\..\apps\Yaparr.Desktop\Yaparr.Desktop.csproj" />
     <ProjectReference Include="..\..\src\Yaparr.AppCore\Yaparr.AppCore.csproj" />
+    <ProjectReference Include="..\..\src\Yaparr.Plugins\Yaparr.Plugins.csproj" />
   </ItemGroup>
 
   <!-- RNNoise's native library for the runtime this is built for (Yaparr.Voice.WebRtc uses Yaparr.Voice.Rnnoise). -->
