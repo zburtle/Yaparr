@@ -171,16 +171,16 @@ function view(state, selection, viewer) {
     }
   }
   var buttons = [];
-  // Two rows of pictures: what to draw with, and what to put on the page.
+  // Two rows: the colours on their own, then the tools (eraser, pen width, words, picture, undo, clear).
   for (i = 0; i < ORDER.length; i++) {
     var isRubber = ORDER[i] === 'w';
-    buttons.push({ id: '!c:' + ORDER[i], text: NAMES[ORDER[i]], color: isRubber ? '' : COLOURS[ORDER[i]], icon: isRubber ? 'eraser' : '', active: ORDER[i] === sel.c, group: 'pen' });
+    buttons.push({ id: '!c:' + ORDER[i], text: NAMES[ORDER[i]], color: isRubber ? '' : COLOURS[ORDER[i]], icon: isRubber ? 'eraser' : '', active: ORDER[i] === sel.c, group: isRubber ? 'tools' : 'colour' });
   }
-  buttons.push({ id: '!w', text: 'Pen width ' + sel.w, icon: 'pen' + sel.w, group: 'pen' });
-  buttons.push({ id: '!text', text: 'Add words', icon: 'text', group: 'add' });
-  buttons.push({ id: '!image', text: 'Add a picture', icon: 'image', group: 'add' });
-  buttons.push({ id: '!undo', text: 'Undo', icon: 'undo', group: 'add' });
-  if (viewer === head.h) buttons.push({ id: '!clear', text: 'Clear the page', icon: 'trash', group: 'add' });
+  buttons.push({ id: '!w', text: 'Pen width ' + sel.w, icon: 'pen' + sel.w, group: 'tools' });
+  buttons.push({ id: '!text', text: 'Add words', icon: 'text', group: 'tools' });
+  buttons.push({ id: '!image', text: 'Add a picture', icon: 'image', group: 'tools' });
+  buttons.push({ id: '!undo', text: 'Undo', icon: 'undo', group: 'tools' });
+  if (viewer === head.h) buttons.push({ id: '!clear', text: 'Clear the page', icon: 'trash', group: 'tools' });
   var added = Object.keys(people).length, status;
   if (count === 0) status = 'Draw here. Everyone in this chat can.';
   else {
