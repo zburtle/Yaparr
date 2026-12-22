@@ -96,7 +96,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         var json = Call("view", state, JsonSerializer.Serialize(selection), viewer) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var drawn = JsonSerializer.Deserialize<DrawnView>(json, Json) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var cells = (drawn.Cells ?? new()).Take(MaxCells).Select(c => new ActivityCell(c.Id ?? "", c.Text ?? "", c.Shade ?? "light", c.Selected, c.Tappable, c.Ink ?? "")).ToList();
-        var buttons = (drawn.Buttons ?? new()).Take(12).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "") { Color = string.IsNullOrEmpty(b.Color) ? "" : Colour(b.Color), Active = b.Active }).ToList();
+        var buttons = (drawn.Buttons ?? new()).Take(12).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "") { Color = string.IsNullOrEmpty(b.Color) ? "" : Colour(b.Color), Active = b.Active, Icon = Word(b.Icon), Group = Word(b.Group) }).ToList();
         return new ActivityView(Clip(drawn.Status ?? "", 200), drawn.Over, Math.Clamp(drawn.Columns, 1, 16), cells, buttons) { Canvas = ReadCanvas(drawn.Canvas) };
     }
 
@@ -162,6 +162,9 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     }
 
     // A colour from a plugin is #rrggbb or it is black: nothing else is passed to the screen.
+    // A short plain name (an icon, a group): letters and digits only.
+    private static string Word(string? text) => text is { Length: > 0 and <= 12 } && text.All(char.IsAsciiLetterOrDigit) ? text : "";
+
     private static string Colour(string? text) => text is { Length: 7 } && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit) ? text : "#000000";
 
     private sealed class DrawnCanvas
@@ -242,6 +245,8 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         public string? Text { get; set; }
         public string? Color { get; set; }
         public bool Active { get; set; }
+        public string? Icon { get; set; }
+        public string? Group { get; set; }
     }
 
     private sealed class Tapped

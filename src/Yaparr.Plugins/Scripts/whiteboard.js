@@ -171,12 +171,16 @@ function view(state, selection, viewer) {
     }
   }
   var buttons = [];
-  for (i = 0; i < ORDER.length; i++) buttons.push({ id: '!c:' + ORDER[i], text: NAMES[ORDER[i]], color: ORDER[i] === 'w' ? '' : COLOURS[ORDER[i]], active: ORDER[i] === sel.c });
-  buttons.push({ id: '!w', text: 'Pen ' + sel.w });
-  buttons.push({ id: '!text', text: 'Text' });
-  buttons.push({ id: '!image', text: 'Picture' });
-  buttons.push({ id: '!undo', text: 'Undo' });
-  if (viewer === head.h) buttons.push({ id: '!clear', text: 'Clear' });
+  // Two rows of pictures: what to draw with, and what to put on the page.
+  for (i = 0; i < ORDER.length; i++) {
+    var isRubber = ORDER[i] === 'w';
+    buttons.push({ id: '!c:' + ORDER[i], text: NAMES[ORDER[i]], color: isRubber ? '' : COLOURS[ORDER[i]], icon: isRubber ? 'eraser' : '', active: ORDER[i] === sel.c, group: 'pen' });
+  }
+  buttons.push({ id: '!w', text: 'Pen width ' + sel.w, icon: 'pen' + sel.w, group: 'pen' });
+  buttons.push({ id: '!text', text: 'Add words', icon: 'text', group: 'add' });
+  buttons.push({ id: '!image', text: 'Add a picture', icon: 'image', group: 'add' });
+  buttons.push({ id: '!undo', text: 'Undo', icon: 'undo', group: 'add' });
+  if (viewer === head.h) buttons.push({ id: '!clear', text: 'Clear the page', icon: 'trash', group: 'add' });
   var added = Object.keys(people).length, status;
   if (count === 0) status = 'Draw here. Everyone in this chat can.';
   else {

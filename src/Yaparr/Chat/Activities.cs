@@ -95,6 +95,10 @@ public sealed record ActivityButton(string Id, string Text)
 {
     public string Color { get; init; } = "";
     public bool Active { get; init; }
+    /// <summary>A picture in place of the words (the words stay as its name for a screen reader): <c>eraser</c>, <c>text</c>, <c>image</c>, <c>undo</c>, <c>trash</c>, or <c>pen1</c> to <c>pen4</c> (a line as thick as the pen). Anything else shows the words.</summary>
+    public string Icon { get; init; } = "";
+    /// <summary>Buttons with the same group are laid out together in one row, spread evenly across the width.</summary>
+    public string Group { get; init; } = "";
 }
 
 /// <summary>What a tap does: the cells that are chosen now (kept on this device only), and a move to make when the taps added up to one.</summary>

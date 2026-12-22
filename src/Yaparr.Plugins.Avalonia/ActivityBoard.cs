@@ -135,12 +135,27 @@ public sealed class ActivityBoard : Border
             // Colour swatches in a row of their own, above the other buttons.
             var swatches = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = width };
             var row = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = width };
+            var groups = new Dictionary<string, Grid>();
             foreach (var button in view.Buttons)
             {
                 var id = button.Id;
-                var b = button.Color.Length > 0 ? Swatch(button) : Tool(button);
+                var grouped = button.Group.Length > 0;
+                var b = button.Color.Length > 0 ? Swatch(button, grouped) : button.Icon.Length > 0 ? IconTool(button, grouped) : Tool(button);
                 b.Click += (_, e) => { e.Handled = true; if (_placing != null) { _placing = null; Rebuild(View); } Raise(id); };
-                (button.Color.Length > 0 ? swatches : row).Children.Add(b);
+                if (grouped)
+                {
+                    // A row of its own, every button the same share of the width.
+                    if (!groups.TryGetValue(button.Group, out var rowGrid))
+                    {
+                        groups[button.Group] = rowGrid = new Grid { Width = width, Margin = new Thickness(0, 0, 0, 6) };
+                        stack.Children.Add(rowGrid);
+                    }
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+                    Grid.SetColumn(b, rowGrid.ColumnDefinitions.Count - 1);
+                    b.HorizontalAlignment = HorizontalAlignment.Center;
+                    rowGrid.Children.Add(b);
+                }
+                else (button.Color.Length > 0 ? swatches : row).Children.Add(b);
             }
             if (swatches.Children.Count > 0) stack.Children.Add(swatches);
             if (row.Children.Count > 0) stack.Children.Add(row);
@@ -160,12 +175,47 @@ public sealed class ActivityBoard : Border
         return b;
     }
 
-    private static Button Swatch(ActivityButton button)
+    // Paths on a 24 by 24 square (the Material icons these are drawn from), kept here so no package is needed.
+    private static readonly Dictionary<string, string> Icons = new()
+    {
+        ["eraser"] = "M16.24 3.56l4.95 4.95c.78.79.78 2.05 0 2.84L12 20.53a4 4 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0M4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z",
+        ["text"] = "M5 4v3h5.5v12h3V7H19V4z",
+        ["image"] = "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
+        ["undo"] = "M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z",
+        ["trash"] = "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+    };
+
+    // A button that is a picture: a rounded square the same size as a swatch's, with the picture in the text colour. The pens are lines as thick as the pen is.
+    private static Button IconTool(ActivityButton button, bool grouped)
+    {
+        Control picture;
+        if (button.Icon.StartsWith("pen", StringComparison.Ordinal) && button.Icon.Length == 4 && char.IsAsciiDigit(button.Icon[3]))
+        {
+            var thickness = new[] { 2.0, 4, 8, 14 }[Math.Clamp(button.Icon[3] - '1', 0, 3)];
+            picture = new Border { Width = 26, Height = thickness, CornerRadius = new CornerRadius(thickness / 2), VerticalAlignment = VerticalAlignment.Center };
+            picture.Bind(Border.BackgroundProperty, picture.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        }
+        else if (Icons.TryGetValue(button.Icon, out var path))
+            picture = new PathIcon { Data = Geometry.Parse(path), Width = 22, Height = 22 };
+        else return Tool(button);
+        var b = new Button
+        {
+            Content = new Grid { Width = 32, Height = 32, Children = { picture } }, Padding = new Thickness(6), Margin = grouped ? new Thickness(0) : new Thickness(0, 0, 8, 8),
+            CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        if (picture is Border) ((Grid)b.Content).HorizontalAlignment = HorizontalAlignment.Center;
+        if (button.Active) b.Bind(Button.BorderBrushProperty, b.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        ToolTip.SetTip(b, button.Text);
+        global::Avalonia.Automation.AutomationProperties.SetName(b, button.Text);
+        return b;
+    }
+
+    private static Button Swatch(ActivityButton button, bool grouped)
     {
         var colour = Color.Parse(button.Color);
         var dot = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(colour), BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x80, 0x80, 0x80)), BorderThickness = new Thickness(1) };
-        var ring = new Border { Padding = new Thickness(3), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(button.Active ? 3 : 0), Child = dot };
-        var b = new Button { Content = ring, Padding = new Thickness(2), Margin = new Thickness(0, 0, 6, 8), Background = Brushes.Transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(22) };
+        var ring = new Border { Padding = new Thickness(3), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Child = dot };
+        var b = new Button { Content = ring, Padding = new Thickness(2), Margin = grouped ? new Thickness(0) : new Thickness(0, 0, 6, 8), Background = Brushes.Transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(22) };
         if (button.Active) ring.Bind(Border.BorderBrushProperty, b.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
         ToolTip.SetTip(b, button.Text);
         global::Avalonia.Automation.AutomationProperties.SetName(b, button.Text);
