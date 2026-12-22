@@ -6,8 +6,8 @@ namespace Yaparr.Tests;
 internal static class TestTraits
 {
     /// <summary>
-    /// <c>Run=Alone</c>: the class is in a collection that runs by itself. CI runs these on a runner of their own
-    /// (<c>--filter "Run=Alone"</c>) and everything else on another (<c>--filter "Run!=Alone"</c>), so every test is in exactly one of the two.
+    /// <c>Run=Alone</c>: the class is in a collection that runs by itself. CI runs these on runners of their own
+    /// (<c>--filter "Run=Alone"</c>) and everything else on others (<c>--filter "Run!=Alone"</c>), so every test is in exactly one of the two.
     /// </summary>
     public const string Run = "Run", Alone = "Alone";
 

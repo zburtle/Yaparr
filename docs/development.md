@@ -28,7 +28,7 @@ For a quick run while editing, leave out the tests that start a node, open a soc
 dotnet test tests/Yaparr.Tests --filter "Category!=Integration"
 ```
 
-CI runs the suite on two runners: `--filter "Run!=Alone"` and `--filter "Run=Alone"` (the classes that run by themselves, for the sake of their timing).
+CI runs the suite on several Windows runners (`.github/workflows/test.yml`), so that every test is in exactly one of them: the unit tests (`Category!=Integration`) first, the integration tests in two halves, the tests that run FFmpeg for real on their own, and the classes that run by themselves (`Run=Alone`, for the sake of their timing) split into the voice ones and the rest. A runner is skipped when nothing it depends on changed (an Android-only change runs none of the integration tests, a plugin-only change runs the unit tests and the plugin room tests), and the required checks `test` and `test-alone` count a skipped runner as passed. A test class that is slow and is not in the heavy lists still runs, on the second runner of its kind.
 
 A new test class needs these labels where they apply; `TestTraitsTests` fails and names the class when one is missing:
 
@@ -84,7 +84,7 @@ To make all of them at once, run `.github/workflows/release-all.yml` (Release al
 
 Which release a commit counts for is decided by the files it changed (`.github/release/track-filter.js`): the Android app's folder and its documentation page are only for the Android release; the library (`src/Yaparr`), the shared layer (`src/Yaparr.AppCore`) and `Directory.Build.props` count for all four; the way a package is built counts only for its own system (`installer/*.ps1` and the WiX files for Windows, `build-deb.sh` and the Flatpak files for Linux, `build-macos.sh` for the Mac); everything else counts for Windows, Linux and the Mac. A commit that changes more than one counts for each. The configurations are `.github/release/windows.json`, `linux.json`, `macos.json` and `android.json`. To see what a release would be without making it, run semantic-release with `--dry-run` and `--extends ./.github/release/<track>.json` from the repository root (it needs a `GITHUB_TOKEN`).
 
-The apps find their own release in the list of the repository's releases by its tag prefix (`Yaparr.Updates.DesktopReleases`, tested), not by what GitHub calls the latest. The Linux and Mac releases count from the newest `v` tag at the time they were separated: the first run of each makes the `linux-v` or `macos-v` tag from it, so the version carries on rather than starting at 1.0.0. A Linux `.deb` older than the split looks for `.deb` files in the latest release, which is now the Windows one, so it does not see updates: install the first `linux-v` release by hand once.
+The apps find their own release in the list of the repository's releases by its tag prefix (`Yaparr.Updates.DesktopReleases`, tested), not by what GitHub calls the latest. The Linux and Mac releases count from the last `v` release at the time they were separated: `linux-v1.146.0` and `macos-v1.146.0` were made by hand from `v1.146.0` (`git tag linux-v1.146.0 v1.146.0 && git push origin linux-v1.146.0`; a workflow's token cannot push a tag at an older commit, so the workflows only check that the tag is there), so the version carries on rather than starting at 1.0.0. A Linux `.deb` older than the split looks for `.deb` files in the latest release, which is now the Windows one, so it does not see updates: install the first `linux-v` release by hand once.
 
 ### Starting the Android releases
 
