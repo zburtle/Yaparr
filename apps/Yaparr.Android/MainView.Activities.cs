@@ -18,7 +18,11 @@ public sealed partial class MainView
     private async void StartGame(string plugin, string init)
     {
         if (_current is not { } chat || _session == null) return;
-        try { await _session.StartActivityAsync(chat, plugin, init); }
+        try
+        {
+            // One to a chat: the one that is going is opened, and a new one is started only when there is none (or it is over).
+            if (await _session.StartActivityAsync(chat, plugin, init) is { ActivityPlugin: not null } line && _current == chat) OpenActivity(line);
+        }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             ShowChatNote(chat, "Could not start the game: " + ex.Message);
@@ -26,14 +30,20 @@ public sealed partial class MainView
         ScrollToEnd();
     }
 
-    // A tap on the small board in a message opens it big, in a sheet over the chat. The sheet shows the same line, so it follows the game as it moves.
-    private void ActivityOpenTapped(object? sender, TappedEventArgs e)
+    private void OpenActivity(Line line)
     {
-        if ((sender as Control)?.DataContext is not Line { ActivityPlugin: { } plugin } line) return;
+        if (line.ActivityPlugin is not { } plugin) return;
         ActivityTitle.Text = plugin.Title;
         ActivityPanel.DataContext = line;
         ActivityFullBoard.MaxBoardWidth = Math.Max(240, Bounds.Width - 24);
         ActivityPanel.IsVisible = true;
+    }
+
+    // A tap on the small board in a message opens it big, in a sheet over the chat. The sheet shows the same line, so it follows the game as it moves.
+    private void ActivityOpenTapped(object? sender, TappedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not Line { ActivityPlugin: not null } line) return;
+        OpenActivity(line);
         e.Handled = true;
     }
 

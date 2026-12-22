@@ -93,6 +93,7 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
     (`init`), so the same game is the same on every device.
   - **Limits worked into the screens:** 15 columns need small squares, so `ActivityBoard.MaxBoardWidth` shrinks the cells to fit a phone (about 22 points a side).
   - **Not done:** challenges (there is nothing to judge them), choosing the first player, a clock, and a count of the tiles left in the other rack.
+- **One to a chat.** A chat (a direct chat, or a channel of a room) has one activity of each plugin: `OpenActivityAsync` goes to the newest one if it is not over (`FindActivity` finds it, newest first, looking back up to 5,000 messages), and starts a new one only when there is none or the last game is finished. Both apps' + menus use it, so choosing Whiteboard again opens the page that is there (a sheet on a phone, a jump to the message on the desktop). It is not enforced across devices: two people starting one in the same moment end up with two.
 - **Whiteboard** (`whiteboard.js`) is the first **shared** activity (`Shared = true` in the script): everyone in a room or a direct chat draws on one page at the same time, so it is
   offered in rooms as well as in direct chats (the games are direct chats only).
   - **No chain of moves.** A game takes turns, so its moves follow each other and a clash is settled by the lowest key. On a whiteboard that would throw strokes away, so every
