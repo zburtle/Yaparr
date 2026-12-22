@@ -31,6 +31,7 @@ public partial class MainView : UserControl
     {
         InitializeComponent();
         AddHandler(Yaparr.Plugins.Avalonia.ActivityBoard.CellTappedEvent, ActivityCellTapped);
+        Yaparr.Plugins.Avalonia.ActivityPictures.Fetcher = (hash, size, force) => _session?.FetchActivityPictureAsync(_current, hash, size, force) ?? Task.FromResult(Yaparr.Chat.AttachmentState.Unavailable);
         Messages.TemplateApplied += MessagesTemplateApplied;
         // The box takes several lines (a pasted report, say); Enter still sends, so it is caught before the box turns it into a new line.
         InputBox.AddHandler(KeyDownEvent, InputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);

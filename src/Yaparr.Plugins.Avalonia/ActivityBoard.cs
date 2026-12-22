@@ -116,8 +116,15 @@ public sealed class ActivityBoard : Border
         if (view.Cells.Count > 0) stack.Children.Add(grid);
         if (view.Canvas is { } canvas)
         {
-            var page = new StrokeCanvas(canvas, width);
+            var page = new StrokeCanvas(canvas, width, _placing?.Hint);
             page.StrokeDrawn += text => Raise("stroke:" + text);
+            page.Placed += (x, y) =>
+            {
+                if (_placing is not { } placing) return;
+                _placing = null;
+                Rebuild(View);
+                Raise(placing.CellFor(x, y));
+            };
             stack.Children.Add(page);
         }
         stack.Children.Add(new TextBlock { Text = view.Status, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontWeight = FontWeight.SemiBold });
@@ -132,7 +139,7 @@ public sealed class ActivityBoard : Border
             {
                 var id = button.Id;
                 var b = button.Color.Length > 0 ? Swatch(button) : Tool(button);
-                b.Click += (_, e) => { e.Handled = true; Raise(id); };
+                b.Click += (_, e) => { e.Handled = true; if (_placing != null) { _placing = null; Rebuild(View); } Raise(id); };
                 (button.Color.Length > 0 ? swatches : row).Children.Add(b);
             }
             if (swatches.Children.Count > 0) stack.Children.Add(swatches);
@@ -163,6 +170,34 @@ public sealed class ActivityBoard : Border
         ToolTip.SetTip(b, button.Text);
         global::Avalonia.Automation.AutomationProperties.SetName(b, button.Text);
         return b;
+    }
+
+    private (string Hint, Func<int, int, string> CellFor)? _placing;
+
+    /// <summary>
+    /// The next tap on the page puts something on it: <paramref name="hint"/> tells the person ("Tap where the words go"), and <paramref name="cellFor"/> makes the cell the plugin is told
+    /// about from where they tapped (in the page's units). Any button pressed first cancels it.
+    /// </summary>
+    public void StartPlacing(string hint, Func<int, int, string> cellFor)
+    {
+        _placing = (hint, cellFor);
+        Rebuild(View);
+    }
+
+    /// <summary>Words to put on the page: the next tap says where. Tells the plugin <c>text:x:y:words</c>.</summary>
+    public void PlaceText(string words) => StartPlacing("Tap where the words go.", (x, y) => $"text:{x}:{y}:{words}");
+
+    /// <summary>
+    /// A picture (already stored by the app) to put on the page, 40% of the page wide: the next tap says where its middle goes. Tells the plugin
+    /// <c>image:x:y:width:bytes:hash</c>.
+    /// </summary>
+    public void PlacePicture(Attachment picture)
+    {
+        if (View?.Canvas is not { } page || picture.Width < 1 || picture.Height < 1) return;
+        var w = (int)Math.Round(page.Width * 0.4);
+        var h = (int)Math.Round((double)w * picture.Height / picture.Width);
+        StartPlacing("Tap where the picture goes.", (x, y) =>
+            $"image:{Math.Clamp(x - w / 2, 0, Math.Max(0, page.Width - w))}:{Math.Clamp(y - h / 2, 0, Math.Max(0, page.Height - h))}:{w}:{picture.Size}:{picture.Hash}");
     }
 
     private void Raise(string cell) => RaiseEvent(new CellTappedEventArgs(CellTappedEvent, cell));

@@ -11,7 +11,8 @@ namespace Yaparr.Plugins.Avalonia;
 /// <summary>
 /// A page that can be drawn on (see <see cref="ActivityCanvas"/>): it draws the strokes it is given and turns a finger or mouse drag into a new stroke, which it reports as text the
 /// plugin understands (<see cref="StrokeDrawn"/>): the points, four characters each, x and y as two base 36 digits in the plugin's units. A long drag is cut into strokes of a few
-/// dozen points that follow on from each other. It knows nothing about colours or turns; the plugin says what a stroke means.
+/// dozen points that follow on from each other. It also draws the words and pictures on the page. When it is told to <see cref="Placing"/> something, a tap puts it where the tap was
+/// (<see cref="Placed"/>) instead of starting a stroke. It knows nothing about colours or turns; the plugin says what a stroke means.
 /// </summary>
 public sealed class StrokeCanvas : Control
 {
@@ -25,18 +26,58 @@ public sealed class StrokeCanvas : Control
     private bool _down;
     private readonly List<(InputElement Owner, GestureRecognizer Recognizer)> _held = new();
 
-    public StrokeCanvas(ActivityCanvas canvas, double width)
+    private readonly Dictionary<string, AttachmentState> _pictures = new();
+    private readonly List<(Rect Area, ActivityPicture Picture)> _placeholders = new();
+
+    public StrokeCanvas(ActivityCanvas canvas, double width, string? placing = null)
     {
         _canvas = canvas;
+        Placing = placing;
         Width = width;
         Height = Math.Round(width * canvas.Height / canvas.Width);
         _ink = Brush.Parse(canvas.InkColor);
-        Cursor = new Cursor(StandardCursorType.Cross);
+        Cursor = new Cursor(placing == null ? StandardCursorType.Cross : StandardCursorType.Hand);
         ClipToBounds = true;
     }
 
     /// <summary>A stroke was drawn: its points, encoded.</summary>
     public event Action<string>? StrokeDrawn;
+
+    /// <summary>What the next tap puts on the page, in words for the person ("Tap where the words go"), or null when a tap starts a stroke.</summary>
+    public string? Placing { get; }
+
+    /// <summary>A tap while <see cref="Placing"/>: where, in the plugin's units.</summary>
+    public event Action<int, int>? Placed;
+
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        ActivityPictures.Arrived += PictureArrived;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        ActivityPictures.Arrived -= PictureArrived;
+        base.OnDetachedFromVisualTree(e);
+    }
+
+    private void PictureArrived(string hash) => global::Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+    {
+        foreach (var key in _pictures.Where(p => p.Key == hash).Select(p => p.Key).ToList()) _pictures.Remove(key);
+        InvalidateVisual();
+    });
+
+    // Asks the app for a picture this device does not have (once for each, until it has been fetched), and draws again when it has been told how that went.
+    private async void WantPicture(ActivityPicture picture, bool force)
+    {
+        _pictures[picture.Hash] = AttachmentState.Fetching;
+        var state = AttachmentState.Unavailable;
+        await Task.Yield();     // this may be called while drawing, and nothing may be invalidated then
+        try { if (ActivityPictures.Fetcher is { } fetch) state = await fetch(picture.Hash, picture.Bytes, force); }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { }
+        _pictures[picture.Hash] = state;
+        InvalidateVisual();
+    }
 
     private double Scale => Bounds.Width <= 0 ? 1 : Bounds.Width / _canvas.Width;
 
@@ -44,8 +85,61 @@ public sealed class StrokeCanvas : Control
     {
         var scale = Scale;
         context.DrawRectangle(Brushes.White, new Pen(new SolidColorBrush(Color.Parse("#9AA0A6")), 1), new Rect(0, 0, Bounds.Width, Bounds.Height), 4, 4);
-        foreach (var stroke in _canvas.Strokes) Draw(context, Brush.Parse(stroke.Color), stroke.Width * scale, stroke.Points.Select((v, i) => v * scale).ToList());
+        _placeholders.Clear();
+        foreach (var item in _canvas.Items)
+        {
+            switch (item)
+            {
+                case ActivityStroke stroke:
+                    Draw(context, Brush.Parse(stroke.Color), stroke.Width * scale, stroke.Points.Select(v => v * scale).ToList());
+                    break;
+                case ActivityText text:
+                    var formatted = new FormattedText(text.Text, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typeface.Default, text.Size * scale, Brush.Parse(text.Color))
+                    {
+                        MaxTextWidth = Math.Max(20, Bounds.Width - text.X * scale), MaxTextHeight = Math.Max(20, Bounds.Height - text.Y * scale),
+                    };
+                    context.DrawText(formatted, new Point(text.X * scale, text.Y * scale));
+                    break;
+                case ActivityPicture picture:
+                    DrawPicture(context, picture, scale);
+                    break;
+            }
+        }
         if (_drawing.Count > 0) Draw(context, _ink, _canvas.InkWidth * scale, _drawing.SelectMany(p => new[] { p.X, p.Y }).ToList());
+        if (Placing != null)
+        {
+            var banner = new FormattedText(Placing, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typeface.Default, 14, Brushes.White) { MaxTextWidth = Math.Max(40, Bounds.Width - 32) };
+            var box = new Rect(8, 8, banner.Width + 20, banner.Height + 12);
+            context.DrawRectangle(new SolidColorBrush(Color.FromArgb(0xE0, 0x20, 0x24, 0x2C)), null, box, 10, 10);
+            context.DrawText(banner, new Point(18, 14));
+        }
+    }
+
+    private void DrawPicture(DrawingContext context, ActivityPicture picture, double scale)
+    {
+        var width = picture.Width * scale;
+        var look = ActivityPictures.Get(picture.Hash);
+        if (look != null)
+        {
+            var area = new Rect(picture.X * scale, picture.Y * scale, width, width * look.Height / look.Width);
+            context.DrawImage(look.Image, new Rect(0, 0, look.Image.PixelSize.Width, look.Image.PixelSize.Height), area);
+            return;
+        }
+        if (!_pictures.TryGetValue(picture.Hash, out var state)) { WantPicture(picture, force: false); state = AttachmentState.Fetching; }
+        var box = new Rect(picture.X * scale, picture.Y * scale, width, width * 0.75);
+        _placeholders.Add((box, picture));
+        context.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x30, 0x80, 0x80, 0x80)), new Pen(new SolidColorBrush(Color.Parse("#9AA0A6")), 1, DashStyle.Dash), box, 4, 4);
+        var words = state switch
+        {
+            AttachmentState.Fetching => "Loading the picture\u2026",
+            AttachmentState.NeedsConfirmation => "Tap to load the picture",
+            _ => "The picture is not here. Tap to try again",
+        };
+        var note = new FormattedText(words, System.Globalization.CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, Typeface.Default, 13, new SolidColorBrush(Color.Parse("#5F6368")))
+        {
+            MaxTextWidth = Math.Max(20, box.Width - 12), TextAlignment = TextAlignment.Center,
+        };
+        context.DrawText(note, new Point(box.X + 6, box.Y + Math.Max(4, (box.Height - note.Height) / 2)));
     }
 
     private static void Draw(DrawingContext context, IBrush brush, double width, IReadOnlyList<double> points)
@@ -71,6 +165,22 @@ public sealed class StrokeCanvas : Control
     {
         base.OnPointerPressed(e);
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
+        var at = e.GetPosition(this);
+        // A tap on a picture that has not come: try again, asking for it even if it is big or from someone not known.
+        if (_placeholders.FirstOrDefault(p => p.Area.Contains(at)) is { Picture: { } waiting } && _pictures.TryGetValue(waiting.Hash, out var seen) && seen != AttachmentState.Fetching)
+        {
+            e.Handled = true;
+            WantPicture(waiting, force: true);
+            InvalidateVisual();
+            return;
+        }
+        if (Placing != null)
+        {
+            e.Handled = true;
+            var s = Scale;
+            Placed?.Invoke((int)Math.Round(Math.Clamp(at.X / s, 0, _canvas.Width)), (int)Math.Round(Math.Clamp(at.Y / s, 0, _canvas.Height)));
+            return;
+        }
         e.Pointer.Capture(this);
         e.Handled = true;
         _down = true;

@@ -92,6 +92,29 @@ public sealed partial class ChatNode
         }
     }
 
+    /// <summary>
+    /// Fetches a picture that is on a whiteboard (see <see cref="ActivityPicture"/>) and is not in a message of the chat: from the other people in the room, or the other person's
+    /// devices and ours in a direct chat. Without <paramref name="force"/> it is only fetched from people we know and when it is not too big; otherwise it waits for a click
+    /// (the state says so). The file is checked against the hash before it is kept, but it is not looked at: whoever reads it must check what it is (<see cref="ImageSniffer"/>).
+    /// </summary>
+    public Task<AttachmentState> FetchActivityPictureAsync(string hash, long size, ChatRoom? room, PeerId? direct, bool force = false, CancellationToken ct = default)
+    {
+        if (_blobs.Has(hash)) return Task.FromResult(AttachmentState.Ready);
+        if (hash.Length != 64 || !hash.All(Uri.IsHexDigit) || size is < 1 or > Attachment.MaxBytes || (room == null) == (direct == null)) return Task.FromResult(AttachmentState.Unavailable);
+        hash = hash.ToLowerInvariant();
+        lock (_fetches)
+        {
+            if (_fetches.TryGetValue(hash, out var running) && !running.IsCompleted) return running;
+            var a = new Attachment(hash, "picture", size, "image/png", 1, 1);
+            IReadOnlyList<PeerState> holders = room != null
+                ? room.MemberStates.Values.ToList()
+                : DevicesOf(direct!.Value).Concat(_peers.Values.Where(IsSibling)).DistinctBy(p => p.Id).ToList();
+            var task = Task.Run(() => FetchCoreAsync(null, a, force, trustedOnly: !force, ct, holders));
+            _fetches[hash] = task;
+            return task;
+        }
+    }
+
     // A request for a file that is already being fetched shares that attempt. The attempt may have started before this request, and so
     // before something it needs happened: it asked our other device for the file before that device had it, for instance. So when it
     // ends without the file, the request looks again, once, with what is known now.
@@ -153,12 +176,12 @@ public sealed partial class ChatNode
     // Our own devices and our contacts. Anyone else holding the file is a stranger as far as the automatic fetch goes.
     private bool IsTrustedHolder(PeerState peer) => IsSibling(peer) || IsAcquaintance(peer);
 
-    private async Task<AttachmentState> FetchCoreAsync(ChatMessage message, Attachment a, bool force, bool trustedOnly, CancellationToken ct)
+    private async Task<AttachmentState> FetchCoreAsync(ChatMessage? message, Attachment a, bool force, bool trustedOnly, CancellationToken ct, IReadOnlyList<PeerState>? holders = null)
     {
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _cts.Token);
         // With trusted holders only, no trusted holder having the file means it waits for a click.
         bool deferred = trustedOnly;
-        foreach (var holder in Holders(message))
+        foreach (var holder in holders ?? Holders(message!))
         {
             if (trustedOnly && !IsTrustedHolder(holder)) continue;
             long limit = IsMetered(holder.Connection) ? _options.MaxMeteredAutoFetchBytes : _options.MaxAutoFetchBytes;

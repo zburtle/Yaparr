@@ -1,31 +1,53 @@
-// A whiteboard, as a Yaparr plugin: everyone in a room or a chat draws on the same page. It runs in the sandbox (see docs/plugins.md).
+// A whiteboard, as a Yaparr plugin: everyone in a room or a chat draws, writes and puts pictures on the same page. It runs in the sandbox (see docs/plugins.md).
 //
-// It is a shared activity (Shared = true): there is no turn and no chain of moves. Every stroke counts, in the order of the times they were sent.
+// It is a shared activity (Shared = true): there is no turn and no chain of moves. Every move counts, in the order of the times they were sent.
 //
-// The state is a JSON string:
-//   h  the account that started it (the only one who may clear the page)
-//   u  the accounts that have drawn, in the order they first did (a stroke names its account by its place in this list)
-//   s  the strokes, oldest first, each [account number, colour letter, width digit, points]; the points are 4 characters each: x and y in base 36, two characters each
-//      (x from 0 to 1000, y from 0 to 750)
+// The state is a line of JSON, a line break, and then the items of the page, one to a line, oldest first. A move only adds a line (or takes the last one off), so a page of
+// thousands of items costs no more to add to than a small one.
+//   header    h  the account that started it (the only one who may clear the page)
+//             u  the accounts that have added something, in the order they first did (an item names its account by its place in this list)
+//             n  the number of lines below
+//             i  the number of pictures put on the page since it was last cleared
+//   a stroke  s<account>,<colour letter><width digit>,<points>      the points are 4 characters each: x and y in base 36, two characters each (x 0 to 1000, y 0 to 750)
+//   a text    t<account>,<colour letter><size digit>,<x>,<y>,<words>
+//   a picture i<account>,<x>,<y>,<width>,<bytes>,<hash>             the picture is a file sent on its own, not through the chat; the hash says which
+//   an undo   u<account>                                            cancels that account's latest item that is still there
 //
-// A move is "sk3" followed by points (a stroke in colour k, width 3), "undo" (takes back your last stroke) or "clear" (the one who started it only).
+// A move is "sk3" followed by points (a stroke in colour k, width 3), "tk2" and two characters each for x and y and then the words, "i" and two characters each for x, y and
+// width then ":bytes:hash" (a picture), "undo" (takes back your latest item) or "clear" (the one who started it only).
 'use strict';
 
 var Id = 'whiteboard';
 var Title = 'Whiteboard';
 var Shared = true;
 
-var WIDTH = 1000, HEIGHT = 750, MAX_STROKES = 400, MAX_ACCOUNTS = 100;
+var WIDTH = 1000, HEIGHT = 750, MAX_LINES = 5000, MAX_ACCOUNTS = 100, MAX_PICTURES = 30, MAX_PICTURE_BYTES = 8388608, MAX_WORDS = 120;
 var COLOURS = { k: '#111111', r: '#d62828', b: '#1d4ed8', g: '#16a34a', w: '#ffffff' };
 var NAMES = { k: 'Black', r: 'Red', b: 'Blue', g: 'Green', w: 'Eraser' };
 var WIDTHS = [2, 4, 8, 16];
+var TEXT_SIZES = [26, 44, 70];
 var ORDER = ['k', 'r', 'b', 'g', 'w'];
-
-function write(s) { return JSON.stringify(s); }
 
 function begin(init, host) {
   if (init !== '') return null;
-  return write({ h: host, u: [], s: [] });
+  return pack({ h: host, u: [], n: 0, i: 0 }, '');
+}
+
+function pack(header, body) { return JSON.stringify(header) + '\n' + body; }
+
+function unpack(state) {
+  var at = state.indexOf('\n');
+  return { head: JSON.parse(state.substr(0, at)), body: state.substr(at + 1) };
+}
+
+function add(p, line) {
+  p.head.n++;
+  return pack(p.head, p.body === '' ? line : p.body + '\n' + line);
+}
+
+function enc2(n) {
+  var s = Math.max(0, Math.round(n)).toString(36);
+  return s.length < 2 ? '0' + s : s;
 }
 
 function pointsOk(points) {
@@ -36,32 +58,70 @@ function pointsOk(points) {
   return true;
 }
 
-function apply(state, move, actor) {
-  var s = JSON.parse(state), i, m;
-  if (move === 'clear') {
-    if (actor !== s.h || s.s.length === 0) return null;
-    s.s = [];
-    return write(s);
-  }
-  if (move === 'undo') {
-    var who = s.u.indexOf(actor);
-    if (who < 0) return null;
-    for (i = s.s.length - 1; i >= 0; i--) {
-      if (s.s[i][0] === who) { s.s.splice(i, 1); return write(s); }
+// The account number a line belongs to: the digits after its first character, up to the comma (or the end, for an undo).
+function accountOf(line) {
+  var comma = line.indexOf(',');
+  return +(comma < 0 ? line.substr(1) : line.substr(1, comma - 1));
+}
+
+// Where the latest item of an account that is still there starts and ends in the body, from the end back; null when it has none.
+function latestOf(body, who) {
+  var pending = 0, end = body.length, start, line;
+  while (end >= 0) {
+    start = body.lastIndexOf('\n', end - 1) + 1;
+    line = body.substring(start, end);
+    if (line !== '' && accountOf(line) === who) {
+      if (line.charAt(0) === 'u') pending++;
+      else if (pending > 0) pending--;
+      else return { start: start, end: end };
     }
-    return null;
+    end = start - 1;
   }
-  m = /^s([kbrgw])([1-4])((?:[0-9a-z]{4}){1,45})$/.exec(move);
-  if (m === null || !pointsOk(m[3])) return null;
-  if (s.s.length >= MAX_STROKES) return null;
-  var n = s.u.indexOf(actor);
+  return null;
+}
+
+function apply(state, move, actor) {
+  var p = unpack(state), head = p.head, m, n;
+  if (move === 'clear') {
+    if (actor !== head.h || head.n === 0) return null;
+    head.n = 0;
+    head.i = 0;
+    return pack(head, '');
+  }
+  n = head.u.indexOf(actor);
+  if (move === 'undo') {
+    if (n < 0) return null;
+    var last = latestOf(p.body, n);
+    if (last === null) return null;
+    // The item is the last line of the page: take it off. Otherwise a line that cancels it is added.
+    if (last.end === p.body.length) {
+      head.n--;
+      return pack(head, last.start === 0 ? '' : p.body.substr(0, last.start - 1));
+    }
+    if (head.n >= MAX_LINES) return null;
+    return add(p, 'u' + n);
+  }
+  if (head.n >= MAX_LINES) return null;
+  var line;
+  if ((m = /^s([kbrgw])([1-4])((?:[0-9a-z]{4}){1,45})$/.exec(move)) !== null) {
+    if (!pointsOk(m[3])) return null;
+    line = ',' + m[1] + m[2] + ',' + m[3];
+  } else if ((m = /^t([kbrg])([1-3])([0-9a-z]{2})([0-9a-z]{2})(.{1,120})$/.exec(move)) !== null) {
+    var tx = parseInt(m[3], 36), ty = parseInt(m[4], 36);
+    if (tx > WIDTH || ty > HEIGHT || /^\s*$/.test(m[5])) return null;
+    line = ',' + m[1] + m[2] + ',' + tx + ',' + ty + ',' + m[5];
+  } else if ((m = /^i([0-9a-z]{2})([0-9a-z]{2})([0-9a-z]{2}):([0-9]{1,8}):([0-9a-f]{64})$/.exec(move)) !== null) {
+    var ix = parseInt(m[1], 36), iy = parseInt(m[2], 36), iw = parseInt(m[3], 36), bytes = +m[4];
+    if (ix > WIDTH || iy > HEIGHT || iw < 20 || iw > WIDTH || bytes < 1 || bytes > MAX_PICTURE_BYTES || head.i >= MAX_PICTURES) return null;
+    head.i++;
+    line = ',' + ix + ',' + iy + ',' + iw + ',' + bytes + ',' + m[5];
+  } else return null;
   if (n < 0) {
-    if (s.u.length >= MAX_ACCOUNTS) return null;
-    s.u.push(actor);
-    n = s.u.length - 1;
+    if (head.u.length >= MAX_ACCOUNTS) return null;
+    head.u.push(actor);
+    n = head.u.length - 1;
   }
-  s.s.push([n, m[1], +m[2], m[3]]);
-  return write(s);
+  return add(p, move.charAt(0) + n + line);
 }
 
 function readSelection(text) {
@@ -77,36 +137,80 @@ function readSelection(text) {
 function writeSelection(sel) { return ['c:' + sel.c, 'w:' + sel.w]; }
 
 function view(state, selection, viewer) {
-  var s = JSON.parse(state), sel = readSelection(selection), strokes = [], i, j;
-  for (i = 0; i < s.s.length; i++) {
-    var st = s.s[i], pts = [];
-    for (j = 0; j < st[3].length; j += 2) pts.push(parseInt(st[3].substr(j, 2), 36));
-    strokes.push({ c: COLOURS[st[1]], w: WIDTHS[st[2] - 1], p: pts });
+  var p = unpack(state), head = p.head, sel = readSelection(selection), lines = p.body === '' ? [] : p.body.split('\n'), live = [], pending = [], items = [], i, j, line, who;
+  // From the end back, an undo cancels the account's latest item before it.
+  for (i = lines.length - 1; i >= 0; i--) {
+    line = lines[i];
+    who = accountOf(line);
+    if (line.charAt(0) === 'u') { pending[who] = (pending[who] || 0) + 1; live[i] = false; }
+    else if (pending[who] > 0) { pending[who]--; live[i] = false; }
+    else live[i] = true;
+  }
+  var strokes = 0, texts = 0, pictures = 0, people = {}, count = 0;
+  for (i = 0; i < lines.length; i++) {
+    if (!live[i]) continue;
+    line = lines[i];
+    var kind = line.charAt(0), a = line.indexOf(','), b = line.indexOf(',', a + 1), c;
+    people[accountOf(line)] = true;
+    count++;
+    if (kind === 's') {
+      c = line.substring(a + 1, b);
+      var pts = [], text = line.substr(b + 1);
+      for (j = 0; j < text.length; j += 2) pts.push(parseInt(text.substr(j, 2), 36));
+      items.push({ k: 's', c: COLOURS[c.charAt(0)], w: WIDTHS[c.charAt(1) - 1], p: pts });
+      strokes++;
+    } else if (kind === 't') {
+      c = line.substring(a + 1, b);
+      var x = line.indexOf(',', b + 1), y = line.indexOf(',', x + 1);
+      items.push({ k: 't', c: COLOURS[c.charAt(0)], z: TEXT_SIZES[c.charAt(1) - 1], x: +line.substring(b + 1, x), y: +line.substring(x + 1, y), t: line.substr(y + 1) });
+      texts++;
+    } else {
+      var parts = line.substr(a + 1).split(',');
+      items.push({ k: 'i', x: +parts[0], y: +parts[1], w: +parts[2], s: +parts[3], h: parts[4] });
+      pictures++;
+    }
   }
   var buttons = [];
   for (i = 0; i < ORDER.length; i++) buttons.push({ id: '!c:' + ORDER[i], text: NAMES[ORDER[i]], color: ORDER[i] === 'w' ? '' : COLOURS[ORDER[i]], active: ORDER[i] === sel.c });
   buttons.push({ id: '!w', text: 'Pen ' + sel.w });
+  buttons.push({ id: '!text', text: 'Text' });
+  buttons.push({ id: '!image', text: 'Picture' });
   buttons.push({ id: '!undo', text: 'Undo' });
-  if (viewer === s.h) buttons.push({ id: '!clear', text: 'Clear' });
-  var status = s.s.length === 0 ? 'Draw here. Everyone in this chat can.' : s.s.length + ' strokes, ' + s.u.length + ' ' + (s.u.length === 1 ? 'person has' : 'people have') + ' drawn.';
-  if (s.s.length >= MAX_STROKES) status = 'The page is full.' + (viewer === s.h ? ' Clear it to go on.' : ' Whoever started it can clear it.');
+  if (viewer === head.h) buttons.push({ id: '!clear', text: 'Clear' });
+  var added = Object.keys(people).length, status;
+  if (count === 0) status = 'Draw here. Everyone in this chat can.';
+  else {
+    var what = [];
+    if (strokes > 0) what.push(strokes + (strokes === 1 ? ' stroke' : ' strokes'));
+    if (texts > 0) what.push(texts + (texts === 1 ? ' text' : ' texts'));
+    if (pictures > 0) what.push(pictures + (pictures === 1 ? ' picture' : ' pictures'));
+    status = what.join(', ') + ', ' + added + ' ' + (added === 1 ? 'person has' : 'people have') + ' added.';
+  }
+  if (head.n >= MAX_LINES) status = 'The page is full.' + (viewer === head.h ? ' Clear it to go on.' : ' Whoever started it can clear it.');
   return JSON.stringify({
     status: status, over: false, columns: 1, cells: [], buttons: buttons,
-    canvas: { width: WIDTH, height: HEIGHT, inkColor: COLOURS[sel.c], inkWidth: WIDTHS[sel.w - 1], strokes: strokes }
+    canvas: { width: WIDTH, height: HEIGHT, inkColor: COLOURS[sel.c], inkWidth: WIDTHS[sel.w - 1], items: items }
   });
 }
 
 function tap(state, selection, cell, viewer) {
   var sel = readSelection(selection), m;
   function reply(move) { return JSON.stringify({ selection: writeSelection(sel), move: move || null }); }
+  function ok(move) { return reply(apply(state, move, viewer) === null ? null : move); }
   if ((m = /^!c:([kbrgw])$/.exec(cell)) !== null) { sel.c = m[1]; return reply(); }
   if (cell === '!w') { sel.w = sel.w % 4 + 1; return reply(); }
-  if (cell === '!undo') return reply(apply(state, 'undo', viewer) === null ? null : 'undo');
-  if (cell === '!clear') return reply(apply(state, 'clear', viewer) === null ? null : 'clear');
-  if ((m = /^stroke:((?:[0-9a-z]{4}){1,45})$/.exec(cell)) !== null) {
-    var move = 's' + sel.c + sel.w + m[1];
-    return reply(apply(state, move, viewer) === null ? null : move);
+  if (cell === '!undo') return ok('undo');
+  if (cell === '!clear') return ok('clear');
+  if ((m = /^stroke:((?:[0-9a-z]{4}){1,45})$/.exec(cell)) !== null) return ok('s' + sel.c + sel.w + m[1]);
+  // Words put on the page where the person tapped: text:x:y:words (the eraser's white cannot be written in, so black is used).
+  if ((m = /^text:(\d{1,4}):(\d{1,4}):(.+)$/.exec(cell)) !== null) {
+    var words = m[3].replace(/[\r\n\t]+/g, ' ').replace(/^\s+|\s+$/g, '');
+    if (words === '' || words.length > MAX_WORDS) return reply();
+    return ok('t' + (sel.c === 'w' ? 'k' : sel.c) + Math.min(sel.w, 3) + enc2(Math.min(+m[1], WIDTH)) + enc2(Math.min(+m[2], HEIGHT)) + words);
   }
+  // A picture: image:x:y:width:bytes:hash.
+  if ((m = /^image:(\d{1,4}):(\d{1,4}):(\d{1,4}):(\d{1,8}):([0-9a-f]{64})$/.exec(cell)) !== null)
+    return ok('i' + enc2(Math.min(+m[1], WIDTH)) + enc2(Math.min(+m[2], HEIGHT)) + enc2(Math.min(+m[3], WIDTH)) + ':' + m[4] + ':' + m[5]);
   return reply();
 }
 

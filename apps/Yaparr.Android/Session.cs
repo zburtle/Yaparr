@@ -250,6 +250,8 @@ public sealed partial class Session : IDisposable
         node.AttachmentChanged += update => UI(() => OnAttachmentChanged(update));
         node.FileTransferChanged += progress => UI(() => OnFileTransferChanged(progress));
         EmojiPictures.Reader = hash => node.ReadAttachment(hash);
+        Yaparr.Plugins.Avalonia.ActivityPictures.Reader = hash => node.ReadAttachment(hash);
+        node.AttachmentChanged += update => { if (update.State == AttachmentState.Ready) Yaparr.Plugins.Avalonia.ActivityPictures.NotifyArrived(update.Hash); };
         node.BlockChanged += (id, blocked) => UI(() => OnBlockChanged(id, blocked));
         node.AvatarChanged += account => UI(() => OnAvatarChanged(account));
         HookProfiles(node);
