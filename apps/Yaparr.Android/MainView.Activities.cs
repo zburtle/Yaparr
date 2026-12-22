@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Yaparr.Plugins.Avalonia;
 
 namespace Yaparr.AndroidApp;
@@ -22,6 +24,23 @@ public sealed partial class MainView
             ShowChatNote(chat, "Could not start the game: " + ex.Message);
         }
         ScrollToEnd();
+    }
+
+    // A tap on the small board in a message opens it big, in a sheet over the chat. The sheet shows the same line, so it follows the game as it moves.
+    private void ActivityOpenTapped(object? sender, TappedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not Line { ActivityPlugin: { } plugin } line) return;
+        ActivityTitle.Text = plugin.Title;
+        ActivityPanel.DataContext = line;
+        ActivityFullBoard.MaxBoardWidth = Math.Max(240, Bounds.Width - 24);
+        ActivityPanel.IsVisible = true;
+        e.Handled = true;
+    }
+
+    private void ActivityCloseClicked(object? sender, RoutedEventArgs e)
+    {
+        ActivityPanel.IsVisible = false;
+        ActivityPanel.DataContext = null;
     }
 
     // A tap on a cell or a button of a board: the plugin says what it means (a piece chosen, or a move made).

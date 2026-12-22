@@ -889,7 +889,11 @@
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
-                                <plugins:ActivityBoard IsVisible="{Binding HasActivity}" View="{Binding ActivityView}" CellSize="34" MaxBoardWidth="300" HorizontalAlignment="Left" Margin="0,2,0,2" TextElement.Foreground="{Binding Ink}" />
+                                <!-- A small copy of the board; a tap opens it big, over the chat (ActivityPanel). -->
+                                <StackPanel IsVisible="{Binding HasActivity}" Spacing="2" Background="Transparent" Tapped="ActivityOpenTapped">
+                                    <plugins:ActivityBoard View="{Binding ActivityView}" CellSize="34" MaxBoardWidth="300" HorizontalAlignment="Left" Margin="0,2,0,0" IsHitTestVisible="False" TextElement.Foreground="{Binding Ink}" />
+                                    <TextBlock Text="Tap to open" FontSize="12" FontWeight="SemiBold" Opacity="0.8" Foreground="{Binding Ink}" />
+                                </StackPanel>
                                 <Border IsVisible="{Binding HasPoll}" Padding="2">
                                     <StackPanel Spacing="2" MinWidth="240" MaxWidth="290">
                                         <TextBlock Text="{Binding PollQuestion}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{Binding Ink}" />
@@ -1193,6 +1197,21 @@
                         <StackPanel x:Name="ActionList" Spacing="2" />
                     </ScrollViewer>
                 </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- An activity of a plugin (a game, a whiteboard), big: a sheet over the chat that leaves a strip of it at the top (MainView.Activities.cs). -->
+        <Border x:Name="ActivityPanel" IsVisible="False" Background="#99000000" PointerPressed="OverlayBackdropPressed">
+            <Border Classes="sheet" VerticalAlignment="Stretch" Margin="0,56,0,0" CornerRadius="16,16,0,0" Padding="0">
+                <Grid RowDefinitions="Auto,*">
+                    <Grid ColumnDefinitions="*,Auto" Margin="16,10,8,6">
+                        <TextBlock x:Name="ActivityTitle" FontWeight="Bold" FontSize="20" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
+                        <Button Grid.Column="1" Content="Close" Click="ActivityCloseClicked" />
+                    </Grid>
+                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+                        <plugins:ActivityBoard x:Name="ActivityFullBoard" x:DataType="local:Line" View="{Binding ActivityView}" CellSize="80" MaxBoardWidth="340" HorizontalAlignment="Center" Margin="12,4,12,28" TextElement.Foreground="{DynamicResource Ink}" />
+                    </ScrollViewer>
+                </Grid>
             </Border>
         </Border>
 
