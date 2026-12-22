@@ -612,6 +612,7 @@ public partial class MainWindow : Window
         _node.FileTransferChanged += progress => UI(() => OnFileTransferChanged(progress));
         var emojiNode = _node;
         EmojiPictures.Reader = hash => emojiNode.ReadAttachment(hash);
+        WireActivityPictures(emojiNode);
         if (OperatingSystem.IsWindows()) Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
         _linkTimer.Tick += (_, _) => { RefreshPeers(); WatchConnection(); SaveMarks(); TouchThisDevice(DateTimeOffset.UtcNow); };
         SetUpConnectionWatch();

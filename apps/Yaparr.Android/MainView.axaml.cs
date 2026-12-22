@@ -31,6 +31,7 @@ public partial class MainView : UserControl
     {
         InitializeComponent();
         AddHandler(Yaparr.Plugins.Avalonia.ActivityBoard.CellTappedEvent, ActivityCellTapped);
+        Yaparr.Plugins.Avalonia.ActivityPictures.Fetcher = (hash, size, force) => _session?.FetchActivityPictureAsync(_current, hash, size, force) ?? Task.FromResult(Yaparr.Chat.AttachmentState.Unavailable);
         Messages.TemplateApplied += MessagesTemplateApplied;
         // The box takes several lines (a pasted report, say); Enter still sends, so it is caught before the box turns it into a new line.
         InputBox.AddHandler(KeyDownEvent, InputKeyDown, Avalonia.Interactivity.RoutingStrategies.Tunnel);
@@ -130,7 +131,7 @@ public partial class MainView : UserControl
         UpdateTabs(screen);
     }
 
-    private bool AnyOverlay => AddPanel.IsVisible || PeoplePanel.IsVisible || ConfirmPanel.IsVisible || RoutePanel.IsVisible || PicturePanel.IsVisible || ActionPanel.IsVisible || PromptPanel.IsVisible || BlockedPanel.IsVisible || NetworkPanel.IsVisible || SoundPanel.IsVisible || ShelfPanel.IsVisible || SharePanel.IsVisible || WatchPanel.IsVisible || ReactPanel.IsVisible || CodePanel.IsVisible || CloudAccountPanel.IsVisible || PollPanel.IsVisible || ChannelPanel.IsVisible || VoicePanel.IsVisible;
+    private bool AnyOverlay => AddPanel.IsVisible || PeoplePanel.IsVisible || ConfirmPanel.IsVisible || RoutePanel.IsVisible || PicturePanel.IsVisible || ActivityPanel.IsVisible || ActionPanel.IsVisible || PromptPanel.IsVisible || BlockedPanel.IsVisible || NetworkPanel.IsVisible || SoundPanel.IsVisible || ShelfPanel.IsVisible || SharePanel.IsVisible || WatchPanel.IsVisible || ReactPanel.IsVisible || CodePanel.IsVisible || CloudAccountPanel.IsVisible || PollPanel.IsVisible || ChannelPanel.IsVisible || VoicePanel.IsVisible;
 
     // One step back; false when there is nothing to go back to and the phone may leave the app.
     private bool GoBack()
@@ -149,6 +150,7 @@ public partial class MainView : UserControl
         if (SoundPanel.IsVisible) { SoundPanel.IsVisible = false; return true; }
         if (NetworkPanel.IsVisible) { NetworkPanel.IsVisible = false; return true; }
         if (CloudAccountPanel.IsVisible) { CloudAccountPanel.IsVisible = false; return true; }
+        if (ActivityPanel.IsVisible) { ActivityCloseClicked(null, new RoutedEventArgs()); return true; }
         if (PicturePanel.IsVisible) { PictureCloseClicked(null, new RoutedEventArgs()); return true; }
         if (RoutePanel.IsVisible) { RoutePanel.IsVisible = false; return true; }
         if (ConfirmPanel.IsVisible) { ConfirmNoClicked(null, new RoutedEventArgs()); return true; }

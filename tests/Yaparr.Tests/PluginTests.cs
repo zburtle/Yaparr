@@ -386,7 +386,7 @@ public class PluginSandboxTests
     {
         var hungry = Plugin("function apply(s,m,a){ var a2 = []; while (true) { a2.push(new Array(100000).fill('x')); } }");
         Assert.ThrowsAny<Exception>(() => hungry.Apply("{}", "x", "a"));
-        var long_ = Plugin("function apply(s,m,a){ return 'x'.repeat(1000000); }");
+        var long_ = Plugin("function apply(s,m,a){ return 'x'.repeat(9000000); }");
         Assert.Throws<InvalidOperationException>(() => long_.Apply("{}", "x", "a"));
         var deep = Plugin("function apply(s,m,a){ function f(n){ return f(n+1); } return f(0); }");
         Assert.ThrowsAny<Exception>(() => deep.Apply("{}", "x", "a"));

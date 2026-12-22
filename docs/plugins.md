@@ -99,12 +99,20 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
     move the plugin accepts counts, in the order of the time the sender signed it (then the move's key, so every device has the same order). `ActivityTally.BuildShared` keeps what
     it worked out and only plays the new strokes unless an older one turns up late.
   - **A stroke** is one move of at most 45 points: `sk3` (colour k, pen 3) and then four characters a point (x and y, base 36, on a page 1000 by 750). A long drag is sent as several
-    strokes that follow on. **Undo** takes back your own last stroke; only whoever started the page can **Clear** it; a page holds 400 strokes.
-  - **The page** is `ActivityView.Canvas` (strokes in the plugin's units), drawn by `StrokeCanvas` in `Yaparr.Plugins.Avalonia`, which turns a drag into the text of a stroke (the
+    strokes that follow on.
+  - **Words** are `t` + colour + size (1 to 3) + x and y + up to 120 characters; **a picture** is `i` + x, y and width (base 36) + `:bytes:hash`. A page holds 5,000 things
+    (strokes, words and pictures together) and 30 pictures. **Undo** takes back your own last thing of any kind (or, when someone else has added since, hides it with a marker
+    line); only whoever started the page can **Clear** it. The state is a header line and then one line a thing, so adding is cheap and a full page of 5,000 full-length strokes
+    takes about 2.5 s to play through once (0.4 s to draw), on a PC; a phone is slower the first time a page is opened.
+  - **Pictures are not messages.** The plugin only holds the file's hash and size. The app stores the picture (shrunk and stripped of its details like any picture) as a file, and
+    the other people fetch it by hash from the people in the chat (`ChatNode.FetchActivityPictureAsync`; from someone not known, or a big one, only after a tap on the placeholder).
+    `ActivityPictures` in `Yaparr.Plugins.Avalonia` is the app's way to read, fetch and be told of a file. The picture is not in a message, so it is not in a backup, and somebody
+    can only get it while someone who has it is connected.
+  - **The page** is `ActivityView.Canvas` (strokes, words and pictures, in the plugin's units), drawn by `StrokeCanvas` in `Yaparr.Plugins.Avalonia`, which turns a drag into the text of a stroke (the
     cell `stroke:...` is what the plugin is told). On a phone it holds back the list's touch scrolling while a finger is down on it, or the drag would scroll the chat.
   - The pen colour and width are on your device only (the plugin keeps them in the selection, which is not cleared when someone draws, as a game's is).
   - Raised for this: `MaxResult` 256 KB, up to 12 buttons, `IActivityPlugin.Shared` and `KeepsScore`.
-  - **Not done:** shapes, text, images, a pointer showing where others are drawing, saving the page as a picture, and taking a stroke back from someone else.
+  - **Not done:** shapes, moving or resizing what is placed, a pointer showing where others are drawing, saving the page as a picture, and taking a stroke back from someone else.
 - **Not done:** draw offers, takebacks, clocks, choosing the piece for a promotion (a pawn becomes a queen), choosing a side, and a way to invite a chosen person in a room.
   A game never carries a disappearing-message timer.
 

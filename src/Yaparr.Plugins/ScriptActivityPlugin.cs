@@ -27,7 +27,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     public const int MaxStatements = 20_000_000;
 
     /// <summary>The longest text a script may give back (a state is also carried around and kept, so it must stay small).</summary>
-    public const int MaxResult = 256 * 1024;
+    public const int MaxResult = 8 * 1024 * 1024;
 
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
@@ -96,7 +96,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         var json = Call("view", state, JsonSerializer.Serialize(selection), viewer) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var drawn = JsonSerializer.Deserialize<DrawnView>(json, Json) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var cells = (drawn.Cells ?? new()).Take(MaxCells).Select(c => new ActivityCell(c.Id ?? "", c.Text ?? "", c.Shade ?? "light", c.Selected, c.Tappable, c.Ink ?? "")).ToList();
-        var buttons = (drawn.Buttons ?? new()).Take(12).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "")).ToList();
+        var buttons = (drawn.Buttons ?? new()).Take(12).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "") { Color = string.IsNullOrEmpty(b.Color) ? "" : Colour(b.Color), Active = b.Active, Icon = Word(b.Icon), Group = Word(b.Group) }).ToList();
         return new ActivityView(Clip(drawn.Status ?? "", 200), drawn.Over, Math.Clamp(drawn.Columns, 1, 16), cells, buttons) { Canvas = ReadCanvas(drawn.Canvas) };
     }
 
@@ -137,16 +137,34 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         public string? Winner { get; set; }
     }
 
-    private const int MaxStrokes = 1000, MaxPoints = 100;
+    private const int MaxItems = 6000, MaxPoints = 100, MaxWords = 200;
 
     private static ActivityCanvas? ReadCanvas(DrawnCanvas? c)
     {
         if (c == null) return null;
-        var strokes = (c.Strokes ?? new()).Take(MaxStrokes).Select(s => new ActivityStroke(Colour(s.C), Math.Clamp(s.W, 0.5, 64), (s.P ?? new()).Take(MaxPoints * 2 & ~1).ToList())).Where(s => s.Points.Count >= 2).ToList();
-        return new ActivityCanvas(Math.Clamp(c.Width, 100, 4000), Math.Clamp(c.Height, 100, 4000), strokes, Colour(c.InkColor), Math.Clamp(c.InkWidth, 0.5, 64));
+        var items = new List<ActivityItem>();
+        foreach (var i in (c.Items ?? new()).Take(MaxItems))
+        {
+            switch (i.K)
+            {
+                case "s" when (i.P?.Count ?? 0) >= 2:
+                    items.Add(new ActivityStroke(Colour(i.C), Math.Clamp(i.W, 0.5, 64), i.P!.Take(MaxPoints * 2 & ~1).ToList()));
+                    break;
+                case "t" when !string.IsNullOrWhiteSpace(i.T):
+                    items.Add(new ActivityText(Colour(i.C), Math.Clamp(i.Z, 6, 400), Math.Clamp(i.X, 0, 4000), Math.Clamp(i.Y, 0, 4000), Clip(i.T!, MaxWords)));
+                    break;
+                case "i" when i.H is { Length: 64 } hash && hash.All(Uri.IsHexDigit) && i.S is >= 1 and <= Attachment.MaxBytes:
+                    items.Add(new ActivityPicture(hash.ToLowerInvariant(), i.S, Math.Clamp(i.X, 0, 4000), Math.Clamp(i.Y, 0, 4000), Math.Clamp(i.W, 10, 4000)));
+                    break;
+            }
+        }
+        return new ActivityCanvas(Math.Clamp(c.Width, 100, 4000), Math.Clamp(c.Height, 100, 4000), items, Colour(c.InkColor), Math.Clamp(c.InkWidth, 0.5, 64));
     }
 
     // A colour from a plugin is #rrggbb or it is black: nothing else is passed to the screen.
+    // A short plain name (an icon, a group): letters and digits only.
+    private static string Word(string? text) => text is { Length: > 0 and <= 12 } && text.All(char.IsAsciiLetterOrDigit) ? text : "";
+
     private static string Colour(string? text) => text is { Length: 7 } && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit) ? text : "#000000";
 
     private sealed class DrawnCanvas
@@ -155,14 +173,22 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         public int Height { get; set; }
         public string? InkColor { get; set; }
         public double InkWidth { get; set; }
-        public List<DrawnStroke>? Strokes { get; set; }
+        public List<DrawnItem>? Items { get; set; }
     }
 
-    private sealed class DrawnStroke
+    // One thing on the page; K says which kind (s, t or i) and so which of the others are used.
+    private sealed class DrawnItem
     {
-        public string? C { get; set; }
-        public double W { get; set; }
-        public List<double>? P { get; set; }
+        public string? K { get; set; }
+        public string? C { get; set; }      // colour
+        public double W { get; set; }       // a stroke's width, or a picture's
+        public List<double>? P { get; set; }// a stroke's points
+        public double Z { get; set; }       // the size of words
+        public double X { get; set; }
+        public double Y { get; set; }
+        public string? T { get; set; }      // words
+        public string? H { get; set; }      // a picture's hash
+        public long S { get; set; }         // and its length
     }
 
     private const int MaxCells = 256;
@@ -217,6 +243,10 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     {
         public string? Id { get; set; }
         public string? Text { get; set; }
+        public string? Color { get; set; }
+        public bool Active { get; set; }
+        public string? Icon { get; set; }
+        public string? Group { get; set; }
     }
 
     private sealed class Tapped

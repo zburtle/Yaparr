@@ -88,11 +88,62 @@ public partial class MainWindow
     private static ActivityView WithRecord(ActivityView view, IActivityHost host, IActivityPlugin plugin) =>
         host is DirectChat direct && direct.GetRecord(plugin.Id) is { Total: > 0 } record ? view with { Footer = record.Describe(direct.DisplayName) } : view;
 
+    private async Task AddToBoardAsync(ActivityBoard board, string what)
+    {
+        if (_node == null) return;
+        try
+        {
+            if (what == "!text")
+            {
+                var words = (await PromptDialog.AskAsync(this, "The words to put on the whiteboard:", ""))?.Trim();
+                if (!string.IsNullOrEmpty(words)) board.PlaceText(words.Length > 120 ? words[..120] : words);
+                return;
+            }
+            var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions
+            {
+                Title = "Choose a picture to put on the whiteboard",
+                AllowMultiple = false,
+                FileTypeFilter = new[] { new Avalonia.Platform.Storage.FilePickerFileType("Pictures") { Patterns = new[] { "*.png", "*.jpg", "*.jpeg", "*.gif", "*.webp" } } },
+            });
+            if (files.Count == 0) return;
+            await using var stream = await files[0].OpenReadAsync();
+            var original = await ReadLimitedAsync(stream, 40 * 1024 * 1024);
+            if (original == null) { StatusText.Text = "That picture is too big."; return; }
+            var prepared = await Task.Run(() => ImageTools.Prepare(original, files[0].Name));
+            board.PlacePicture(_node.PrepareAttachment(prepared.Bytes, prepared.FileName, prepared.Thumbnail));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException or IOException)
+        {
+            StatusText.Text = "Could not use that: " + ex.Message;
+        }
+    }
+
+    // The files of the pictures on whiteboards: where to read one, how to fetch one this device does not have (from the people of the chat on show), and when one has come.
+    private void WireActivityPictures(ChatNode node)
+    {
+        ActivityPictures.Reader = hash => node.ReadAttachment(hash);
+        ActivityPictures.Fetcher = (hash, size, force) =>
+        {
+            var conv = _selected;
+            if (conv == null) return Task.FromResult(AttachmentState.Unavailable);
+            if (conv.IsRoom) return _roomConversations.FirstOrDefault(kv => kv.Value == conv).Key is { } room ? node.FetchActivityPictureAsync(hash, size, room, null, force) : Task.FromResult(AttachmentState.Unavailable);
+            return DirectChatFor(conv) is { } direct ? node.FetchActivityPictureAsync(hash, size, null, direct.PeerId, force) : Task.FromResult(AttachmentState.Unavailable);
+        };
+        node.AttachmentChanged += update => { if (update.State == AttachmentState.Ready) ActivityPictures.NotifyArrived(update.Hash); };
+    }
+
     // A tap: the plugin says what it means (a cell chosen, or a move to make).
     private async void ActivityCell_Tapped(object? sender, CellTappedEventArgs e)
     {
         if ((e.Source as Avalonia.Controls.Control)?.DataContext is not MessageVm vm || _node == null || vm.Key == null) return;
         if (vm.ActivityHost is not { } host || vm.ActivityPlugin is not { } plugin || host.GetActivity(vm.Key) is not { } game) return;
+        // Words and pictures need something from the person first (what to write, which picture), so the app asks, and then the board waits for a tap to say where.
+        if (e.Cell is "!text" or "!image" && e.Source is ActivityBoard board)
+        {
+            e.Handled = true;
+            await AddToBoardAsync(board, e.Cell);
+            return;
+        }
         try
         {
             var tapped = plugin.Tap(game.State, vm.ActivitySelection, e.Cell, _node.AccountId.Value);

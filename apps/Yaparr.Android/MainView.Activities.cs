@@ -1,4 +1,6 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Yaparr.Plugins.Avalonia;
 
 namespace Yaparr.AndroidApp;
@@ -24,10 +26,55 @@ public sealed partial class MainView
         ScrollToEnd();
     }
 
+    // A tap on the small board in a message opens it big, in a sheet over the chat. The sheet shows the same line, so it follows the game as it moves.
+    private void ActivityOpenTapped(object? sender, TappedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is not Line { ActivityPlugin: { } plugin } line) return;
+        ActivityTitle.Text = plugin.Title;
+        ActivityPanel.DataContext = line;
+        ActivityFullBoard.MaxBoardWidth = Math.Max(240, Bounds.Width - 24);
+        ActivityPanel.IsVisible = true;
+        e.Handled = true;
+    }
+
+    private void ActivityCloseClicked(object? sender, RoutedEventArgs e)
+    {
+        ActivityPanel.IsVisible = false;
+        ActivityPanel.DataContext = null;
+    }
+
+    private async Task AddToBoardAsync(ActivityBoard board, string what, Chat chat)
+    {
+        if (_session == null) return;
+        try
+        {
+            if (what == "!text")
+            {
+                AskText("The words to put on the whiteboard:", "", words => board.PlaceText(words.Trim()), maxLength: 120, ok: "Place");
+                return;
+            }
+            if (MainActivity.Instance is not { } activity) return;
+            var picked = await activity.PickPicturesAsync();
+            if (picked.Count == 0) return;
+            board.PlacePicture(await _session.PrepareActivityPictureAsync(picked[0].Bytes, picked[0].Name));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
+        {
+            ShowChatNote(chat, "Could not use that picture: " + ex.Message);
+        }
+    }
+
     // A tap on a cell or a button of a board: the plugin says what it means (a piece chosen, or a move made).
     private async void ActivityCellTapped(object? sender, CellTappedEventArgs e)
     {
         if ((e.Source as Control)?.DataContext is not Line line || _session == null || _current is not { } chat) return;
+        // Words and pictures need something from the person first (what to write, which picture), so the app asks, and then the board waits for a tap to say where.
+        if (e.Cell is "!text" or "!image" && e.Source is ActivityBoard board)
+        {
+            e.Handled = true;
+            await AddToBoardAsync(board, e.Cell, chat);
+            return;
+        }
         try { await _session.TapActivityAsync(line, e.Cell); }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

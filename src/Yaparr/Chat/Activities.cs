@@ -53,13 +53,29 @@ public sealed record ActivityView(string Status, bool Over, int Columns, IReadOn
 /// A page to draw on. Its size is in the plugin's own units (a stroke's points are in them too); the app scales it to fit. A stroke the person draws is told to the plugin as a cell
 /// called <c>stroke:</c> and its points (each two characters for x and two for y, in base 36, scaled to <see cref="Width"/> by <see cref="Height"/>).
 /// </summary>
-/// <param name="Strokes">What is drawn so far, oldest first.</param>
+/// <param name="Items">What is on the page so far (strokes, words and pictures), oldest first; the later ones are drawn over the earlier.</param>
 /// <param name="InkColor">The colour a stroke the person is drawing now shows in, as #rrggbb.</param>
 /// <param name="InkWidth">How wide it is, in the plugin's units.</param>
-public sealed record ActivityCanvas(int Width, int Height, IReadOnlyList<ActivityStroke> Strokes, string InkColor, double InkWidth);
+public sealed record ActivityCanvas(int Width, int Height, IReadOnlyList<ActivityItem> Items, string InkColor, double InkWidth)
+{
+    /// <summary>Just the strokes of <see cref="Items"/>.</summary>
+    public IEnumerable<ActivityStroke> Strokes => Items.OfType<ActivityStroke>();
+}
+
+/// <summary>Something on an <see cref="ActivityCanvas"/>: an <see cref="ActivityStroke"/>, <see cref="ActivityText"/> or <see cref="ActivityPicture"/>.</summary>
+public abstract record ActivityItem;
 
 /// <summary>A line drawn on an <see cref="ActivityCanvas"/>: its colour (#rrggbb), how wide it is, and its points as x, y, x, y ...</summary>
-public sealed record ActivityStroke(string Color, double Width, IReadOnlyList<double> Points);
+public sealed record ActivityStroke(string Color, double Width, IReadOnlyList<double> Points) : ActivityItem;
+
+/// <summary>Words on a canvas: their colour (#rrggbb), the height of a line in the canvas's units, and where the top left corner is.</summary>
+public sealed record ActivityText(string Color, double Size, double X, double Y, string Text) : ActivityItem;
+
+/// <summary>
+/// A picture on a canvas: the file is found by its hash (<see cref="Attachment.HashOf"/>), <paramref name="Bytes"/> long, and is fetched from the people in the chat when this device
+/// does not have it. Where the top left corner is and how wide it is show in the canvas's units; the height follows from the picture.
+/// </summary>
+public sealed record ActivityPicture(string Hash, long Bytes, double X, double Y, double Width) : ActivityItem;
 
 /// <summary>How a finished activity ended: who played (accounts) and who won, or null for a draw. Only an activity with two players that is over has one.</summary>
 public sealed record ActivityOutcome(IReadOnlyList<string> Players, string? Winner);
@@ -74,7 +90,16 @@ public sealed record ActivityRecord(int Won, int Lost, int Drawn)
 }
 
 /// <summary>A button under the grid (resigning, say). Tapping it is told to the plugin as a cell with the id given here.</summary>
-public sealed record ActivityButton(string Id, string Text);
+/// <summary>A button under the board. A <c>Color</c> (#rrggbb) makes it a round swatch of that colour (the text is then its name, for a screen reader); <c>Active</c> marks the one that is chosen.</summary>
+public sealed record ActivityButton(string Id, string Text)
+{
+    public string Color { get; init; } = "";
+    public bool Active { get; init; }
+    /// <summary>A picture in place of the words (the words stay as its name for a screen reader): <c>eraser</c>, <c>text</c>, <c>image</c>, <c>undo</c>, <c>trash</c>, or <c>pen1</c> to <c>pen4</c> (a line as thick as the pen). Anything else shows the words.</summary>
+    public string Icon { get; init; } = "";
+    /// <summary>Buttons with the same group are laid out together in one row, spread evenly across the width.</summary>
+    public string Group { get; init; } = "";
+}
 
 /// <summary>What a tap does: the cells that are chosen now (kept on this device only), and a move to make when the taps added up to one.</summary>
 public sealed record ActivityTap(IReadOnlyList<string> Selection, string? Move);
@@ -279,7 +304,7 @@ internal sealed class ActivityTally
     }
 
     /// <summary>The most moves of a shared activity that count.</summary>
-    public const int MaxShared = 2000;
+    public const int MaxShared = 6000;
 
     // A plugin that fails (a mistake in it, or it ran out of time or memory) refuses, as if it had said no.
     private static string? Safe(Func<string?> run)

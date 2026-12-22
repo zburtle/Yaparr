@@ -1,3 +1,4 @@
+using Yaparr.AppCore;
 using Yaparr.Chat;
 
 namespace Yaparr.AndroidApp;
@@ -33,6 +34,21 @@ public sealed partial class Session
         line.SetReactions(Array.Empty<ReactionSummary>(), _node.AccountId);
         Resort(chat);
     }
+
+    /// <summary>Shrinks a picture (also dropping camera and location details) and keeps it for a whiteboard; the people of the chat fetch it from here.</summary>
+    public async Task<Attachment> PrepareActivityPictureAsync(byte[] original, string fileName)
+    {
+        if (_node is not { } node) throw new InvalidOperationException("Not connected yet.");
+        var prepared = await Task.Run(() => ImageTools.Prepare(original, fileName));
+        return node.PrepareAttachment(prepared.Bytes, prepared.FileName, prepared.Thumbnail);
+    }
+
+    /// <summary>Fetches a picture on a whiteboard of this chat from the people in it.</summary>
+    public Task<AttachmentState> FetchActivityPictureAsync(Chat? chat, string hash, long size, bool force) =>
+        _node is not { } node || chat == null ? Task.FromResult(AttachmentState.Unavailable)
+        : chat.Room is { } room ? node.FetchActivityPictureAsync(hash, size, room, null, force)
+        : chat.Direct is { } direct ? node.FetchActivityPictureAsync(hash, size, null, direct.PeerId, force)
+        : Task.FromResult(AttachmentState.Unavailable);
 
     // A message that starts an activity: when this device has the plugin it is drawn as the activity, otherwise the words of the message stay.
     private void SetUpActivity(Line line, ChatMessage m)

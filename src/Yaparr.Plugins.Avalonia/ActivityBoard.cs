@@ -116,8 +116,15 @@ public sealed class ActivityBoard : Border
         if (view.Cells.Count > 0) stack.Children.Add(grid);
         if (view.Canvas is { } canvas)
         {
-            var page = new StrokeCanvas(canvas, width);
+            var page = new StrokeCanvas(canvas, width, _placing?.Hint);
             page.StrokeDrawn += text => Raise("stroke:" + text);
+            page.Placed += (x, y) =>
+            {
+                if (_placing is not { } placing) return;
+                _placing = null;
+                Rebuild(View);
+                Raise(placing.CellFor(x, y));
+            };
             stack.Children.Add(page);
         }
         stack.Children.Add(new TextBlock { Text = view.Status, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontWeight = FontWeight.SemiBold });
@@ -125,17 +132,122 @@ public sealed class ActivityBoard : Border
             stack.Children.Add(new TextBlock { Text = view.Footer, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontSize = 12, Opacity = 0.75 });
         if (view.Buttons.Count > 0)
         {
+            // Colour swatches in a row of their own, above the other buttons.
+            var swatches = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = width };
             var row = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = width };
+            var groups = new Dictionary<string, Grid>();
             foreach (var button in view.Buttons)
             {
                 var id = button.Id;
-                var b = new Button { Content = button.Text, Padding = new Thickness(10, 3), Margin = new Thickness(0, 0, 6, 6) };
-                b.Click += (_, e) => { e.Handled = true; Raise(id); };
-                row.Children.Add(b);
+                var grouped = button.Group.Length > 0;
+                var b = button.Color.Length > 0 ? Swatch(button, grouped) : button.Icon.Length > 0 ? IconTool(button, grouped) : Tool(button);
+                b.Click += (_, e) => { e.Handled = true; if (_placing != null) { _placing = null; Rebuild(View); } Raise(id); };
+                if (grouped)
+                {
+                    // A row of its own, every button the same share of the width.
+                    if (!groups.TryGetValue(button.Group, out var rowGrid))
+                    {
+                        groups[button.Group] = rowGrid = new Grid { Width = width, Margin = new Thickness(0, 0, 0, 6) };
+                        stack.Children.Add(rowGrid);
+                    }
+                    rowGrid.ColumnDefinitions.Add(new ColumnDefinition(1, GridUnitType.Star));
+                    Grid.SetColumn(b, rowGrid.ColumnDefinitions.Count - 1);
+                    b.HorizontalAlignment = HorizontalAlignment.Center;
+                    rowGrid.Children.Add(b);
+                }
+                else (button.Color.Length > 0 ? swatches : row).Children.Add(b);
             }
-            stack.Children.Add(row);
+            if (swatches.Children.Count > 0) stack.Children.Add(swatches);
+            if (row.Children.Count > 0) stack.Children.Add(row);
         }
         Child = stack;
+    }
+
+    // The chosen one is drawn with a ring in the text colour of the message, and a little bolder.
+    private static Button Tool(ActivityButton button)
+    {
+        var b = new Button
+        {
+            Content = button.Text, Padding = new Thickness(14, 6), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(18),
+            FontWeight = button.Active ? FontWeight.Bold : FontWeight.Normal, BorderThickness = new Thickness(button.Active ? 2 : 0)
+        };
+        if (button.Active) b.Bind(Button.BorderBrushProperty, b.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        return b;
+    }
+
+    // Paths on a 24 by 24 square (the Material icons these are drawn from), kept here so no package is needed.
+    private static readonly Dictionary<string, string> Icons = new()
+    {
+        ["eraser"] = "M16.24 3.56l4.95 4.95c.78.79.78 2.05 0 2.84L12 20.53a4 4 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0M4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z",
+        ["text"] = "M5 4v3h5.5v12h3V7H19V4z",
+        ["image"] = "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
+        ["undo"] = "M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z",
+        ["trash"] = "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+    };
+
+    // A button that is a picture: a rounded square the same size as a swatch's, with the picture in the text colour. The pens are lines as thick as the pen is.
+    private static Button IconTool(ActivityButton button, bool grouped)
+    {
+        Control picture;
+        if (button.Icon.StartsWith("pen", StringComparison.Ordinal) && button.Icon.Length == 4 && char.IsAsciiDigit(button.Icon[3]))
+        {
+            var thickness = new[] { 2.0, 4, 8, 14 }[Math.Clamp(button.Icon[3] - '1', 0, 3)];
+            picture = new Border { Width = 26, Height = thickness, CornerRadius = new CornerRadius(thickness / 2), VerticalAlignment = VerticalAlignment.Center };
+            picture.Bind(Border.BackgroundProperty, picture.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        }
+        else if (Icons.TryGetValue(button.Icon, out var path))
+            picture = new PathIcon { Data = Geometry.Parse(path), Width = 22, Height = 22 };
+        else return Tool(button);
+        var b = new Button
+        {
+            Content = new Grid { Width = 32, Height = 32, Children = { picture } }, Padding = new Thickness(6), Margin = grouped ? new Thickness(0) : new Thickness(0, 0, 8, 8),
+            CornerRadius = new CornerRadius(18), BorderThickness = new Thickness(2), BorderBrush = Brushes.Transparent, HorizontalContentAlignment = HorizontalAlignment.Center,
+        };
+        if (picture is Border) ((Grid)b.Content).HorizontalAlignment = HorizontalAlignment.Center;
+        if (button.Active) b.Bind(Button.BorderBrushProperty, b.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        ToolTip.SetTip(b, button.Text);
+        global::Avalonia.Automation.AutomationProperties.SetName(b, button.Text);
+        return b;
+    }
+
+    private static Button Swatch(ActivityButton button, bool grouped)
+    {
+        var colour = Color.Parse(button.Color);
+        var dot = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(colour), BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x80, 0x80, 0x80)), BorderThickness = new Thickness(1) };
+        var ring = new Border { Padding = new Thickness(3), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(3), BorderBrush = Brushes.Transparent, Child = dot };
+        var b = new Button { Content = ring, Padding = new Thickness(2), Margin = grouped ? new Thickness(0) : new Thickness(0, 0, 6, 8), Background = Brushes.Transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(22) };
+        if (button.Active) ring.Bind(Border.BorderBrushProperty, b.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        ToolTip.SetTip(b, button.Text);
+        global::Avalonia.Automation.AutomationProperties.SetName(b, button.Text);
+        return b;
+    }
+
+    private (string Hint, Func<int, int, string> CellFor)? _placing;
+
+    /// <summary>
+    /// The next tap on the page puts something on it: <paramref name="hint"/> tells the person ("Tap where the words go"), and <paramref name="cellFor"/> makes the cell the plugin is told
+    /// about from where they tapped (in the page's units). Any button pressed first cancels it.
+    /// </summary>
+    public void StartPlacing(string hint, Func<int, int, string> cellFor)
+    {
+        _placing = (hint, cellFor);
+        Rebuild(View);
+    }
+
+    /// <summary>Words to put on the page: the next tap says where. Tells the plugin <c>text:x:y:words</c>.</summary>
+    public void PlaceText(string words) => StartPlacing("Tap where the words go.", (x, y) => $"text:{x}:{y}:{words}");
+
+    /// <summary>
+    /// A picture (already stored by the app) to put on the page, 40% of the page wide: the next tap says where its middle goes. Tells the plugin
+    /// <c>image:x:y:width:bytes:hash</c>.
+    /// </summary>
+    public void PlacePicture(Attachment picture)
+    {
+        if (View?.Canvas is not { } page || picture.Width < 1 || picture.Height < 1) return;
+        var w = (int)Math.Round(page.Width * 0.4);
+        var h = (int)Math.Round((double)w * picture.Height / picture.Width);
+        StartPlacing("Tap where the picture goes.", (x, y) =>
+            $"image:{Math.Clamp(x - w / 2, 0, Math.Max(0, page.Width - w))}:{Math.Clamp(y - h / 2, 0, Math.Max(0, page.Height - h))}:{w}:{picture.Size}:{picture.Hash}");
     }
 
     private void Raise(string cell) => RaiseEvent(new CellTappedEventArgs(CellTappedEvent, cell));
