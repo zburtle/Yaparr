@@ -200,11 +200,16 @@ jobs:
   macos:
     needs: version
     if: needs.version.outputs.version != ''
-    runs-on: macos-latest
+    # The Intel build runs on an Intel runner: the Apple-chip pool was too busy to give one in time, and the job was cancelled.
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       matrix:
-        arch: [arm64, x64]
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x64
+            runner: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
