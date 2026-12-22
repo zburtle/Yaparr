@@ -47,6 +47,66 @@ public sealed partial class ChatNode
                 : tally.Build(plugin, key, activity.Init, ActorOf(start.From).Value, moves.Select(m => (m.Key, m.Actor, m.Move)));
     }
 
+    // How far back a look for the newest activity of a plugin reads.
+    private const int ActivityScanMax = 5000;
+
+    // Whether the plugin says nothing more can be done in this activity.
+    private bool IsOver(IActivityPlugin plugin, ActivityGame game)
+    {
+        try { return plugin.View(game.State, Array.Empty<string>(), AccountId.Value).Over; }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { return false; }
+    }
+
+    /// <summary>The newest activity of a plugin in a room's channel (null for the main one) that this device shows, or null when there is none.</summary>
+    internal ActivityRef? FindActivity(ChatRoom room, string pluginId, string? channel)
+    {
+        if (Plugins.Find(pluginId) is not { } plugin) return null;
+        channel = RoomChannels.Normalize(channel);
+        string? chan = channel == RoomChannels.DefaultText ? null : channel;
+        long ts = long.MaxValue - 1;
+        string cursor = "";
+        for (int read = 0; read < ActivityScanMax; )
+        {
+            var page = room.History.Before(chan, ts, cursor, 500);
+            if (page.Count == 0) break;
+            foreach (var m in page)
+            {
+                if (MessageEnvelope.AnnotationTarget(m.Text) != null || !m.Text.Contains("\"g\":", StringComparison.Ordinal) || !IsShown(room, m)) continue;
+                if (MessageEnvelope.Parse(m.Text).Activity is not { } a || a.Plugin != pluginId) continue;
+                var key = SignedMessage.Key(m);
+                return new ActivityRef(key, GetActivity(room, key) is { } game && IsOver(plugin, game));
+            }
+            read += page.Count;
+            ts = page[^1].Ts;
+            cursor = SignedMessage.Key(page[^1]);
+        }
+        return null;
+    }
+
+    /// <summary>As <see cref="FindActivity(ChatRoom, string, string?)"/>, in a direct chat.</summary>
+    internal ActivityRef? FindDirectActivity(PeerId person, string pluginId)
+    {
+        if (Plugins.Find(pluginId) is not { } plugin) return null;
+        long ts = long.MaxValue - 1;
+        string cursor = "";
+        for (int read = 0; read < ActivityScanMax; )
+        {
+            var page = _directHistory.Before(person.Value, ts, cursor, 500);
+            if (page.Count == 0) break;
+            foreach (var r in page)
+            {
+                if (MessageEnvelope.AnnotationTarget(r.Text) != null || !r.Text.Contains("\"g\":", StringComparison.Ordinal) || !IsShownDirect(r, person)) continue;
+                if (MessageEnvelope.Parse(r.Text).Activity is not { } a || a.Plugin != pluginId) continue;
+                var key = DirectKeyOnThisDevice(r, person);
+                return new ActivityRef(key, GetDirectActivity(person, key) is { } game && IsOver(plugin, game));
+            }
+            read += page.Count;
+            ts = page[^1].Ts;
+            cursor = DirectHistory.Key(page[^1]);
+        }
+        return null;
+    }
+
     /// <summary>Starts an activity of a plugin in a direct chat and returns the key its message has on this device.</summary>
     internal string StartDirectActivity(PeerId person, string plugin, string init)
     {

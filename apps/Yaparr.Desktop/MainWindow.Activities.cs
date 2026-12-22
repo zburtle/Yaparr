@@ -33,9 +33,15 @@ public partial class MainWindow
         }
         try
         {
-            var key = room != null
-                ? await room.StartActivityAsync(plugin, init, conv.CurrentChannel == RoomChannels.DefaultText ? null : conv.CurrentChannel)
-                : await direct!.StartActivityAsync(plugin, init);
+            // One to a chat: the one that is going is gone to, and a new one is started only when there is none (or it is over).
+            var (key, isNew) = room != null
+                ? await room.OpenActivityAsync(plugin, init, conv.CurrentChannel == RoomChannels.DefaultText ? null : conv.CurrentChannel)
+                : await direct!.OpenActivityAsync(plugin, init);
+            if (!isNew)
+            {
+                if (_selected == conv) await GoToMessageAsync(conv, key);
+                return;
+            }
             var message = room != null ? room.GetMessage(key) : direct!.GetMessage(key);
             if (_selected != conv || message == null) return;
             var vm = ToVm(message);

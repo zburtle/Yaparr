@@ -693,6 +693,16 @@ public sealed class ChatRoom : IActivityHost
     /// </summary>
     public Task<string> StartActivityAsync(string plugin, string init = "", string? channelId = null) => Task.FromResult(_node.StartActivity(this, plugin, init, channelId));
 
+    /// <summary>The newest activity of a plugin in a channel (the main one when null), or null when there is none: the one to go to instead of starting another.</summary>
+    public ActivityRef? FindActivity(string plugin, string? channelId = null) => _node.FindActivity(this, plugin, channelId);
+
+    /// <summary>
+    /// There is one activity of a plugin to a channel: when one is there and not over this gives its key and false; otherwise it starts a new one (see <see cref="StartActivityAsync"/>)
+    /// and gives its key and true. (Two people starting at the same moment can still end up with two.)
+    /// </summary>
+    public async Task<(string Key, bool IsNew)> OpenActivityAsync(string plugin, string init = "", string? channelId = null) =>
+        FindActivity(plugin, channelId) is { Over: false } open ? (open.Key, false) : (await StartActivityAsync(plugin, init, channelId), true);
+
     /// <summary>Makes a move in the activity that the message with this key started. It must be one the plugin accepts from you now, or this throws and nothing is sent.</summary>
     public Task<string> MoveAsync(string activityKey, string move) => Task.FromResult(_node.MakeMove(this, activityKey, move));
 
@@ -851,6 +861,13 @@ public sealed class DirectChat : IActivityHost
 
     /// <summary>Starts an activity of a plugin (a game of chess) with this person, as <see cref="ChatRoom.StartActivityAsync"/> does in a room. Returns the key of its message.</summary>
     public Task<string> StartActivityAsync(string plugin, string init = "") => Task.FromResult(_node.StartDirectActivity(PeerId, plugin, init));
+
+    /// <summary>The newest activity of a plugin in this chat, or null when there is none.</summary>
+    public ActivityRef? FindActivity(string plugin) => _node.FindDirectActivity(PeerId, plugin);
+
+    /// <summary>As <see cref="ChatRoom.OpenActivityAsync"/>: one activity of a plugin to a chat, so an unfinished one is gone to, and only otherwise a new one is started.</summary>
+    public async Task<(string Key, bool IsNew)> OpenActivityAsync(string plugin, string init = "") =>
+        FindActivity(plugin) is { Over: false } open ? (open.Key, false) : (await StartActivityAsync(plugin, init), true);
 
     /// <summary>Makes a move in an activity of this chat, given the key of the message that started it.</summary>
     public Task<string> MoveAsync(string activityKey, string move) => Task.FromResult(_node.MakeDirectMove(PeerId, activityKey, move));

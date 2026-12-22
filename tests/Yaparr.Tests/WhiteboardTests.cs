@@ -407,6 +407,47 @@ public class WhiteboardRoomTests
     }
 
     [Fact]
+    public async Task There_is_one_whiteboard_to_a_channel_and_opening_it_again_goes_to_the_one_there()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var a = TestUtil.NewNode(hub, "alice");
+        BuiltInPlugins.Register(a);
+        var room = await a.JoinRoomAsync(RoomKey.Generate(a.AccountId), "lobby");
+        Assert.Null(room.FindActivity("whiteboard"));
+        var (first, isNew) = await room.OpenActivityAsync("whiteboard");
+        Assert.True(isNew);
+        var (again, isNewAgain) = await room.OpenActivityAsync("whiteboard");
+        Assert.False(isNewAgain);
+        Assert.Equal(first, again);
+        Assert.Equal(new ActivityRef(first, false), room.FindActivity("whiteboard"));
+        Assert.Single(room.GetHistory(), m => m.Parts.Activity != null);
+    }
+
+    [Fact]
+    public async Task A_game_that_is_over_is_replaced_by_a_new_one_but_one_that_is_going_is_not()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var a = TestUtil.NewNode(hub, "alice");
+        using var b = TestUtil.NewNode(hub, "bob");
+        BuiltInPlugins.Register(a);
+        BuiltInPlugins.Register(b);
+        a.Start(); b.Start();
+        await Task.Delay(100);
+        var incoming = new TaskCompletionSource<DirectChat>();
+        b.IncomingDirectChat += c => incoming.TrySetResult(c);
+        var toBob = await a.OpenDirectChatAsync(b.Id).WaitAsync(TimeSpan.FromSeconds(10));
+        var (first, _) = await toBob.OpenActivityAsync("chess");
+        Assert.Equal((first, false), await toBob.OpenActivityAsync("chess"));
+        await toBob.MoveAsync(first, "resign");
+        Assert.True(toBob.FindActivity("chess")!.Over);
+        var (second, isNew) = await toBob.OpenActivityAsync("chess");
+        Assert.True(isNew);
+        Assert.NotEqual(first, second);
+        Assert.Equal(new ActivityRef(second, false), toBob.FindActivity("chess"));
+        Assert.Null(toBob.FindActivity("whiteboard"));
+    }
+
+    [Fact]
     public async Task A_whiteboard_in_a_direct_chat_is_drawn_on_by_both()
     {
         var hub = new InMemoryDiscoveryHub();

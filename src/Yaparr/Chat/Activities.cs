@@ -186,6 +186,9 @@ public sealed record ActivityStep(string Key, string Actor, string Move);
 /// <summary>Where an activity has got to: the state, the moves that counted in order, and the key a next move should follow.</summary>
 public sealed record ActivityGame(string State, IReadOnlyList<ActivityStep> Steps, string Head);
 
+/// <summary>The newest activity of a plugin in a chat: the key of its message, and whether it is over (a finished game; a whiteboard never is).</summary>
+public sealed record ActivityRef(string Key, bool Over);
+
 /// <summary>Where an activity is played: a room or a direct chat.</summary>
 public interface IActivityHost
 {

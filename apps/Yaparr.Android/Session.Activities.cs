@@ -9,30 +9,36 @@ public sealed partial class Session
     /// <summary>Whether a plugin that can be started here is on this device (the + sheet offers chess only then).</summary>
     public bool CanStartActivity(string plugin) => _node?.Plugins.Find(plugin) != null;
 
-    /// <summary>Starts an activity of a plugin in the room, in the channel on show, and shows it.</summary>
-    public async Task StartActivityAsync(Chat chat, string plugin, string init = "")
+    /// <summary>
+    /// Goes to the activity of a plugin in this chat (in the channel on show): there is one to a chat, so one that is not over is found and shown, and only otherwise a new one is
+    /// started. Gives its line, or null when there is none to show.
+    /// </summary>
+    public async Task<Line?> StartActivityAsync(Chat chat, string plugin, string init = "")
     {
         // A game is for two, in a direct chat; a shared activity (a whiteboard) is for everyone, in a room as well.
         var shared = _node?.Plugins.Find(plugin)?.Shared == true;
         if (_node == null || !(shared && chat.Room != null || chat.Direct is { IsNotes: false })) throw new InvalidOperationException(shared ? "A whiteboard is for a room or a chat with someone." : "A game is played in a direct chat with someone.");
         string key;
+        bool isNew;
         ChatMessage? message;
         if (shared && chat.Room is { } room)
         {
             var channel = chat.CurrentChannel;
-            key = await room.StartActivityAsync(plugin, init, channel == RoomChannels.DefaultText ? null : channel);
+            (key, isNew) = await room.OpenActivityAsync(plugin, init, channel == RoomChannels.DefaultText ? null : channel);
             message = room.GetMessage(key);
         }
         else
         {
-            key = await chat.Direct!.StartActivityAsync(plugin, init);
+            (key, isNew) = await chat.Direct!.OpenActivityAsync(plugin, init);
             message = chat.Direct.GetMessage(key);
         }
-        if (message == null) return;
+        if (message == null) return null;
+        if (!isNew && chat.FindByKey(key) is { } existing) return existing;     // already in the list
         var line = ToLine(message);
         chat.Add(line);
         line.SetReactions(Array.Empty<ReactionSummary>(), _node.AccountId);
         Resort(chat);
+        return line;
     }
 
     /// <summary>Shrinks a picture (also dropping camera and location details) and keeps it for a whiteboard; the people of the chat fetch it from here.</summary>
