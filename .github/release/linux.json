@@ -1,0 +1,33 @@
+{
+  "branches": [
+    "master"
+  ],
+  "tagFormat": "linux-v${version}",
+  "plugins": [
+    [
+      "./.github/release/track-filter.js",
+      {
+        "track": "linux"
+      }
+    ],
+    [
+      "@semantic-release/exec",
+      {
+        "verifyReleaseCmd": "echo \"version=${nextRelease.version}\" >> \"$GITHUB_OUTPUT\""
+      }
+    ],
+    [
+      "@semantic-release/github",
+      {
+        "assets": [
+          {
+            "path": "installers/*"
+          }
+        ],
+        "releaseBodyTemplate": "<%= nextRelease.notes %>\n",
+        "releaseNameTemplate": "Linux ${nextRelease.version}",
+        "draftRelease": true
+      }
+    ]
+  ]
+}

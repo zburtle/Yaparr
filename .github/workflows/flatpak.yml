@@ -1,7 +1,7 @@
 name: Flatpak build
 
 # Builds the Flatpak bundles without making a release, to check changes to the manifest or the build script, and on request.
-# A release builds the same bundles (release.yml) and attaches them.
+# A release builds the same bundles (release-linux.yml) and attaches them.
 on:
   pull_request:
     paths:

@@ -1,11 +1,11 @@
-name: Release installer
+name: Release Linux
 
-# The computer app: the MSI, the .deb packages, the Mac app (zipped) and the Flatpak bundles, with its own version (v1.2.3). The Android app has its own release, with its own
-# version (android-v1.2.3), in release-android.yml. Each looks only at the commits that concern it (.github/release/track-filter.js).
+# The Linux app: the .deb packages and the Flatpak bundles. It has its own version and its own tags (linux-v1.2.3), separate from the other systems' releases and from the Android release
+# (release-android.yml), so that a build that is late or fails on one system does not hold up the others. Each looks only at the commits that
+# concern it (.github/release/track-filter.js).
 #
 # It runs only when started by hand (Actions, Run workflow, on master), so that many merged changes go out as one release, with the version the
-# commits since the last tag call for. A run that finds nothing to release does nothing. "Release all" (release-all.yml) runs this and the Android release
-# together.
+# commits since the last tag call for. A run that finds nothing to release does nothing. "Release all" (release-all.yml) runs this and the others together.
 
 on:
   workflow_dispatch:
@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: release
+  group: release-linux
   cancel-in-progress: false
 
 jobs:
@@ -32,53 +32,26 @@ jobs:
         with:
           node-version: 22
 
+      # The first release of this system counts from where the shared release (v1.2.3) stood when the systems were separated: the tag that says so is made
+      # from the newest v tag. Without it the version would start again at 1.0.0 and no installed copy would take it as an update.
+      - name: Start the tags of this system
+        run: |
+          if [ -z "$(git tag -l 'linux-v[0-9]*')" ]; then
+            base="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1)"
+            if [ -z "$base" ]; then echo "::error::There is no v tag to start the linux-v tags from."; exit 1; fi
+            git tag "linux-v${base#v}" "$base"
+            git push origin "linux-v${base#v}"
+          fi
+
       # The tools come from .github/release (package-lock.json pins every package by its hash). A dry run: semantic-release reads the commits since the last tag and, when they call for a release,
-      # writes the next version to the step output (see .github/release/desktop.json). Nothing is tagged yet.
+      # writes the next version to the step output (see .github/release/linux.json). Nothing is tagged yet.
       - name: Work out the version
         id: version
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           (cd .github/release && npm ci --ignore-scripts)
-          .github/release/node_modules/.bin/semantic-release --extends ./.github/release/desktop.json --dry-run
-
-  windows:
-    needs: version
-    if: needs.version.outputs.version != ''
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-
-      # The tests are not run again here: the pull request that was merged already ran them (test.yml), and running them
-      # again took more than half of this job.
-      - name: Build installer
-        shell: pwsh
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: |
-          $version = '${{ needs.version.outputs.version }}'
-          ./installer/build.ps1 -Version $version
-
-      # Yaparr Relay (docs/headless.md) as an installer of a Windows service, zipped (see the script for why).
-      - name: Build the Yaparr Relay installer
-        shell: pwsh
-        run: ./installer/build-relay.ps1 -Version '${{ needs.version.outputs.version }}'
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installer-windows
-          # The MSI, and the same app as a Velopack release (installer/build.ps1).
-          path: |
-            artifacts/*.msi
-            artifacts/*-setup.exe
-            artifacts/*-full.nupkg
-            artifacts/releases.win.json
-            artifacts/YaparrRelay-*.zip
-          if-no-files-found: error
+          .github/release/node_modules/.bin/semantic-release --extends ./.github/release/linux.json --dry-run
 
   deb:
     needs: version
@@ -195,41 +168,8 @@ jobs:
           path: artifacts/flatpak-repo-${{ matrix.arch }}
           if-no-files-found: error
 
-  # The Mac app, zipped (installer/build-macos.sh), for Apple chips and Intel. Signed ad hoc only: there is no Apple Developer ID yet, so a person opens
-  # it the first time with right-click > Open (docs/macos-parity.md). The update is checked against the signed manifest like the others.
-  macos:
-    needs: version
-    if: needs.version.outputs.version != ''
-    # The Intel build runs on an Intel runner: the Apple-chip pool was too busy to give one in time, and the job was cancelled.
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
-    strategy:
-      matrix:
-        include:
-          - arch: arm64
-            runner: macos-latest
-          - arch: x64
-            runner: macos-15-intel
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Build the app
-        env:
-          GITHUB_REPOSITORY: ${{ github.repository }}
-        run: bash installer/build-macos.sh '${{ needs.version.outputs.version }}' ${{ matrix.arch }}
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: installer-macos-${{ matrix.arch }}
-          path: artifacts/Yaparr-*-macos-*.zip
-          if-no-files-found: error
-
   publish:
-    needs: [version, windows, deb, macos, flatpak]
+    needs: [version, deb, flatpak]
     if: needs.version.outputs.version != ''
     runs-on: ubuntu-latest
     # Where the secret UPDATE_SIGNING_KEY is kept: limited to master in the repository's settings (docs/installer-and-updates.md).
@@ -262,50 +202,24 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
           VERSION: ${{ needs.version.outputs.version }}
-        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*.msi installers/*-setup.exe installers/*-full.nupkg installers/releases.win.json installers/*.deb installers/*-macos-*.zip
+        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*.deb
 
-      # Tags the built commit, writes the release notes and uploads installers/* (see .github/release/desktop.json). If
-      # master has moved on since the build, semantic-release refuses and the next run releases everything.
-      - name: Publish release
+      # Tags the built commit and writes the release notes as a draft with the installers attached (see .github/release/linux.json). If master has
+      # moved on since the build, semantic-release refuses and the next run releases everything.
+      - name: Make the release
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           (cd .github/release && npm ci --ignore-scripts)
-          .github/release/node_modules/.bin/semantic-release --extends ./.github/release/desktop.json
+          .github/release/node_modules/.bin/semantic-release --extends ./.github/release/linux.json
 
-  # Yaparr Relay as a container image, for Intel and ARM, in GitHub's container registry.
-  relay-image:
-    needs: [version, publish]
-    if: needs.version.outputs.version != ''
-    permissions:
-      contents: read
-      packages: write
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Build and push
+      # Published as a draft above so that it can be published here as not the latest release, with no moment in which it is: the latest release is the
+      # Windows one, whose signed manifest the other apps read for security fixes (docs/installer-and-updates.md).
+      - name: Publish it, not as the latest release
         env:
-          GITHUB_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/yaparr-relay"
-          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker buildx create --use
-          docker buildx build --platform linux/amd64,linux/arm64 -f apps/Yaparr.Relay/Dockerfile --build-arg VERSION="$VERSION" \
-            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image:$VERSION" -t "$image:latest" --push .
-
-  # The library as a package in GitHub Packages, for the version that was just tagged.
-  package:
-    needs: [version, publish]
-    if: needs.version.outputs.version != ''
-    permissions:
-      contents: read
-      packages: write
-    uses: ./.github/workflows/nuget.yml
-    with:
-      version: ${{ needs.version.outputs.version }}
+        run: gh release edit "linux-v$VERSION" --draft=false --latest=false --repo "$GITHUB_REPOSITORY"
 
   # Puts the signed builds in the Flatpak repository, so that "flatpak update" finds them. The repository is a repository of its own, Yaparr.Flatpak,
   # served from its gh-pages branch at flatpak.yaparr.com, so that it and its signing key stay apart from this one: this workflow's token cannot write
