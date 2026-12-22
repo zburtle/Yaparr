@@ -94,7 +94,8 @@ public class WhiteboardTests
         Assert.Contains(view.Buttons, b => b.Id == "!undo");
         Assert.DoesNotContain(view.Buttons, b => b.Id == "!clear");               // only the one who started it
         Assert.Contains(Board.View(s, new List<string>(), Alice).Buttons, b => b.Id == "!clear");
-        Assert.Contains(view.Buttons, b => b.Text == "\u2713 Blue");
+        Assert.Contains(view.Buttons, b => b.Text == "Blue" && b.Active && b.Color == "#1d4ed8");
+        Assert.DoesNotContain(view.Buttons, b => b.Text == "Red" && b.Active);
     }
 
     [Fact]

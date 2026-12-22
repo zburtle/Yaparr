@@ -84,7 +84,7 @@ function view(state, selection, viewer) {
     strokes.push({ c: COLOURS[st[1]], w: WIDTHS[st[2] - 1], p: pts });
   }
   var buttons = [];
-  for (i = 0; i < ORDER.length; i++) buttons.push({ id: '!c:' + ORDER[i], text: (ORDER[i] === sel.c ? '\u2713 ' : '') + NAMES[ORDER[i]] });
+  for (i = 0; i < ORDER.length; i++) buttons.push({ id: '!c:' + ORDER[i], text: NAMES[ORDER[i]], color: ORDER[i] === 'w' ? '' : COLOURS[ORDER[i]], active: ORDER[i] === sel.c });
   buttons.push({ id: '!w', text: 'Pen ' + sel.w });
   buttons.push({ id: '!undo', text: 'Undo' });
   if (viewer === s.h) buttons.push({ id: '!clear', text: 'Clear' });

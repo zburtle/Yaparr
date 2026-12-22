@@ -125,17 +125,44 @@ public sealed class ActivityBoard : Border
             stack.Children.Add(new TextBlock { Text = view.Footer, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontSize = 12, Opacity = 0.75 });
         if (view.Buttons.Count > 0)
         {
+            // Colour swatches in a row of their own, above the other buttons.
+            var swatches = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = width };
             var row = new WrapPanel { Orientation = Orientation.Horizontal, MaxWidth = width };
             foreach (var button in view.Buttons)
             {
                 var id = button.Id;
-                var b = new Button { Content = button.Text, Padding = new Thickness(10, 3), Margin = new Thickness(0, 0, 6, 6) };
+                var b = button.Color.Length > 0 ? Swatch(button) : Tool(button);
                 b.Click += (_, e) => { e.Handled = true; Raise(id); };
-                row.Children.Add(b);
+                (button.Color.Length > 0 ? swatches : row).Children.Add(b);
             }
-            stack.Children.Add(row);
+            if (swatches.Children.Count > 0) stack.Children.Add(swatches);
+            if (row.Children.Count > 0) stack.Children.Add(row);
         }
         Child = stack;
+    }
+
+    // The chosen one is drawn with a ring in the text colour of the message, and a little bolder.
+    private static Button Tool(ActivityButton button)
+    {
+        var b = new Button
+        {
+            Content = button.Text, Padding = new Thickness(14, 6), Margin = new Thickness(0, 0, 8, 8), CornerRadius = new CornerRadius(18),
+            FontWeight = button.Active ? FontWeight.Bold : FontWeight.Normal, BorderThickness = new Thickness(button.Active ? 2 : 0)
+        };
+        if (button.Active) b.Bind(Button.BorderBrushProperty, b.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        return b;
+    }
+
+    private static Button Swatch(ActivityButton button)
+    {
+        var colour = Color.Parse(button.Color);
+        var dot = new Border { Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(colour), BorderBrush = new SolidColorBrush(Color.FromArgb(0x66, 0x80, 0x80, 0x80)), BorderThickness = new Thickness(1) };
+        var ring = new Border { Padding = new Thickness(3), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(button.Active ? 3 : 0), Child = dot };
+        var b = new Button { Content = ring, Padding = new Thickness(2), Margin = new Thickness(0, 0, 6, 8), Background = Brushes.Transparent, BorderThickness = new Thickness(0), CornerRadius = new CornerRadius(22) };
+        if (button.Active) ring.Bind(Border.BorderBrushProperty, b.GetObservable(global::Avalonia.Controls.Documents.TextElement.ForegroundProperty));
+        ToolTip.SetTip(b, button.Text);
+        global::Avalonia.Automation.AutomationProperties.SetName(b, button.Text);
+        return b;
     }
 
     private void Raise(string cell) => RaiseEvent(new CellTappedEventArgs(CellTappedEvent, cell));

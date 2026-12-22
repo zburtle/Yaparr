@@ -74,7 +74,12 @@ public sealed record ActivityRecord(int Won, int Lost, int Drawn)
 }
 
 /// <summary>A button under the grid (resigning, say). Tapping it is told to the plugin as a cell with the id given here.</summary>
-public sealed record ActivityButton(string Id, string Text);
+/// <summary>A button under the board. A <c>Color</c> (#rrggbb) makes it a round swatch of that colour (the text is then its name, for a screen reader); <c>Active</c> marks the one that is chosen.</summary>
+public sealed record ActivityButton(string Id, string Text)
+{
+    public string Color { get; init; } = "";
+    public bool Active { get; init; }
+}
 
 /// <summary>What a tap does: the cells that are chosen now (kept on this device only), and a move to make when the taps added up to one.</summary>
 public sealed record ActivityTap(IReadOnlyList<string> Selection, string? Move);

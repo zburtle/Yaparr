@@ -96,7 +96,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         var json = Call("view", state, JsonSerializer.Serialize(selection), viewer) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var drawn = JsonSerializer.Deserialize<DrawnView>(json, Json) ?? throw new InvalidOperationException("The plugin drew nothing.");
         var cells = (drawn.Cells ?? new()).Take(MaxCells).Select(c => new ActivityCell(c.Id ?? "", c.Text ?? "", c.Shade ?? "light", c.Selected, c.Tappable, c.Ink ?? "")).ToList();
-        var buttons = (drawn.Buttons ?? new()).Take(12).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "")).ToList();
+        var buttons = (drawn.Buttons ?? new()).Take(12).Select(b => new ActivityButton(b.Id ?? "", b.Text ?? "") { Color = string.IsNullOrEmpty(b.Color) ? "" : Colour(b.Color), Active = b.Active }).ToList();
         return new ActivityView(Clip(drawn.Status ?? "", 200), drawn.Over, Math.Clamp(drawn.Columns, 1, 16), cells, buttons) { Canvas = ReadCanvas(drawn.Canvas) };
     }
 
@@ -217,6 +217,8 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     {
         public string? Id { get; set; }
         public string? Text { get; set; }
+        public string? Color { get; set; }
+        public bool Active { get; set; }
     }
 
     private sealed class Tapped
