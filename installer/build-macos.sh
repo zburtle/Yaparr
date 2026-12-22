@@ -37,6 +37,12 @@ for f in "$app/Contents/MacOS/"*; do
 done
 ls -1 "$app/Contents/MacOS"
 chmod 755 "$app/Contents/MacOS/Yaparr.Desktop"
+# The program is built for $rid whatever the Mac it is built on (an Apple chip app is built on an Intel runner, which is cross-compiling, and is never run
+# here), so say what it was built for: a build for the wrong chip would only show when someone ran it.
+case "$arch" in arm64) want=arm64 ;; x64) want=x86_64 ;; esac
+have="$(lipo -archs "$app/Contents/MacOS/Yaparr.Desktop")"
+if [[ "$have" != "$want" ]]; then echo "Yaparr.Desktop is built for \"$have\", not \"$want\"" >&2; exit 1; fi
+echo "Yaparr.Desktop is built for $have"
 
 # The icon: the logo's PNGs as an iconset (each size once, and again at twice the size for Retina screens).
 iconset="$stage/Yaparr.iconset"

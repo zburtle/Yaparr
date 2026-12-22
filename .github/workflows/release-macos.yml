@@ -63,8 +63,10 @@ jobs:
     strategy:
       matrix:
         include:
+          # The Apple chip app is built on the Intel runner too (the script cross-compiles and checks the chip of what it built): the Apple chip runners
+          # (macos-26 and macos-15 alike) often give none for fifteen minutes, and the job is cancelled without a step run. Nothing here runs the app.
           - arch: arm64
-            runner: macos-15
+            runner: macos-15-intel
           - arch: x64
             runner: macos-15-intel
     steps:
