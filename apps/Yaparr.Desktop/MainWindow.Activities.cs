@@ -12,6 +12,8 @@ public partial class MainWindow
     private void Chess_Click(object? sender, RoutedEventArgs e) => StartGame("chess", "");
 
     // The bag of a game of Scrabble is shuffled from a seed that goes in the message that starts it.
+    private void Whiteboard_Click(object? sender, RoutedEventArgs e) => StartGame("whiteboard", "");
+
     private void Scrabble_Click(object? sender, RoutedEventArgs e) =>
         StartGame("scrabble", Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)).ToLowerInvariant());
 
@@ -20,16 +22,22 @@ public partial class MainWindow
         PlusPopup.IsOpen = false;
         var conv = _selected;
         if (conv == null || _node == null) return;
-        var direct = conv.IsRoom || conv.IsNotes ? null : DirectChatFor(conv);
-        if (direct == null)
+        // A game is for two, in a direct chat; a shared activity (a whiteboard) is for everyone, in a room as well.
+        var shared = _node.Plugins.Find(plugin)?.Shared == true;
+        var room = shared && conv.IsRoom ? _roomConversations.FirstOrDefault(kv => kv.Value == conv).Key : null;
+        var direct = room == null && !conv.IsRoom && !conv.IsNotes ? DirectChatFor(conv) : null;
+        if (room == null && direct == null)
         {
-            StatusText.Text = "A game is played in a direct chat with someone.";
+            StatusText.Text = shared ? "A whiteboard is for a room or a chat with someone." : "A game is played in a direct chat with someone.";
             return;
         }
         try
         {
-            var key = await direct.StartActivityAsync(plugin, init);
-            if (_selected != conv || direct.GetMessage(key) is not { } message) return;
+            var key = room != null
+                ? await room.StartActivityAsync(plugin, init, conv.CurrentChannel == RoomChannels.DefaultText ? null : conv.CurrentChannel)
+                : await direct!.StartActivityAsync(plugin, init);
+            var message = room != null ? room.GetMessage(key) : direct!.GetMessage(key);
+            if (_selected != conv || message == null) return;
             var vm = ToVm(message);
             conv.Add(vm);
             vm.SetReactions(Array.Empty<ReactionSummary>(), _node.AccountId, account => AccountName(conv, account, _node.AccountId));
@@ -57,7 +65,7 @@ public partial class MainWindow
     private void RefreshActivity(ConversationVm conv, string key)
     {
         if (conv.FindByKey(key) is not { } vm || vm.ActivityHost == null) return;
-        vm.ActivitySelection.Clear();
+        if (vm.ActivityPlugin?.Shared != true) vm.ActivitySelection.Clear();   // what you chose in a game is dropped when it moves; a pen colour is kept
         DrawActivity(vm);
     }
 

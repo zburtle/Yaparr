@@ -10,5 +10,6 @@ public static class BuiltInPlugins
     {
         node.Plugins.Register(ScriptActivityPlugin.Chess());
         node.Plugins.Register(ScriptActivityPlugin.Scrabble());
+        node.Plugins.Register(ScriptActivityPlugin.Whiteboard());
     }
 }

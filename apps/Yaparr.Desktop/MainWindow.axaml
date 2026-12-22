@@ -1251,6 +1251,9 @@
                                 <Button x:Name="ScrabbleButton" Classes="pick" Click="Scrabble_Click" ToolTip.Tip="Start a game of Scrabble in this chat">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="Aa" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Scrabble" VerticalAlignment="Center" /></Grid>
                                 </Button>
+                                <Button x:Name="WhiteboardButton" Classes="pick" Click="Whiteboard_Click" ToolTip.Tip="Start a whiteboard everyone in this chat can draw on">
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M2,13 C4,5 6,5 8,9 C10,13 12,12 14,4" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Whiteboard" VerticalAlignment="Center" /></Grid>
+                                </Button>
                                 <Button x:Name="PollButton" Classes="pick" Click="Poll_Click" ToolTip.Tip="Ask a question with answers to vote on">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M3.5,12.5 V8 M8,12.5 V3.5 M12.5,12.5 V6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Poll" VerticalAlignment="Center" /></Grid>
                                 </Button>

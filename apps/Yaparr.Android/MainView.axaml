@@ -889,7 +889,7 @@
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
-                                <plugins:ActivityBoard IsVisible="{Binding HasActivity}" View="{Binding ActivityView}" CellSize="34" MaxBoardWidth="330" HorizontalAlignment="Left" Margin="0,2,0,2" TextElement.Foreground="{Binding Ink}" />
+                                <plugins:ActivityBoard IsVisible="{Binding HasActivity}" View="{Binding ActivityView}" CellSize="34" MaxBoardWidth="300" HorizontalAlignment="Left" Margin="0,2,0,2" TextElement.Foreground="{Binding Ink}" />
                                 <Border IsVisible="{Binding HasPoll}" Padding="2">
                                     <StackPanel Spacing="2" MinWidth="240" MaxWidth="290">
                                         <TextBlock Text="{Binding PollQuestion}" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{Binding Ink}" />
