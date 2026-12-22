@@ -32,15 +32,14 @@ jobs:
         with:
           node-version: 22
 
-      # The first release of this system counts from where the shared release (v1.2.3) stood when the systems were separated: the tag that says so is made
-      # from the newest v tag. Without it the version would start again at 1.0.0 and no installed copy would take it as an update.
-      - name: Start the tags of this system
+      # The first release of this system counts from where the shared release (v1.2.3) stood when the systems were separated, which a tag says:
+      # made by hand from the last v tag that was released before (linux-v1.146.0 from v1.146.0, pushed with git tag and git push; the token of a workflow
+      # cannot push a tag at an older commit). Without it the version would start again at 1.0.0 and no installed copy would take it as an update.
+      - name: Check that the tags of this system have been started
         run: |
           if [ -z "$(git tag -l 'linux-v[0-9]*')" ]; then
-            base="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1)"
-            if [ -z "$base" ]; then echo "::error::There is no v tag to start the linux-v tags from."; exit 1; fi
-            git tag "linux-v${base#v}" "$base"
-            git push origin "linux-v${base#v}"
+            echo "::error::There is no linux-v tag. Make the first from the last released v tag: git tag linux-v<version> v<version> && git push origin linux-v<version>"
+            exit 1
           fi
 
       # The tools come from .github/release (package-lock.json pins every package by its hash). A dry run: semantic-release reads the commits since the last tag and, when they call for a release,

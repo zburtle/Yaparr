@@ -24,6 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      screen: ${{ steps.diff.outputs.screen }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -38,21 +39,62 @@ jobs:
           # If the comparison cannot be made, run everything: a failure here must not let a pull request through untested.
           if ! git diff --name-only "$BASE...$HEAD" > changed.txt; then
             echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "screen=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           cat changed.txt
           if grep -v '^apps/Yaparr\.Android/' changed.txt | grep -qE '^(src/|apps/|tests/|tools/|installer/|Yaparr\.slnx$|Directory\.Build\.props$|dotnet-tools\.json$|LICENSE\.txt$|COPYING$|THIRD-PARTY-NOTICES[^/]*\.txt$|\.github/workflows/test\.yml$)'; then
             echo "code=true" >> "$GITHUB_OUTPUT"
+            # The tests that run FFmpeg for real (test-screen) take a few minutes, so they run only for what can change their result: the screen-sharing
+            # code and its FFmpeg pin, what the viewer side of the library does with a share, the tests themselves, and the build.
+            if grep -qE '^(src/Yaparr\.Screen/|src/Yaparr/Chat/(ChatNode\.(Media|Viewing)|MediaQuality|MediaTypes)|tests/|Directory\.Build\.props$|dotnet-tools\.json$|\.github/workflows/test\.yml$)' changed.txt; then
+              echo "screen=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "screen=false" >> "$GITHUB_OUTPUT"
+              echo "Nothing that FFmpeg's tests depend on changed: test-screen is skipped."
+            fi
           else
             echo "code=false" >> "$GITHUB_OUTPUT"
+            echo "screen=false" >> "$GITHUB_OUTPUT"
             echo "Nothing the tests depend on changed: the test jobs are skipped."
           fi
 
-  # The Windows tests are split between two runners. The classes in a collection that runs by itself carry the trait Run=Alone
-  # and run one at a time on one; all the others run on the other. The two filters are opposites, so every test is in exactly one.
-  test:
+  # The Windows tests run on five runners: the classes in a collection that runs by itself carry the trait Run=Alone and run one at a time (test-alone-shards),
+  # all the others run in test-shards, and each of the two is split in half by the classes that take longest (what is waited for there is real: connections,
+  # timeouts, encoders). In each pair the "heavy" runner runs the classes listed and the other everything else, so a new class is always run, on the second.
+  # The jobs called "test" and "test-alone" only report whether all of their runners passed: they are the required checks.
+  test-shards:
     needs: changes
     if: needs.changes.outputs.code == 'true'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: heavy
+            filter: 'Run!=Alone&(FullyQualifiedName~DirectStandbyTests|FullyQualifiedName~PeerRelayTests|FullyQualifiedName~FriendRelayTests|FullyQualifiedName~GatewayFallbackTests|FullyQualifiedName~FileSharingNodeTests|FullyQualifiedName~ShadowQualityTests|FullyQualifiedName~TypingTests|FullyQualifiedName~OneTimeLinkTests|FullyQualifiedName~VpnPortForwardTests|FullyQualifiedName~MailboxSecretTests|FullyQualifiedName~QualityReportTests|FullyQualifiedName~MediaTreeTests|FullyQualifiedName~LimitedMeshTests|FullyQualifiedName~DuplicateConnectionTests|FullyQualifiedName~CompanionTalkTests|FullyQualifiedName~ProxyAddressTests|FullyQualifiedName~DirectQueueTests|FullyQualifiedName~RekeyTests|FullyQualifiedName~LoneStrugglerTests)'
+          - shard: rest
+            filter: 'Run!=Alone&FullyQualifiedName!~DirectStandbyTests&FullyQualifiedName!~PeerRelayTests&FullyQualifiedName!~FriendRelayTests&FullyQualifiedName!~GatewayFallbackTests&FullyQualifiedName!~FileSharingNodeTests&FullyQualifiedName!~ShadowQualityTests&FullyQualifiedName!~TypingTests&FullyQualifiedName!~OneTimeLinkTests&FullyQualifiedName!~VpnPortForwardTests&FullyQualifiedName!~MailboxSecretTests&FullyQualifiedName!~QualityReportTests&FullyQualifiedName!~MediaTreeTests&FullyQualifiedName!~LimitedMeshTests&FullyQualifiedName!~DuplicateConnectionTests&FullyQualifiedName!~CompanionTalkTests&FullyQualifiedName!~ProxyAddressTests&FullyQualifiedName!~DirectQueueTests&FullyQualifiedName!~RekeyTests&FullyQualifiedName!~LoneStrugglerTests&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests'
+            build: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
+
+      - name: Build the desktop app
+        if: matrix.build
+        run: dotnet build apps/Yaparr.Desktop -c Release
+
+  # The tests that run FFmpeg for real (the capture, the encoders, what a viewer is sent), on a runner of their own that is skipped when nothing they depend on
+  # changed (see "changes"). Its result is part of the required check "test": skipped counts as passed there.
+  test-screen:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && needs.changes.outputs.screen == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -62,10 +104,17 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone"
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "(FullyQualifiedName~ViewerFormatsTests|FullyQualifiedName~InProcessWindowTests|FullyQualifiedName~CapturedPictureTests|FullyQualifiedName~LowStreamTests|FullyQualifiedName~InProcessCaptureTests|FullyQualifiedName~PreviewTests|FullyQualifiedName~CameraTests|FullyQualifiedName~EncoderAllCodecsTests|FullyQualifiedName~InProcessEncoderTests|FullyQualifiedName~InProcessDecoderTests|FullyQualifiedName~H264Tests|FullyQualifiedName~H265Tests|FullyQualifiedName~Av1Tests|FullyQualifiedName~FfmpegInstallerTests|FullyQualifiedName~GraphicsAdapterTests|FullyQualifiedName~PortalPacingTests)"
 
-      - name: Build the desktop app
-        run: dotnet build apps/Yaparr.Desktop -c Release
+  test:
+    needs: [changes, test-shards, test-screen]
+    if: always() && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: All the runners passed
+        run: |
+          [ "${{ needs.test-shards.result }}" = "success" ] || { echo "::error::A test runner did not pass: ${{ needs.test-shards.result }}"; exit 1; }
+          [ "${{ needs.test-screen.result }}" = "success" ] || [ "${{ needs.test-screen.result }}" = "skipped" ] || { echo "::error::The FFmpeg tests did not pass: ${{ needs.test-screen.result }}"; exit 1; }
 
   # The macOS app is not built yet (docs/macos-parity.md). This job builds the desktop app for macOS and runs the tests there, to show what
   # breaks first. It is not a required check, and a failure does not fail the pull request (continue-on-error) until it passes; then
@@ -128,10 +177,18 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
-  test-alone:
+  test-alone-shards:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: heavy
+            filter: 'Run=Alone&(FullyQualifiedName~VoiceBeatRobustnessTests|FullyQualifiedName~ActingQualityTests|FullyQualifiedName~VoiceChannelTests)'
+          - shard: rest
+            filter: 'Run=Alone&FullyQualifiedName!~VoiceBeatRobustnessTests&FullyQualifiedName!~ActingQualityTests&FullyQualifiedName!~VoiceChannelTests'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -140,7 +197,16 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run=Alone"
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
+
+  test-alone:
+    needs: [changes, test-alone-shards]
+    if: always() && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: All the runners passed
+        run: |
+          [ "${{ needs.test-alone-shards.result }}" = "success" ] || { echo "::error::A test runner did not pass: ${{ needs.test-alone-shards.result }}"; exit 1; }
 
   # Screen sharing on Linux: the command lines for x11grab and VA-API, the window and monitor lists, and a real capture of a
   # virtual X server (Xvfb) with FFmpeg. The rest of the tests are not run here yet.

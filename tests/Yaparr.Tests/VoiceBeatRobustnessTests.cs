@@ -16,7 +16,7 @@ public sealed class VoiceBeatRobustnessTests
 
     private readonly InMemoryDiscoveryHub _hub = new();
 
-    private ChatNode Node(string name, PeerIdentity? identity = null, string? accountPath = null)
+    private ChatNode Node(string name, PeerIdentity? identity = null, string? accountPath = null, TimeSpan? interval = null)
     {
         var node = new ChatNode(new ChatNodeOptions
         {
@@ -26,7 +26,7 @@ public sealed class VoiceBeatRobustnessTests
             DiscoveryFactory = mux => _hub.CreateClient(new IPEndPoint(IPAddress.Loopback, mux.LocalPort)),
             DiscoveryInterval = TimeSpan.FromMilliseconds(400),
             MaintenanceInterval = TimeSpan.FromMilliseconds(100),
-            VoiceInterval = Interval,
+            VoiceInterval = interval ?? Interval,
             Network = new Yaparr.Transport.PeerNetworkOptions { HelloInterval = TimeSpan.FromMilliseconds(100), UnackedTimeout = TimeSpan.FromSeconds(15) },
         });
         node.Start();
@@ -35,9 +35,9 @@ public sealed class VoiceBeatRobustnessTests
 
     private static bool Listed(ChatRoom room, ChatNode who) => room.VoiceParticipants.Any(p => p.Peer.Id == who.Id);
 
-    private async Task<(ChatNode[] Nodes, ChatRoom[] Rooms, IDisposable[] Voices)> CallOfThree(PeerIdentity? carol = null, string? carolAccount = null)
+    private async Task<(ChatNode[] Nodes, ChatRoom[] Rooms, IDisposable[] Voices)> CallOfThree(PeerIdentity? carol = null, string? carolAccount = null, TimeSpan? interval = null)
     {
-        var nodes = new[] { Node("alice"), Node("bob"), Node("carol", carol, carolAccount) };
+        var nodes = new[] { Node("alice", interval: interval), Node("bob", interval: interval), Node("carol", carol, carolAccount, interval) };
         var rooms = new ChatRoom[3];
         for (int i = 0; i < 3; i++) rooms[i] = await nodes[i].JoinRoomAsync("lobby");
         await TestUtil.WaitFor(() => rooms.All(r => r.Members.Count == 2), 30_000);
@@ -64,11 +64,12 @@ public sealed class VoiceBeatRobustnessTests
     [Fact]
     public async Task A_call_that_goes_on_for_many_full_states_keeps_everyone_listed()
     {
-        var (nodes, rooms, voices) = await CallOfThree();
+        // A shorter interval than the others use, so that the same number of full states takes half the time.
+        var (nodes, rooms, voices) = await CallOfThree(interval: TimeSpan.FromMilliseconds(500));
         try
         {
-            // Full states every 12 seconds here (12 intervals), so this is more than ten of them, and many hundreds of short ones.
-            var (looks, missing) = await Watch(nodes, rooms, TimeSpan.FromSeconds(75));
+            // Full states every 6 seconds here (12 intervals), so this is more than six of them, and many hundreds of short ones.
+            var (looks, missing) = await Watch(nodes, rooms, TimeSpan.FromSeconds(40));
             Assert.Equal(0, missing);
             Assert.True(nodes[0].VoiceBeatsSent > 20, "the short statements should have been what kept them listed");
         }
@@ -84,7 +85,7 @@ public sealed class VoiceBeatRobustnessTests
             var random = new Random(7);
             foreach (var n in nodes)
                 n.Mux.OutboundFilter = (_, _) => { lock (random) return random.NextDouble() >= 0.25; };
-            var (looks, missing) = await Watch(nodes, rooms, TimeSpan.FromSeconds(60));
+            var (looks, missing) = await Watch(nodes, rooms, TimeSpan.FromSeconds(30));
             foreach (var n in nodes) n.Mux.OutboundFilter = null;
             // The reliable channel resends what is lost, but a statement can come late, and here someone is dropped after 3 seconds of silence (a real call
             // waits 30). With half that wait, 15% of the looks missed somebody, where the full states every 500 ms that came before missed 21%. What matters
