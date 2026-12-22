@@ -75,9 +75,14 @@ public sealed class ActivityBoard : Border
         else if (change.Property == CellSizeProperty) Rebuild(View);
     }
 
+    private StrokeCanvas? _page;
+
     private void Rebuild(ActivityView? view)
     {
-        if (view == null) { Child = null; return; }
+        if (view == null) { Child = null; _page = null; return; }
+        // A page being drawn on or dragged stays: building a new one would end the drag, so it is given the new page in place.
+        if (_page is { IsBusy: true, Parent: not null } busy && view.Canvas is { } fresh && _placing == null && busy.TryUpdate(fresh)) return;
+        _page = null;
         var size = MaxBoardWidth > 0 ? Math.Min(CellSize, Math.Floor(MaxBoardWidth / view.Columns)) : CellSize;
         var grid = new Grid { HorizontalAlignment = HorizontalAlignment.Left };
         for (int c = 0; c < view.Columns; c++) grid.ColumnDefinitions.Add(new ColumnDefinition(size, GridUnitType.Pixel));
@@ -117,7 +122,9 @@ public sealed class ActivityBoard : Border
         if (view.Canvas is { } canvas)
         {
             var page = new StrokeCanvas(canvas, width, _placing?.Hint);
+            _page = page;
             page.StrokeDrawn += text => Raise("stroke:" + text);
+            page.Moved += (reference, x, y) => Raise($"move:{reference}:{x}:{y}");
             page.Placed += (x, y) =>
             {
                 if (_placing is not { } placing) return;
@@ -182,6 +189,7 @@ public sealed class ActivityBoard : Border
         ["text"] = "M5 4v3h5.5v12h3V7H19V4z",
         ["image"] = "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
         ["undo"] = "M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z",
+        ["move"] = "M10 9h4V6h3l-5-5-5 5h3v3zm-1 1H6V7l-5 5 5 5v-3h3v-4zm14 2l-5-5v3h-3v4h3v3l5-5zm-9 3h-4v3H7l5 5 5-5h-3v-3z",
         ["trash"] = "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
     };
 

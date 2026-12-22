@@ -60,6 +60,9 @@ public sealed record ActivityCanvas(int Width, int Height, IReadOnlyList<Activit
 {
     /// <summary>Just the strokes of <see cref="Items"/>.</summary>
     public IEnumerable<ActivityStroke> Strokes => Items.OfType<ActivityStroke>();
+
+    /// <summary>True while a drag moves words and pictures (see <see cref="ActivityText.Ref"/>) instead of drawing a stroke.</summary>
+    public bool Moving { get; init; }
 }
 
 /// <summary>Something on an <see cref="ActivityCanvas"/>: an <see cref="ActivityStroke"/>, <see cref="ActivityText"/> or <see cref="ActivityPicture"/>.</summary>
@@ -69,13 +72,21 @@ public abstract record ActivityItem;
 public sealed record ActivityStroke(string Color, double Width, IReadOnlyList<double> Points) : ActivityItem;
 
 /// <summary>Words on a canvas: their colour (#rrggbb), the height of a line in the canvas's units, and where the top left corner is.</summary>
-public sealed record ActivityText(string Color, double Size, double X, double Y, string Text) : ActivityItem;
+public sealed record ActivityText(string Color, double Size, double X, double Y, string Text) : ActivityItem
+{
+    /// <summary>The plugin's number for this item, which it is told when the item is moved (<c>move:ref:x:y</c>); negative when it cannot be moved.</summary>
+    public int Ref { get; init; } = -1;
+}
 
 /// <summary>
 /// A picture on a canvas: the file is found by its hash (<see cref="Attachment.HashOf"/>), <paramref name="Bytes"/> long, and is fetched from the people in the chat when this device
 /// does not have it. Where the top left corner is and how wide it is show in the canvas's units; the height follows from the picture.
 /// </summary>
-public sealed record ActivityPicture(string Hash, long Bytes, double X, double Y, double Width) : ActivityItem;
+public sealed record ActivityPicture(string Hash, long Bytes, double X, double Y, double Width) : ActivityItem
+{
+    /// <summary>As for <see cref="ActivityText.Ref"/>.</summary>
+    public int Ref { get; init; } = -1;
+}
 
 /// <summary>How a finished activity ended: who played (accounts) and who won, or null for a draw. Only an activity with two players that is over has one.</summary>
 public sealed record ActivityOutcome(IReadOnlyList<string> Players, string? Winner);
