@@ -162,7 +162,9 @@ jobs:
   macos:
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    runs-on: macos-latest
+    # macos-15, not macos-latest: that label is the macOS 26 pool now, where a job often waits fifteen minutes for a runner and is cancelled without a step
+    # run (the macos-15 pool, which the next job uses, gives one in seconds).
+    runs-on: macos-15
     continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
