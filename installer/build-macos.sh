@@ -33,7 +33,7 @@ dotnet publish "$root/apps/Yaparr.Desktop/Yaparr.Desktop.csproj" -c Release -r "
 # One program with the managed libraries inside it: macOS signs only Mach-O files in Contents/MacOS, and a loose .dll there makes the bundle unsignable.
 mkdir -p "$app/Contents/Resources"
 for f in "$app/Contents/MacOS/"*; do
-  file "$f" | grep -q "Mach-O" || mv "$f" "$app/Contents/Resources/"
+  if [[ "$(file -b "$f")" != *Mach-O* ]]; then mv "$f" "$app/Contents/Resources/"; fi
 done
 ls -1 "$app/Contents/MacOS"
 chmod 755 "$app/Contents/MacOS/Yaparr.Desktop"
@@ -115,11 +115,13 @@ sign() {
   done
   return 1
 }
-while IFS= read -r -d '' file; do
-  if file "$file" | grep -q "Mach-O"; then
-    sign "$file"
-  fi
-done < <(find "$app/Contents" -type f -print0)
+# Everything left in Contents/MacOS is a Mach-O file (the rest was moved to Resources above). A loop over the folder's files, not over the output of find:
+# on an Intel runner two of the libraries were never visited that way and were left unsigned.
+for file in "$app/Contents/MacOS/"*; do
+  [[ "$file" == "$app/Contents/MacOS/Yaparr.Desktop" ]] && continue
+  [[ "$(file -b "$file")" == *Mach-O* ]] && sign "$file"
+done
+sign "$app/Contents/MacOS/Yaparr.Desktop"
 sign "$app"
 if ! codesign --verify --deep --strict "$app"; then
   # Say which part is unsigned, since the message alone does not.
