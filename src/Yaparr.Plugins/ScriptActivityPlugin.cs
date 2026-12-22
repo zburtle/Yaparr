@@ -151,14 +151,14 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
                     items.Add(new ActivityStroke(Colour(i.C), Math.Clamp(i.W, 0.5, 64), i.P!.Take(MaxPoints * 2 & ~1).ToList()));
                     break;
                 case "t" when !string.IsNullOrWhiteSpace(i.T):
-                    items.Add(new ActivityText(Colour(i.C), Math.Clamp(i.Z, 6, 400), Math.Clamp(i.X, 0, 4000), Math.Clamp(i.Y, 0, 4000), Clip(i.T!, MaxWords)));
+                    items.Add(new ActivityText(Colour(i.C), Math.Clamp(i.Z, 6, 400), Math.Clamp(i.X, 0, 4000), Math.Clamp(i.Y, 0, 4000), Clip(i.T!, MaxWords)) { Ref = i.R });
                     break;
                 case "i" when i.H is { Length: 64 } hash && hash.All(Uri.IsHexDigit) && i.S is >= 1 and <= Attachment.MaxBytes:
-                    items.Add(new ActivityPicture(hash.ToLowerInvariant(), i.S, Math.Clamp(i.X, 0, 4000), Math.Clamp(i.Y, 0, 4000), Math.Clamp(i.W, 10, 4000)));
+                    items.Add(new ActivityPicture(hash.ToLowerInvariant(), i.S, Math.Clamp(i.X, 0, 4000), Math.Clamp(i.Y, 0, 4000), Math.Clamp(i.W, 10, 4000)) { Ref = i.R });
                     break;
             }
         }
-        return new ActivityCanvas(Math.Clamp(c.Width, 100, 4000), Math.Clamp(c.Height, 100, 4000), items, Colour(c.InkColor), Math.Clamp(c.InkWidth, 0.5, 64));
+        return new ActivityCanvas(Math.Clamp(c.Width, 100, 4000), Math.Clamp(c.Height, 100, 4000), items, Colour(c.InkColor), Math.Clamp(c.InkWidth, 0.5, 64)) { Moving = c.Moving };
     }
 
     // A colour from a plugin is #rrggbb or it is black: nothing else is passed to the screen.
@@ -173,6 +173,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         public int Height { get; set; }
         public string? InkColor { get; set; }
         public double InkWidth { get; set; }
+        public bool Moving { get; set; }
         public List<DrawnItem>? Items { get; set; }
     }
 
@@ -189,6 +190,7 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
         public string? T { get; set; }      // words
         public string? H { get; set; }      // a picture's hash
         public long S { get; set; }         // and its length
+        public int R { get; set; } = -1;    // the number the plugin knows it by, for moving it
     }
 
     private const int MaxCells = 256;

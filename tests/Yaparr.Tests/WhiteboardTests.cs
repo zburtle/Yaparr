@@ -147,6 +147,42 @@ public class WhiteboardItemsTests
         Assert.Equal("", Board.View(s, new List<string>(), Alice).Status);
     }
 
+    [Fact]
+    public void Words_and_pictures_can_be_moved_by_anyone_and_the_move_can_be_undone()
+    {
+        var s = Board.Begin("", Alice)!;
+        s = Board.Apply(s, "sk20a0b", Alice)!;                                   // line 0: a stroke
+        s = Board.Apply(s, "tk2dw2sHello", Alice)!;                              // line 1: words at 500, 100
+        s = Board.Apply(s, $"i0a0a1e:100:{Hash}", Alice)!;                       // line 2: a picture
+        var text = Assert.IsType<ActivityText>(Items(s).OfType<ActivityText>().Single());
+        var picture = Assert.IsType<ActivityPicture>(Items(s).OfType<ActivityPicture>().Single());
+        Assert.Equal((1, 2), (text.Ref, picture.Ref));
+        var tap = Board.Tap(s, new List<string> { "m:1" }, "move:1:20:30", Bob);
+        Assert.Equal("m001" + "0k" + "0u", tap.Move);                            // line 1 ('001'), x 20 ('0k'), y 30 ('0u')
+        s = Board.Apply(s, tap.Move!, Bob)!;
+        Assert.Equal((20.0, 30.0), (Items(s).OfType<ActivityText>().Single().X, Items(s).OfType<ActivityText>().Single().Y));
+        s = Board.Apply(s, "m0020b0c", Alice)!;   // the picture (line 2) to 11, 12
+        Assert.Equal((11.0, 12.0), (Items(s).OfType<ActivityPicture>().Single().X, Items(s).OfType<ActivityPicture>().Single().Y));
+        s = Board.Apply(s, "undo", Alice)!;                                       // takes back the picture's move
+        Assert.Equal(10.0, Items(s).OfType<ActivityPicture>().Single().X);
+        s = Board.Apply(s, "undo", Bob)!;                                         // and Bob's move of the words
+        Assert.Equal(500.0, Items(s).OfType<ActivityText>().Single().X);
+    }
+
+    [Fact]
+    public void Only_words_and_pictures_that_are_there_can_be_moved_and_move_mode_is_kept_on_this_device()
+    {
+        var s = Board.Begin("", Alice)!;
+        s = Board.Apply(s, "sk20a0b", Alice)!;
+        Assert.Null(Board.Apply(s, "m0000a0b", Alice));                           // line 0 is a stroke
+        Assert.Null(Board.Apply(s, "m0050a0b", Alice));                           // no line 5
+        Assert.Null(Board.Tap(s, new List<string>(), "move:0:1:1", Alice).Move);
+        var on = Board.Tap(s, new List<string>(), "!move", Alice);
+        Assert.Contains("m:1", on.Selection);
+        Assert.True(Board.View(s, on.Selection, Alice).Canvas!.Moving);
+        Assert.False(Board.View(s, Board.Tap(s, on.Selection, "!move", Alice).Selection, Alice).Canvas!.Moving);
+    }
+
     [Theory]
     [InlineData("text:5000:10:hi")]                    // off the page, the tap is clamped, so this one is fine
     public void Words_tapped_off_the_page_are_pulled_back_onto_it(string cell) => Assert.NotNull(Board.Tap(Board.Begin("", Alice)!, new List<string>(), cell, Alice).Move);

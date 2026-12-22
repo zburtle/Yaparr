@@ -101,7 +101,7 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
   - **A stroke** is one move of at most 45 points: `sk3` (colour k, pen 3) and then four characters a point (x and y, base 36, on a page 1000 by 750). A long drag is sent as several
     strokes that follow on.
   - **Words** are `t` + colour + size (1 to 3) + x and y + up to 120 characters; **a picture** is `i` + x, y and width (base 36) + `:bytes:hash`. A page holds 5,000 things
-    (strokes, words and pictures together) and 30 pictures. **Undo** takes back your own last thing of any kind (or, when someone else has added since, hides it with a marker
+    (strokes, words and pictures together) and 30 pictures. **Move** (the arrows button, on your device only until you press it again) lets a drag take words or a picture, from anyone, to another place: a line `m<account>,<line>,<x>,<y>` that the page draws as the item's latest position, so **Undo** takes a move back like anything else. **Undo** takes back your own last thing of any kind (or, when someone else has added since, hides it with a marker
     line); only whoever started the page can **Clear** it. The state is a header line and then one line a thing, so adding is cheap and a full page of 5,000 full-length strokes
     takes about 2.5 s to play through once (0.4 s to draw), on a PC; a phone is slower the first time a page is opened.
   - **Pictures are not messages.** The plugin only holds the file's hash and size. The app stores the picture (shrunk and stripped of its details like any picture) as a file, and
@@ -112,7 +112,7 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
     cell `stroke:...` is what the plugin is told). On a phone it holds back the list's touch scrolling while a finger is down on it, or the drag would scroll the chat.
   - The pen colour and width are on your device only (the plugin keeps them in the selection, which is not cleared when someone draws, as a game's is).
   - Raised for this: `MaxResult` 256 KB, up to 12 buttons, `IActivityPlugin.Shared` and `KeepsScore`.
-  - **Not done:** shapes, moving or resizing what is placed, a pointer showing where others are drawing, saving the page as a picture, and taking a stroke back from someone else.
+  - **Not done:** shapes, resizing what is placed, a pointer showing where others are drawing, saving the page as a picture, and taking a stroke back from someone else.
 - **Not done:** draw offers, takebacks, clocks, choosing the piece for a promotion (a pawn becomes a queen), choosing a side, and a way to invite a chosen person in a room.
   A game never carries a disappearing-message timer.
 
