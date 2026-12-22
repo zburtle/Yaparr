@@ -181,15 +181,8 @@ function view(state, selection, viewer) {
   buttons.push({ id: '!image', text: 'Add a picture', icon: 'image', group: 'tools' });
   buttons.push({ id: '!undo', text: 'Undo', icon: 'undo', group: 'tools' });
   if (viewer === head.h) buttons.push({ id: '!clear', text: 'Clear the page', icon: 'trash', group: 'tools' });
-  var added = Object.keys(people).length, status;
-  if (count === 0) status = 'Draw here. Everyone in this chat can.';
-  else {
-    var what = [];
-    if (strokes > 0) what.push(strokes + (strokes === 1 ? ' stroke' : ' strokes'));
-    if (texts > 0) what.push(texts + (texts === 1 ? ' text' : ' texts'));
-    if (pictures > 0) what.push(pictures + (pictures === 1 ? ' picture' : ' pictures'));
-    status = what.join(', ') + ', ' + added + ' ' + (added === 1 ? 'person has' : 'people have') + ' added.';
-  }
+  // No counts: the page speaks for itself. Only a hint on an empty page, and a word when it is full.
+  var status = count === 0 ? 'Draw here. Everyone in this chat can.' : '';
   if (head.n >= MAX_LINES) status = 'The page is full.' + (viewer === head.h ? ' Clear it to go on.' : ' Whoever started it can clear it.');
   return JSON.stringify({
     status: status, over: false, columns: 1, cells: [], buttons: buttons,

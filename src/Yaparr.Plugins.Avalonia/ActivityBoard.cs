@@ -127,7 +127,7 @@ public sealed class ActivityBoard : Border
             };
             stack.Children.Add(page);
         }
-        stack.Children.Add(new TextBlock { Text = view.Status, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontWeight = FontWeight.SemiBold });
+        if (view.Status.Length > 0) stack.Children.Add(new TextBlock { Text = view.Status, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontWeight = FontWeight.SemiBold });
         if (view.Footer.Length > 0)
             stack.Children.Add(new TextBlock { Text = view.Footer, TextWrapping = TextWrapping.Wrap, MaxWidth = width, FontSize = 12, Opacity = 0.75 });
         if (view.Buttons.Count > 0)

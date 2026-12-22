@@ -40,7 +40,7 @@ public class WhiteboardTests
         var items = Items(s);
         Assert.Equal(3, items.Count);
         Assert.Equal("#d62828", Assert.IsType<ActivityStroke>(items[1]).Color);        // Bob's, between the other two
-        Assert.Contains("3 strokes, 3 people have added", Board.View(s, new List<string>(), Alice).Status);
+        Assert.Equal("", Board.View(s, new List<string>(), Alice).Status);   // no counts
     }
 
     [Theory]
@@ -144,7 +144,7 @@ public class WhiteboardItemsTests
         s = Board.Apply(s, tap.Move!, Bob)!;
         var text = Assert.IsType<ActivityText>(Assert.Single(Items(s)));
         Assert.Equal(("#d62828", 70.0, 500.0, 100.0, "Hello, world"), (text.Color, text.Size, text.X, text.Y, text.Text));
-        Assert.Contains("1 text, 1 person has added", Board.View(s, new List<string>(), Alice).Status);
+        Assert.Equal("", Board.View(s, new List<string>(), Alice).Status);
     }
 
     [Theory]
@@ -182,7 +182,7 @@ public class WhiteboardItemsTests
         s = Board.Apply(s, tap.Move!, Alice)!;
         var picture = Assert.IsType<ActivityPicture>(Assert.Single(Items(s)));
         Assert.Equal((Hash, 12345L, 100.0, 200.0, 400.0), (picture.Hash, picture.Bytes, picture.X, picture.Y, picture.Width));
-        Assert.Contains("1 picture", Board.View(s, new List<string>(), Alice).Status);
+        Assert.Equal("", Board.View(s, new List<string>(), Alice).Status);
     }
 
     [Theory]
