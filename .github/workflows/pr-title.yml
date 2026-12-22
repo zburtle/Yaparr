@@ -1,7 +1,7 @@
 name: PR title
 
 # Pull requests are squash-merged, so the title becomes the commit message on master, which is what
-# semantic-release reads (see release.yml). It has to be a conventional commit: "fix: ...", "feat: ...".
+# semantic-release reads (see release-windows.yml). It has to be a conventional commit: "fix: ...", "feat: ...".
 
 on:
   pull_request:

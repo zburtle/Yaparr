@@ -69,7 +69,7 @@ The desktop app updates itself from this repository's releases, and the download
 
 ### Signed updates
 
-Each desktop release carries `update-manifest.json`: the version, and the name, size and SHA-256 of every MSI, Velopack file and `.deb`, signed with ECDSA P-256 and with ML-DSA-65 (`UpdateSignature`). The public key is built into the app. The app installs an update only if both signatures are good, the manifest is for the version being offered and it lists the installer. The checksum GitHub publishes for a file is not used. The MSI and `.deb` themselves are still unsigned, so this protects updates made by the app, not a download made by hand.
+Each desktop release (Windows, Linux and Mac are released separately, see [Releases](development.md#releases)) carries `update-manifest.json`: the version, and the name, size and SHA-256 of every file of that system that the app installs (the MSI and Velopack files, the `.deb`, the zipped Mac app), signed with ECDSA P-256 and with ML-DSA-65 (`UpdateSignature`). The public key is built into the app. The app installs an update only if both signatures are good, the manifest is for the version being offered and it lists the installer. The checksum GitHub publishes for a file is not used. The MSI and `.deb` themselves are still unsigned, so this protects updates made by the app, not a download made by hand.
 
 **What it protects against.** The private key is a secret of the `release` environment of this repository, and the release workflow signs with it. Someone who can only change a release's files (a leaked token that can edit releases, say) cannot make the app install them. Someone who controls the repository still can: they can merge code, or change a workflow, so that their build is signed or the key is read.
 
@@ -90,7 +90,7 @@ A release can say that older versions have a security problem. In the change tha
 
 - The computer app and the phone app read the manifest only when they have found a newer version, and keep the number, so the notice is still there without a network.
 - In a Flatpak, which does not otherwise look for updates, the app reads the manifest when it starts, unless "Look for security updates when Yaparr starts" is off.
-- The Android app reads the computer release's manifest. A computer release has to go out for the phone to hear of a fix; "Release all" does both.
+- The Android app reads the latest release's manifest, which is the Windows release's (the other releases are published as not the latest). A Windows release has to go out for the phone to hear of a fix; "Release all" makes them all.
 - The Google Play build never looks, and neither does a version from before this notice.
 
 Apps from before signed updates ignore the manifest, so they update to the first signed release as they always have.

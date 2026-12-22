@@ -76,6 +76,9 @@ public static partial class Updater
         return dir[..^"/Contents/MacOS".Length];
     }
 
+    /// <summary>What the tags of this system's releases start with (<c>v</c> on Windows, <c>linux-v</c>, <c>macos-v</c>).</summary>
+    public static string TagPrefix => DesktopReleases.PrefixForThisSystem;
+
     private static string MacArchitecture => RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
 
     /// <summary>Debian architecture name of this process, as used in the .deb file name.</summary>
@@ -104,13 +107,13 @@ public static partial class Updater
         var repo = Repository;
         if (repo is null) return null;
 
-        using var response = await Http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest", ct);
+        // Each system is released on its own, with its own tags (DesktopReleases), so the list is read and this system's newest release picked.
+        using var response = await Http.GetAsync($"https://api.github.com/repos/{repo}/releases?per_page=100", ct);
         if (!response.IsSuccessStatusCode) return null;
 
-        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
-        var root = doc.RootElement;
+        if (DesktopReleases.Newest(await response.Content.ReadAsStringAsync(ct), TagPrefix, CurrentVersion) is not { } root) return null;
         var tag = root.GetProperty("tag_name").GetString();
-        if (!TryParse(tag, out var version) || version <= CurrentVersion) return null;
+        if (!TryParse(tag, out var version)) return null;
 
         var assets = root.GetProperty("assets");
         var signed = await ManifestAsync(assets, repo, ct);
@@ -388,13 +391,16 @@ public static partial class Updater
     internal static bool WasUpdated(string? lastRun, Version current) => TryParse(lastRun, out var last) && last < current;
 
     /// <summary>The release's page, with what changed in it.</summary>
-    public static string ReleasePage(Version version) => $"https://github.com/{ProjectRepository ?? "zburtle/Yaparr"}/releases/tag/v{version.ToString(3)}";
+    public static string ReleasePage(Version version) => $"https://github.com/{ProjectRepository ?? "zburtle/Yaparr"}/releases/tag/{TagPrefix}{version.ToString(3)}";
 
     private static bool TryParse(string? text, out Version version)
     {
         version = new Version(0, 0, 0);
         if (string.IsNullOrWhiteSpace(text)) return false;
-        text = text.Trim().TrimStart('v', 'V');
+        text = text.Trim();
+        foreach (var prefix in new[] { DesktopReleases.LinuxPrefix, DesktopReleases.MacPrefix })
+            if (text.StartsWith(prefix, StringComparison.Ordinal)) { text = text[prefix.Length..]; break; }
+        text = text.TrimStart('v', 'V');
         var end = text.IndexOfAny(['+', '-']);
         if (end >= 0) text = text[..end];
         if (!Version.TryParse(text, out var parsed)) return false;

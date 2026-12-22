@@ -54,7 +54,7 @@ public static class AppUpdater
     public static async Task<AndroidUpdate?> CheckAsync(CancellationToken ct = default)
     {
         if (!AndroidReleases.TryParseVersion(CurrentVersionText, out var current)) return null;
-        using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases?per_page=30", ct);
+        using var response = await Http.GetAsync($"https://api.github.com/repos/{Repository}/releases?per_page=100", ct);
         if (!response.IsSuccessStatusCode)
         {
             Log?.Invoke($"update: GitHub answered {(int)response.StatusCode} when asked for the releases");

@@ -2,7 +2,7 @@
   "branches": ["master"],
   "tagFormat": "v${version}",
   "plugins": [
-    ["./.github/release/track-filter.js", { "track": "desktop" }],
+    ["./.github/release/track-filter.js", { "track": "windows" }],
     [
       "@semantic-release/exec",
       {

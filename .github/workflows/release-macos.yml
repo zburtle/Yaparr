@@ -1,0 +1,140 @@
+name: Release Mac
+
+# The Mac app, zipped, for Apple chips and Intel. It has its own version and its own tags (macos-v1.2.3), separate from the other systems' releases and from the Android release
+# (release-android.yml), so that a build that is late or fails on one system does not hold up the others. Each looks only at the commits that
+# concern it (.github/release/track-filter.js).
+#
+# It runs only when started by hand (Actions, Run workflow, on master), so that many merged changes go out as one release, with the version the
+# commits since the last tag call for. A run that finds nothing to release does nothing. "Release all" (release-all.yml) runs this and the others together.
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-macos
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # The first release of this system counts from where the shared release (v1.2.3) stood when the systems were separated: the tag that says so is made
+      # from the newest v tag. Without it the version would start again at 1.0.0 and no installed copy would take it as an update.
+      - name: Start the tags of this system
+        run: |
+          if [ -z "$(git tag -l 'macos-v[0-9]*')" ]; then
+            base="$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1)"
+            if [ -z "$base" ]; then echo "::error::There is no v tag to start the macos-v tags from."; exit 1; fi
+            git tag "macos-v${base#v}" "$base"
+            git push origin "macos-v${base#v}"
+          fi
+
+      # The tools come from .github/release (package-lock.json pins every package by its hash). A dry run: semantic-release reads the commits since the last tag and, when they call for a release,
+      # writes the next version to the step output (see .github/release/macos.json). Nothing is tagged yet.
+      - name: Work out the version
+        id: version
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          (cd .github/release && npm ci --ignore-scripts)
+          .github/release/node_modules/.bin/semantic-release --extends ./.github/release/macos.json --dry-run
+
+  # The Mac app, zipped (installer/build-macos.sh), for Apple chips and Intel. Signed ad hoc only: there is no Apple Developer ID yet, so a person opens
+  # it the first time with right-click > Open (docs/macos-parity.md). The update is checked against the signed manifest like the others.
+  macos:
+    needs: version
+    if: needs.version.outputs.version != ''
+    # The Intel build runs on an Intel runner: the Apple-chip pool was too busy to give one in time, and the job was cancelled.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      matrix:
+        include:
+          - arch: arm64
+            runner: macos-latest
+          - arch: x64
+            runner: macos-15-intel
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the app
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: bash installer/build-macos.sh '${{ needs.version.outputs.version }}' ${{ matrix.arch }}
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: installer-macos-${{ matrix.arch }}
+          path: artifacts/Yaparr-*-macos-*.zip
+          if-no-files-found: error
+
+  publish:
+    needs: [version, macos]
+    if: needs.version.outputs.version != ''
+    runs-on: ubuntu-latest
+    # Where the secret UPDATE_SIGNING_KEY is kept: limited to master in the repository's settings (docs/installer-and-updates.md).
+    environment: release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: installer-*
+          path: installers
+          merge-multiple: true
+
+      # The desktop app installs only what this manifest lists. The tool is built first, so the key is not there while anything is built, and a
+      # release that cannot be signed stops here, before it is tagged.
+      - name: Build the signing tool
+        run: dotnet build tools/Yaparr.ReleaseSign -c Release -o "$RUNNER_TEMP/releasesign"
+
+      - name: Sign the update manifest
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: dotnet "$RUNNER_TEMP/releasesign/Yaparr.ReleaseSign.dll" sign --version "$VERSION" --out installers/update-manifest.json installers/*-macos-*.zip
+
+      # Tags the built commit and writes the release notes as a draft with the installers attached (see .github/release/macos.json). If master has
+      # moved on since the build, semantic-release refuses and the next run releases everything.
+      - name: Make the release
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          (cd .github/release && npm ci --ignore-scripts)
+          .github/release/node_modules/.bin/semantic-release --extends ./.github/release/macos.json
+
+      # Published as a draft above so that it can be published here as not the latest release, with no moment in which it is: the latest release is the
+      # Windows one, whose signed manifest the other apps read for security fixes (docs/installer-and-updates.md).
+      - name: Publish it, not as the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.version.outputs.version }}
+        run: gh release edit "macos-v$VERSION" --draft=false --latest=false --repo "$GITHUB_REPOSITORY"

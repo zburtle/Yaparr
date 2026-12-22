@@ -1,15 +1,24 @@
 name: Release all
 
-# Starts the computer release (release.yml) and the Android release (release-android.yml) together, so that both are made from one click and build at
-# the same time. They stay separate releases with their own versions and tags, and neither waits for the other: if one fails the other still goes out,
-# and the failed one can be run again on its own. Each can still be started by hand from its own workflow.
+# Starts the Windows release (release-windows.yml), the Linux release (release-linux.yml), the Mac release (release-macos.yml) and the Android release
+# (release-android.yml) together, so that all are made from one click and build at the same time. They stay separate releases with their own versions
+# and tags, and none waits for another: if one fails, or a runner for it never turns up, the others still go out, and the failed one can be run again
+# on its own. Each can still be started by hand from its own workflow.
 #
 # Run it from the Actions tab (Run workflow, on master).
 on:
   workflow_dispatch:
     inputs:
-      installer:
-        description: Release the computer app (MSI, .deb, Flatpak)
+      windows:
+        description: Release the Windows app (Velopack, MSI)
+        type: boolean
+        default: true
+      linux:
+        description: Release the Linux app (.deb, Flatpak)
+        type: boolean
+        default: true
+      macos:
+        description: Release the Mac app
         type: boolean
         default: true
       android:
@@ -17,15 +26,25 @@ on:
         type: boolean
         default: true
 
-# What the two workflows need between them: the releases and tags, and the library package that the computer release publishes.
+# What the workflows need between them: the releases and tags, and the library package that the Windows release publishes.
 permissions:
   contents: write
   packages: write
 
 jobs:
-  installer:
-    if: inputs.installer
-    uses: ./.github/workflows/release.yml
+  windows:
+    if: inputs.windows
+    uses: ./.github/workflows/release-windows.yml
+    secrets: inherit
+
+  linux:
+    if: inputs.linux
+    uses: ./.github/workflows/release-linux.yml
+    secrets: inherit
+
+  macos:
+    if: inputs.macos
+    uses: ./.github/workflows/release-macos.yml
     secrets: inherit
 
   android:
