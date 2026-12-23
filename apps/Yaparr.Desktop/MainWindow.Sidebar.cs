@@ -10,6 +10,12 @@ public partial class MainWindow
 {
     internal const double DefaultSidebarWidth = 354, MinSidebarWidth = 240, MaxSidebarWidth = 520;
 
+    /// <summary>Narrower than this, the sidebar, the chat (320 wide at least) and the people column no longer fit side by side, so the sidebar folds by itself.</summary>
+    internal const double NarrowWindowWidth = 960;
+
+    // Folded because the window is narrow (not saved): it ends when the window is wide again, or when the sidebar is shown with the button.
+    private bool _sidebarAutoFolded, _wasNarrow;
+
     /// <summary>The width to use for what was saved: the usual one when nothing was, and never narrower or wider than the sidebar works at.</summary>
     internal static double SidebarWidthFor(double? saved) => Math.Clamp(saved ?? DefaultSidebarWidth, MinSidebarWidth, MaxSidebarWidth);
 
@@ -21,13 +27,14 @@ public partial class MainWindow
         }, RoutingStrategies.Tunnel);
         // Dragging stops before the chat gets too narrow to read.
         MainColumns.ColumnDefinitions[1].MinWidth = 320;
+        SizeChanged += (_, e) => FoldSidebarWhenNarrow(e.NewSize.Width);
         ApplySidebar();
     }
 
     private void ApplySidebar()
     {
         var column = MainColumns.ColumnDefinitions[0];
-        bool folded = _settings.SidebarFolded;
+        bool folded = _settings.SidebarFolded || _sidebarAutoFolded;
         SidebarCard.IsVisible = SidebarSplitter.IsVisible = !folded;
         column.MinWidth = folded ? 0 : MinSidebarWidth;
         column.MaxWidth = folded ? 0 : MaxSidebarWidth;
@@ -39,8 +46,24 @@ public partial class MainWindow
 
     private void ToggleSidebar()
     {
-        _settings.SidebarFolded = !_settings.SidebarFolded;
-        _data.SaveSettings(_settings);
+        // Shown by hand in a narrow window: the window is the user's to size, so it stays shown (and the people column may be pushed out of view).
+        bool show = _sidebarAutoFolded || _settings.SidebarFolded;
+        _sidebarAutoFolded = false;
+        if (_settings.SidebarFolded == show)
+        {
+            _settings.SidebarFolded = !show;
+            _data.SaveSettings(_settings);
+        }
+        ApplySidebar();
+    }
+
+    private void FoldSidebarWhenNarrow(double windowWidth)
+    {
+        // Larger text is a zoom of the whole window, so it makes the window narrower for what is drawn in it.
+        bool narrow = windowWidth / Math.Max(0.5, _settings.TextScale) < NarrowWindowWidth;
+        if (narrow == _wasNarrow) return;
+        _wasNarrow = narrow;
+        _sidebarAutoFolded = narrow;
         ApplySidebar();
     }
 

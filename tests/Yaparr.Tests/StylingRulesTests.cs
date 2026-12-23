@@ -37,7 +37,7 @@ public class StylingRulesTests
     {
         // 28 and up are the size of an emoji or an icon, not of text.
         var bad = Lines("*.axaml").Where(l => l.File != "App.axaml")
-            .Where(l => Regex.Matches(l.Text, "FontSize=\"([0-9.]+)\"").Any(m => double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) < 28))
+            .Where(l => Regex.Matches(l.Text, "FontSize(?:=\"|\" Value=\")([0-9.]+)\"").Any(m => double.Parse(m.Groups[1].Value, System.Globalization.CultureInfo.InvariantCulture) < 28))
             .Select(l => $"{l.File}:{l.Line}  {l.Text.Trim()}");
         NoneOf(bad, "Use a FontXxx token for text sizes");
     }
