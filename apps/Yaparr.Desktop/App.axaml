@@ -7,19 +7,28 @@
             <!-- Design tokens: one scale for corners, type and space, so the windows stop inventing their own. Use these in new markup. -->
             <!-- The system's blue (selected rows, focus) becomes the app's own accent. -->
             <Color x:Key="SystemAccentColor">#4F6BED</Color>
+            <CornerRadius x:Key="RadiusXs">4</CornerRadius>
             <CornerRadius x:Key="RadiusSm">6</CornerRadius>
             <CornerRadius x:Key="RadiusMd">10</CornerRadius>
             <CornerRadius x:Key="RadiusLg">14</CornerRadius>
+            <CornerRadius x:Key="RadiusXl">24</CornerRadius>
             <CornerRadius x:Key="RadiusPill">999</CornerRadius>
+            <x:Double x:Key="FontMicro">10</x:Double>
             <x:Double x:Key="FontCaption">11</x:Double>
             <x:Double x:Key="FontSmall">12</x:Double>
+            <x:Double x:Key="FontSecondary">13</x:Double>
             <x:Double x:Key="FontBody">14</x:Double>
             <x:Double x:Key="FontTitle">16</x:Double>
             <x:Double x:Key="FontHeading">20</x:Double>
+            <x:Double x:Key="FontDisplay">26</x:Double>
             <Thickness x:Key="SpaceXs">4</Thickness>
             <Thickness x:Key="SpaceSm">8</Thickness>
             <Thickness x:Key="SpaceMd">12</Thickness>
             <Thickness x:Key="SpaceLg">16</Thickness>
+            <Thickness x:Key="SpaceXl">24</Thickness>
+            <!-- The dark layer over a picture or a video, for text and controls on top of it. The same in both themes. -->
+            <SolidColorBrush x:Key="Scrim" Color="#99000000" />
+            <SolidColorBrush x:Key="ScrimStrong" Color="#D8000000" />
             <BoxShadows x:Key="ElevationLow">0 1 2 0 #14000000</BoxShadows>
             <BoxShadows x:Key="ElevationHigh">0 8 24 0 #33000000</BoxShadows>
             <ResourceDictionary.ThemeDictionaries>

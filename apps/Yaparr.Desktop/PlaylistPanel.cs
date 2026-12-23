@@ -26,7 +26,7 @@ public sealed class PlaylistPanel : Border
     private readonly DispatcherTimer? _timer;
 
     private readonly StackPanel _list = new() { Spacing = 2 };
-    private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _title = new() { FontWeight = FontWeight.SemiBold, FontSize = 14, VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _empty = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 8) };
     private readonly TextBlock _note = new() { TextWrapping = TextWrapping.Wrap, FontSize = 12 };
     private readonly Button _addButton = new() { Content = "Add…", Classes = { "primary" }, HorizontalAlignment = HorizontalAlignment.Left };

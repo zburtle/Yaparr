@@ -57,7 +57,7 @@ public partial class MainWindow
             list.Children.Add(new TextBlock { Text = "Nothing is pinned in this channel. Right-click a message to pin it.", Classes = { "muted" }, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(2, 4) });
 
         var panel = new DockPanel { Width = 380 };
-        var title = new TextBlock { Text = PinsTitle(pins.Count), FontWeight = FontWeight.SemiBold, FontSize = 15, Margin = new Thickness(2, 0, 0, 10) };
+        var title = new TextBlock { Text = PinsTitle(pins.Count), FontWeight = FontWeight.SemiBold, FontSize = 14, Margin = new Thickness(2, 0, 0, 10) };
         DockPanel.SetDock(title, Dock.Top);
         panel.Children.Add(title);
         panel.Children.Add(new ScrollViewer { Content = list, MaxHeight = 460, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });

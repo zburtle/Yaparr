@@ -559,7 +559,7 @@ public partial class ScreenViewControl : UserControl
         Interrupted.IsVisible = false;
         Struggling.IsVisible = false;
         Waiting.Text = "This stream has ended";
-        Waiting.FontSize = 22;
+        Waiting.FontSize = 20;
         Waiting.Foreground = Avalonia.Media.Brushes.White;
         Waiting.IsVisible = true;
         SoundPanel.IsVisible = false;

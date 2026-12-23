@@ -45,7 +45,7 @@ public sealed class StatusEmojiPicker : Button
         // inside the text (at every display scale), the button does not clip what still spills, and a nudge down puts it in the middle (measured).
         _face = new TextBlock
         {
-            FontFamily = MainWindow.EmojiFont, FontSize = 18, LineHeight = 27, TextAlignment = TextAlignment.Center,
+            FontFamily = MainWindow.EmojiFont, FontSize = 16, LineHeight = 27, TextAlignment = TextAlignment.Center,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, ClipToBounds = false,
             RenderTransform = new TranslateTransform(0, 2),
         };

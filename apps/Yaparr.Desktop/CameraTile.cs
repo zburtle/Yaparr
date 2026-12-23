@@ -34,7 +34,7 @@ public sealed class CameraTile : Border
         Id = id;
         _view = frames as MediaView;
         // The size is the grid's to give (see CameraGrid): the biggest the room allows.
-        CornerRadius = new CornerRadius(8);
+        CornerRadius = new CornerRadius(10);
         ClipToBounds = true;
         Background = Brushes.Black;
         if (mine) _picture.RenderTransform = new ScaleTransform(-1, 1);

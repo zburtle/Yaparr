@@ -117,7 +117,7 @@ public partial class ShareDialog
 
     private Control Tile(JellyfinItem item)
     {
-        var poster = new Border { Width = 92, Height = 138, CornerRadius = new CornerRadius(8), ClipToBounds = true, Background = (IBrush?)(this.TryFindResource("Hover", ActualThemeVariant, out var hover) ? hover : null) };
+        var poster = new Border { Width = 92, Height = 138, CornerRadius = new CornerRadius(10), ClipToBounds = true, Background = (IBrush?)(this.TryFindResource("Hover", ActualThemeVariant, out var hover) ? hover : null) };
         poster.Child = new TextBlock { Text = item.Name.Length > 0 ? item.Name[..1].ToUpperInvariant() : "?", FontSize = 28, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _ = LoadPosterAsync(item, poster, 92 * 2);
         var title = new TextBlock { Text = item.Name, FontSize = 12, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, MaxWidth = 92 };
@@ -192,7 +192,7 @@ public partial class ShareDialog
     {
         FilmBody.Children.Clear();
         var poster = new Border { Width = 64, Height = 96, CornerRadius = new CornerRadius(6), ClipToBounds = true, VerticalAlignment = VerticalAlignment.Top, Background = (IBrush?)(this.TryFindResource("Hover", ActualThemeVariant, out var hover) ? hover : null) };
-        poster.Child = new TextBlock { Text = item.Name.Length > 0 ? item.Name[..1].ToUpperInvariant() : "?", FontSize = 24, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        poster.Child = new TextBlock { Text = item.Name.Length > 0 ? item.Name[..1].ToUpperInvariant() : "?", FontSize = 26, Opacity = 0.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         _ = LoadPosterAsync(item, poster, 128);
 
         var details = new List<string>();

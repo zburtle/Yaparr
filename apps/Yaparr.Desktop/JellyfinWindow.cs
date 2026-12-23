@@ -36,10 +36,10 @@ public sealed class JellyfinWindow : Window
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8) };
     private readonly Grid _gridView = new() { RowDefinitions = new RowDefinitions("*") };
     private readonly Grid _seriesView = new() { RowDefinitions = new RowDefinitions("Auto,*"), IsVisible = false };
-    private readonly TextBlock _seriesTitle = new() { FontSize = 17, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _seriesTitle = new() { FontSize = 16, FontWeight = FontWeight.SemiBold, VerticalAlignment = VerticalAlignment.Center };
     private readonly ComboBox _seasons = new() { MinWidth = 160 };
     private readonly ListBox _episodes = new();
-    private readonly TextBlock _detailTitle = new() { FontSize = 15, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
+    private readonly TextBlock _detailTitle = new() { FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _detailLine = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _detailText = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Border _detail = new() { Padding = new Thickness(12, 8), IsVisible = false };

@@ -1907,7 +1907,7 @@ public partial class MainView : UserControl
         var item = new Avalonia.Controls.Button
         {
             Content = label,
-            FontSize = 17,
+            FontSize = 16,
             MinHeight = 56,
             HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
@@ -2436,9 +2436,9 @@ public partial class MainView : UserControl
         var initial = new TextBlock { Foreground = Avalonia.Media.Brushes.White, FontWeight = Avalonia.Media.FontWeight.SemiBold, FontSize = 20, HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Center, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center };
         if (picture == null && card.Name.Length > 0) initial.Text = new System.Globalization.StringInfo(card.Name).SubstringByTextElements(0, 1).ToUpperInvariant();
         head.Children.Add(new Border { Width = 48, Height = 48, CornerRadius = new Avalonia.CornerRadius(24), Background = picture ?? Yaparr.AndroidApp.Theme.TintFor(card.Name), Child = initial });
-        head.Children.Add(new TextBlock { Text = card.IsMe ? card.Name + " (you)" : card.Name, FontSize = 18, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 250, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        head.Children.Add(new TextBlock { Text = card.IsMe ? card.Name + " (you)" : card.Name, FontSize = 16, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 250, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
         body.Add(head);
-        if (card.HasStatus) body.Add(new TextBlock { Text = card.Status, FontSize = 15, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
+        if (card.HasStatus) body.Add(new TextBlock { Text = card.Status, FontSize = 14, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
         if (card.HasBio) body.Add(new TextBlock { Text = card.Bio, FontSize = 14, FontStyle = Avalonia.Media.FontStyle.Italic, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Foreground = Yaparr.AndroidApp.Theme.Brush("Ink") });
         foreach (var link in card.Links)
         {

@@ -25,7 +25,7 @@ public partial class MainView
         var boxes = new List<CheckBox>();
         foreach (var person in people)
         {
-            var box = new CheckBox { Content = new TextBlock { Text = RoomKeyReplacement.Row(person), TextWrapping = Avalonia.Media.TextWrapping.Wrap }, IsChecked = !person.LeftOut, FontSize = 17, MinHeight = 48, Margin = new Avalonia.Thickness(16, 0) };
+            var box = new CheckBox { Content = new TextBlock { Text = RoomKeyReplacement.Row(person), TextWrapping = Avalonia.Media.TextWrapping.Wrap }, IsChecked = !person.LeftOut, FontSize = 16, MinHeight = 48, Margin = new Avalonia.Thickness(16, 0) };
             boxes.Add(box);
             ActionList.Children.Add(box);
         }

@@ -46,8 +46,7 @@ public sealed class NetworkHealthView : UserControl
 
     private static IBrush LevelBrush(CheckLevel level) => Brush(level switch { CheckLevel.Ok => "Good", CheckLevel.Info => "Muted", CheckLevel.Warning => "Warn", _ => "Bad" });
 
-    private static IBrush Brush(string key) =>
-        Application.Current?.TryFindResource(key, Application.Current.ActualThemeVariant, out var r) == true && r is IBrush b ? b : Brushes.Gray;
+    private static IBrush Brush(string key) => AppTheme.Brush(key);
 
     private static string LevelGlyph(CheckLevel level) => level switch { CheckLevel.Ok => "✓", CheckLevel.Info => "•", CheckLevel.Warning => "!", _ => "✕" };
 
@@ -78,7 +77,7 @@ public sealed class NetworkHealthView : UserControl
         if (h.RttMs is { } rtt) text.Children.Add(new TextBlock { Text = $"Round trip {rtt:0} ms", Foreground = Brush("Muted"), FontSize = 12 });
         if (FixButton(h, d.Fix) is { } fix) text.Children.Add(fix);
         var row = new DockPanel { LastChildFill = true };
-        var glyph = new TextBlock { Text = LevelGlyph(d.Level), Foreground = LevelBrush(d.Level), FontWeight = FontWeight.Bold, FontSize = 15, Width = 22 };
+        var glyph = new TextBlock { Text = LevelGlyph(d.Level), Foreground = LevelBrush(d.Level), FontWeight = FontWeight.Bold, FontSize = 14, Width = 22 };
         DockPanel.SetDock(glyph, Dock.Left);
         row.Children.Add(glyph);
         row.Children.Add(text);

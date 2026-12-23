@@ -17,12 +17,12 @@ public sealed class SharerStatsView : Border
     private readonly int _targetFps;
     private readonly ChatRoom _room;
     private static readonly TimeSpan GiveUpAfter = TimeSpan.FromSeconds(10);
-    private readonly TextBlock _how = new() { FontSize = 11, Foreground = Brushes.Gray, TextTrimming = TextTrimming.CharacterEllipsis };
+    private readonly TextBlock _how = new() { FontSize = 11, Foreground = AppTheme.Brush("Muted"), TextTrimming = TextTrimming.CharacterEllipsis };
     private readonly TextBlock _rate = new() { FontSize = 13 };
     private readonly TextBlock _who = new() { FontSize = 12, TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _adapt = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, Opacity = 0.8, IsVisible = false };
     private readonly TextBlock _lower = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, Opacity = 0.8, IsVisible = false };
-    private readonly TextBlock _warning = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Orange, IsVisible = false };
+    private readonly TextBlock _warning = new() { FontSize = 11, TextWrapping = TextWrapping.Wrap, Foreground = AppTheme.Brush("Warn"), IsVisible = false };
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
     private long _frames, _bytes, _at = Environment.TickCount64, _retransmitted;
 
@@ -54,7 +54,7 @@ public sealed class SharerStatsView : Border
         buttons.Children.Add(stop);
         var title = new TextBlock { Text = "You are sharing", FontWeight = FontWeight.SemiBold };
         Child = new StackPanel { Spacing = 2, Margin = new Avalonia.Thickness(12, 10, 12, 12), Children = { title, _how, _rate, _adapt, _lower, _who, _warning, buttons } };
-        CornerRadius = new Avalonia.CornerRadius(12);
+        CornerRadius = new Avalonia.CornerRadius(14);
         BorderThickness = new Avalonia.Thickness(1);
         this.Bind(BackgroundProperty, this.GetResourceObservable("BubbleOther"));
         this.Bind(BorderBrushProperty, this.GetResourceObservable("Line"));
