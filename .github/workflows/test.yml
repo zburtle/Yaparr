@@ -73,7 +73,7 @@ jobs:
   #   test-shards         the integration tests, in four parts, balanced by how long the classes take (what is waited for there is real: connections, timeouts)
   #   test-plugins        the integration tests that run a plugin in a room, when only the plugins changed
   #   test-screen         the tests that run FFmpeg for real
-  #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones in three (the longest class on its own) and the others in three
+  #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones in five (the longest class in three, a test each) and the others in three
   # The "heavy", "acting", "streams" and "channels" runners run the classes listed and the "rest" runner everything else, so a new class is always run, on the "rest" one.
   # The jobs called "test" and "test-alone" only report whether the runners above passed (a skipped one counts): they are the required checks.
   test-quick:
@@ -86,6 +86,12 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone&Category!=Integration&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests"
@@ -117,6 +123,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
 
@@ -131,6 +143,12 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone&Category=Integration&(FullyQualifiedName~Activity|FullyQualifiedName~Whiteboard|FullyQualifiedName~Scrabble|FullyQualifiedName~Chess|FullyQualifiedName~Plugin)"
 
@@ -144,6 +162,12 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone&(FullyQualifiedName~ViewerFormatsTests|FullyQualifiedName~InProcessWindowTests|FullyQualifiedName~CapturedPictureTests|FullyQualifiedName~LowStreamTests|FullyQualifiedName~InProcessCaptureTests|FullyQualifiedName~PreviewTests|FullyQualifiedName~CameraTests|FullyQualifiedName~EncoderAllCodecsTests|FullyQualifiedName~InProcessEncoderTests|FullyQualifiedName~InProcessDecoderTests|FullyQualifiedName~H264Tests|FullyQualifiedName~H265Tests|FullyQualifiedName~Av1Tests|FullyQualifiedName~FfmpegInstallerTests|FullyQualifiedName~GraphicsAdapterTests|FullyQualifiedName~PortalPacingTests)"
@@ -235,8 +259,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: robustness
-            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests'
+          - shard: long-call
+            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests.A_call_that_goes_on'
+          - shard: lossy
+            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests.A_call_over_a_network'
+          - shard: restart
+            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests.A_member_who_restarts'
           - shard: channels
             filter: 'Run=Alone&(FullyQualifiedName~VoiceChannelTests|FullyQualifiedName~VoiceLevelingTests)'
           - shard: rest
@@ -247,6 +275,12 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
@@ -272,6 +306,12 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', 'dotnet-tools.json') }}
+          restore-keys: nuget-${{ runner.os }}-
 
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
