@@ -75,6 +75,7 @@ jobs:
   #   test-screen         the tests that run FFmpeg for real
   #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones in five (the longest class in three, a test each) and the others in three
   # The "heavy", "acting", "streams" and "channels" runners run the classes listed and the "rest" runner everything else, so a new class is always run, on the "rest" one.
+  # Every job restores the NuGet packages from a cache that nuget-cache.yml fills on master (a pull request cannot read the caches of other pull requests).
   # The jobs called "test" and "test-alone" only report whether the runners above passed (a skipped one counts): they are the required checks.
   test-quick:
     needs: changes
