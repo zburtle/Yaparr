@@ -67,7 +67,7 @@ jobs:
           fi
           cat "$GITHUB_OUTPUT"
 
-  # The Windows tests run on several runners, so that no one of them is waited on for long, and the ones that take long run only for what can change them (see
+  # The tests run on several runners, so that no one of them is waited on for long, and the ones that take long run only for what can change them (see
   # "changes"). Every test is in exactly one of them:
   #   test-quick          the unit tests (not Category=Integration), as soon as anything the tests depend on changes; the first answer,
   #   test-shards         the integration tests, in four parts, balanced by how long the classes take (what is waited for there is real: connections, timeouts)
@@ -75,7 +75,8 @@ jobs:
   #   test-screen         the tests that run FFmpeg for real
   #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones in five (the longest class in three, a test each) and the others in three
   # The "heavy", "acting", "streams" and "channels" runners run the classes listed and the "rest" runner everything else, so a new class is always run, on the "rest" one.
-  # The jobs called "test" and "test-alone" only report whether the runners above passed (a skipped one counts): they are the required checks.
+  # test-quick and test-screen run on Windows, the integration and the alone tests on Linux, where the same tests run in about half the time (a nightly run
+  # of everything on Windows is in test-windows.yml). The jobs called "test" and "test-alone" only report whether the runners above passed (a skipped one counts): they are the required checks.
   test-quick:
     needs: changes
     if: needs.changes.outputs.code == 'true'
@@ -90,59 +91,11 @@ jobs:
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone&Category!=Integration&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests"
 
-  # A trial, and not a required check: every group of unit tests on Linux, to see which pass there and how long they take (a Linux runner builds and tests
-  # about twice as fast as a Windows one). The groups that pass move from Windows.
-  test-linux-trial:
-    name: test-linux-trial (${{ matrix.name }})
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: quick
-            filter: 'Run!=Alone&Category!=Integration&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests'
-          - name: shards-heavy-1
-            filter: 'Run!=Alone&Category=Integration&(FullyQualifiedName~DirectStandbyTests|FullyQualifiedName~OneTimeLinkTests|FullyQualifiedName~MailboxSecretTests|FullyQualifiedName~MediaTreeTests|FullyQualifiedName~DirectQueueTests|FullyQualifiedName~LoneStrugglerTests|FullyQualifiedName~VoiceBeatTests|FullyQualifiedName~PortPunchTests|FullyQualifiedName~MailboxDirectTests|FullyQualifiedName~HeadlessDeviceTests|FullyQualifiedName~MediaCountersTests|FullyQualifiedName~PacketLimitTests)'
-          - name: shards-heavy-2
-            filter: 'Run!=Alone&Category=Integration&(FullyQualifiedName~PeerRelayTests|FullyQualifiedName~FileSharingNodeTests|FullyQualifiedName~TypingTests|FullyQualifiedName~QualityReportTests|FullyQualifiedName~DuplicateConnectionTests|FullyQualifiedName~ProxyAddressTests|FullyQualifiedName~RekeyTests|FullyQualifiedName~RestartTests|FullyQualifiedName~FloodBanTests|FullyQualifiedName~CameraCaptureTests|FullyQualifiedName~WatchPlaylistTests|FullyQualifiedName~KeptDeliveryTests)'
-          - name: shards-heavy-3
-            filter: 'Run!=Alone&Category=Integration&(FullyQualifiedName~FriendRelayTests|FullyQualifiedName~GatewayFallbackTests|FullyQualifiedName~ShadowQualityTests|FullyQualifiedName~VpnPortForwardTests|FullyQualifiedName~LimitedMeshTests|FullyQualifiedName~CompanionTalkTests|FullyQualifiedName~HandshakeReplayTests|FullyQualifiedName~ProfileTextTests|FullyQualifiedName~PostQuantumDirectTests|FullyQualifiedName~ActivityRoomTests|FullyQualifiedName~MoveToVelopackTests|FullyQualifiedName~UpdateRunnerTests|FullyQualifiedName~AttachmentTests)'
-          - name: shards-rest
-            filter: 'Run!=Alone&Category=Integration&FullyQualifiedName!~DirectStandbyTests&FullyQualifiedName!~OneTimeLinkTests&FullyQualifiedName!~MailboxSecretTests&FullyQualifiedName!~MediaTreeTests&FullyQualifiedName!~DirectQueueTests&FullyQualifiedName!~LoneStrugglerTests&FullyQualifiedName!~VoiceBeatTests&FullyQualifiedName!~PortPunchTests&FullyQualifiedName!~MailboxDirectTests&FullyQualifiedName!~HeadlessDeviceTests&FullyQualifiedName!~MediaCountersTests&FullyQualifiedName!~PacketLimitTests&FullyQualifiedName!~PeerRelayTests&FullyQualifiedName!~FileSharingNodeTests&FullyQualifiedName!~TypingTests&FullyQualifiedName!~QualityReportTests&FullyQualifiedName!~DuplicateConnectionTests&FullyQualifiedName!~ProxyAddressTests&FullyQualifiedName!~RekeyTests&FullyQualifiedName!~RestartTests&FullyQualifiedName!~FloodBanTests&FullyQualifiedName!~CameraCaptureTests&FullyQualifiedName!~WatchPlaylistTests&FullyQualifiedName!~KeptDeliveryTests&FullyQualifiedName!~FriendRelayTests&FullyQualifiedName!~GatewayFallbackTests&FullyQualifiedName!~ShadowQualityTests&FullyQualifiedName!~VpnPortForwardTests&FullyQualifiedName!~LimitedMeshTests&FullyQualifiedName!~CompanionTalkTests&FullyQualifiedName!~HandshakeReplayTests&FullyQualifiedName!~ProfileTextTests&FullyQualifiedName!~PostQuantumDirectTests&FullyQualifiedName!~ActivityRoomTests&FullyQualifiedName!~MoveToVelopackTests&FullyQualifiedName!~UpdateRunnerTests&FullyQualifiedName!~AttachmentTests&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests'
-          - name: alone-voice-long-call
-            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests.A_call_that_goes_on'
-          - name: alone-voice-lossy
-            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests.A_call_over_a_network'
-          - name: alone-voice-restart
-            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests.A_member_who_restarts'
-          - name: alone-voice-channels
-            filter: 'Run=Alone&(FullyQualifiedName~VoiceChannelTests|FullyQualifiedName~VoiceLevelingTests)'
-          - name: alone-voice-rest
-            filter: 'Run=Alone&FullyQualifiedName~Voice&FullyQualifiedName!~VoiceBeatRobustnessTests&FullyQualifiedName!~VoiceChannelTests&FullyQualifiedName!~VoiceLevelingTests'
-          - name: alone-other-acting
-            filter: 'Run=Alone&FullyQualifiedName~ActingQualityTests'
-          - name: alone-other-streams
-            filter: 'Run=Alone&(FullyQualifiedName~StreamFrameTests|FullyQualifiedName~LimitedMeshChurnTests)'
-          - name: alone-other-rest
-            filter: 'Run=Alone&FullyQualifiedName!~Voice&FullyQualifiedName!~ActingQualityTests&FullyQualifiedName!~StreamFrameTests&FullyQualifiedName!~LimitedMeshChurnTests'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
-
   test-shards:
     name: test-shards (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.core == 'true'
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -168,7 +121,7 @@ jobs:
   test-plugins:
     needs: changes
     if: needs.changes.outputs.code == 'true' && needs.changes.outputs.plugins == 'true' && needs.changes.outputs.core != 'true'
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -210,7 +163,7 @@ jobs:
     name: test-alone-voice (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.voice == 'true'
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
@@ -239,7 +192,7 @@ jobs:
     name: test-alone-other (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.core == 'true'
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
