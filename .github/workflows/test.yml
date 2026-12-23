@@ -70,11 +70,11 @@ jobs:
   # The Windows tests run on several runners, so that no one of them is waited on for long, and the ones that take long run only for what can change them (see
   # "changes"). Every test is in exactly one of them:
   #   test-quick          the unit tests (not Category=Integration), as soon as anything the tests depend on changes; the first answer, and the desktop app built
-  #   test-shards         the integration tests, in two halves by the classes that take longest (what is waited for there is real: connections, timeouts)
+  #   test-shards         the integration tests, in four parts, balanced by how long the classes take (what is waited for there is real: connections, timeouts)
   #   test-plugins        the integration tests that run a plugin in a room, when only the plugins changed
   #   test-screen         the tests that run FFmpeg for real
-  #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones, and the rest
-  # The "heavy" runner of a pair runs the classes listed and the other everything else, so a new class is always run, on the second.
+  #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones (the longest class on its own) and the rest, each in two
+  # The "heavy" and "slow" runners run the classes listed and the "rest" runner everything else, so a new class is always run, on the second.
   # The jobs called "test" and "test-alone" only report whether the runners above passed (a skipped one counts): they are the required checks.
   test-quick:
     needs: changes
@@ -94,6 +94,7 @@ jobs:
         run: dotnet build apps/Yaparr.Desktop -c Release
 
   test-shards:
+    name: test-shards (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.core == 'true'
     runs-on: windows-latest
@@ -101,10 +102,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: heavy
-            filter: 'Run!=Alone&Category=Integration&(FullyQualifiedName~DirectStandbyTests|FullyQualifiedName~PeerRelayTests|FullyQualifiedName~FriendRelayTests|FullyQualifiedName~GatewayFallbackTests|FullyQualifiedName~FileSharingNodeTests|FullyQualifiedName~ShadowQualityTests|FullyQualifiedName~TypingTests|FullyQualifiedName~OneTimeLinkTests|FullyQualifiedName~VpnPortForwardTests|FullyQualifiedName~MailboxSecretTests|FullyQualifiedName~QualityReportTests|FullyQualifiedName~MediaTreeTests|FullyQualifiedName~LimitedMeshTests|FullyQualifiedName~DuplicateConnectionTests|FullyQualifiedName~CompanionTalkTests|FullyQualifiedName~ProxyAddressTests|FullyQualifiedName~DirectQueueTests|FullyQualifiedName~RekeyTests|FullyQualifiedName~LoneStrugglerTests)'
+          - shard: heavy-1
+            filter: 'Run!=Alone&Category=Integration&(FullyQualifiedName~DirectStandbyTests|FullyQualifiedName~OneTimeLinkTests|FullyQualifiedName~MailboxSecretTests|FullyQualifiedName~MediaTreeTests|FullyQualifiedName~DirectQueueTests|FullyQualifiedName~LoneStrugglerTests|FullyQualifiedName~VoiceBeatTests|FullyQualifiedName~PortPunchTests|FullyQualifiedName~MailboxDirectTests|FullyQualifiedName~HeadlessDeviceTests|FullyQualifiedName~MediaCountersTests|FullyQualifiedName~PacketLimitTests)'
+          - shard: heavy-2
+            filter: 'Run!=Alone&Category=Integration&(FullyQualifiedName~PeerRelayTests|FullyQualifiedName~FileSharingNodeTests|FullyQualifiedName~TypingTests|FullyQualifiedName~QualityReportTests|FullyQualifiedName~DuplicateConnectionTests|FullyQualifiedName~ProxyAddressTests|FullyQualifiedName~RekeyTests|FullyQualifiedName~RestartTests|FullyQualifiedName~FloodBanTests|FullyQualifiedName~CameraCaptureTests|FullyQualifiedName~WatchPlaylistTests|FullyQualifiedName~KeptDeliveryTests)'
+          - shard: heavy-3
+            filter: 'Run!=Alone&Category=Integration&(FullyQualifiedName~FriendRelayTests|FullyQualifiedName~GatewayFallbackTests|FullyQualifiedName~ShadowQualityTests|FullyQualifiedName~VpnPortForwardTests|FullyQualifiedName~LimitedMeshTests|FullyQualifiedName~CompanionTalkTests|FullyQualifiedName~HandshakeReplayTests|FullyQualifiedName~ProfileTextTests|FullyQualifiedName~PostQuantumDirectTests|FullyQualifiedName~ActivityRoomTests|FullyQualifiedName~MoveToVelopackTests|FullyQualifiedName~UpdateRunnerTests|FullyQualifiedName~AttachmentTests)'
           - shard: rest
-            filter: 'Run!=Alone&Category=Integration&FullyQualifiedName!~DirectStandbyTests&FullyQualifiedName!~PeerRelayTests&FullyQualifiedName!~FriendRelayTests&FullyQualifiedName!~GatewayFallbackTests&FullyQualifiedName!~FileSharingNodeTests&FullyQualifiedName!~ShadowQualityTests&FullyQualifiedName!~TypingTests&FullyQualifiedName!~OneTimeLinkTests&FullyQualifiedName!~VpnPortForwardTests&FullyQualifiedName!~MailboxSecretTests&FullyQualifiedName!~QualityReportTests&FullyQualifiedName!~MediaTreeTests&FullyQualifiedName!~LimitedMeshTests&FullyQualifiedName!~DuplicateConnectionTests&FullyQualifiedName!~CompanionTalkTests&FullyQualifiedName!~ProxyAddressTests&FullyQualifiedName!~DirectQueueTests&FullyQualifiedName!~RekeyTests&FullyQualifiedName!~LoneStrugglerTests&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests'
+            filter: 'Run!=Alone&Category=Integration&FullyQualifiedName!~DirectStandbyTests&FullyQualifiedName!~OneTimeLinkTests&FullyQualifiedName!~MailboxSecretTests&FullyQualifiedName!~MediaTreeTests&FullyQualifiedName!~DirectQueueTests&FullyQualifiedName!~LoneStrugglerTests&FullyQualifiedName!~VoiceBeatTests&FullyQualifiedName!~PortPunchTests&FullyQualifiedName!~MailboxDirectTests&FullyQualifiedName!~HeadlessDeviceTests&FullyQualifiedName!~MediaCountersTests&FullyQualifiedName!~PacketLimitTests&FullyQualifiedName!~PeerRelayTests&FullyQualifiedName!~FileSharingNodeTests&FullyQualifiedName!~TypingTests&FullyQualifiedName!~QualityReportTests&FullyQualifiedName!~DuplicateConnectionTests&FullyQualifiedName!~ProxyAddressTests&FullyQualifiedName!~RekeyTests&FullyQualifiedName!~RestartTests&FullyQualifiedName!~FloodBanTests&FullyQualifiedName!~CameraCaptureTests&FullyQualifiedName!~WatchPlaylistTests&FullyQualifiedName!~KeptDeliveryTests&FullyQualifiedName!~FriendRelayTests&FullyQualifiedName!~GatewayFallbackTests&FullyQualifiedName!~ShadowQualityTests&FullyQualifiedName!~VpnPortForwardTests&FullyQualifiedName!~LimitedMeshTests&FullyQualifiedName!~CompanionTalkTests&FullyQualifiedName!~HandshakeReplayTests&FullyQualifiedName!~ProfileTextTests&FullyQualifiedName!~PostQuantumDirectTests&FullyQualifiedName!~ActivityRoomTests&FullyQualifiedName!~MoveToVelopackTests&FullyQualifiedName!~UpdateRunnerTests&FullyQualifiedName!~AttachmentTests&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -222,9 +227,18 @@ jobs:
           if-no-files-found: error
 
   test-alone-voice:
+    name: test-alone-voice (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.voice == 'true'
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: robustness
+            filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests'
+          - shard: rest
+            filter: 'Run=Alone&FullyQualifiedName~Voice&FullyQualifiedName!~VoiceBeatRobustnessTests'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -233,12 +247,21 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run=Alone&FullyQualifiedName~Voice"
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
 
   test-alone-other:
+    name: test-alone-other (${{ matrix.shard }})
     needs: changes
     if: needs.changes.outputs.core == 'true'
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: slow
+            filter: 'Run=Alone&FullyQualifiedName!~Voice&(FullyQualifiedName~ActingQualityTests|FullyQualifiedName~StreamFrameTests|FullyQualifiedName~LimitedMeshChurnTests)'
+          - shard: rest
+            filter: 'Run=Alone&FullyQualifiedName!~Voice&FullyQualifiedName!~ActingQualityTests&FullyQualifiedName!~StreamFrameTests&FullyQualifiedName!~LimitedMeshChurnTests'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -247,7 +270,7 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run=Alone&FullyQualifiedName!~Voice"
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "${{ matrix.filter }}"
 
   test-alone:
     needs: [changes, test-alone-voice, test-alone-other]
