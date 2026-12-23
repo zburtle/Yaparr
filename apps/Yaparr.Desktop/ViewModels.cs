@@ -510,6 +510,7 @@ public sealed class MessageVm : Observable
         DeliveryState.Sending => "   …",
         DeliveryState.Delivered => "   ✓",
         DeliveryState.PartlyDelivered => $"   ✓ {d.Delivered} of {d.Total}{(d.Final ? "" : " · right-click to retry")}",
+        DeliveryState.NotDelivered when d.Total == 0 => "   (nobody was online to receive it)",
         DeliveryState.NotDelivered => $"   ⚠ not delivered{(d.Final ? "" : " · right-click to retry")}",
         DeliveryState.Queued => "   (nobody online yet; it will be handed over when someone connects)",
         _ => "",
@@ -586,15 +587,16 @@ public sealed class MessageVm : Observable
         DeliveryState.Sending => "Sending…",
         DeliveryState.Delivered => "Delivered",
         DeliveryState.PartlyDelivered => $"Delivered to {d.Delivered} of {d.Total}{(d.Final ? "" : " · right-click to retry")}",
+        DeliveryState.NotDelivered when d.Total == 0 => "Nobody was online to receive it",
         DeliveryState.NotDelivered => $"Not delivered{(d.Final ? "" : " · right-click to retry")}",
         DeliveryState.Queued => "Waiting for someone to come online",
         _ => "",
     };
     public bool HasStatus => Status.Length > 0;
-    public bool IsFailed => IsMine && Delivery is { State: DeliveryState.NotDelivered };
+    public bool IsFailed => IsMine && Delivery is { State: DeliveryState.NotDelivered, Total: > 0 };
 
     public string Display => IsSystem ? Text : $"{Time.LocalDateTime:HH:mm}  {Sender}: {Text}{Suffix}";
-    public string Kind => IsSystem ? "system" : IsCatchUp ? "missed" : CanRetry ? "failed" : IsMine ? "mine" : "normal";
+    public string Kind => IsSystem ? "system" : IsCatchUp ? "missed" : CanRetry && Delivery is { Total: > 0 } ? "failed" : IsMine ? "mine" : "normal";
 
     public static MessageVm System(string text) => new(DateTimeOffset.Now, "", text, isSystem: true);
 }

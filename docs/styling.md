@@ -77,7 +77,7 @@ A circle is `RadiusPill`, not half of its width, so it stays round when its size
 
 ## Space
 
-Spacing is a 4-pixel grid: 4, 8, 12, 16, 24 and 32 (`SpaceXs`, `SpaceSm`, `SpaceMd`, `SpaceLg`, `SpaceXl`; the tokens are uniform thicknesses, for the rest write the numbers). Use these for new markup. Older markup has half steps (2, 6, 10, 14, 18) that look fine and have been left alone, and a new screen should not add more.
+Spacing is a 4-pixel grid: 4, 8, 12, 16, 24 and 32 (`SpaceXs`, `SpaceSm`, `SpaceMd`, `SpaceLg`, `SpaceXl`; the tokens are uniform thicknesses, for the rest write the numbers). Use these everywhere in markup. A gap of 2 is allowed for a hairline between touching things; 6, 10, 14 and 18 have been moved onto the grid and should not come back.
 
 - Space inside a control: 8 to 12 on the desktop, 12 to 16 on Android.
 - Space between controls in a row or a column: 8 (4 when they are one group, 16 between groups).
@@ -93,10 +93,14 @@ From the back to the front: `AppBg`, `Surface` (a panel or a card, hairline `Lin
 
 ## Buttons and fields
 
+- **Lists you choose from** (settings pages, rooms, people): the chosen row is the quiet `Selected` fill with `Ink` text, a row under the pointer is `Hover`. On Android a row that opens a page ends in a chevron.
 - **Normal button:** `Hover` fill, `Line` border, `RadiusMd`, `FontBody`. It darkens a shade under the pointer and when pressed, and dips to 97% for 80 ms when pressed.
 - **Main action:** `Classes="primary"`: `Accent` fill, white `SemiBold` text. One per screen or dialog. A destructive action is not primary: it is a normal button in `Bad` text, with a confirmation.
 - **Quiet action:** `Classes="ghost"`: no fill, `Muted` text, a `Hover` fill under the pointer. For the small buttons in a row of things.
-- **Text boxes:** `RadiusMd`, and the border turns `Accent` on focus.
+- **Text boxes:** `RadiusMd`, and the border turns `Accent` on focus. On Android a field is filled with `Surface` and edged with `Line`, so it sits on the page and does not look like a hole in it.
+- **Empty lists:** one line of what it is and, when there is something to do about it, one button for that ("Add a friend").
+- **A page that scrolls under its edge** (the settings pages) fades out at the bottom instead of stopping mid-line.
+- **Delivery:** a message nobody was online to receive is shown plainly, not in the red of a failed one. Red is for a send that went wrong.
 - **Disabled:** the main action fades to 45% opacity; other buttons use the theme's disabled look.
 - **Touch (Android):** a button is at least 44 pixels high and wide, with 12 pixels of padding above and below the text. Rows that can be tapped are at least 48 high. A small icon button gets its size from its padding, not from a bigger icon.
 
@@ -128,6 +132,8 @@ Everything else, including every colour in the table above, is the same.
 ## Checking a change
 
 Before you commit markup or code that draws:
+
+`StylingRulesTests` runs the searches below for font sizes, corner radii, solid hex colours in markup and named colours in code, so most slips fail the tests. It cannot judge the rest, so also:
 
 1. Look at it in both the light and the dark theme.
 2. Search what you wrote for the things that should not be there:

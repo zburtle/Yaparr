@@ -79,7 +79,7 @@
             <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
             <Setter Property="Padding" Value="16,12" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
-        </Style>
+                    </Style>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="{DynamicResource Accent}" />
             <Setter Property="Foreground" Value="White" />
@@ -95,7 +95,12 @@
         </Style>
         <Style Selector="TextBox">
             <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
-            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="Padding" Value="12,12" />
+        </Style>
+        <!-- A field sits on the surface, not below it: lighter than the page in the dark theme, with a hairline edge. -->
+        <Style Selector="TextBox /template/ Border#PART_BorderElement">
+            <Setter Property="Background" Value="{DynamicResource Surface}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
         </Style>
         <!-- Line icons: ink-coloured strokes in place of emoji, so they match the theme and look the same on every phone. -->
         <Style Selector="Path.ic">

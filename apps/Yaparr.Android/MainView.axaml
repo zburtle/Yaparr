@@ -28,19 +28,19 @@
                 <TextBlock Text="Chat and voice with no server. Make a room and send its invite to the people you want in it."
                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 <TextBlock Text="Have you used Yaparr before?" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Margin="0,28,0,4" Foreground="{DynamicResource Ink}" />
-                <Button x:Name="NewHereButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="18,14" Click="NewHereClicked">
+                <Button x:Name="NewHereButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,16" Click="NewHereClicked">
                     <StackPanel Spacing="2">
                         <TextBlock Text="No, I'm new here" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" />
                         <TextBlock Text="Make a new account on this phone." FontSize="{DynamicResource FontSecondary}" Opacity="0.85" TextWrapping="Wrap" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="HaveAccountButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="18,14" Click="HaveAccountClicked">
+                <Button x:Name="HaveAccountButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,16" Click="HaveAccountClicked">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Yes, I already have an account" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" />
                         <TextBlock Text="Bring it to this phone, from your computer or from a backup. People then see you as one person." FontSize="{DynamicResource FontSecondary}" Opacity="0.75" TextWrapping="Wrap" />
                     </StackPanel>
                 </Button>
-                <TextBlock Text="Learn more about starting on a new device" Tag="accounts" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                <TextBlock Text="Learn more about starting on a new device" Tag="accounts" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
             </StackPanel>
         </ScrollViewer>
 
@@ -63,25 +63,25 @@
                 <TextBlock Text="Bring your account here" FontSize="{DynamicResource FontDisplay}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                 <TextBlock Text="Your name, your rooms and the people you blocked come with it. Where is your account now?"
                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
-                <Button x:Name="LinkStartButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="18,14" Margin="0,12,0,0" Click="LinkStartClicked">
+                <Button x:Name="LinkStartButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,16" Margin="0,12,0,0" Click="LinkStartClicked">
                     <StackPanel Spacing="2">
                         <TextBlock Text="On my computer" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" />
                         <TextBlock Text="Link this phone to it by scanning a QR code. Both stay signed in as you." FontSize="{DynamicResource FontSecondary}" Opacity="0.85" TextWrapping="Wrap" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="RestoreStartButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="18,14" Click="RestoreClicked">
+                <Button x:Name="RestoreStartButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,16" Click="RestoreClicked">
                     <StackPanel Spacing="2">
                         <TextBlock Text="In a backup file" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" />
                         <TextBlock Text="Use a backup made in Settings, Backup. For a new phone; if your old one is still in use, link instead." FontSize="{DynamicResource FontSecondary}" Opacity="0.75" TextWrapping="Wrap" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="ServerRestoreStartButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="18,14" Click="ServerRestoreStartClicked">
+                <Button x:Name="ServerRestoreStartButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,16" Click="ServerRestoreStartClicked">
                     <StackPanel Spacing="2">
                         <TextBlock Text="From Yaparr Cloud" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" />
                         <TextBlock Text="Sign in to Yaparr Cloud with your Sync key. For a new phone." FontSize="{DynamicResource FontSecondary}" Opacity="0.75" TextWrapping="Wrap" />
                     </StackPanel>
                 </Button>
-                <TextBlock Text="Learn more about starting on a new device" Tag="accounts" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                <TextBlock Text="Learn more about starting on a new device" Tag="accounts" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                 <TextBlock x:Name="ExistingStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                 <Button Content="Back" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="WelcomeBackClicked" />
             </StackPanel>
@@ -122,20 +122,20 @@
 
         <!-- The rooms and direct chats, the one with the newest message first. -->
         <Grid x:Name="ListPanel" IsVisible="False" RowDefinitions="Auto,Auto,*">
-            <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,10">
+            <Border Grid.Row="0" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,12">
                 <Grid ColumnDefinitions="*,Auto,Auto">
                     <TextBlock Text="Chats" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
                     <!-- Search the messages this phone holds. -->
-                    <Button Grid.Column="1" Height="44" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
+                    <Button Grid.Column="1" Height="44" Padding="12,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
                             AutomationProperties.Name="Search messages" Click="SearchClicked">
                         <Path Classes="ic" Data="M7,2.5 A4.5,4.5 0 1 0 7,11.5 A4.5,4.5 0 1 0 7,2.5 M10.4,10.4 L13.5,13.5" />
                     </Button>
                     <!-- What you may have missed; the number is how many are not seen yet. -->
-                    <Button Grid.Column="2" Height="44" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
+                    <Button Grid.Column="2" Height="44" Padding="12,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
                             AutomationProperties.Name="Notifications" Click="NotificationsClicked">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
                             <Path Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" />
-                            <Border x:Name="NotificationsBadge" IsVisible="False" Background="{DynamicResource Accent}" CornerRadius="{DynamicResource RadiusMd}" MinWidth="20" Height="20" Padding="6,0" VerticalAlignment="Center">
+                            <Border x:Name="NotificationsBadge" IsVisible="False" Background="{DynamicResource Accent}" CornerRadius="{DynamicResource RadiusMd}" MinWidth="20" Height="20" Padding="8,0" VerticalAlignment="Center">
                                 <TextBlock x:Name="NotificationsBadgeText" Foreground="White" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
                         </StackPanel>
@@ -151,7 +151,7 @@
                 </Border>
                 <!-- This version is missing a security fix that a newer release has. It stays until the app is updated. -->
                 <Border x:Name="SecurityBanner" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Warn}" BorderThickness="0,0,0,2" Padding="16,8">
-                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                         <TextBlock x:Name="SecurityText" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
                         <Button Grid.Column="1" Content="Update" Classes="primary" VerticalAlignment="Center" Click="SecurityUpdateClicked" />
                     </Grid>
@@ -162,7 +162,7 @@
                 <ListBox x:Name="ChatList" Background="Transparent" SelectionChanged="ChatSelected">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="local:Chat">
-                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,6" Background="Transparent" Holding="ChatHeld">
+                            <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,8" Background="Transparent" Holding="ChatHeld">
                                 <Panel Width="46" Height="46">
                                     <Border CornerRadius="{DynamicResource RadiusXl}" Background="{Binding Tint}">
                                         <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}"
@@ -175,7 +175,7 @@
                                 <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="2">
                                     <Grid ColumnDefinitions="Auto,*,Auto">
                                         <Path IsVisible="{Binding IsPinned}" Data="M3,0.5 H7 M3.5,0.5 L3.2,4.2 L1.2,6.2 H8.8 L6.8,4.2 L6.5,0.5 M5,6.2 V10.5" Stroke="{DynamicResource Muted}"
-                                              StrokeThickness="1.1" StrokeLineCap="Round" StrokeJoin="Round" Width="10" Height="11" Margin="0,0,6,0" VerticalAlignment="Center" />
+                                              StrokeThickness="1.1" StrokeLineCap="Round" StrokeJoin="Round" Width="10" Height="11" Margin="0,0,8,0" VerticalAlignment="Center" />
                                         <TextBlock Grid.Column="1" Text="{Binding Title}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                                         <TextBlock Grid.Column="2" Text="{Binding LastTimeText}" FontSize="{DynamicResource FontSmall}" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
                                     </Grid>
@@ -207,10 +207,10 @@
 
         <!-- Friends: requests waiting for you, your friends, and the requests you sent. -->
         <Grid x:Name="FriendsPanel" IsVisible="False" RowDefinitions="Auto,*">
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,10">
-                <Grid ColumnDefinitions="*,Auto">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,12">
+                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
                     <TextBlock Text="Friends" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
-                    <Button Grid.Column="1" Height="44" Padding="10,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
+                    <Button Grid.Column="1" Height="44" Padding="12,0" VerticalAlignment="Center" VerticalContentAlignment="Center" Background="Transparent"
                             AutomationProperties.Name="Add a friend" Click="AddFriendClicked">
                         <Path Classes="ic" Data="M6,7 A2.4,2.4 0 1 0 6,2.2 A2.4,2.4 0 1 0 6,7 M1.8,13.5 C1.8,10.8 3.6,9.2 6,9.2 C8.4,9.2 10.2,10.8 10.2,13.5 M12.5,5 V9 M10.5,7 H14.5" />
                     </Button>
@@ -221,7 +221,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="local:FriendRowVm">
                             <StackPanel>
-                                <TextBlock Text="{Binding Header}" IsVisible="{Binding ShowHeader}" FontSize="{DynamicResource FontSmall}" Margin="4,10,0,4" Foreground="{DynamicResource Muted}" />
+                                <TextBlock Text="{Binding Header}" IsVisible="{Binding ShowHeader}" FontSize="{DynamicResource FontSmall}" Margin="4,12,0,4" Foreground="{DynamicResource Muted}" />
                                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,4">
                                     <Panel Width="42" Height="42">
                                         <Border CornerRadius="{DynamicResource RadiusXl}" Background="{Binding Tint}">
@@ -234,24 +234,27 @@
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                                         <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" FontSize="{DynamicResource FontSecondary}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-                                        <Button Content="Accept" Classes="primary" Padding="12,6" IsVisible="{Binding IsRequest}" Tag="{Binding Id}" Click="FriendRowAcceptClicked" />
-                                        <Button Content="Decline" Padding="12,6" IsVisible="{Binding IsRequest}" Tag="{Binding Id}" Click="FriendRowDeclineClicked" />
-                                        <Button Content="Cancel" Padding="12,6" IsVisible="{Binding IsAsked}" Tag="{Binding Id}" Click="FriendRowCancelClicked" />
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                        <Button Content="Accept" Classes="primary" Padding="12,8" IsVisible="{Binding IsRequest}" Tag="{Binding Id}" Click="FriendRowAcceptClicked" />
+                                        <Button Content="Decline" Padding="12,8" IsVisible="{Binding IsRequest}" Tag="{Binding Id}" Click="FriendRowDeclineClicked" />
+                                        <Button Content="Cancel" Padding="12,8" IsVisible="{Binding IsAsked}" Tag="{Binding Id}" Click="FriendRowCancelClicked" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
-                <TextBlock x:Name="FriendsEmpty" Text="No friends yet. Tap the person with the plus to add one, or ask from a chat's menu."
-                           TextWrapping="Wrap" TextAlignment="Center" Margin="32" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" IsVisible="False" />
+                <StackPanel VerticalAlignment="Center" Spacing="12">
+                    <TextBlock x:Name="FriendsEmpty" Text="No friends yet. Add one by their ID, or from a chat's menu."
+                               TextWrapping="Wrap" TextAlignment="Center" Margin="32,0" Foreground="{DynamicResource Muted}" IsVisible="False" />
+                    <Button Content="Add a friend" Classes="primary" HorizontalAlignment="Center" Click="AddFriendClicked" IsVisible="{Binding #FriendsEmpty.IsVisible}" />
+                </StackPanel>
             </Grid>
         </Grid>
 
         <!-- Voice: the voice channels of all your rooms, the ones with people in them first. -->
         <Grid x:Name="VoiceTabPanel" IsVisible="False" RowDefinitions="Auto,*">
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,10">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,44,8,12">
                 <Grid Height="40">
                     <TextBlock Text="Voice" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
                 </Grid>
@@ -261,7 +264,7 @@
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="local:VoiceRowVm">
                             <StackPanel>
-                                <TextBlock Text="{Binding Header}" IsVisible="{Binding ShowHeader}" FontSize="{DynamicResource FontSmall}" Margin="4,10,0,4" Foreground="{DynamicResource Muted}" />
+                                <TextBlock Text="{Binding Header}" IsVisible="{Binding ShowHeader}" FontSize="{DynamicResource FontSmall}" Margin="4,12,0,4" Foreground="{DynamicResource Muted}" />
                                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="4,4">
                                     <Border Width="42" Height="42" CornerRadius="{DynamicResource RadiusPill}" Background="{Binding Tint}">
                                         <TextBlock Text="{Binding Initial}" Foreground="White" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -270,7 +273,7 @@
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                                         <TextBlock Text="{Binding Detail}" FontSize="{DynamicResource FontSecondary}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                     </StackPanel>
-                                    <Button Grid.Column="2" Content="Join" Padding="14,6" VerticalAlignment="Center" IsVisible="{Binding CanJoin}" Tag="{Binding}" Click="VoiceRowJoinClicked" />
+                                    <Button Grid.Column="2" Content="Join" Padding="16,8" VerticalAlignment="Center" IsVisible="{Binding CanJoin}" Tag="{Binding}" Click="VoiceRowJoinClicked" />
                                     <TextBlock Grid.Column="2" Text="You're here" IsVisible="{Binding InCall}" FontSize="{DynamicResource FontSecondary}" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
                                 </Grid>
                             </StackPanel>
@@ -284,13 +287,13 @@
 
         <!-- The notifications: messages that were worth one while the app was not open, newest first. Tapping one opens its chat. -->
         <Grid x:Name="NotificationsPanel" IsVisible="False" RowDefinitions="Auto,*">
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,8,10">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,8,12">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" AutomationProperties.Name="Back" Click="NotificationsBackClicked" />
+                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Accent}" AutomationProperties.Name="Back" Click="NotificationsBackClicked" />
                     <TextBlock Grid.Column="1" Text="Notifications" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
-                    <Button x:Name="NotificationsMarkAll" Grid.Column="2" Content="Mark seen" FontSize="{DynamicResource FontSecondary}" Height="44" Padding="10,0" VerticalContentAlignment="Center"
+                    <Button x:Name="NotificationsMarkAll" Grid.Column="2" Content="Mark seen" FontSize="{DynamicResource FontSecondary}" Height="44" Padding="12,0" VerticalContentAlignment="Center"
                             Background="Transparent" Foreground="{DynamicResource Accent}" Click="NotificationsMarkAllClicked" />
-                    <Button x:Name="NotificationsClear" Grid.Column="3" Content="Clear" FontSize="{DynamicResource FontSecondary}" Height="44" Padding="10,0" VerticalContentAlignment="Center"
+                    <Button x:Name="NotificationsClear" Grid.Column="3" Content="Clear" FontSize="{DynamicResource FontSecondary}" Height="44" Padding="12,0" VerticalContentAlignment="Center"
                             Background="Transparent" Foreground="{DynamicResource Muted}" Click="NotificationsClearClicked" />
                 </Grid>
             </Border>
@@ -298,13 +301,13 @@
                 <ListBox x:Name="NotificationList" Background="Transparent" SelectionChanged="NotificationSelected" AutomationProperties.Name="Notifications">
                     <ListBox.ItemTemplate>
                         <DataTemplate x:DataType="local:NotificationRow">
-                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="4,6">
-                                <Ellipse Width="10" Height="10" Margin="0,6,12,0" VerticalAlignment="Top" Fill="{DynamicResource Accent}" Opacity="{Binding DotOpacity}" />
+                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="4,8">
+                                <Ellipse Width="10" Height="10" Margin="0,8,12,0" VerticalAlignment="Top" Fill="{DynamicResource Accent}" Opacity="{Binding DotOpacity}" />
                                 <StackPanel Grid.Column="1" Spacing="2">
                                     <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                                     <TextBlock Text="{Binding Body}" IsVisible="{Binding ShowBody}" FontSize="{DynamicResource FontSecondary}" MaxLines="2" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                     <TextBlock Text="{Binding OutcomeText}" IsVisible="{Binding ShowOutcome}" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
-                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0" IsVisible="{Binding CanAnswer}">
+                                    <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0" IsVisible="{Binding CanAnswer}">
                                         <Button Content="Join" Classes="primary" Padding="16,8" Tag="{Binding Id}" Click="NotificationJoinClicked" />
                                         <Button Content="Decline" Padding="16,8" Tag="{Binding Id}" Click="NotificationDeclineClicked" />
                                     </StackPanel>
@@ -325,9 +328,9 @@
 
         <!-- Search: the messages this phone holds, newest first. Tapping one opens its chat at the message. -->
         <Grid x:Name="SearchPanel" IsVisible="False" RowDefinitions="Auto,Auto,*">
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,8,10">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,8,12">
                 <Grid ColumnDefinitions="Auto,*">
-                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" AutomationProperties.Name="Back" Click="SearchBackClicked" />
+                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Accent}" AutomationProperties.Name="Back" Click="SearchBackClicked" />
                     <TextBox x:Name="SearchBox" Grid.Column="1" VerticalAlignment="Center" PlaceholderText="Search messages" TextChanged="SearchChanged" AutomationProperties.Name="Search" />
                 </Grid>
             </Border>
@@ -336,7 +339,7 @@
             <ListBox x:Name="SearchList" Grid.Row="2" Background="Transparent" SelectionChanged="SearchSelected" AutomationProperties.Name="Results">
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="local:SearchRowView">
-                        <Grid ColumnDefinitions="*,Auto" Margin="4,6">
+                        <Grid ColumnDefinitions="*,Auto" Margin="4,8">
                             <StackPanel Spacing="2">
                                 <TextBlock Text="{Binding Heading}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                                 <TextBlock local:SnippetText.Parts="{Binding Parts}" FontSize="{DynamicResource FontSecondary}" MaxLines="3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
@@ -350,9 +353,9 @@
 
         <!-- Settings: who you are, how the app looks, and the microphone. -->
         <Grid x:Name="SettingsPanel" IsVisible="False" RowDefinitions="Auto,*">
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,8,10">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,8,12">
                 <Grid ColumnDefinitions="Auto,*">
-                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="SettingsBackClicked" />
+                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="SettingsBackClicked" />
                     <TextBlock Grid.Column="1" Text="Settings" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
                 </Grid>
             </Border>
@@ -360,71 +363,98 @@
             <Grid x:Name="SettingsBody" Grid.Row="1" ColumnDefinitions="*,0">
                 <ScrollViewer x:Name="SettingsListScroll">
                     <StackPanel x:Name="SettingsList" Margin="12,12,12,32" Spacing="4" MaxWidth="520">
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="you" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="You &amp; appearance" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Name, picture, theme" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="you" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="You &amp; appearance" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Name, picture, theme" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="account" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="Account" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Your devices and backup" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="account" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Account" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Your devices and backup" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="privacy" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="Privacy &amp; security" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="App lock, typing, read receipts, encryption" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="privacy" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Privacy &amp; security" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="App lock, typing, read receipts, encryption" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="voice" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="Voice" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Microphone and volume" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="voice" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Voice" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Microphone and volume" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="network" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="Network" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Why connecting may fail" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="network" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Network" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Why connecting may fail" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="notifications" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="Notifications" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Alerts and background" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="notifications" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Notifications" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Alerts and background" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="cloud" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="Yaparr Cloud" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Account, sync and push" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="cloud" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Yaparr Cloud" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Account, sync and push" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="diagnostics" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="Diagnostics" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Logs and what to send for a problem" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="diagnostics" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="Diagnostics" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Logs and what to send for a problem" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
-                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Tag="about" Click="SettingsSectionClicked">
-                            <StackPanel>
-                                <TextBlock Text="About" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
-                                <TextBlock Text="Version and updates" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                            </StackPanel>
+                        <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="16,12" Tag="about" Click="SettingsSectionClicked">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock Text="About" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
+                                    <TextBlock Text="Version and updates" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                                </StackPanel>
+                                <Path Grid.Column="1" Classes="ic" Data="M9 6l6 6-6 6" Stroke="{DynamicResource Muted}" Width="16" Height="16" VerticalAlignment="Center" />
+                            </Grid>
                         </Button>
                     </StackPanel>
                 </ScrollViewer>
                 <ScrollViewer x:Name="SettingsPageScroll" Grid.Column="1" IsVisible="False">
-                    <StackPanel Margin="16,12,16,32" Spacing="10" MaxWidth="520" HorizontalAlignment="Left">
-                        <StackPanel x:Name="Section_you" Spacing="10" IsVisible="False">
+                    <StackPanel Margin="16,12,16,32" Spacing="12" MaxWidth="520" HorizontalAlignment="Left">
+                        <StackPanel x:Name="Section_you" Spacing="12" IsVisible="False">
                     <TextBlock Text="You" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                         <Border x:Name="MyPicture" Width="64" Height="64" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource Accent}">
                             <TextBlock x:Name="MyPictureInitial" Foreground="White" FontWeight="SemiBold" FontSize="{DynamicResource FontDisplay}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Border>
-                        <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                        <StackPanel Grid.Column="1" Spacing="8" VerticalAlignment="Center">
                             <TextBlock Text="Your picture. The people you are connected to see it next to your messages, and your other devices use it too." TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <Button Content="Choose picture" Click="ChoosePictureClicked" />
@@ -439,7 +469,7 @@
                     </Grid>
                     <TextBlock x:Name="SettingsNote" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Accent}" />
 
-                    <TextBlock Text="Your ID" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Your ID" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="Send it to someone so they can start a chat with you. A direct chat shows each of you the other's IP address, so only give it to people you trust." TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                     <TextBlock x:Name="MyIdText" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Ink}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
@@ -447,7 +477,7 @@
                         <Button x:Name="TapShareButton" Content="Tap to share" Click="TapShareClicked" />
                         <Button Content="Copy ID" Click="CopyMyIdClicked" />
                     </StackPanel>
-                    <Border x:Name="TapSharePanel" IsVisible="False" BorderThickness="1" BorderBrush="{DynamicResource Accent}" CornerRadius="{DynamicResource RadiusMd}" Padding="14">
+                    <Border x:Name="TapSharePanel" IsVisible="False" BorderThickness="1" BorderBrush="{DynamicResource Accent}" CornerRadius="{DynamicResource RadiusMd}" Padding="16">
                         <StackPanel Spacing="8">
                             <TextBlock x:Name="TapShareText" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
                             <Button Content="Done" HorizontalAlignment="Left" Click="TapShareDoneClicked" />
@@ -455,10 +485,10 @@
                     </Border>
                     <TextBlock x:Name="MyIdNote" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" />
 
-                    <TextBlock Text="Status and about me" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Status and about me" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="All optional, and shown to everyone in your rooms. The same on your other devices." TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                     <Grid ColumnDefinitions="64,*" ColumnSpacing="8">
-                        <TextBox x:Name="StatusEmojiBox" MaxLength="16" PlaceholderText="🙂" Padding="4,10" TextAlignment="Center" HorizontalContentAlignment="Center" />
+                        <TextBox x:Name="StatusEmojiBox" MaxLength="16" PlaceholderText="🙂" Padding="4,12" TextAlignment="Center" HorizontalContentAlignment="Center" />
                         <TextBox x:Name="StatusTextBox" Grid.Column="1" MaxLength="80" PlaceholderText="What are you up to?" />
                     </Grid>
                     <CheckBox x:Name="DoNotDisturbCheck" Content="Do Not Disturb (no notifications on any of your devices)" Click="DoNotDisturbClicked" />
@@ -472,39 +502,39 @@
                     </StackPanel>
                     <TextBlock x:Name="ProfileNote" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" />
 
-                    <TextBlock Text="Appearance" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                    <TextBlock Text="Appearance" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                         <Button x:Name="ThemeSystem" Content="System" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="System" />
                         <Button x:Name="ThemeLight" Grid.Column="1" Content="Light" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="Light" />
                         <Button x:Name="ThemeDark" Grid.Column="2" Content="Dark" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ThemeClicked" Tag="Dark" />
                     </Grid>
                         </StackPanel>
-                        <StackPanel x:Name="Section_account" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_account" Spacing="12" IsVisible="False">
                     <TextBlock Text="Account" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <TextBlock Text="Your devices" FontWeight="SemiBold" Margin="0,0,0,0" Foreground="{DynamicResource Muted}" />
                     <StackPanel x:Name="MyDeviceList" Spacing="8" />
-                    <TextBlock Text="Backup" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Backup" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="A backup is a copy of your account, room keys and message history, to bring back on a new phone if you lose this one." TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about backups" Tag="backups" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock Text="Learn more about backups" Tag="backups" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                     <Button HorizontalAlignment="Stretch" Content="Back up this phone's account" Click="BackupClicked" />
                         </StackPanel>
-                        <StackPanel x:Name="Section_privacy" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_privacy" Spacing="12" IsVisible="False">
                     <TextBlock Text="Privacy &amp; security" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,0,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="TypingCheck" Content="Show when people are typing, and let them see when I am" Click="TypingChanged" />
                     <TextBlock Text="Only in direct chats and rooms of up to 25 people. Turned off, you neither send nor see it." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Read receipts" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="ReadReceiptsCheck" Content="In direct chats, let people see when I have read their messages, and see when they have read mine" Click="ReadReceiptsChanged" />
                     <TextBlock Text="Off unless you turn it on, and the same on all your devices. You only see it from people who have it on too." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Link previews" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="LinkPreviewCheck" Content="Show a preview under the links I send" Click="LinkPreviewChanged" />
                     <TextBlock Text="Sends the page's title and picture with a link you send." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about link previews" Tag="link-previews" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
-                    <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Learn more about link previews" Tag="link-previews" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock Text="Encryption" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="RequirePostQuantumCheck" Content="Only connect with post-quantum encryption" Click="RequirePostQuantumChanged" />
                     <TextBlock Text="You will not connect to anyone who has not updated Yaparr, including your own other devices." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
 
-                    <TextBlock Text="App lock" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="App lock" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="{x:Static identity:AppLock.Explanation}" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                     <TextBox x:Name="LockOldBox" TextInputOptions.ContentType="Password" TextInputOptions.IsSensitive="True" PasswordChar="•" PlaceholderText="Current passphrase" />
                     <RadioButton x:Name="LockOwnChoice" GroupName="lock" Content="A passphrase of its own" IsChecked="True" IsCheckedChanged="LockChoiceChanged" />
@@ -521,7 +551,7 @@
                     <Button x:Name="BiometricLockButton" IsVisible="False" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="BiometricLockClicked" />
                     <TextBlock x:Name="BiometricLockNote" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" Text="Opens Yaparr with the fingerprint or face you use for the phone, instead of typing. It stops working when a fingerprint or face is added to the phone, and then the passphrase is needed. The passphrase always works." />
                         </StackPanel>
-                        <StackPanel x:Name="Section_voice" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_voice" Spacing="12" IsVisible="False">
                     <TextBlock Text="Voice" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <CheckBox x:Name="AlwaysOnCheck" Content="Send all the time, not only when I talk" Click="VoiceSettingChanged" />
                     <StackPanel>
@@ -536,26 +566,26 @@
                     <CheckBox x:Name="NoiseRemovalCheck" Content="Remove background noise" Click="VoiceSettingChanged" />
                     <TextBlock Text="Takes fans, typing, traffic and other noise out of your microphone (RNNoise), and sends only what sounds like speech. Echo is taken out by Android itself, as in a phone call." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
-                        <StackPanel x:Name="Section_network" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_network" Spacing="12" IsVisible="False">
                     <TextBlock Text="Network" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <TextBlock Text="Looks at how this phone can be reached and why connecting to someone may fail." TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
-                    <Border x:Name="GatewayBanner" IsVisible="False" CornerRadius="{DynamicResource RadiusSm}" Padding="10,8" BorderThickness="1" BorderBrush="{DynamicResource Line}">
+                    <Border x:Name="GatewayBanner" IsVisible="False" CornerRadius="{DynamicResource RadiusSm}" Padding="12,8" BorderThickness="1" BorderBrush="{DynamicResource Line}">
                         <StackPanel Spacing="2">
                             <TextBlock x:Name="GatewayBannerTitle" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
                             <TextBlock x:Name="GatewayBannerText" FontSize="{DynamicResource FontSecondary}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
                     </Border>
                     <Button HorizontalAlignment="Stretch" Content="Check the connection" Click="NetworkClicked" />
-                    <TextBlock Text="Relaying" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Relaying" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="RelayCheck" Content="Help others connect" Click="RelayChanged" />
                     <TextBlock x:Name="RelayPausedText" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Ink}" />
                     <TextBlock Text="Lets people in your rooms who can't reach each other still chat, call and watch screens, by passing it through your connection. It stays encrypted, so you can't see it. Leave this on: without people helping, some can't connect at all. It pauses by itself on mobile data, other metered networks and battery saver." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="FriendRelayCheck" Content="Relay for friends" Click="RelayChanged" />
                     <TextBlock Text="Friends and your other devices can reach people, and be reached, through your connection, even when you are not in the same room. It stays encrypted, but you can see who they talk to. When a friend's router is hard to get through, your address is listed with theirs, so people looking for them can find you. It pauses on mobile data and battery saver, and only works when your own connection can be reached from outside." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Networks that block UDP" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Networks that block UDP" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="GatewayCheck" Content="Use Yaparr Cloud for messages when this network blocks UDP" Click="GatewayClicked" />
                     <TextBlock Text="Needs you to be signed in to Yaparr Cloud. Passes Yaparr's traffic on through it when this network blocks UDP: enough for messages and voice, not for screen sharing." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="TURN relay" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="TURN relay" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="A relay server of your own, or one someone shared with you, for when a direct connection does not work." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
                     <CheckBox x:Name="TurnEnabledCheck" Content="Use this TURN relay" />
                     <TextBox x:Name="TurnServerBox" PlaceholderText="turn.example.com:3478" />
@@ -566,30 +596,30 @@
                     <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Enter a relay code…" Click="TurnImportClicked" />
                     <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Share this relay…" Click="TurnShareClicked" />
                     <TextBlock x:Name="TurnStatus" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="VPN" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="VPN" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="Send Yaparr's own traffic through a WireGuard VPN. Other apps are not affected." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
                     <TextBlock x:Name="VpnText" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Ink}" />
                     <Button x:Name="VpnToggleButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Connect" Click="VpnToggleClicked" />
                     <Button x:Name="VpnImportButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Import a configuration…" Click="VpnImportClicked" />
                     <Button x:Name="VpnRemoveButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Remove the configuration" Click="VpnRemoveClicked" />
                         </StackPanel>
-                        <StackPanel x:Name="Section_notifications" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_notifications" Spacing="12" IsVisible="False">
                     <TextBlock Text="Notifications" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <CheckBox x:Name="NotifyCheck" Content="Notify me of messages" Click="NotificationSettingChanged" />
                     <TextBlock Text="Direct messages, mentions and replies to you." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about notifications" Tag="notifications" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock Text="Learn more about notifications" Tag="notifications" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                     <CheckBox x:Name="BackgroundCheck" Content="Stay connected in the background" Click="NotificationSettingChanged" />
                     <TextBlock x:Name="BackgroundNote" Text="Keeps Yaparr connected when you leave it. Uses some battery." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock x:Name="BackgroundLearn" Text="Learn more about staying connected" Tag="background" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock x:Name="BackgroundLearn" Text="Learn more about staying connected" Tag="background" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                     <Button HorizontalAlignment="Stretch" Content="Send a test notification" Click="TestNotificationClicked" />
                     <Button x:Name="BatteryButton" HorizontalAlignment="Stretch" Content="Let Yaparr run in the background" Click="BatteryClicked" />
                     <TextBlock x:Name="NotificationNote" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
 
                         </StackPanel>
-                        <StackPanel x:Name="Section_cloud" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_cloud" Spacing="12" IsVisible="False">
                     <TextBlock Text="Yaparr Cloud" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <TextBlock Text="Optional. Keeps your account in step on your phones and computers." TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about Yaparr Cloud" Tag="cloud" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock Text="Learn more about Yaparr Cloud" Tag="cloud" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                     <StackPanel x:Name="ServerSignedOutPanel" Spacing="8">
                         <TextBox x:Name="ServerUrlBox" PlaceholderText="https://cloud.yaparr.com" />
                         <Button x:Name="ServerSignInButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Sign in with your browser" Click="ServerSignInClicked" />
@@ -600,7 +630,7 @@
                         <Button x:Name="BackupToServerButton" Classes="primary" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Sync now" Click="BackupToServerClicked" />
                         <CheckBox x:Name="LeaveForAbsentCheck" Content="Leave messages for people who are away" Click="LeaveForAbsentClicked" />
                         <TextBlock Text="Leaves a locked copy for people who are away." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                        <TextBlock Text="Learn more about messages for people who are away" Tag="cloud-away" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                        <TextBlock Text="Learn more about messages for people who are away" Tag="cloud-away" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                         <TextBlock x:Name="AutoBackupStatus" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                         <Button x:Name="ShowRecoveryCodeButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Show Sync key" Click="ShowRecoveryCodeClicked" />
                         <Button x:Name="ReplaceSyncKeyButton" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Replace Sync key…" Click="ReplaceSyncKeyClicked" />
@@ -611,15 +641,15 @@
                     </StackPanel>
                     <TextBlock x:Name="ServerStatus" IsVisible="False" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
 
-                    <TextBlock Text="Push notifications" FontWeight="SemiBold" Margin="0,14,0,0" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Push notifications" FontWeight="SemiBold" Margin="0,16,0,0" Foreground="{DynamicResource Muted}" />
                     <TextBlock Text="Wakes this phone when someone writes while Yaparr is closed." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about push notifications" Tag="cloud-push" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock Text="Learn more about push notifications" Tag="cloud-push" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                     <TextBlock x:Name="PushState" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" />
                     <ComboBox x:Name="PushDistributorBox" HorizontalAlignment="Stretch" IsVisible="False" />
                     <Button x:Name="PushOnButton" HorizontalAlignment="Stretch" Content="Turn on push notifications" Click="PushOnClicked" />
                     <Button x:Name="PushOffButton" HorizontalAlignment="Stretch" Content="Turn off push notifications" Click="PushOffClicked" />
                         </StackPanel>
-                        <StackPanel x:Name="Section_diagnostics" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_diagnostics" Spacing="12" IsVisible="False">
                     <TextBlock Text="Diagnostics" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <StackPanel x:Name="LogSection" Spacing="8" IsVisible="False">
                         <CheckBox x:Name="SendLogsCheck" Content="Send logs to the developer" Click="SendLogsChanged" />
@@ -631,14 +661,14 @@
                     <Button HorizontalAlignment="Stretch" Content="Copy what this phone is connected to" Click="DiagnosticsClicked" />
                     <TextBlock Text="Copies who this phone is connected to and what it has been doing, for a report of a problem." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
                         </StackPanel>
-                        <StackPanel x:Name="Section_about" Spacing="10" IsVisible="False">
+                        <StackPanel x:Name="Section_about" Spacing="12" IsVisible="False">
                     <TextBlock Text="About" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />
                     <TextBlock x:Name="VersionText" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Ink}" />
                     <TextBlock x:Name="UpdateText" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Accent}" />
                     <Button x:Name="UpdateButton" HorizontalAlignment="Stretch" Content="Check for updates" Click="UpdateClicked" />
                     <CheckBox x:Name="UpdateCheck" Content="Look for updates when Yaparr opens" Click="UpdateCheckChanged" />
                     <TextBlock Text="Updates come from Yaparr's releases on GitHub and are checked before they are installed." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
-                    <TextBlock Text="Learn more about updates" Tag="updates" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,6" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
+                    <TextBlock Text="Learn more about updates" Tag="updates" Tapped="LearnMoreTapped" Background="Transparent" Padding="0,8" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Accent}" TextDecorations="Underline" />
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>
@@ -650,7 +680,7 @@
             <StackPanel Grid.Row="0">
             <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="4,44,4,8">
                 <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="BackClicked" />
+                    <Button Content="‹" FontSize="{DynamicResource FontDisplay}" Padding="16,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="BackClicked" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                         <TextBlock Text="{Binding Status}" FontSize="{DynamicResource FontSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
@@ -670,8 +700,8 @@
             </Border>
 
             <!-- Someone is in voice and you are not: one line to join them. Otherwise voice takes no room here (the speaker button above lists the channels). -->
-            <Border IsVisible="{Binding ShowJoinBar}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="14,6">
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+            <Border IsVisible="{Binding ShowJoinBar}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,0,1" Padding="16,8">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
                     <TextBlock Text="{Binding JoinBarText}" FontSize="{DynamicResource FontSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Ink}" />
                     <Button Grid.Column="1" Classes="primary" Content="Join" Padding="16,4" Click="JoinBarClicked" />
                 </Grid>
@@ -688,8 +718,8 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:VoiceMember">
-                                <Border Background="{Binding Fill}" CornerRadius="{DynamicResource RadiusLg}" Padding="10,4" Margin="0,0,6,6" Tapped="VoiceMemberTapped">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Border Background="{Binding Fill}" CornerRadius="{DynamicResource RadiusLg}" Padding="12,4" Margin="0,0,8,8" Tapped="VoiceMemberTapped">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
                                         <TextBlock Text="{Binding Label}" FontSize="{DynamicResource FontSecondary}" Foreground="{Binding Ink}" />
                                         <TextBlock Text="{Binding State}" FontSize="{DynamicResource FontCaption}" Foreground="{Binding Ink}" Opacity="0.7" />
                                     </StackPanel>
@@ -698,7 +728,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <!-- The call is on another of your devices: mute, deafen and leave it from here. -->
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="6" IsVisible="{Binding CanControlOther}">
+                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="{Binding CanControlOther}">
                         <Button Content="{Binding MuteLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="RemoteMuteClicked" />
                         <Button Grid.Column="1" Content="{Binding DeafenLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="RemoteDeafenClicked" />
                         <Button Grid.Column="2" Content="Leave there" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Foreground="{DynamicResource Bad}" Click="RemoteLeaveClicked" />
@@ -709,7 +739,7 @@
                         <TextBlock Text="{Binding TalkLabel}" HorizontalAlignment="Center" FontWeight="SemiBold" Foreground="{Binding TalkInk}" />
                     </Border>
                     <TextBlock Text="{Binding TalkHint}" IsVisible="{Binding HasTalkHint}" FontSize="{DynamicResource FontSmall}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
-                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6" IsVisible="{Binding InVoice}">
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="8" IsVisible="{Binding InVoice}">
                         <Button Content="{Binding MuteLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="MuteClicked" />
                         <Button Grid.Column="1" Content="{Binding DeafenLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="DeafenClicked" />
                         <Button Grid.Column="2" Content="{Binding RouteLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" Click="RouteClicked" />
@@ -717,10 +747,10 @@
                     </Grid>
                     <Button Content="Soundboard" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanSoundboard}" Click="SoundboardClicked" />
                     <Button Content="Move voice to this phone" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding InVoiceElsewhere}" Click="MoveHereClicked" />
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" IsVisible="{Binding InVoice}">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" IsVisible="{Binding InVoice}">
                         <Button Content="{Binding CameraLabel}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="CameraClicked" />
-                        <Button Grid.Column="1" Content="Switch camera" Padding="14,8" IsVisible="{Binding CameraOn}" Click="SwitchCameraClicked" />
-                        <ToggleButton Grid.Column="2" Content="Blur" Padding="14,8" IsChecked="{Binding BlurBackground, Mode=OneWay}" Click="BlurClicked" />
+                        <Button Grid.Column="1" Content="Switch camera" Padding="16,8" IsVisible="{Binding CameraOn}" Click="SwitchCameraClicked" />
+                        <ToggleButton Grid.Column="2" Content="Blur" Padding="16,8" IsChecked="{Binding BlurBackground, Mode=OneWay}" Click="BlurClicked" />
                     </Grid>
                     <Button Content="Share my screen" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,8" IsVisible="{Binding CanShareScreen}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="ShareScreenClicked" />
                     <TextBlock Text="{Binding Reason, Source={x:Static core:ScreenGate.Instance}}" IsVisible="{Binding Blocked, Source={x:Static core:ScreenGate.Instance}}" FontSize="{DynamicResource FontSmall}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
@@ -740,9 +770,9 @@
                     <ItemsControl ItemsSource="{Binding Shares}" IsVisible="{Binding HasShares}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:ShareItem">
-                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,6">
+                                <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,8">
                                     <TextBlock Text="{Binding Name}" FontSize="{DynamicResource FontBody}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
-                                    <Button Grid.Column="1" Classes="primary" Content="Watch" Padding="14,6" IsVisible="{Binding !IsMine}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="WatchClicked" />
+                                    <Button Grid.Column="1" Classes="primary" Content="Watch" Padding="16,8" IsVisible="{Binding !IsMine}" IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" Click="WatchClicked" />
                                     <TextBlock Grid.Column="1" Text="Yours" IsVisible="{Binding IsMine}" FontSize="{DynamicResource FontSecondary}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
                                 </Grid>
                             </DataTemplate>
@@ -757,24 +787,24 @@
             </Border>
             <!-- Someone's post-quantum key is not the one remembered for them. -->
             <Border IsVisible="{Binding HasKeyNote}" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Warn}" BorderThickness="0,0,0,2" Padding="16,8">
-                <StackPanel Spacing="6">
+                <StackPanel Spacing="8">
                     <TextBlock Text="{Binding KeyNote}" FontSize="{DynamicResource FontSecondary}" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
-                    <Button Content="Trust new key" HorizontalAlignment="Left" Padding="14,6" Click="TrustKeyClicked" />
+                    <Button Content="Trust new key" HorizontalAlignment="Left" Padding="16,8" Click="TrustKeyClicked" />
                 </StackPanel>
             </Border>
             </StackPanel>
 
             <!-- The row of channels, with a button in front that lists all of them (search, pin, mute, hide). -->
             <Grid Grid.Row="1" ColumnDefinitions="Auto,*" IsVisible="{Binding ShowChannels}">
-                <Button Margin="8,6,0,6" Padding="14,6" CornerRadius="{DynamicResource RadiusLg}" Content="#" FontWeight="Bold" VerticalAlignment="Center" Click="ChannelListClicked" AutomationProperties.Name="All channels" />
+                <Button Margin="8,8,0,8" Padding="16,8" CornerRadius="{DynamicResource RadiusLg}" Content="#" FontWeight="Bold" VerticalAlignment="Center" Click="ChannelListClicked" AutomationProperties.Name="All channels" />
                 <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding Channels}" Margin="8,6">
+                    <ItemsControl ItemsSource="{Binding Channels}" Margin="8,8">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:ChannelChip">
-                                <Button Content="{Binding Label}" Background="{Binding Fill}" Foreground="{Binding Ink}" Opacity="{Binding Fade}" Padding="14,6" CornerRadius="{DynamicResource RadiusLg}"
+                                <Button Content="{Binding Label}" Background="{Binding Fill}" Foreground="{Binding Ink}" Opacity="{Binding Fade}" Padding="16,8" CornerRadius="{DynamicResource RadiusLg}"
                                         Click="ChannelClicked" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -821,19 +851,19 @@
                         <Panel>
                         <!-- Not a message: the loader, or the end, as the first row of the list. -->
                         <Path IsVisible="{Binding IsLoadingMarker}" Classes="spinner" Data="M 12,2 A 10,10 0 1 1 2,12" Stroke="{DynamicResource Accent}"
-                              StrokeThickness="2.5" StrokeLineCap="Round" Width="24" Height="24" Margin="0,14" HorizontalAlignment="Center"><Path.RenderTransform><RotateTransform /></Path.RenderTransform></Path>
-                        <TextBlock IsVisible="{Binding IsEndMarker}" Text="End Of Messages" HorizontalAlignment="Center" Margin="0,14" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
+                              StrokeThickness="2.5" StrokeLineCap="Round" Width="24" Height="24" Margin="0,16" HorizontalAlignment="Center"><Path.RenderTransform><RotateTransform /></Path.RenderTransform></Path>
+                        <TextBlock IsVisible="{Binding IsEndMarker}" Text="End Of Messages" HorizontalAlignment="Center" Margin="0,16" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                         <StackPanel IsVisible="{Binding !IsMarker}" Margin="{Binding RunMargin}">
                         <TextBlock IsVisible="{Binding ShowDay}" Text="{Binding DayLabel}" HorizontalAlignment="Center" FontSize="{DynamicResource FontSecondary}" FontWeight="SemiBold" Margin="0,12,0,8" Foreground="{DynamicResource Muted}" />
                         <!-- Where reading stopped: above the first message that was unread when the chat was opened. -->
-                        <Grid IsVisible="{Binding ShowNewLine}" ColumnDefinitions="*,Auto,*" Margin="4,10,4,8">
+                        <Grid IsVisible="{Binding ShowNewLine}" ColumnDefinitions="*,Auto,*" Margin="4,12,4,8">
                             <Border Height="1" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="New messages" Foreground="{DynamicResource Accent}" FontSize="{DynamicResource FontSmall}" FontWeight="SemiBold" Margin="8,0" />
                             <Border Grid.Column="2" Height="1" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
                         </Grid>
                         <Border HorizontalAlignment="{Binding Align}" MaxWidth="320" Padding="12,8" CornerRadius="{DynamicResource RadiusLg}" Background="{Binding Fill}" Holding="MessageHeld">
                             <StackPanel Spacing="2">
-                                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding ShowSender}" Background="Transparent" Tapped="SenderTapped">
+                                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding ShowSender}" Background="Transparent" Tapped="SenderTapped">
                                     <Border Width="20" Height="20" CornerRadius="{DynamicResource RadiusPill}" Background="{Binding WhoTint}">
                                         <TextBlock Text="{Binding WhoInitial}" Foreground="White" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
@@ -869,8 +899,8 @@
                                     </StackPanel>
                                 </Border>
                                 <Border IsVisible="{Binding HasFile}" Padding="2">
-                                    <StackPanel Spacing="6" MinWidth="220" MaxWidth="280">
-                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <StackPanel Spacing="8" MinWidth="220" MaxWidth="280">
+                                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
                                             <TextBlock Text="&#128196;" FontSize="28" VerticalAlignment="Center" />
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                                 <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" Foreground="{Binding Ink}" />
@@ -879,13 +909,13 @@
                                         </Grid>
                                         <ProgressBar IsVisible="{Binding FileShowsProgress}" Value="{Binding FilePercent}" Maximum="100" Height="4" />
                                         <WrapPanel>
-                                            <Button Content="Download" Classes="primary" Margin="0,0,6,0" IsVisible="{Binding FileCanDownload}" Click="FileDownloadClicked" />
-                                            <Button Content="Pause" Margin="0,0,6,0" IsVisible="{Binding FileCanPause}" Click="FilePauseClicked" />
-                                            <Button Content="Resume" Classes="primary" Margin="0,0,6,0" IsVisible="{Binding FileCanResume}" Click="FileResumeClicked" />
-                                            <Button Content="Cancel" Margin="0,0,6,0" IsVisible="{Binding FileCanCancel}" Click="FileCancelClicked" />
-                                            <Button Content="Open" Classes="primary" Margin="0,0,6,6" IsVisible="{Binding FileCanOpen}" Click="FileOpenClicked" />
-                                            <Button Content="Save to Downloads" Margin="0,0,6,6" IsVisible="{Binding FileCanSaveCopy}" Click="FileSaveToDownloadsClicked" />
-                                            <Button Content="Save as&#8230;" Margin="0,0,6,6" IsVisible="{Binding FileCanSaveCopy}" Click="FileSaveClicked" />
+                                            <Button Content="Download" Classes="primary" Margin="0,0,8,0" IsVisible="{Binding FileCanDownload}" Click="FileDownloadClicked" />
+                                            <Button Content="Pause" Margin="0,0,8,0" IsVisible="{Binding FileCanPause}" Click="FilePauseClicked" />
+                                            <Button Content="Resume" Classes="primary" Margin="0,0,8,0" IsVisible="{Binding FileCanResume}" Click="FileResumeClicked" />
+                                            <Button Content="Cancel" Margin="0,0,8,0" IsVisible="{Binding FileCanCancel}" Click="FileCancelClicked" />
+                                            <Button Content="Open" Classes="primary" Margin="0,0,8,8" IsVisible="{Binding FileCanOpen}" Click="FileOpenClicked" />
+                                            <Button Content="Save to Downloads" Margin="0,0,8,8" IsVisible="{Binding FileCanSaveCopy}" Click="FileSaveToDownloadsClicked" />
+                                            <Button Content="Save as&#8230;" Margin="0,0,8,8" IsVisible="{Binding FileCanSaveCopy}" Click="FileSaveClicked" />
                                         </WrapPanel>
                                     </StackPanel>
                                 </Border>
@@ -959,9 +989,9 @@
             </ListBox>
 
             <!-- Back to the newest message, when the list is scrolled up; it counts what came in meanwhile (MainView.Reading.cs). -->
-            <Border x:Name="JumpPanel" Grid.Row="2" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,14" CornerRadius="{DynamicResource RadiusXl}" BoxShadow="{DynamicResource ElevationHigh}">
-                <Button Classes="primary" CornerRadius="{DynamicResource RadiusXl}" Padding="14,9" Click="JumpClicked" AutomationProperties.Name="Jump to the newest message">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
+            <Border x:Name="JumpPanel" Grid.Row="2" IsVisible="False" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,16" CornerRadius="{DynamicResource RadiusXl}" BoxShadow="{DynamicResource ElevationHigh}">
+                <Button Classes="primary" CornerRadius="{DynamicResource RadiusXl}" Padding="16,9" Click="JumpClicked" AutomationProperties.Name="Jump to the newest message">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
                         <Path Classes="ic" Data="M8,3 V13 M3.5,8.5 L8,13 L12.5,8.5" Width="16" Height="16" />
                         <TextBlock x:Name="JumpText" Text="Jump to latest" FontSize="{DynamicResource FontBody}" VerticalAlignment="Center" />
                     </StackPanel>
@@ -970,10 +1000,10 @@
 
             <StackPanel Grid.Row="3">
             <!-- Who is typing here, at the bottom left of the messages; the line keeps its height so the messages do not jump. -->
-            <TextBlock x:Name="TypingLine" Text="{Binding TypingText}" FontSize="{DynamicResource FontSecondary}" FontStyle="Italic" Height="20" Margin="14,2,14,0" MaxLines="1"
+            <TextBlock x:Name="TypingLine" Text="{Binding TypingText}" FontSize="{DynamicResource FontSecondary}" FontStyle="Italic" Height="20" Margin="16,2,16,0" MaxLines="1"
                        TextTrimming="CharacterEllipsis" IsHitTestVisible="False" Foreground="{DynamicResource Accent}" />
-            <Border x:Name="ReplyBar" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,6">
-                <Grid ColumnDefinitions="*,Auto">
+            <Border x:Name="ReplyBar" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12,8">
+                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
                     <StackPanel>
                         <TextBlock x:Name="ReplyBarTitle" FontSize="{DynamicResource FontSmall}" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
                         <TextBlock x:Name="ReplyBarText" FontSize="{DynamicResource FontSecondary}" MaxLines="1" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
@@ -981,15 +1011,15 @@
                     <Button Grid.Column="1" Background="Transparent" Click="CancelReplyClicked" AutomationProperties.Name="Cancel the reply"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" Width="14" Height="14" Stroke="{DynamicResource Muted}" /></Button>
                 </Grid>
             </Border>
-            <Border x:Name="EmojiBar" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="8,6">
+            <Border x:Name="EmojiBar" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="8,8">
                 <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="EmojiList">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:EmojiSuggestion">
-                                <Button Padding="12,6" CornerRadius="{DynamicResource RadiusLg}" Click="EmojiSuggestionChosen">
+                                <Button Padding="12,8" CornerRadius="{DynamicResource RadiusLg}" Click="EmojiSuggestionChosen">
                                     <StackPanel Orientation="Horizontal" Spacing="8">
                                         <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" Width="24" Height="24" Stretch="Uniform" VerticalAlignment="Center" />
                                         <TextBlock Text="{Binding Emoji}" IsVisible="{Binding !HasImage}" FontSize="{DynamicResource FontHeading}" FontFamily="Roboto" VerticalAlignment="Center" />
@@ -1001,38 +1031,38 @@
                     </ItemsControl>
                 </ScrollViewer>
             </Border>
-            <Border x:Name="MentionBar" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="8,6">
+            <Border x:Name="MentionBar" IsVisible="False" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="8,8">
                 <ScrollViewer HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="MentionList">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6" /></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8" /></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="local:Person">
-                                <Button Content="{Binding Name}" Padding="14,6" CornerRadius="{DynamicResource RadiusLg}" Click="MentionChosen" />
+                                <Button Content="{Binding Name}" Padding="16,8" CornerRadius="{DynamicResource RadiusLg}" Click="MentionChosen" />
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                 </ScrollViewer>
             </Border>
-            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="10">
+            <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Padding="12">
                 <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" ColumnSpacing="4" IsEnabled="{Binding CanWrite, FallbackValue=True}">
-                    <Button Padding="14,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="AttachClicked">
+                    <Button Padding="16,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="AttachClicked">
                         <!-- The plus sits low in its line, so it is lifted to line up with the middle of the capitals of Aa beside it. -->
                         <TextBlock Text="+" FontSize="{DynamicResource FontHeading}" Margin="0,-3,0,0" VerticalAlignment="Center" />
                     </Button>
                     <Button Grid.Column="2" Content="{Binding DisappearButton}" FontSize="{DynamicResource FontBody}" Padding="8,0" Background="Transparent" Foreground="{DynamicResource Accent}" Click="TimerClicked" ToolTip.Tip="Disappearing messages (1 hour, 1 day, 1 week)" AutomationProperties.Name="Disappearing messages timer" />
                     <Button Grid.Column="1" Padding="8,0" Foreground="{DynamicResource Accent}" Content="Aa" FontSize="{DynamicResource FontSecondary}" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
 <Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
-<StackPanel Spacing="6" Width="320">
+<StackPanel Spacing="8" Width="320">
 <TextBlock Text="Formatting" FontWeight="SemiBold" />
-<Grid ColumnDefinitions="130,*" ColumnSpacing="10"><TextBlock Text="**bold**" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="bold" FontWeight="Bold" TextWrapping="Wrap" /></Grid>
-<Grid ColumnDefinitions="130,*" ColumnSpacing="10"><TextBlock Text="*italic*" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="italic" FontStyle="Italic" TextWrapping="Wrap" /></Grid>
-<Grid ColumnDefinitions="130,*" ColumnSpacing="10"><TextBlock Text="~~strike~~" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="strike" TextDecorations="Strikethrough" TextWrapping="Wrap" /></Grid>
-<Grid ColumnDefinitions="130,*" ColumnSpacing="10"><TextBlock Text="`code`" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="code" FontFamily="monospace" TextWrapping="Wrap" /></Grid>
-<Grid ColumnDefinitions="130,*" ColumnSpacing="10"><TextBlock Text="||spoiler||" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="hidden until tapped"  TextWrapping="Wrap" /></Grid>
-<Grid ColumnDefinitions="130,*" ColumnSpacing="10"><TextBlock Text="&gt; quote" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="a quoted line" TextWrapping="Wrap" /></Grid>
-<Grid ColumnDefinitions="130,*" ColumnSpacing="10"><TextBlock Text="``` ... ```" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="a code block (each ``` on its own line)" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="130,*" ColumnSpacing="12"><TextBlock Text="**bold**" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="bold" FontWeight="Bold" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="130,*" ColumnSpacing="12"><TextBlock Text="*italic*" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="italic" FontStyle="Italic" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="130,*" ColumnSpacing="12"><TextBlock Text="~~strike~~" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="strike" TextDecorations="Strikethrough" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="130,*" ColumnSpacing="12"><TextBlock Text="`code`" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="code" FontFamily="monospace" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="130,*" ColumnSpacing="12"><TextBlock Text="||spoiler||" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="hidden until tapped"  TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="130,*" ColumnSpacing="12"><TextBlock Text="&gt; quote" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="a quoted line" TextWrapping="Wrap" /></Grid>
+<Grid ColumnDefinitions="130,*" ColumnSpacing="12"><TextBlock Text="``` ... ```" FontFamily="monospace" TextWrapping="Wrap" /><TextBlock Grid.Column="1" Text="a code block (each ``` on its own line)" TextWrapping="Wrap" /></Grid>
 </StackPanel>
 </Flyout></Button.Flyout>
 </Button>
@@ -1047,7 +1077,7 @@
         <Border x:Name="AddPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <ScrollViewer VerticalAlignment="Center">
                 <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440">
-                    <StackPanel Spacing="10">
+                    <StackPanel Spacing="12">
                         <TextBlock x:Name="AddTitle" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                         <TextBlock x:Name="AddHint" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                         <TextBox x:Name="RoomNameBox" PlaceholderText="Room name" MaxLength="40" />
@@ -1067,13 +1097,13 @@
         <Border x:Name="WatchPanel" IsVisible="False" Background="Black">
             <Grid RowDefinitions="Auto,*,Auto">
                 <StackPanel Grid.Row="0">
-                    <TextBlock x:Name="WatchTitle" Margin="16,56,16,10" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" Foreground="White" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="WatchTitle" Margin="16,56,16,12" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" Foreground="White" TextTrimming="CharacterEllipsis" />
                     <!-- The picture is drawn on a native view, which Avalonia content cannot be put over: so this notice has a place of its own, under the title. -->
-                    <Border x:Name="WatchInterrupted" Margin="16,0,16,10" Padding="12,6" CornerRadius="{DynamicResource RadiusSm}" Background="#66FFAA00" IsVisible="False">
+                    <Border x:Name="WatchInterrupted" Margin="16,0,16,12" Padding="12,8" CornerRadius="{DynamicResource RadiusSm}" Background="#66FFAA00" IsVisible="False">
                         <TextBlock x:Name="WatchInterruptedText" Foreground="White" FontSize="{DynamicResource FontBody}" TextWrapping="Wrap" Text="The stream was interrupted. Reconnecting&#8230;" />
                     </Border>
                     <!-- Shown while the share's lower-quality stream is watched (issue #254): it was chosen for this phone, and this says why. -->
-                    <Border x:Name="WatchLowNotice" Margin="16,0,16,10" Padding="12,6" CornerRadius="{DynamicResource RadiusSm}" Background="#44FFFFFF" IsVisible="False">
+                    <Border x:Name="WatchLowNotice" Margin="16,0,16,12" Padding="12,8" CornerRadius="{DynamicResource RadiusSm}" Background="#44FFFFFF" IsVisible="False">
                         <TextBlock x:Name="WatchLowNoticeText" Foreground="White" FontSize="{DynamicResource FontBody}" TextWrapping="Wrap" />
                     </Border>
                 </StackPanel>
@@ -1081,14 +1111,14 @@
                     <local:ScreenSurfaceHost x:Name="WatchHost" HorizontalAlignment="Center" VerticalAlignment="Center" Width="2" Height="2" />
                     <TextBlock x:Name="WatchStatus" Text="Waiting for the picture&#8230;" Foreground="#CCFFFFFF" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center" Margin="24" />
                 </Grid>
-                <Button Grid.Row="2" Content="Stop watching" Margin="16,10,16,24" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,12" Background="#33FFFFFF" Foreground="White" Click="WatchStopClicked" />
+                <Button Grid.Row="2" Content="Stop watching" Margin="16,12,16,24" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,12" Background="#33FFFFFF" Foreground="White" Click="WatchStopClicked" />
             </Grid>
         </Border>
 
         <!-- Sharing the screen: what quality, and whether the sound goes too; then Android asks what to share. -->
         <Border x:Name="SharePanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center">
-                <StackPanel Spacing="10">
+                <StackPanel Spacing="12">
                     <TextBlock Text="Share my screen" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                     <TextBlock Text="Quality" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" />
                     <StackPanel x:Name="ShareQualityList" />
@@ -1114,10 +1144,10 @@
                         <StackPanel x:Name="ReactTabs" Orientation="Horizontal" />
                     </ScrollViewer>
                     <!-- from the message box only: your own emoji, and the room's -->
-                    <StackPanel x:Name="ReactCustomTabs" Orientation="Horizontal" Spacing="6" IsVisible="False">
-                        <Button x:Name="EmojiMineTab" Content="My emoji" Padding="12,6" Click="EmojiMineClicked" />
-                        <Button x:Name="EmojiRoomTab" Content="This room" Padding="12,6" Click="EmojiRoomClicked" />
-                        <Button x:Name="EmojiAddButton" Content="Add" Padding="12,6" IsVisible="False" Click="EmojiAddClicked" />
+                    <StackPanel x:Name="ReactCustomTabs" Orientation="Horizontal" Spacing="8" IsVisible="False">
+                        <Button x:Name="EmojiMineTab" Content="My emoji" Padding="12,8" Click="EmojiMineClicked" />
+                        <Button x:Name="EmojiRoomTab" Content="This room" Padding="12,8" Click="EmojiRoomClicked" />
+                        <Button x:Name="EmojiAddButton" Content="Add" Padding="12,8" IsVisible="False" Click="EmojiAddClicked" />
                     </StackPanel>
                     <TextBlock x:Name="ReactTitle" FontSize="{DynamicResource FontSmall}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                     <ScrollViewer MaxHeight="300" HorizontalScrollBarVisibility="Disabled">
@@ -1131,11 +1161,11 @@
         <!-- The GIF shelf: pictures kept on this phone to send again with one tap. -->
         <Border x:Name="ShelfPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center" MaxHeight="620">
-                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
-                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                         <TextBlock Text="GIF shelf" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" VerticalAlignment="Center" />
-                        <Button x:Name="ShelfMineTab" Grid.Column="1" Content="Mine" Classes="primary" Padding="12,6" Click="ShelfMineClicked" />
-                        <Button x:Name="ShelfRoomTab" Grid.Column="2" Content="This room" Padding="12,6" Click="ShelfRoomClicked" />
+                        <Button x:Name="ShelfMineTab" Grid.Column="1" Content="Mine" Classes="primary" Padding="12,8" Click="ShelfMineClicked" />
+                        <Button x:Name="ShelfRoomTab" Grid.Column="2" Content="This room" Padding="12,8" Click="ShelfRoomClicked" />
                     </Grid>
                     <TextBlock x:Name="ShelfHint" Grid.Row="1" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                     <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Disabled"><WrapPanel x:Name="ShelfGrid" /></ScrollViewer>
@@ -1149,10 +1179,10 @@
 
         <!-- The room's voice channels, each with who is in it. -->
         <Border x:Name="VoicePanel" x:DataType="local:Chat" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
-            <Border Classes="sheet" CornerRadius="24,24,0,0" Padding="20,10,20,28" VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
-                <StackPanel Spacing="6">
+            <Border Classes="sheet" CornerRadius="24,24,0,0" Padding="20,12,20,28" VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
+                <StackPanel Spacing="8">
                     <Border Width="40" Height="4" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource Muted}" Opacity="0.5" HorizontalAlignment="Center" Margin="0,0,0,8" />
-                    <TextBlock Text="Voice channels" FontSize="{DynamicResource FontBody}" Margin="0,0,0,6" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Voice channels" FontSize="{DynamicResource FontBody}" Margin="0,0,0,8" Foreground="{DynamicResource Muted}" />
                     <ScrollViewer MaxHeight="420" VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding VoiceChannels}">
                             <ItemsControl.ItemTemplate>
@@ -1162,9 +1192,9 @@
                                             <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="{DynamicResource FontBody}" Foreground="{DynamicResource Ink}" />
                                             <TextBlock Text="{Binding MembersText}" FontSize="{DynamicResource FontSmall}" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource Muted}" />
                                         </StackPanel>
-                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6">
-                                            <Button Content="Switch there" Padding="14,6" IsVisible="{Binding CanSwitchThere}" Click="SwitchThereClicked" />
-                                            <Button Classes="primary" Content="Join voice" Padding="14,6" IsVisible="{Binding CanJoin}" Click="JoinVoiceClicked" />
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                            <Button Content="Switch there" Padding="16,8" IsVisible="{Binding CanSwitchThere}" Click="SwitchThereClicked" />
+                                            <Button Classes="primary" Content="Join voice" Padding="16,8" IsVisible="{Binding CanJoin}" Click="JoinVoiceClicked" />
                                             <TextBlock Text="You're here" IsVisible="{Binding InCall}" FontSize="{DynamicResource FontSecondary}" VerticalAlignment="Center" Foreground="{DynamicResource Accent}" />
                                         </StackPanel>
                                     </Grid>
@@ -1182,17 +1212,17 @@
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="28" Margin="24">
                 <TextBlock x:Name="IncomingCallName" FontSize="{DynamicResource FontDisplay}" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap" Foreground="White" />
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
-                    <Button Grid.Column="0" Content="Decline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,14" Foreground="{DynamicResource Bad}" Click="DeclineCallClicked" />
-                    <Button Grid.Column="1" Classes="primary" Content="Answer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,14" Click="AnswerCallClicked" />
+                    <Button Grid.Column="0" Content="Decline" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,16" Foreground="{DynamicResource Bad}" Click="DeclineCallClicked" />
+                    <Button Grid.Column="1" Classes="primary" Content="Answer" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="4,16" Click="AnswerCallClicked" />
                 </Grid>
             </StackPanel>
         </Border>
 
         <Border x:Name="ActionPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
-            <Border Classes="sheet" CornerRadius="24,24,0,0" Padding="12,10,12,28" VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
+            <Border Classes="sheet" CornerRadius="24,24,0,0" Padding="12,12,12,28" VerticalAlignment="Bottom" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="2">
                     <Border Width="40" Height="4" CornerRadius="{DynamicResource RadiusPill}" Background="{DynamicResource Muted}" Opacity="0.5" HorizontalAlignment="Center" Margin="0,0,0,8" />
-                    <TextBlock x:Name="ActionTitle" FontSize="{DynamicResource FontBody}" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="16,6,16,8" Foreground="{DynamicResource Muted}" />
+                    <TextBlock x:Name="ActionTitle" FontSize="{DynamicResource FontBody}" MaxLines="2" TextTrimming="CharacterEllipsis" Margin="16,8,16,8" Foreground="{DynamicResource Muted}" />
                     <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto">
                         <StackPanel x:Name="ActionList" Spacing="2" />
                     </ScrollViewer>
@@ -1204,7 +1234,7 @@
         <Border x:Name="ActivityPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" VerticalAlignment="Stretch" Margin="0,56,0,0" CornerRadius="16,16,0,0" Padding="0">
                 <Grid RowDefinitions="Auto,*">
-                    <Grid ColumnDefinitions="*,Auto" Margin="16,10,8,6">
+                    <Grid ColumnDefinitions="*,Auto" Margin="16,12,8,8">
                         <TextBlock x:Name="ActivityTitle" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" VerticalAlignment="Center" Foreground="{DynamicResource Ink}" />
                         <Button Grid.Column="1" Content="Close" Click="ActivityCloseClicked" />
                     </Grid>
@@ -1236,7 +1266,7 @@
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="40" Padding="8" MaxWidth="320"
                     VerticalAlignment="Center" HorizontalAlignment="Stretch">
                 <StackPanel Spacing="2">
-                    <TextBlock Text="Play the call on" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" Margin="12,8,12,6" Foreground="{DynamicResource Ink}" />
+                    <TextBlock Text="Play the call on" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" Margin="12,8,12,8" Foreground="{DynamicResource Ink}" />
                     <StackPanel x:Name="RouteList" />
                 </StackPanel>
             </Border>
@@ -1251,20 +1281,20 @@
 
         <Border x:Name="PeoplePanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center" MaxHeight="520">
-                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
                     <TextBlock Text="People" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                     <ListBox x:Name="PeopleList" Grid.Row="1" Background="Transparent" SelectionChanged="PersonSelected">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="local:Person">
-                                <Grid ColumnDefinitions="*,Auto">
+                                <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Stretch">
                                     <StackPanel Spacing="0">
-                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                        <TextBlock Text="{Binding Name}" Padding="6,10,0,10" FontSize="{DynamicResource FontTitle}" Foreground="{DynamicResource Ink}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <TextBlock Text="{Binding Name}" Padding="8,12,0,12" FontSize="{DynamicResource FontTitle}" Foreground="{DynamicResource Ink}" />
                                         <Path IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" Width="15" Height="15" VerticalAlignment="Center" />
                                     </StackPanel>
-                                    <TextBlock Text="{Binding Custom}" IsVisible="{Binding HasCustom}" Padding="6,0,0,0" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Bio}" IsVisible="{Binding HasBio}" Padding="6,0,0,0" FontSize="{DynamicResource FontSmall}" FontStyle="Italic" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
-                                    <TextBlock Text="{Binding Links}" IsVisible="{Binding HasLinks}" Padding="6,0,0,6" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Custom}" IsVisible="{Binding HasCustom}" Padding="8,0,0,0" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Ink}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Bio}" IsVisible="{Binding HasBio}" Padding="8,0,0,0" FontSize="{DynamicResource FontSmall}" FontStyle="Italic" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
+                                    <TextBlock Text="{Binding Links}" IsVisible="{Binding HasLinks}" Padding="8,0,0,8" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                                         <TextBlock Text="{Binding Status}" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
@@ -1282,10 +1312,10 @@
         <!-- The room's soundboard: play a sound into the call, add one, remove one. -->
         <Border x:Name="SoundPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center" MaxHeight="620">
-                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
                     <TextBlock Text="Soundboard" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                     <CheckBox x:Name="SilenceCheck" Grid.Row="1" Content="Silence everybody's sounds for me" Click="SilenceClicked" />
-                    <ScrollViewer Grid.Row="2"><StackPanel x:Name="SoundList" Spacing="6" /></ScrollViewer>
+                    <ScrollViewer Grid.Row="2"><StackPanel x:Name="SoundList" Spacing="8" /></ScrollViewer>
                     <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Content="Add a sound" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="AddSoundClicked" />
                         <Button Grid.Column="1" Content="Close" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="SoundCloseClicked" />
@@ -1298,7 +1328,7 @@
         <!-- One person in the call on your other device: how loud they are there, and silencing them there (opened by touching their name). -->
         <Border x:Name="PersonPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center">
-                <StackPanel Spacing="10">
+                <StackPanel Spacing="12">
                     <TextBlock x:Name="PersonTitle" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                     <TextBlock x:Name="PersonVolumeText" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
                     <Slider x:Name="PersonSlider" Minimum="0" Maximum="200" SmallChange="5" LargeChange="25" />
@@ -1320,12 +1350,12 @@
                             <ItemsControl.DataTemplates>
                                 <!-- A category's header folds its channels away or opens them again. -->
                                 <DataTemplate DataType="local:CategoryHeader" x:DataType="local:CategoryHeader">
-                                    <Button Content="{Binding Label}" Background="Transparent" FontWeight="SemiBold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="6,12,6,6" Click="ChannelCategoryClicked" />
+                                    <Button Content="{Binding Label}" Background="Transparent" FontWeight="SemiBold" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="8,12,8,8" Click="ChannelCategoryClicked" />
                                 </DataTemplate>
                                 <DataTemplate DataType="local:ChannelChip" x:DataType="local:ChannelChip">
                                     <!-- One line for each channel: its name (opens it), then a pin and a bell to keep it up front or quiet it (a crossed bell when it is quiet); faint when off. -->
-                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="6" Margin="0,0,0,6">
-                                        <Button Content="{Binding ListLabel}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="14,10" Click="ChannelRowClicked" />
+                                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,0,0,8">
+                                        <Button Content="{Binding ListLabel}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="16,12" Click="ChannelRowClicked" />
                                         <Button Grid.Column="1" MinWidth="44" Padding="0,8" HorizontalContentAlignment="Center" Opacity="{Binding PinFade}" Click="ChannelPinClicked" AutomationProperties.Name="{Binding PinText}" ToolTip.Tip="{Binding PinText}" ><Path Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" /></Button>
                                         <Button Grid.Column="2" MinWidth="44" Padding="0,8" HorizontalContentAlignment="Center" Opacity="{Binding MuteFade}" Click="ChannelMuteClicked" AutomationProperties.Name="{Binding MuteText}" ToolTip.Tip="{Binding MuteText}" ><Panel><Path Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" /><Path Classes="ic" Data="M2.5,2.5 L13.5,13.5" IsVisible="{Binding Muted}" /></Panel></Button>
                                     </Grid>
@@ -1342,7 +1372,7 @@
         <Border x:Name="PollPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <ScrollViewer VerticalAlignment="Center">
                 <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440">
-                    <StackPanel Spacing="10">
+                    <StackPanel Spacing="12">
                         <TextBlock Text="Create a poll" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                         <TextBox x:Name="PollQuestionBox" PlaceholderText="Ask a question" MaxLength="200" />
                         <StackPanel x:Name="PollAnswers" Spacing="8" />
@@ -1370,7 +1400,7 @@
         <!-- Who you have blocked, and who is banned from this room. -->
         <Border x:Name="BlockedPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center" MaxHeight="560">
-                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
+                <Grid RowDefinitions="Auto,*,Auto" RowSpacing="12">
                     <TextBlock Text="Blocked and banned" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                     <ScrollViewer Grid.Row="1"><StackPanel x:Name="BlockedList" Spacing="2" /></ScrollViewer>
                     <Button Grid.Row="2" HorizontalAlignment="Stretch" Content="Close" Click="BlockedCloseClicked" />
@@ -1381,20 +1411,20 @@
         <!-- What the account holds against its limits, and the devices signed in. -->
         <Border x:Name="CloudAccountPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center" MaxHeight="640">
-                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="10">
+                <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="12">
                     <TextBlock Text="Yaparr Cloud account" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                     <ScrollViewer Grid.Row="1">
                         <StackPanel Spacing="12">
                             <TextBlock x:Name="CloudPlanLine" IsVisible="False" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" />
                             <Button x:Name="CloudManage" Content="Manage subscription" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False" Click="CloudManageClicked" />
-                            <StackPanel x:Name="CloudUsageList" Spacing="10" />
+                            <StackPanel x:Name="CloudUsageList" Spacing="12" />
                             <TextBlock Text="Devices signed in" FontWeight="SemiBold" Foreground="{DynamicResource Ink}" Margin="0,8,0,0" />
                             <StackPanel x:Name="CloudDeviceList" Spacing="8" />
                             <Button x:Name="CloudSignOutOthers" Content="Sign out all the others" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" IsVisible="False" Click="CloudSignOutOthersClicked" />
                         </StackPanel>
                     </ScrollViewer>
                     <TextBlock x:Name="CloudAccountStatus" Grid.Row="2" TextWrapping="Wrap" FontSize="{DynamicResource FontSecondary}" Foreground="{DynamicResource Muted}" />
-                    <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="6">
+                    <Grid Grid.Row="3" ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Content="Refresh" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CloudAccountRefreshClicked" />
                         <Button Grid.Column="1" Content="Close" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="CloudAccountCloseClicked" />
                     </Grid>
@@ -1405,11 +1435,11 @@
         <!-- The connection check. -->
         <Border x:Name="NetworkPanel" IsVisible="False" Background="{DynamicResource Scrim}" PointerPressed="OverlayBackdropPressed">
             <Border Classes="sheet" CornerRadius="{DynamicResource RadiusLg}" Margin="20" Padding="16" MaxWidth="440" VerticalAlignment="Center" MaxHeight="640">
-                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="10">
+                <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12">
                     <TextBlock Text="Connection check" FontWeight="Bold" FontSize="{DynamicResource FontHeading}" Foreground="{DynamicResource Ink}" />
                     <TextBlock x:Name="NetworkSummary" Grid.Row="1" TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
-                    <ScrollViewer Grid.Row="2"><StackPanel x:Name="NetworkList" Spacing="10" /></ScrollViewer>
-                    <Grid Grid.Row="3" ColumnDefinitions="*,*,*" ColumnSpacing="6">
+                    <ScrollViewer Grid.Row="2"><StackPanel x:Name="NetworkList" Spacing="12" /></ScrollViewer>
+                    <Grid Grid.Row="3" ColumnDefinitions="*,*,*" ColumnSpacing="8">
                         <Button x:Name="NetworkAgain" Content="Again" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="NetworkAgainClicked" />
                         <Button x:Name="NetworkCopy" Grid.Column="1" Content="Copy" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="NetworkCopyClicked" />
                         <Button Grid.Column="2" Content="Close" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="NetworkCloseClicked" />
@@ -1436,7 +1466,7 @@
             <StackPanel Spacing="8">
                 <TextBlock x:Name="ReportText" Text="Did everything work? Your logs are being sent to the developer." TextWrapping="Wrap" Foreground="{DynamicResource Ink}" />
                 <TextBox x:Name="ReportComment" MaxLength="500" PlaceholderText="What went wrong? (optional)" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <Button Content="Something was wrong" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ReportWrongClicked" />
                     <Button Grid.Column="1" Content="Close" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Click="ReportCloseClicked" />
                 </Grid>
@@ -1456,7 +1486,7 @@
     </Grid>
     <!-- Where you are in the app: Chats, Friends, Voice and You. Shown on those four screens only, and with the call you are in above it. -->
     <StackPanel x:Name="TabArea" Grid.Row="1" IsVisible="False">
-        <Border x:Name="CallBar" IsVisible="False" Background="{DynamicResource Good}" Padding="14,6" PointerPressed="CallBarPressed">
+        <Border x:Name="CallBar" IsVisible="False" Background="{DynamicResource Good}" Padding="16,8" PointerPressed="CallBarPressed">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <TextBlock x:Name="CallBarText" Foreground="White" FontWeight="SemiBold" FontSize="{DynamicResource FontSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                 <Button x:Name="CallBarMute" Grid.Column="1" Content="Mute" Padding="12,4" Click="CallBarMuteClicked" />
@@ -1466,7 +1496,7 @@
         <Border Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0">
             <!-- A stretched shape is put at the top left of a box it does not fill, so each icon is sized by its longer side only, and centres. -->
             <Grid ColumnDefinitions="*,*,*,*">
-                <Button x:Name="TabChats" Tag="chats" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Chats">
+                <Button x:Name="TabChats" Tag="chats" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,8" Click="TabClicked" AutomationProperties.Name="Chats">
                     <StackPanel Spacing="2">
                         <Panel Width="26" Height="24">
                             <Path x:Name="TabChatsIcon" Classes="ic" Width="16" Height="NaN" Data="M2.5,3.5 H13.5 V10.5 H8 L5,13 V10.5 H2.5 Z" />
@@ -1475,7 +1505,7 @@
                         <TextBlock x:Name="TabChatsLabel" Text="Chats" FontSize="{DynamicResource FontCaption}" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="TabFriends" Grid.Column="1" Tag="friends" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Friends">
+                <Button x:Name="TabFriends" Grid.Column="1" Tag="friends" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,8" Click="TabClicked" AutomationProperties.Name="Friends">
                     <StackPanel Spacing="2">
                         <Panel Width="30" Height="24">
                             <Path x:Name="TabFriendsIcon" Classes="ic" Width="16" Height="NaN" Data="M6,7 A2.2,2.2 0 1 0 6,2.6 A2.2,2.2 0 1 0 6,7 M2,13.5 C2,10.8 3.8,9.2 6,9.2 C8.2,9.2 10,10.8 10,13.5 M10.6,3 A2.2,2.2 0 0 1 10.6,7 M12,9.5 C13.3,10 14,11.3 14,13.5" />
@@ -1486,7 +1516,7 @@
                         <TextBlock x:Name="TabFriendsLabel" Text="Friends" FontSize="{DynamicResource FontCaption}" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="TabVoice" Grid.Column="2" Tag="voice" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="Voice">
+                <Button x:Name="TabVoice" Grid.Column="2" Tag="voice" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,8" Click="TabClicked" AutomationProperties.Name="Voice">
                     <StackPanel Spacing="2">
                         <Panel Width="26" Height="24">
                             <Path x:Name="TabVoiceIcon" Classes="ic" Width="NaN" Height="16" Data="M8,1.8 A2,2 0 0 1 10,3.8 V7.5 A2,2 0 0 1 6,7.5 V3.8 A2,2 0 0 1 8,1.8 M3.8,7.2 A4.2,4.2 0 0 0 12.2,7.2 M8,11.4 V14 M5.5,14 H10.5" />
@@ -1494,7 +1524,7 @@
                         <TextBlock x:Name="TabVoiceLabel" Text="Voice" FontSize="{DynamicResource FontCaption}" HorizontalAlignment="Center" />
                     </StackPanel>
                 </Button>
-                <Button x:Name="TabYou" Grid.Column="3" Tag="you" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,6" Click="TabClicked" AutomationProperties.Name="You">
+                <Button x:Name="TabYou" Grid.Column="3" Tag="you" Background="Transparent" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,8,0,8" Click="TabClicked" AutomationProperties.Name="You">
                     <StackPanel Spacing="2">
                         <Panel Width="26" Height="24">
                             <!-- Your picture, or your coloured initial. -->
