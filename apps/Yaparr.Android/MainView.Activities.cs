@@ -85,7 +85,11 @@ public sealed partial class MainView
             await AddToBoardAsync(board, e.Cell, chat);
             return;
         }
-        try { await _session.TapActivityAsync(line, e.Cell); }
+        try
+        {
+            // A rematch: the plugin asks for a new game, which is started here as from the + sheet and opened in place of the finished one.
+            if (await _session.TapActivityAsync(line, e.Cell) is { } start && line.ActivityPlugin is { } plugin) StartGame(plugin.Id, start);
+        }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
             ShowChatNote(chat, "That move did not go through: " + ex.Message);

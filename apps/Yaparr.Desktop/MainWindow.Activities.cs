@@ -157,6 +157,7 @@ public partial class MainWindow
             vm.ActivitySelection.AddRange(tapped.Selection);
             DrawActivity(vm);
             if (tapped.Move != null) await host.MoveAsync(vm.Key, tapped.Move);
+            if (tapped.Start != null) StartGame(plugin.Id, tapped.Start);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {
