@@ -768,7 +768,7 @@ public partial class MainWindow : Window
 
     // A colour of the current theme, by the name it has in App.axaml.
     private Avalonia.Media.IBrush StatusBrush(string key) =>
-        this.TryGetResource(key, ActualThemeVariant, out var found) && found is Avalonia.Media.IBrush brush ? brush : Avalonia.Media.Brushes.Gray;
+        Avalonia.Application.Current is { } app && app.TryGetResource(key, ActualThemeVariant, out var found) && found is Avalonia.Media.IBrush brush ? brush : Avalonia.Media.Brushes.Gray;
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private void OnPowerModeChanged(object sender, Microsoft.Win32.PowerModeChangedEventArgs e)
