@@ -39,5 +39,5 @@ public class UpdateCheckSettingTests
 
     [Fact]
     public void The_release_page_is_the_tag_of_that_version() =>
-        Assert.EndsWith("/releases/tag/v1.131.0", Updater.ReleasePage(new Version(1, 131, 0)));
+        Assert.EndsWith($"/releases/tag/{Updater.TagPrefix}1.131.0", Updater.ReleasePage(new Version(1, 131, 0)));
 }
