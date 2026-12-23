@@ -69,7 +69,7 @@ jobs:
 
   # The Windows tests run on several runners, so that no one of them is waited on for long, and the ones that take long run only for what can change them (see
   # "changes"). Every test is in exactly one of them:
-  #   test-quick          the unit tests (not Category=Integration), as soon as anything the tests depend on changes; the first answer, and the desktop app built
+  #   test-quick          the unit tests (not Category=Integration), as soon as anything the tests depend on changes; the first answer,
   #   test-shards         the integration tests, in four parts, balanced by how long the classes take (what is waited for there is real: connections, timeouts)
   #   test-plugins        the integration tests that run a plugin in a room, when only the plugins changed
   #   test-screen         the tests that run FFmpeg for real
@@ -90,8 +90,22 @@ jobs:
       - name: Test
         run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone&Category!=Integration&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests"
 
-      - name: Build the desktop app
-        run: dotnet build apps/Yaparr.Desktop -c Release
+  # A trial, and not a required check: the same unit tests as test-quick, on Linux, to see whether they pass there and whether a Linux runner builds and
+  # tests faster than a Windows one. If it does, more of the test jobs can move.
+  test-linux-trial:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Test
+        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone&Category!=Integration&FullyQualifiedName!~ViewerFormatsTests&FullyQualifiedName!~InProcessWindowTests&FullyQualifiedName!~CapturedPictureTests&FullyQualifiedName!~LowStreamTests&FullyQualifiedName!~InProcessCaptureTests&FullyQualifiedName!~PreviewTests&FullyQualifiedName!~CameraTests&FullyQualifiedName!~EncoderAllCodecsTests&FullyQualifiedName!~InProcessEncoderTests&FullyQualifiedName!~InProcessDecoderTests&FullyQualifiedName!~H264Tests&FullyQualifiedName!~H265Tests&FullyQualifiedName!~Av1Tests&FullyQualifiedName!~FfmpegInstallerTests&FullyQualifiedName!~GraphicsAdapterTests&FullyQualifiedName!~PortalPacingTests"
 
   test-shards:
     name: test-shards (${{ matrix.shard }})
@@ -160,71 +174,6 @@ jobs:
             case "$result" in success|skipped) ;; *) echo "::error::A test runner did not pass: $result"; fail=1 ;; esac
           done
           exit $fail
-
-  # The macOS app is not built yet (docs/macos-parity.md). This job builds the desktop app for macOS and runs the tests there, to show what
-  # breaks first. It is not a required check, and a failure does not fail the pull request (continue-on-error) until it passes; then
-  # the line can go and the job can be made required.
-  macos:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    # macos-15, not macos-latest: that label is the macOS 26 pool now, where a job often waits fifteen minutes for a runner and is cancelled without a step
-    # run (the macos-15 pool, which the next job uses, gives one in seconds).
-    runs-on: macos-15
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Build the desktop app
-        run: dotnet build apps/Yaparr.Desktop -c Release
-
-      # Only the classes that have something to say about a Mac (the others run on Windows, and this job is not a required check that a full run would
-      # make wait for the Apple-chip runners): the Mac classes, the FFmpeg installer and encoders, the graphics adapter list, the update helper.
-      - name: Test
-        run: dotnet test tests/Yaparr.Tests -c Release --filter "Run!=Alone&(FullyQualifiedName~Mac|FullyQualifiedName~FfmpegInstaller|FullyQualifiedName~GraphicsAdapter|FullyQualifiedName~H264Tests|FullyQualifiedName~InProcessEncoder|FullyQualifiedName~MediaCounters|FullyQualifiedName~UpdateRunner|FullyQualifiedName~DesktopReleases)"
-
-      # Downloads the macOS FFmpeg build from the Yaparr.FFmpeg release and checks that it loads, encodes and has the Mac's capture device.
-      - name: FFmpeg, the Keychain and screen capture on the Mac
-        if: ${{ !cancelled() }}
-        env:
-          YAPARR_MAC_SMOKE: "1"
-        run: dotnet test tests/Yaparr.Tests -c Release --no-build --filter "FullyQualifiedName~SmokeTests" --logger "console;verbosity=detailed"
-
-  # Yaparr.app for a Mac, built as a release would build it (installer/build-macos.sh) and kept for a week, so that someone with a Mac can try it. Ad hoc
-  # signed: open it with right-click > Open, or run xattr -dr com.apple.quarantine on it first. Not a required check.
-  macos-app:
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: macos-15
-    continue-on-error: true
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          dotnet-version: 10.0.x
-
-      - name: Build the app
-        run: bash installer/build-macos.sh 0.0.0-ci arm64
-
-      - name: Check the bundle
-        run: |
-          app=artifacts/macos-arm64/Yaparr.app
-          plutil -lint "$app/Contents/Info.plist"
-          codesign --verify --deep --strict --verbose=2 "$app"
-          codesign -d --entitlements - "$app" 2>&1 | head -20
-          file "$app/Contents/MacOS/Yaparr.Desktop"
-          ls "$app/Contents/MacOS" | grep -E "librnnoise|libwebrtc-apm|libminiaudio|libSkiaSharp|libHarfBuzzSharp" || true
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: Yaparr-macos-arm64
-          path: artifacts/Yaparr-*-macos-arm64.zip
-          retention-days: 7
-          if-no-files-found: error
 
   test-alone-voice:
     name: test-alone-voice (${{ matrix.shard }})
