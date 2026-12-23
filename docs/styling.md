@@ -124,10 +124,15 @@ Short and quiet: 80 ms for a press, 220 ms for a fade, never more than 300 ms fo
 | Text box padding | the control's own | 12,10 |
 | Icon | 1.6 stroke, up to 16 | 1.8 stroke, 18 |
 | Layers | cards, raised menus and dialogs | cards and bottom sheets (`Border.sheet`) |
+| Normal button | `Hover` fill, `Line` border | `SurfaceRaised` fill, no border (there is no hover to show) |
 | Pointer states | hover and pressed shades | pressed only |
 | Extra tokens | `MentionTint` and the button state brushes | `Mention`, `Border.sheet` |
 
 Everything else, including every colour in the table above, is the same.
+
+## Small windows
+
+The desktop window can be as narrow as 800. Below 960 the sidebar, the chat (320 at least) and the people column no longer fit side by side, so the sidebar folds by itself (nothing is saved, and it comes back when the window is wide again). The button at the left of the chat's header shows it again by hand. Check a new screen at 800 wide, and make sure text that can be long wraps or trims instead of pushing a control out of view.
 
 ## Checking a change
 

@@ -86,6 +86,7 @@ public partial class MainWindow
     {
         var s = _settings.TextScale;
         ZoomHost.LayoutTransform = s == 1.0 ? null : new ScaleTransform(s, s);
+        FoldSidebarWhenNarrow(ClientSize.Width);
     }
 
     private void ApplyCompact()

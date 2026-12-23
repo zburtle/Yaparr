@@ -79,7 +79,8 @@
             <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
             <Setter Property="Padding" Value="16,12" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
-                    </Style>
+            <Setter Property="Background" Value="{DynamicResource SurfaceRaised}" />
+        </Style>
         <Style Selector="Button.primary">
             <Setter Property="Background" Value="{DynamicResource Accent}" />
             <Setter Property="Foreground" Value="White" />
