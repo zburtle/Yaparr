@@ -19,6 +19,10 @@ try {
     dotnet publish $project -c Release -r $Runtime --self-contained true -p:Version=$Version -p:UpdateRepository=$Repository -o $publish
     if ($LASTEXITCODE) { throw 'dotnet publish failed' }
 
+    # What the native packages ship next to their libraries and nothing at run time uses: the symbol files of SkiaSharp and HarfBuzz (about 100 MB) and
+    # ONNX Runtime's import libraries (about 20 MB). The symbols of our own assemblies stay, for the line numbers in a crash report.
+    Get-ChildItem $publish -Recurse -File | Where-Object { $_.Name -match '^(lib|onnxruntime).*\.pdb$' -or $_.Extension -eq '.lib' } | Remove-Item
+
     # Bundle FFmpeg's libraries that screen sharing is tested with, next to the app where FfmpegLibraries looks first. The pin (URL and hash)
     # lives in FfmpegPackage.Default; the demo tool downloads it through the same code the app uses and refuses a file that differs.
     $download = Join-Path $out 'ffmpeg-download'
