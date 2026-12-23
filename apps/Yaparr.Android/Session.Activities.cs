@@ -95,9 +95,9 @@ public sealed partial class Session
         host is DirectChat direct && direct.GetRecord(plugin.Id) is { Total: > 0 } record ? view with { Footer = record.Describe(direct.DisplayName) } : view;
 
     /// <summary>A tap on a cell or button of an activity: the plugin says what it means (a cell chosen, or a move to make). A move that is not allowed throws and nothing is sent.</summary>
-    public async Task TapActivityAsync(Line line, string cell)
+    public async Task<string?> TapActivityAsync(Line line, string cell)
     {
-        if (_node == null || line.ActivityHost is not { } host || line.ActivityPlugin is not { } plugin || host.GetActivity(line.Id) is not { } game) return;
+        if (_node == null || line.ActivityHost is not { } host || line.ActivityPlugin is not { } plugin || host.GetActivity(line.Id) is not { } game) return null;
         try
         {
             var tapped = plugin.Tap(game.State, line.ActivitySelection, cell, _node.AccountId.Value);
@@ -105,6 +105,7 @@ public sealed partial class Session
             line.ActivitySelection.AddRange(tapped.Selection);
             DrawActivity(line);
             if (tapped.Move != null) await host.MoveAsync(line.Id, tapped.Move);
+            return tapped.Start;
         }
         catch
         {

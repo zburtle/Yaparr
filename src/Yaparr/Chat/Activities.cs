@@ -112,8 +112,8 @@ public sealed record ActivityButton(string Id, string Text)
     public string Group { get; init; } = "";
 }
 
-/// <summary>What a tap does: the cells that are chosen now (kept on this device only), and a move to make when the taps added up to one.</summary>
-public sealed record ActivityTap(IReadOnlyList<string> Selection, string? Move);
+/// <summary>What a tap does: the cells that are chosen now (kept on this device only), and a move to make when the taps added up to one, or what to begin a new activity of the same plugin with (a rematch; the one who tapped starts it).</summary>
+public sealed record ActivityTap(IReadOnlyList<string> Selection, string? Move, string? Start = null);
 
 /// <summary>
 /// A plugin that makes a shared activity: it holds no state of its own, so it only has to say what a state is and how it changes. The state is text that only the plugin reads;

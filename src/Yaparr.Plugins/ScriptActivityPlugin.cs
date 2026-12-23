@@ -104,7 +104,8 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     {
         var json = Call("tap", state, JsonSerializer.Serialize(selection), cell, viewer) ?? throw new InvalidOperationException("The plugin did not answer.");
         var tapped = JsonSerializer.Deserialize<Tapped>(json, Json) ?? throw new InvalidOperationException("The plugin did not answer.");
-        return new ActivityTap((tapped.Selection ?? new()).Take(MaxSelection).ToList(), tapped.Move is { } m && ActivityMove.IsAcceptable(m) ? m : null);
+        return new ActivityTap((tapped.Selection ?? new()).Take(MaxSelection).ToList(), tapped.Move is { } m && ActivityMove.IsAcceptable(m) ? m : null,
+            tapped.Start is { } s && new Activity(Id, 1, s).IsValid ? s : null);
     }
 
     public ActivityOutcome? Outcome(string state)
@@ -255,5 +256,6 @@ public sealed class ScriptActivityPlugin : IActivityPlugin
     {
         public List<string>? Selection { get; set; }
         public string? Move { get; set; }
+        public string? Start { get; set; }  // a new activity to begin, with this to begin it with (a rematch)
     }
 }

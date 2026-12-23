@@ -229,9 +229,16 @@ function write(s) {
   return JSON.stringify({ b: s.b.join(''), t: s.t, c: s.c, e: s.e, h: s.h, n: s.n, w: s.w, k: s.k, r: s.r, y: s.y, l: s.l, p: s.p });
 }
 
+// init is empty (the one who starts plays white) or {"w": account}: that account plays white and the one who starts plays black (a rematch, with the sides swapped).
 function begin(init, host) {
-  if (init !== '' && init !== '{}') return null;
-  var s = { b: START.split(''), t: 'w', c: 'KQkq', e: -1, h: 0, n: 1, w: host, k: null, r: null, y: '', l: null, p: [] };
+  var white = host, black = null;
+  if (init !== '' && init !== '{}') {
+    var o;
+    try { o = JSON.parse(init); } catch (e) { return null; }
+    if (!o || typeof o.w !== 'string' || o.w === '' || o.w === host || o.w.length > 200) return null;
+    white = o.w; black = host;
+  }
+  var s = { b: START.split(''), t: 'w', c: 'KQkq', e: -1, h: 0, n: 1, w: white, k: black, r: null, y: '', l: null, p: [] };
   s.p.push(hash(s));
   return write(s);
 }
@@ -313,6 +320,7 @@ function view(state, selection, viewer) {
   }
   var buttons = [];
   if (!s.r && (viewer === s.w || viewer === s.k)) buttons.push({ id: '!resign', text: 'Resign' });
+  if (s.r && s.w && s.k && (viewer === s.w || viewer === s.k)) buttons.push({ id: '!rematch', text: 'Rematch' });
   return JSON.stringify({ status: words(s, viewer), over: !!s.r, columns: 8, cells: cells, buttons: buttons });
 }
 
@@ -324,6 +332,11 @@ function outcome(state) {
 
 function tap(state, selection, cell, viewer) {
   var s = parse(state), sel = JSON.parse(selection || '[]');
+  // A rematch, with the sides swapped: the one who started (white now) is black next, so whoever taps starts a game in which the other plays white.
+  if (cell === '!rematch') {
+    if (!s.r || !s.w || !s.k || (viewer !== s.w && viewer !== s.k)) return JSON.stringify({ selection: [], move: null });
+    return JSON.stringify({ selection: [], move: null, start: viewer === s.k ? '' : JSON.stringify({ w: s.k }) });
+  }
   if (cell === '!resign') return JSON.stringify({ selection: [], move: apply(state, 'resign', viewer) === null ? null : 'resign' });
   if (!myTurn(s, viewer)) return JSON.stringify({ selection: [], move: null });
   var sq = sqIndex(cell), moves = legal(s), i, own = false;

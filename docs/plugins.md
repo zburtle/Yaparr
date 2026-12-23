@@ -54,7 +54,7 @@ A script that defines `Id` and `Title` and these functions. State, selections an
 | `begin(init, host)` | the state at the start (text), or `null` when `init` is not good; `host` is the account that started the game |
 | `apply(state, move, actor)` | the state after `actor` (an account) makes `move`, or `null` when that is not allowed now |
 | `view(state, selection, viewer)` | what to draw for `viewer`: `{status, over, columns, cells:[{id, text, shade, ink, selected, tappable}], buttons:[{id, text}]}` |
-| `tap(state, selection, cell, viewer)` | what a tap means: `{selection: [...], move: null or "text"}`; the selection is kept on this device only |
+| `tap(state, selection, cell, viewer)` | what a tap means: `{selection: [...], move: null or "text", start: null or "text"}`; the selection is kept on this device only, and `start` asks the app to begin a new activity of the plugin with that `init` for the one who tapped (a rematch) |
 
 The app draws the grid, the status line and the buttons (`ActivityBoard`), knows nothing about chess, and tells the plugin which cell was tapped. `shade` is `light`, `dark`,
 `hint` (a place a piece can go) or `last` (what just moved). A button is told to `tap` as a cell with its id.
@@ -68,7 +68,7 @@ The bundled script is `src/Yaparr.Plugins/Scripts/chess.js` (about 350 lines). T
   three times, and too few pieces to win. The tests check it against the standard move counts (perft) of the starting position and four well-known test positions
   (`ChessRulesTests`), which catch nearly every mistake in a move generator.
 - **In the desktop app:** the **+** button beside the message box has **Chess** (in direct chats). The board is drawn inside the message; click a piece, then a square (the squares it can go
-  to are marked); **Resign** is under the board. Black sees the board from their side. A person whose version has no chess sees the words of the message.
+  to are marked); **Resign** is under the board, and once the game is over **Rematch** takes its place for the two players: it starts a new game in which the sides are swapped (the plugin asks for it with `start`; `begin` then takes `{"w": account}`, the account that plays white, the one who starts playing black). Black sees the board from their side. A person whose version has no chess sees the words of the message.
 - **On the phone:** the **+** sheet has **Chess** in direct chats, and the board is drawn in the message with smaller squares (`ActivityBoard.CellSize`). Tap a piece, then a square.
   The Android app uses the same sandbox and the same script; the board is `Yaparr.Plugins.Avalonia`, one control used by the desktop, Android and iOS apps. On the iPhone the
   screens are the Android ones compiled again, so it gets the same code; what is **not** checked is Jint under iOS's ahead-of-time compiler (it is plain managed code, but

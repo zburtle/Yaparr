@@ -127,6 +127,47 @@ public class ChessPlayTests
     }
 
     [Fact]
+    public void A_finished_game_offers_a_rematch_to_its_players_and_starts_the_next_one_with_the_sides_swapped()
+    {
+        var s = Play(Start(), ("e2e4", Alice), ("e7e5", Bob));
+        Assert.DoesNotContain(Buttons(Chess.View(s, Array.Empty<string>(), Alice)), id => id == "!rematch");   // not while it is being played
+        var done = Chess.Apply(s, "resign", Bob)!;
+        Assert.Contains("!rematch", Buttons(Chess.View(done, Array.Empty<string>(), Alice)));
+        Assert.Contains("!rematch", Buttons(Chess.View(done, Array.Empty<string>(), Bob)));
+        Assert.DoesNotContain("!rematch", Buttons(Chess.View(done, Array.Empty<string>(), "carol")));
+
+        // White (Alice) taps: Bob is to play white, and Alice, who starts it, plays black.
+        var aliceTap = Chess.Tap(done, Array.Empty<string>(), "!rematch", Alice);
+        Assert.NotNull(aliceTap.Start);
+        var next = Read(Chess.Begin(aliceTap.Start!, Alice)!);
+        Assert.Equal(Bob, next.GetProperty("w").GetString());
+        Assert.Equal(Alice, next.GetProperty("k").GetString());
+
+        // Black (Bob) taps: he starts a plain game and so plays white.
+        var bobTap = Chess.Tap(done, Array.Empty<string>(), "!rematch", Bob);
+        Assert.Equal("", bobTap.Start);
+        Assert.Equal(Bob, Read(Chess.Begin(bobTap.Start!, Bob)!).GetProperty("w").GetString());
+
+        Assert.Null(Chess.Tap(done, Array.Empty<string>(), "!rematch", "carol").Start);
+        Assert.Null(Chess.Tap(s, Array.Empty<string>(), "!rematch", Alice).Start);   // nothing to match while the game goes on
+    }
+
+    [Fact]
+    public void A_game_begun_with_sides_plays_on_as_any_other_and_refuses_what_makes_no_sense()
+    {
+        var game = Chess.Begin("{\"w\":\"bob\"}", Alice)!;
+        Assert.Null(Chess.Apply(game, "e2e4", Alice));        // Bob has white
+        var after = Play(game, ("e2e4", Bob), ("e7e5", Alice));
+        Assert.Equal(Alice, Read(after).GetProperty("k").GetString());
+        Assert.Null(Chess.Begin("{\"w\":\"alice\"}", Alice));   // the host is the one who plays black
+        Assert.Null(Chess.Begin("{\"w\":3}", Alice));
+        Assert.Null(Chess.Begin("{\"w\":\"\"}", Alice));
+        Assert.Null(Chess.Begin("not json", Alice));
+    }
+
+    private static List<string> Buttons(ActivityView view) => view.Buttons.Select(b => b.Id).ToList();
+
+    [Fact]
     public void A_game_begins_with_white_to_move_and_the_host_as_white()
     {
         var s = Read(Start());
@@ -180,7 +221,7 @@ public class ChessPlayTests
         var view = Chess.View(s, Array.Empty<string>(), Alice);
         Assert.True(view.Over);
         Assert.Contains("Checkmate", view.Status);
-        Assert.Empty(view.Buttons);
+        Assert.Equal(new[] { "!rematch" }, view.Buttons.Select(x => x.Id));   // nothing to resign, a rematch to offer
     }
 
     [Fact]
@@ -537,6 +578,47 @@ public class ActivityRoomTests
         await Assert.ThrowsAsync<InvalidOperationException>(async () => await toBob.MoveAsync(key, "d2d4"));
         Assert.Single(toAlice.History, m => m.Parts.Activity != null);
         Assert.DoesNotContain(toAlice.History, m => m.Text.Contains("e7e5"));
+    }
+
+    [Fact]
+    public async Task A_rematch_started_from_a_finished_game_has_the_other_player_as_white_on_both_sides()
+    {
+        var hub = new InMemoryDiscoveryHub();
+        using var a = TestUtil.NewNode(hub, "alice");
+        using var b = TestUtil.NewNode(hub, "bob");
+        BuiltInPlugins.Register(a);
+        BuiltInPlugins.Register(b);
+        a.Start(); b.Start();
+        await Task.Delay(100);
+        var incoming = new TaskCompletionSource<DirectChat>();
+        b.IncomingDirectChat += c => incoming.TrySetResult(c);
+        var toBob = await a.OpenDirectChatAsync(b.Id).WaitAsync(TimeSpan.FromSeconds(10));
+
+        var g1 = await toBob.StartActivityAsync("chess");
+        var toAlice = await incoming.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await TestUtil.WaitFor(() => toAlice.History.Any(m => m.Parts.Activity != null), 20_000);
+        var g1b = toAlice.History.Single(m => m.Parts.Activity != null).Key;
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g1b) != null, 20_000);
+        await toBob.MoveAsync(g1, "e2e4");
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g1b)?.Steps.Count == 1, 20_000);
+        await toAlice.MoveAsync(g1b, "e7e5");
+        await TestUtil.WaitFor(() => toBob.GetActivity(g1)?.Steps.Count == 2, 20_000);
+        await toAlice.MoveAsync(g1b, "resign");
+        await TestUtil.WaitFor(() => toBob.GetActivity(g1)?.Steps.Count == 3, 20_000);
+
+        // Alice was white; she taps Rematch and starts the game, in which Bob is white.
+        var chess = a.Plugins.Find("chess")!;
+        var tapped = chess.Tap(toBob.GetActivity(g1)!.State, Array.Empty<string>(), "!rematch", a.AccountId.Value);
+        Assert.NotNull(tapped.Start);
+        var (g2, isNew) = await toBob.OpenActivityAsync("chess", tapped.Start!);
+        Assert.True(isNew);
+        await TestUtil.WaitFor(() => toAlice.History.Count(m => m.Parts.Activity != null) == 2, 20_000);
+        var g2b = toAlice.History.Where(m => m.Parts.Activity != null).Single(m => m.Key != g1b).Key;
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g2b) != null, 20_000);
+        await toAlice.MoveAsync(g2b, "d2d4");                                   // Bob's side: he is white now
+        await TestUtil.WaitFor(() => toBob.GetActivity(g2)?.Steps.Count == 1, 20_000);
+        await toBob.MoveAsync(g2, "d7d5");
+        await TestUtil.WaitFor(() => toAlice.GetActivity(g2b)?.Steps.Count == 2, 20_000);
     }
 
     [Fact]
