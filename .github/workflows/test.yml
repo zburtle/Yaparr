@@ -73,8 +73,8 @@ jobs:
   #   test-shards         the integration tests, in four parts, balanced by how long the classes take (what is waited for there is real: connections, timeouts)
   #   test-plugins        the integration tests that run a plugin in a room, when only the plugins changed
   #   test-screen         the tests that run FFmpeg for real
-  #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones (the longest class on its own) and the rest, each in two
-  # The "heavy" and "slow" runners run the classes listed and the "rest" runner everything else, so a new class is always run, on the second.
+  #   test-alone-*        the classes in a collection that runs by itself (the trait Run=Alone), one at a time: the voice ones in three (the longest class on its own) and the others in three
+  # The "heavy", "acting", "streams" and "channels" runners run the classes listed and the "rest" runner everything else, so a new class is always run, on the "rest" one.
   # The jobs called "test" and "test-alone" only report whether the runners above passed (a skipped one counts): they are the required checks.
   test-quick:
     needs: changes
@@ -237,8 +237,10 @@ jobs:
         include:
           - shard: robustness
             filter: 'Run=Alone&FullyQualifiedName~VoiceBeatRobustnessTests'
+          - shard: channels
+            filter: 'Run=Alone&(FullyQualifiedName~VoiceChannelTests|FullyQualifiedName~VoiceLevelingTests)'
           - shard: rest
-            filter: 'Run=Alone&FullyQualifiedName~Voice&FullyQualifiedName!~VoiceBeatRobustnessTests'
+            filter: 'Run=Alone&FullyQualifiedName~Voice&FullyQualifiedName!~VoiceBeatRobustnessTests&FullyQualifiedName!~VoiceChannelTests&FullyQualifiedName!~VoiceLevelingTests'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -258,8 +260,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - shard: slow
-            filter: 'Run=Alone&FullyQualifiedName!~Voice&(FullyQualifiedName~ActingQualityTests|FullyQualifiedName~StreamFrameTests|FullyQualifiedName~LimitedMeshChurnTests)'
+          - shard: acting
+            filter: 'Run=Alone&FullyQualifiedName~ActingQualityTests'
+          - shard: streams
+            filter: 'Run=Alone&(FullyQualifiedName~StreamFrameTests|FullyQualifiedName~LimitedMeshChurnTests)'
           - shard: rest
             filter: 'Run=Alone&FullyQualifiedName!~Voice&FullyQualifiedName!~ActingQualityTests&FullyQualifiedName!~StreamFrameTests&FullyQualifiedName!~LimitedMeshChurnTests'
     steps:
