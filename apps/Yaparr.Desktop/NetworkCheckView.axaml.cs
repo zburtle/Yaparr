@@ -12,13 +12,7 @@ public sealed class NetworkCheckRow
     public string Title => _item.Title;
     public string Detail => _item.Detail;
     public string Glyph => _item.Level switch { CheckLevel.Ok => "✓", CheckLevel.Info => "•", CheckLevel.Warning => "!", _ => "✕" };
-    public IBrush Brush => _item.Level switch
-    {
-        CheckLevel.Ok => Brushes.SeaGreen,
-        CheckLevel.Info => Brushes.Gray,
-        CheckLevel.Warning => Brushes.DarkOrange,
-        _ => Brushes.Firebrick,
-    };
+    public IBrush Brush => AppTheme.Brush(_item.Level switch { CheckLevel.Ok => "Good", CheckLevel.Info => "Muted", CheckLevel.Warning => "Warn", _ => "Bad" });
 }
 
 /// <summary>The connection check, shown in the settings under Network. It runs when the section is opened and again on request.</summary>

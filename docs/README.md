@@ -45,3 +45,4 @@ Yaparr is a serverless chat, voice and screen sharing library for .NET with a de
 ## Working on Yaparr
 
 - [Development](development.md): layout, tests, network tests and releases.
+- [Styling guidelines](styling.md): the colours, type, corners and layers of the desktop and Android apps, and how to keep them alike.

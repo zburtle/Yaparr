@@ -121,7 +121,7 @@ public partial class MainWindow
                     CornerRadius = new CornerRadius(6),
                     Padding = new Thickness(8, 2),
                     HorizontalAlignment = HorizontalAlignment.Left,
-                    Child = new TextBlock { Text = keys, FontSize = 12, FontFamily = new FontFamily("Consolas, Menlo, monospace") },
+                    Child = new TextBlock { Text = keys, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap, FontFamily = new FontFamily("Consolas, Menlo, monospace") },
                 };
                 var label = new TextBlock { Text = what, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
                 Grid.SetColumn(label, 1);

@@ -53,7 +53,7 @@ public sealed partial class MainView
         if (pins.Count == 0)
             ActionList.Children.Add(new TextBlock
             {
-                Text = "Nothing is pinned in this channel. Long-press a message to pin it.", FontSize = 15, TextWrapping = TextWrapping.Wrap,
+                Text = "Nothing is pinned in this channel. Long-press a message to pin it.", FontSize = 14, TextWrapping = TextWrapping.Wrap,
                 Foreground = Yaparr.AndroidApp.Theme.Brush("Muted"), Margin = new Thickness(16, 4, 16, 12),
             });
         foreach (var pin in pins) ActionList.Children.Add(PinCard(chat, pin));
@@ -70,7 +70,7 @@ public sealed partial class MainView
             Child = AvatarBrushes.For(account) != null ? null : new TextBlock
             {
                 Text = pin.AuthorName.Length == 0 ? "?" : new System.Globalization.StringInfo(pin.AuthorName).SubstringByTextElements(0, 1).ToUpperInvariant(),
-                FontSize = 15, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+                FontSize = 14, FontWeight = FontWeight.SemiBold, Foreground = Brushes.White, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
             },
         };
 
@@ -78,12 +78,12 @@ public sealed partial class MainView
         var when = new TextBlock { Text = ListTime.Of(pin.MessageTime, DateTimeOffset.Now), FontSize = 13, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted"), Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
         DockPanel.SetDock(when, Dock.Right);
         head.Children.Add(when);
-        head.Children.Add(new TextBlock { Text = pin.AuthorName, FontSize = 15, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+        head.Children.Add(new TextBlock { Text = pin.AuthorName, FontSize = 14, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
 
         var words = pin.Text.Trim();
         var body = new StackPanel { Spacing = 2 };
         body.Children.Add(head);
-        body.Children.Add(new TextBlock { Text = words.Length == 0 ? "(no words)" : words, FontSize = 15, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
+        body.Children.Add(new TextBlock { Text = words.Length == 0 ? "(no words)" : words, FontSize = 14, TextWrapping = TextWrapping.Wrap, MaxLines = 4, TextTrimming = TextTrimming.CharacterEllipsis });
         body.Children.Add(new TextBlock
         {
             Text = "Pinned by " + pin.PinnedByName + (pin.Edited ? " · edited" : ""), FontSize = 13, Foreground = Yaparr.AndroidApp.Theme.Brush("Muted"),

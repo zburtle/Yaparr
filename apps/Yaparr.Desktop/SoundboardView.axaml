@@ -9,7 +9,7 @@
             <Setter Property="Height" Value="76" />
             <Setter Property="Margin" Value="0,0,10,10" />
             <Setter Property="Padding" Value="12,10" />
-            <Setter Property="CornerRadius" Value="12" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -32,14 +32,14 @@
             <Setter Property="Opacity" Value="0.55" />
         </Style>
         <Style Selector="Button.tile TextBlock.name">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSmall}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="MaxLines" Value="2" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
         <Style Selector="Button.tile TextBlock.small">
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="{DynamicResource FontMicro}" />
         </Style>
         <!-- A number key: dim and dashed-looking when empty, like the tiles when it holds a sound. -->
         <Style Selector="Border.slot">
@@ -55,7 +55,7 @@
             <Setter Property="BorderBrush" Value="{DynamicResource Accent}" />
         </Style>
         <Style Selector="Border.slot TextBlock.small">
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="{DynamicResource FontMicro}" />
         </Style>
     </UserControl.Styles>
 
@@ -63,11 +63,11 @@
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
             <!-- A grid, so that the name gives way (with an ellipsis) when the buttons need the room, as in a narrow window of its own. -->
             <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
-                <Border Width="38" Height="38" CornerRadius="11" Background="{DynamicResource Selected}" VerticalAlignment="Center">
-                    <TextBlock Text="♪" FontSize="20" FontWeight="Bold" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Border Width="38" Height="38" CornerRadius="{DynamicResource RadiusMd}" Background="{DynamicResource Selected}" VerticalAlignment="Center">
+                    <TextBlock Text="♪" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
                 <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center">
-                    <TextBlock Text="Soundboard" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="Soundboard" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                     <TextBlock x:Name="RoomText" Classes="muted small" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
             </Grid>
@@ -89,11 +89,11 @@
             </ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="local:SlotVm">
-                    <Border Classes="slot" Classes.filled="{Binding Filled}" Margin="0,0,6,0" MinHeight="48" CornerRadius="9" Padding="6,4"
+                    <Border Classes="slot" Classes.filled="{Binding Filled}" Margin="0,0,6,0" MinHeight="48" CornerRadius="{DynamicResource RadiusMd}" Padding="6,4"
                             DragDrop.AllowDrop="True" Tapped="Slot_Tapped" ContextRequested="Slot_ContextRequested"
                             AutomationProperties.Name="{Binding Tip}" ToolTip.Tip="{Binding Tip}">
                         <StackPanel Spacing="1" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding Key}" FontWeight="Bold" FontSize="12" Foreground="{DynamicResource Accent}" />
+                            <TextBlock Text="{Binding Key}" FontWeight="Bold" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Accent}" />
                             <TextBlock Text="{Binding Name}" Classes="small" TextTrimming="CharacterEllipsis" MaxLines="1" />
                         </StackPanel>
                     </Border>
@@ -111,8 +111,8 @@
                                     AutomationProperties.Name="{Binding Name}"
                                     ToolTip.Tip="Click to play it for everyone in voice (or press its number). Right-click for more.">
                                 <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <Border Width="36" Height="36" CornerRadius="10" Margin="0,0,10,0" VerticalAlignment="Center" Background="{Binding TintBack}">
-                                        <TextBlock Text="{Binding Initial}" Foreground="{Binding Tint}" FontSize="17" FontWeight="Bold"
+                                    <Border Width="36" Height="36" CornerRadius="{DynamicResource RadiusMd}" Margin="0,0,10,0" VerticalAlignment="Center" Background="{Binding TintBack}">
+                                        <TextBlock Text="{Binding Initial}" Foreground="{Binding Tint}" FontSize="{DynamicResource FontTitle}" FontWeight="Bold"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Spacing="1" VerticalAlignment="Center">
@@ -121,7 +121,7 @@
                                     </StackPanel>
                                     <!-- The key that plays it while the soundboard is open. -->
                                     <Border Grid.Column="2" IsVisible="{Binding HasShortcut}" VerticalAlignment="Top" Margin="6,-4,-4,0" MinWidth="16" Padding="4,1"
-                                            CornerRadius="5" Background="{DynamicResource AppBg}">
+                                            CornerRadius="{DynamicResource RadiusSm}" Background="{DynamicResource AppBg}">
                                         <TextBlock Text="{Binding Shortcut}" Classes="muted small" HorizontalAlignment="Center" />
                                     </Border>
                                 </Grid>
@@ -131,16 +131,16 @@
                 </ItemsControl>
             </ScrollViewer>
             <StackPanel x:Name="EmptyPanel" Spacing="6" HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="360">
-                <Border Width="64" Height="64" CornerRadius="18" Background="{DynamicResource Selected}" HorizontalAlignment="Center" Margin="0,0,0,6">
+                <Border Width="64" Height="64" CornerRadius="{DynamicResource RadiusLg}" Background="{DynamicResource Selected}" HorizontalAlignment="Center" Margin="0,0,0,6">
                     <TextBlock x:Name="EmptyGlyph" Text="♪" FontSize="32" FontWeight="Bold" Foreground="{DynamicResource Accent}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Border>
-                <TextBlock x:Name="EmptyTitle" Text="No sounds yet" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                <TextBlock x:Name="EmptyTitle" Text="No sounds yet" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" HorizontalAlignment="Center" />
                 <TextBlock x:Name="EmptyText" Classes="muted" TextWrapping="Wrap" TextAlignment="Center"
                            Text="Sounds are added in the room's settings (the ⋯ menu, then Room settings). Everyone in the room can play them while they are in voice." />
             </StackPanel>
         </Grid>
 
-        <Border Grid.Row="4" Background="{DynamicResource AppBg}" CornerRadius="10" Padding="12,8" Margin="0,8,0,0">
+        <Border Grid.Row="4" Background="{DynamicResource AppBg}" CornerRadius="{DynamicResource RadiusMd}" Padding="12,8" Margin="0,8,0,0">
             <Grid ColumnDefinitions="*,Auto">
                 <TextBlock x:Name="Footer" Classes="muted small" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">

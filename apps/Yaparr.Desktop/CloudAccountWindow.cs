@@ -16,7 +16,7 @@ public sealed class CloudAccountWindow : Window
     private readonly string _token;
     private readonly StackPanel _usage = new() { Spacing = 10 };
     private readonly StackPanel _devices = new() { Spacing = 6 };
-    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.Gray };
+    private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, Foreground = AppTheme.Brush("Muted") };
     private readonly Action? _signedOut;
     private readonly Action<CloudPlan>? _planKnown;
     private readonly TextBlock _plan = new() { TextWrapping = TextWrapping.Wrap, IsVisible = false };
@@ -53,9 +53,9 @@ public sealed class CloudAccountWindow : Window
             {
                 _plan,
                 _manage,
-                new TextBlock { Text = "What your account holds", FontSize = 15, FontWeight = FontWeight.SemiBold },
+                new TextBlock { Text = "What your account holds", FontSize = 14, FontWeight = FontWeight.SemiBold },
                 _usage,
-                new TextBlock { Text = "Devices signed in", FontSize = 15, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) },
+                new TextBlock { Text = "Devices signed in", FontSize = 14, FontWeight = FontWeight.SemiBold, Margin = new Thickness(0, 10, 0, 0) },
                 _devices,
                 _signOutOthers,
                 _status,
@@ -109,7 +109,7 @@ public sealed class CloudAccountWindow : Window
         var line = CloudPlanText.Line(plan, DateTimeOffset.Now);
         _plan.Text = line ?? "";
         _plan.IsVisible = line != null;
-        _plan.Foreground = plan.Lapsed || plan.PastDue ? Brushes.DarkOrange : Brushes.Gray;
+        _plan.Foreground = plan.Lapsed || plan.PastDue ? AppTheme.Brush("Warn") : AppTheme.Brush("Muted");
         _manage.IsVisible = line != null;
     }
 
@@ -127,8 +127,8 @@ public sealed class CloudAccountWindow : Window
             var panel = new StackPanel { Spacing = 3 };
             panel.Children.Add(new TextBlock { Text = line.Label, FontWeight = FontWeight.SemiBold });
             if (line.Fraction is { } fraction)
-                panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 1, Value = fraction, Height = 6, Foreground = line.Warn ? Brushes.DarkOrange : Brushes.SeaGreen });
-            panel.Children.Add(new TextBlock { Text = line.Value, TextWrapping = TextWrapping.Wrap, Foreground = line.Warn ? Brushes.DarkOrange : Brushes.Gray });
+                panel.Children.Add(new ProgressBar { Minimum = 0, Maximum = 1, Value = fraction, Height = 6, Foreground = line.Warn ? AppTheme.Brush("Warn") : AppTheme.Brush("Good") });
+            panel.Children.Add(new TextBlock { Text = line.Value, TextWrapping = TextWrapping.Wrap, Foreground = line.Warn ? AppTheme.Brush("Warn") : AppTheme.Brush("Muted") });
             _usage.Children.Add(panel);
         }
     }
@@ -138,7 +138,7 @@ public sealed class CloudAccountWindow : Window
         _listed = devices;
         _signOutOthers.IsVisible = devices.Count(d => !d.Current) >= 2;
         _devices.Children.Clear();
-        if (devices.Count == 0) _devices.Children.Add(new TextBlock { Text = "None.", Foreground = Brushes.Gray });
+        if (devices.Count == 0) _devices.Children.Add(new TextBlock { Text = "None.", Foreground = AppTheme.Brush("Muted") });
         foreach (var device in devices)
         {
             var row = new DockPanel { LastChildFill = true };
@@ -152,7 +152,7 @@ public sealed class CloudAccountWindow : Window
                 Children =
                 {
                     new TextBlock { Text = device.Name + (device.Current ? " (this device)" : ""), FontWeight = device.Current ? FontWeight.SemiBold : FontWeight.Normal },
-                    new TextBlock { Text = "Signed in " + device.Created.ToLocalTime().ToString("d MMM yyyy"), Foreground = Brushes.Gray, FontSize = 12 },
+                    new TextBlock { Text = "Signed in " + device.Created.ToLocalTime().ToString("d MMM yyyy"), Foreground = AppTheme.Brush("Muted"), FontSize = 12 },
                 },
             });
             _devices.Children.Add(row);

@@ -207,7 +207,7 @@ public partial class MainWindow
             int index = i;
             var tab = new Button
             {
-                Content = new TextBlock { Text = GroupIcon(EmojiData.Groups[i].Name), FontFamily = EmojiFont, FontSize = 18, LineHeight = 27, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                Content = new TextBlock { Text = GroupIcon(EmojiData.Groups[i].Name), FontFamily = EmojiFont, FontSize = 16, LineHeight = 27, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
                 ClipToBounds = false,
                 Width = EmojiCell,
                 Height = EmojiCell,

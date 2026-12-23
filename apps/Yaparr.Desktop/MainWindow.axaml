@@ -20,22 +20,22 @@
                                                 <!-- Someone talking is shown three ways, so that no colour of avatar can hide it: a ring with a gap between it and the picture,
                                                      a dark badge with sound bars in white at the corner, and the name in bold. -->
                                                 <Grid Width="34" Height="34" VerticalAlignment="Center">
-                                                    <Ellipse IsVisible="{Binding Speaking}" Stroke="#46A758" StrokeThickness="2.5" />
-                                                    <Border Width="26" Height="26" CornerRadius="13" Background="{Binding Avatar}">
-                                                        <TextBlock Text="{Binding Initial}" Foreground="White" FontSize="12" FontWeight="SemiBold"
+                                                    <Ellipse IsVisible="{Binding Speaking}" Stroke="{DynamicResource Good}" StrokeThickness="2.5" />
+                                                    <Border Width="26" Height="26" CornerRadius="{DynamicResource RadiusPill}" Background="{Binding Avatar}">
+                                                        <TextBlock Text="{Binding Initial}" Foreground="White" FontSize="{DynamicResource FontSmall}" FontWeight="SemiBold"
                                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
-                                                    <Border IsVisible="{Binding Speaking}" Width="16" Height="16" CornerRadius="8" Background="#1B1F24" BorderBrush="White" BorderThickness="1"
+                                                    <Border IsVisible="{Binding Speaking}" Width="16" Height="16" CornerRadius="{DynamicResource RadiusPill}" Background="#1B1F24" BorderBrush="White" BorderThickness="1"
                                                             HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-3">
                                                         <Path Data="M0,5 V8 M4,2 V11 M8,4 V9" Stroke="White" StrokeThickness="1.6" StrokeLineCap="Round" Width="9" Height="12"
                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
                                                 </Grid>
-                                                <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="{Binding NameWeight}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding Name}" FontSize="{DynamicResource FontBody}" FontWeight="{Binding NameWeight}" VerticalAlignment="Center" />
                                                 <Path HorizontalAlignment="Center" IsVisible="{Binding UsesCloud}" Data="M7,18 A4,4 0 0 1 6.5,10.03 A6,6 0 0 1 17.9,11.5 A3.5,3.5 0 0 1 17.5,18 Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.9" StrokeLineCap="Round" StrokeJoin="Round" Stretch="Uniform" MaxWidth="13" MaxHeight="13" VerticalAlignment="Center" ToolTip.Tip="Uses Yaparr Cloud" />
                                                 <TextBlock Text="{Binding Status}" Classes="muted small" VerticalAlignment="Center" />
                                                 <TextBlock Text="{Binding Where}" Classes="muted small where" VerticalAlignment="Center" />
-                                                <Button Classes="ghost" IsVisible="{Binding CanSetVolume}" Padding="4,0" FontSize="11"
+                                                <Button Classes="ghost" IsVisible="{Binding CanSetVolume}" Padding="4,0" FontSize="{DynamicResource FontCaption}"
                                                         VerticalAlignment="Center" ToolTip.Tip="{Binding VolumeText, StringFormat='Volume {0}'}"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" MaxWidth="14" MaxHeight="14" Stroke="{DynamicResource Muted}"/>
                                                     <Button.Flyout>
                                                         <Flyout Placement="BottomEdgeAlignedLeft">
@@ -52,10 +52,10 @@
                                                     </Button.Flyout>
                                                 </Button>
                                                 <Button IsVisible="{Binding CanMuteSoundboard}" Click="SoundboardMute_Click"
-                                                        ToolTip.Tip="{Binding SoundboardTip}" Classes="ghost" Padding="4,0" FontSize="11" VerticalAlignment="Center"><Panel><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" MaxWidth="14" MaxHeight="14" Stroke="{DynamicResource Muted}"/><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2.5,2.5 L13.5,13.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding SoundboardMuted}" Stroke="{DynamicResource Muted}"/></Panel></Button>
+                                                        ToolTip.Tip="{Binding SoundboardTip}" Classes="ghost" Padding="4,0" FontSize="{DynamicResource FontCaption}" VerticalAlignment="Center"><Panel><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" MaxWidth="14" MaxHeight="14" Stroke="{DynamicResource Muted}"/><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2.5,2.5 L13.5,13.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding SoundboardMuted}" Stroke="{DynamicResource Muted}"/></Panel></Button>
                                             </StackPanel>
                                             <!-- Someone who is sharing a screen has the button to watch it on their row, at the right of the volume and soundboard buttons. -->
-                                            <Button Grid.Column="1" Content="{Binding WatchText}" IsVisible="{Binding CanWatchShare}" Classes="primary" Padding="10,2" FontSize="12"
+                                            <Button Grid.Column="1" Content="{Binding WatchText}" IsVisible="{Binding CanWatchShare}" Classes="primary" Padding="10,2" FontSize="{DynamicResource FontSmall}"
                                                     HorizontalAlignment="Right" VerticalAlignment="Center" Margin="10,0,0,0"
                                                     IsEnabled="{Binding Allowed, Source={x:Static core:ScreenGate.Instance}}" ToolTip.Tip="{Binding WatchTip}" Click="WatchScreen_Click" />
                                         </Grid>
@@ -73,7 +73,7 @@
             <Setter Property="Padding" Value="6" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
         </Style>
         <Style Selector="Button.profilehead /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Foreground" Value="{DynamicResource Ink}" />
@@ -90,7 +90,7 @@
             <Setter Property="Padding" Value="6" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
         </Style>
         <Style Selector="ToggleButton.expander:pointerover /template/ ContentPresenter#PART_ContentPresenter, ToggleButton.expander:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource Hover}" />
@@ -105,7 +105,7 @@
         </Style>
         <Style Selector="ToggleButton.expander TextBlock.chevron">
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontSize" Value="{DynamicResource FontMicro}" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Text" Value="&#x25BC;" />
         </Style>
@@ -126,7 +126,7 @@
             <Setter Property="Width" Value="34" />
             <Setter Property="Height" Value="34" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
         </Style>
@@ -136,16 +136,16 @@
         </Style>
         <Style Selector="Border.details">
             <Setter Property="Background" Value="{DynamicResource AppBg}" />
-            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
             <Setter Property="Padding" Value="12" />
         </Style>
         <Style Selector="SelectableTextBlock.mono">
             <Setter Property="FontFamily" Value="Consolas, Menlo, DejaVu Sans Mono, monospace" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSmall}" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
         <Style Selector="TextBlock.label">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{DynamicResource FontCaption}" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         </Style>
@@ -159,7 +159,7 @@
         <Style Selector="ListBox.flat ListBoxItem">
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="Margin" Value="6,1" />
-            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
         </Style>
         <Style Selector="ListBox.flat ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource Hover}" />
@@ -215,7 +215,7 @@
             <Setter Property="Padding" Value="8,3,8,3" />
             <Setter Property="Margin" Value="0,0,0,4" />
             <Setter Property="Background" Value="#22808080" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusXs}" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Border.bubble.mine Border.quote TextBlock">
@@ -234,7 +234,7 @@
             <Setter Property="Padding" Value="0" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="MinWidth" Value="0" />
-            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
             <Setter Property="Background" Value="{DynamicResource BubbleOther}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Line}" />
             <Setter Property="BorderThickness" Value="1" />
@@ -256,7 +256,7 @@
             <Setter Property="Padding" Value="8,4" />
             <Setter Property="MinHeight" Value="28" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusLg}" />
             <Setter Property="Background" Value="#22808080" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="BorderBrush" Value="Transparent" />
@@ -274,7 +274,7 @@
             <Setter Property="MaxWidth" Value="420" />
             <Setter Property="HorizontalAlignment" Value="Left" />
             <Setter Property="Background" Value="#22808080" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusXs}" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Border.bubble.mine Border.linkpreview TextBlock">
@@ -296,7 +296,7 @@
             <Setter Property="HorizontalAlignment" Value="Right" />
         </Style>
         <Style Selector="TextBlock.sys">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSmall}" />
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             <Setter Property="HorizontalAlignment" Value="Center" />
             <Setter Property="TextAlignment" Value="Center" />
@@ -304,7 +304,7 @@
             <Setter Property="Margin" Value="0,8" />
         </Style>
         <Style Selector="TextBlock.status">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{DynamicResource FontCaption}" />
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
             <Setter Property="HorizontalAlignment" Value="Right" />
             <Setter Property="Margin" Value="0,0,6,0" />
@@ -347,7 +347,7 @@
             </Style.Animations>
         </Style>
         <Style Selector="TextBlock.state">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSmall}" />
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
         </Style>
         <Style Selector="TextBlock.state.online">
@@ -363,14 +363,14 @@
         <Style Selector="ListBox.chat.compact Border.bubble">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="61,1,8,1" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusXs}" />
             <Setter Property="MaxWidth" Value="900" />
             <Setter Property="HorizontalAlignment" Value="Left" />
         </Style>
         <!-- Compact: room between senders, a little under each message, and a mention tinted across the whole row instead of outlined. -->
         <Style Selector="ListBox.chat.compact Border.msgrow">
             <Setter Property="Padding" Value="0,0,0,4" />
-            <Setter Property="CornerRadius" Value="4" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusXs}" />
         </Style>
         <Style Selector="ListBox.chat.compact Border.msgrow.first">
             <Setter Property="Margin" Value="0,10,0,0" />
@@ -393,10 +393,10 @@
             <Setter Property="Height" Value="20" />
         </Style>
         <Style Selector="Border.senderavatar > TextBlock">
-            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontSize" Value="{DynamicResource FontCaption}" />
         </Style>
         <Style Selector="TextBlock.sendername">
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSmall}" />
         </Style>
         <!-- In the compact layout the picture runs from the top of the name to the bottom of the first line of the message: the name's line (19),
              the 2 between the rows, the bubble's 1 and the first line of 16 Inter (19.4). Its negative bottom margin keeps the name's row its own height,
@@ -408,13 +408,13 @@
             <Setter Property="Margin" Value="0,0,4,-22" />
         </Style>
         <Style Selector="ListBox.chat.compact Border.senderavatar > TextBlock">
-            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontSize" Value="{DynamicResource FontTitle}" />
         </Style>
         <Style Selector="ListBox.chat.compact TextBlock.sendername">
-            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontSize" Value="{DynamicResource FontBody}" />
         </Style>
         <Style Selector="ListBox.chat.compact SelectableTextBlock.body">
-            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontSize" Value="{DynamicResource FontTitle}" />
         </Style>
         <Style Selector="ListBox.chat.compact SelectableTextBlock.body.bigemoji">
             <Setter Property="FontSize" Value="40" />
@@ -431,7 +431,7 @@
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="Foreground" Value="{DynamicResource Accent}" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontSize" Value="{DynamicResource FontSmall}" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
         <Style Selector="Button.showmore:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -450,7 +450,7 @@
             <Setter Property="Width" Value="44" />
             <Setter Property="Height" Value="44" />
             <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="22" />
+            <Setter Property="CornerRadius" Value="{DynamicResource RadiusXl}" />
             <Setter Property="Background" Value="#99000000" />
             <Setter Property="BorderThickness" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
@@ -471,7 +471,7 @@
 
     <Grid>
     <!-- On Windows the name of the app sits in the middle of the top row (the window itself has no title there). -->
-    <TextBlock x:Name="TopBarTitle" Text="Yaparr" HorizontalAlignment="Center" VerticalAlignment="Top" Height="32" FontSize="12" Foreground="{DynamicResource Muted}"
+    <TextBlock x:Name="TopBarTitle" Text="Yaparr" HorizontalAlignment="Center" VerticalAlignment="Top" Height="32" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}"
                TextAlignment="Center" Padding="0,8,0,0" IsHitTestVisible="False" IsVisible="False" />
     <DockPanel>
         <!-- On Windows the window's own title bar is gone and this row takes its place (the code sets that up): the icon and the menus at the left. Elsewhere it is just the menu bar under the system title bar. -->
@@ -504,12 +504,12 @@
         </Grid>
 
         <!-- Shown while the connection is lost and Yaparr is trying again. -->
-        <Border x:Name="ReconnectBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" Background="{DynamicResource Warn}" IsVisible="False">
+        <Border x:Name="ReconnectBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="{DynamicResource RadiusMd}" Background="{DynamicResource Warn}" IsVisible="False">
             <TextBlock x:Name="ReconnectText" Foreground="White" FontWeight="SemiBold" TextWrapping="Wrap" />
         </Border>
 
         <!-- This version is missing a security fix that a newer release has. It stays until the app is updated. -->
-        <Border x:Name="SecurityBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Warn}" IsVisible="False">
+        <Border x:Name="SecurityBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="{DynamicResource RadiusMd}" BorderThickness="1" BorderBrush="{DynamicResource Warn}" IsVisible="False">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                 <TextBlock x:Name="SecurityText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button x:Name="SecurityUpdateButton" Grid.Column="1" Content="Update" Classes="primary" VerticalAlignment="Center" Click="SecurityUpdate_Click" />
@@ -518,7 +518,7 @@
 
         <!-- A new version is downloaded and ready (a copy installed by Velopack): it is applied by restarting, or the next time Yaparr starts. Also, once,
              after an update: which version this is now, with a link to what changed. The cross hides it until the next start (MainWindow.UpdateReady.cs). -->
-        <Border x:Name="UpdateReadyBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Accent}" IsVisible="False">
+        <Border x:Name="UpdateReadyBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="{DynamicResource RadiusMd}" BorderThickness="1" BorderBrush="{DynamicResource Accent}" IsVisible="False">
             <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="10">
                 <TextBlock x:Name="UpdateReadyText" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="What's new" VerticalAlignment="Center" Click="UpdateNotes_Click" />
@@ -529,7 +529,7 @@
         </Border>
 
         <!-- After a call or a share, for a person who sends logs: a way to say that it did not go well (MainWindow.LogReports.cs). It leaves by itself. -->
-        <Border x:Name="LogReportBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Accent}" IsVisible="False">
+        <Border x:Name="LogReportBar" DockPanel.Dock="Top" Margin="12,6,12,0" Padding="12,8" CornerRadius="{DynamicResource RadiusMd}" BorderThickness="1" BorderBrush="{DynamicResource Accent}" IsVisible="False">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
                 <TextBlock Text="Did everything work? Your logs are being sent to the developer." TextWrapping="Wrap" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Content="Something was wrong" VerticalAlignment="Center" Click="SomethingWasWrong_Click" />
@@ -556,7 +556,7 @@
                                     <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                                         <Panel>
                                             <Border Classes="avatar" Width="38" Height="38" Background="{Binding Avatar}">
-                                                <TextBlock Text="{Binding Initial}" FontSize="15" />
+                                                <TextBlock Text="{Binding Initial}" FontSize="{DynamicResource FontBody}" />
                                             </Border>
                                             <!-- The person of a direct chat is connected now. -->
                                             <Ellipse IsVisible="{Binding IsOnline}" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-1,-1"
@@ -567,24 +567,24 @@
                                                 <Path IsVisible="{Binding IsPinned}" Data="M3,0.5 H7 M3.5,0.5 L3.2,4.2 L1.2,6.2 H8.8 L6.8,4.2 L6.5,0.5 M5,6.2 V10.5" Stroke="{DynamicResource Muted}"
                                                       StrokeThickness="1.1" StrokeLineCap="Round" StrokeJoin="Round" Width="10" Height="11" Margin="0,0,6,0" VerticalAlignment="Center"
                                                       ToolTip.Tip="Pinned" />
-                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                             </Grid>
                                             <!-- No line saying what it is: rooms sit under ROOMS and chats under DIRECT CHATS. Syncing still shows here; who is typing shows under the messages. -->
                                             <TextBlock Text="{Binding SyncText}" IsVisible="{Binding HasSyncText}" Classes="small" Foreground="{DynamicResource Accent}" />
                                             <ProgressBar IsVisible="{Binding IsSyncing}" IsIndeterminate="True" Height="2" MinHeight="2" MinWidth="0" Width="64" HorizontalAlignment="Left" Margin="0,2,0,0" />
                                         </StackPanel>
                                         <Border Grid.Column="2" IsVisible="{Binding HasUnread}" Background="{DynamicResource Accent}"
-                                                CornerRadius="10" MinWidth="20" Height="20" Padding="6,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding UnreadText}" Foreground="White" FontSize="11" FontWeight="SemiBold"
+                                                CornerRadius="{DynamicResource RadiusMd}" MinWidth="20" Height="20" Padding="6,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding UnreadText}" Foreground="White" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                                         </Border>
-                                        <Button Grid.Column="3" Classes="ghost" Content="{Binding OpenGlyph}" IsVisible="{Binding ShowChannels}" FontSize="10" Foreground="{DynamicResource Muted}" Width="26" Height="26" Padding="0"
+                                        <Button Grid.Column="3" Classes="ghost" Content="{Binding OpenGlyph}" IsVisible="{Binding ShowChannels}" FontSize="{DynamicResource FontMicro}" Foreground="{DynamicResource Muted}" Width="26" Height="26" Padding="0"
                                                 BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                                 Margin="4,0,0,0" VerticalAlignment="Center" ToolTip.Tip="Show or hide the channels" Click="ToggleChannels_Click" />
                                     </Grid>
                                     <StackPanel IsVisible="{Binding ShowChannelList}" Margin="48,6,0,2" Spacing="2">
                                         <Grid ColumnDefinitions="*,Auto,Auto">
-                                            <TextBlock Classes="label" Text="TEXT" FontSize="13" VerticalAlignment="Center" />
+                                            <TextBlock Classes="label" Text="TEXT" FontSize="{DynamicResource FontSecondary}" VerticalAlignment="Center" />
                                             <Button Grid.Column="1" Classes="ghost" Width="24" Height="24" Padding="0" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
                                                     ToolTip.Tip="Go to a channel (Ctrl+K)" AutomationProperties.Name="Go to a channel" Click="ChannelSwitcher_Click">
                                                 <Path Data="M4.5,0.7 A3.8,3.8 0 1 0 4.5,8.3 A3.8,3.8 0 1 0 4.5,0.7 M7.4,7.4 L10,10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.3" StrokeLineCap="Round" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -598,12 +598,12 @@
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="local:ChannelVm">
                                                     <Button Classes="ghost" Classes.primary="{Binding Highlight}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" BorderThickness="0"
-                                                            HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" MaxWidth="12" MaxHeight="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
+                                                            HorizontalContentAlignment="Left" FontSize="{DynamicResource FontBody}" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" MaxWidth="12" MaxHeight="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                         <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
-                                            <TextBlock Classes="label" Text="VOICE" FontSize="13" VerticalAlignment="Center" />
+                                            <TextBlock Classes="label" Text="VOICE" FontSize="{DynamicResource FontSecondary}" VerticalAlignment="Center" />
                                             <Button Grid.Column="1" Classes="ghost" Width="24" Height="24" Padding="0" BorderThickness="0" Background="Transparent" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" IsVisible="{Binding CanManageChannels}"
                                                     ToolTip.Tip="New voice channel" Click="NewVoiceChannel_Click">
                                                 <Path Data="M0,5 H10 M5,0 V10" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.4" StrokeLineCap="Round" Width="10" Height="10" HorizontalAlignment="Center" VerticalAlignment="Center" />
@@ -614,7 +614,7 @@
                                                 <DataTemplate x:DataType="local:ChannelVm">
                                                     <StackPanel>
                                                         <Button Classes="ghost" Classes.primary="{Binding Highlight}" HorizontalAlignment="Stretch" BorderThickness="0"
-                                                                HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" MaxWidth="12" MaxHeight="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
+                                                                HorizontalContentAlignment="Left" FontSize="{DynamicResource FontBody}" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" MaxWidth="12" MaxHeight="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
                                                         <ItemsControl Classes="undervoice" ItemsSource="{Binding Members}" IsVisible="{Binding HasMembers}" Margin="22,2,0,2">
                                                             <ItemsControl.ItemTemplate>
                                                                 <StaticResource ResourceKey="VoiceMemberRow" />
@@ -630,14 +630,14 @@
                                                 <DataTemplate x:DataType="local:CategoryVm">
                                                     <StackPanel Margin="0,6,0,0">
                                                         <Button Content="{Binding Header}" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" BorderThickness="0" Padding="2,3"
-                                                                FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" ToolTip.Tip="Fold away or open (right-click for what an admin can do)"
+                                                                FontSize="{DynamicResource FontSecondary}" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" ToolTip.Tip="Fold away or open (right-click for what an admin can do)"
                                                                 Click="Category_Click" ContextRequested="Category_ContextRequested" />
                                                         <ItemsControl ItemsSource="{Binding Channels}" IsVisible="{Binding Open}">
                                                             <ItemsControl.ItemTemplate>
                                                                 <DataTemplate x:DataType="local:ChannelVm">
                                                                     <StackPanel>
                                                                         <Button Classes="ghost" Classes.primary="{Binding Highlight}" Opacity="{Binding Fade}" HorizontalAlignment="Stretch" BorderThickness="0"
-                                                                                HorizontalContentAlignment="Left" FontSize="15" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" MaxWidth="12" MaxHeight="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
+                                                                                HorizontalContentAlignment="Left" FontSize="{DynamicResource FontBody}" Padding="8,4" Click="Channel_Click" ContextRequested="Channel_ContextRequested"><StackPanel Orientation="Horizontal" Spacing="6"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M5,2 H11 M6,2 L5.5,7 L3.5,9.5 H12.5 L10.5,7 L10,2 M8,9.5 V14.5" MaxWidth="12" MaxHeight="12" IsVisible="{Binding Pinned}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="#" IsVisible="{Binding IsText}" VerticalAlignment="Center" /><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,6 H5 L9,3 V13 L5,10 H2 Z M11.5,5.5 Q13.5,8 11.5,10.5" MaxWidth="14" MaxHeight="14" IsVisible="{Binding IsVoice}" Stroke="{Binding $parent[ContentPresenter].Foreground}" /><TextBlock Text="{Binding NameText}" VerticalAlignment="Center" /></StackPanel></Button>
                                                                         <ItemsControl Classes="undervoice" ItemsSource="{Binding Members}" IsVisible="{Binding HasMembers}" Margin="22,2,0,2">
                                                                             <ItemsControl.ItemTemplate>
                                                                                 <StaticResource ResourceKey="VoiceMemberRow" />
@@ -657,7 +657,7 @@
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate x:DataType="local:ChannelVm">
                                                 <StackPanel IsVisible="{Binding HasMembers}">
-                                                    <TextBlock Text="{Binding Label}" Classes="muted" FontSize="15" Margin="8,4" />
+                                                    <TextBlock Text="{Binding Label}" Classes="muted" FontSize="{DynamicResource FontBody}" Margin="8,4" />
                                                     <ItemsControl Classes="undervoice" ItemsSource="{Binding Members}" Margin="22,2,0,2">
                                                         <ItemsControl.ItemTemplate>
                                                             <StaticResource ResourceKey="VoiceMemberRow" />
@@ -675,11 +675,11 @@
                         <Button x:Name="ProfileButton" Classes="profilehead" Click="EditProfile_Click" ToolTip.Tip="Your profile: picture, name, status and peer ID">
                             <Grid ColumnDefinitions="Auto,*">
                                 <Border x:Name="ProfileAvatar" Classes="avatar" Width="48" Height="48" Background="{DynamicResource Accent}">
-                                    <TextBlock x:Name="ProfileInitial" FontSize="19" />
+                                    <TextBlock x:Name="ProfileInitial" FontSize="{DynamicResource FontHeading}" />
                                 </Border>
                                 <StackPanel Grid.Column="1" Margin="12,0,6,0" VerticalAlignment="Center">
-                                    <TextBlock x:Name="NameText" FontWeight="SemiBold" FontSize="18" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock x:Name="ProfileSummaryText" Classes="muted" FontSize="14.4" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="NameText" FontWeight="SemiBold" FontSize="{DynamicResource FontTitle}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock x:Name="ProfileSummaryText" Classes="muted" FontSize="{DynamicResource FontBody}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -690,9 +690,9 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <Grid ColumnDefinitions="*,Auto,Auto" Margin="18,4,8,4">
-                                <TextBlock Text="ROOMS" Classes="muted small" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Join a room with an invite" Click="JoinRoom_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M6.5,9.5 L9.5,6.5 M7,4.5 L8,3.5 A2.5,2.5 0 0 1 11.5,7 L10.5,8 M9,11.5 L8,12.5 A2.5,2.5 0 0 1 4.5,9 L5.5,8" MaxWidth="16" MaxHeight="16" Stroke="{DynamicResource Muted}" /></Button>
-                                <Button Grid.Column="2" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New room" Click="CreateRoom_Click">
+                                <TextBlock Text="ROOMS" Classes="muted small" FontSize="{DynamicResource FontSecondary}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="{DynamicResource FontBody}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="Join a room with an invite" Click="JoinRoom_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M6.5,9.5 L9.5,6.5 M7,4.5 L8,3.5 A2.5,2.5 0 0 1 11.5,7 L10.5,8 M9,11.5 L8,12.5 A2.5,2.5 0 0 1 4.5,9 L5.5,8" MaxWidth="16" MaxHeight="16" Stroke="{DynamicResource Muted}" /></Button>
+                                <Button Grid.Column="2" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="{DynamicResource FontBody}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New room" Click="CreateRoom_Click">
                                     <Button.Content><Path Data="M0,6 H12 M6,0 V12" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" StrokeLineCap="Round" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" /></Button.Content>
                                 </Button>
                             </Grid>
@@ -726,8 +726,8 @@
                                 </StackPanel>
                             </StackPanel>
                             <Grid ColumnDefinitions="*,Auto" Margin="18,10,8,4">
-                                <TextBlock Text="DIRECT CHATS" Classes="muted small" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="14" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New direct chat or group chat">
+                                <TextBlock Text="DIRECT CHATS" Classes="muted small" FontSize="{DynamicResource FontSecondary}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <Button Grid.Column="1" Classes="ghost" Width="26" Height="26" Padding="0" BorderThickness="0" Background="Transparent" FontSize="{DynamicResource FontBody}" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" ToolTip.Tip="New direct chat or group chat">
                                     <Button.Content><Path Data="M0,6 H12 M6,0 V12" Stroke="{Binding $parent[Button].Foreground}" StrokeThickness="1.6" StrokeLineCap="Round" Width="12" Height="12" HorizontalAlignment="Center" VerticalAlignment="Center" /></Button.Content>
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedRight">
@@ -780,7 +780,7 @@
                             <ToggleButton x:Name="RoomToggle" Grid.Column="1" Classes="expander" IsEnabled="False" ToolTip.Tip="Show or hide the details" AutomationProperties.Name="Details">
                                 <Grid ColumnDefinitions="*,Auto" Margin="4,2">
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="HeaderText" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                                        <TextBlock x:Name="HeaderText" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                                    Text="Welcome to Yaparr" />
                                         <TextBlock x:Name="HeaderSubtitle" Classes="muted small" TextTrimming="CharacterEllipsis" Text="Serverless chat between friends" />
                                     </StackPanel>
@@ -872,12 +872,12 @@
                             </Grid>
                         </Border>
                         <!-- Someone here is on a version without post-quantum key exchange. -->
-                        <Border x:Name="NotUpdatedBanner" IsVisible="False" Margin="14,8,14,0" CornerRadius="6" Padding="10,8" BorderThickness="1"
+                        <Border x:Name="NotUpdatedBanner" IsVisible="False" Margin="14,8,14,0" CornerRadius="{DynamicResource RadiusSm}" Padding="10,8" BorderThickness="1"
                                 BorderBrush="{DynamicResource Warn}">
                             <TextBlock x:Name="NotUpdatedText" Classes="small" TextWrapping="Wrap" />
                         </Border>
                         <!-- Someone's post-quantum key is not the one remembered for them. -->
-                        <Border x:Name="ChangedKeyBanner" IsVisible="False" Margin="14,8,14,0" CornerRadius="6" Padding="10,8" BorderThickness="1"
+                        <Border x:Name="ChangedKeyBanner" IsVisible="False" Margin="14,8,14,0" CornerRadius="{DynamicResource RadiusSm}" Padding="10,8" BorderThickness="1"
                                 BorderBrush="{DynamicResource Warn}">
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <TextBlock x:Name="ChangedKeyText" Classes="small" TextWrapping="Wrap" VerticalAlignment="Center" />
@@ -915,7 +915,7 @@
                                     <!-- Where reading stopped: above the first message that was unread when the chat was opened. -->
                                     <Grid IsVisible="{Binding ShowNewLine}" ColumnDefinitions="*,Auto,*" Margin="10,10,10,4">
                                         <Border Height="1" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="New messages" Foreground="{DynamicResource Accent}" FontSize="11" FontWeight="SemiBold" Margin="8,0" />
+                                        <TextBlock Grid.Column="1" Text="New messages" Foreground="{DynamicResource Accent}" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" Margin="8,0" />
                                         <Border Grid.Column="2" Height="1" Background="{DynamicResource Accent}" VerticalAlignment="Center" />
                                     </Grid>
                                     <TextBlock Classes="sys" IsVisible="{Binding IsSystem}" Text="{Binding Text}" />
@@ -939,8 +939,8 @@
                                         <StackPanel Spacing="2">
                                             <Border Classes="quote" IsVisible="{Binding HasQuote}" PointerReleased="Quote_PointerReleased">
                                                 <StackPanel>
-                                                    <TextBlock Text="{Binding QuoteSender}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                                    <TextBlock Text="{Binding QuoteText}" FontSize="12" Opacity="0.85" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding QuoteSender}" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                    <TextBlock Text="{Binding QuoteText}" FontSize="{DynamicResource FontSmall}" Opacity="0.85" MaxLines="2" TextTrimming="CharacterEllipsis" TextWrapping="Wrap" />
                                                 </StackPanel>
                                             </Border>
                                             <Grid IsVisible="{Binding HasAttachment}" HorizontalAlignment="Left">
@@ -972,7 +972,7 @@
                                                         <TextBlock Text="&#128196;" FontSize="28" VerticalAlignment="Center" FontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, Twemoji Mozilla" />
                                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
                                                             <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                                            <TextBlock Text="{Binding FileStatusText}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" />
+                                                            <TextBlock Text="{Binding FileStatusText}" FontSize="{DynamicResource FontSmall}" Opacity="0.85" TextWrapping="Wrap" />
                                                         </StackPanel>
                                                     </Grid>
                                                     <ProgressBar IsVisible="{Binding FileShowsProgress}" Value="{Binding FilePercent}" Maximum="100" Height="4" />
@@ -988,16 +988,16 @@
                                             <Border IsVisible="{Binding HasPoll}" Padding="2" HorizontalAlignment="Left">
                                                 <StackPanel Spacing="4" MinWidth="260" MaxWidth="380">
                                                     <TextBlock Text="{Binding PollQuestion}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                    <TextBlock Text="{Binding PollHint}" FontSize="11" Opacity="0.75" />
+                                                    <TextBlock Text="{Binding PollHint}" FontSize="{DynamicResource FontCaption}" Opacity="0.75" />
                                                     <ItemsControl ItemsSource="{Binding PollOptions}">
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate x:DataType="local:PollOptionVm">
                                                                 <Button Click="PollOption_Click" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Background="Transparent" Padding="0" Margin="0,2,0,0" ToolTip.Tip="{Binding Tooltip}">
                                                                     <Panel>
-                                                                        <ProgressBar Value="{Binding Percent}" Maximum="100" Height="34" MinHeight="34" CornerRadius="8" ShowProgressText="False" />
+                                                                        <ProgressBar Value="{Binding Percent}" Maximum="100" Height="34" MinHeight="34" CornerRadius="{DynamicResource RadiusMd}" ShowProgressText="False" />
                                                                         <Grid ColumnDefinitions="*,Auto" Margin="10,0" VerticalAlignment="Center">
                                                                             <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" FontWeight="{Binding LabelWeight}" />
-                                                                            <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="12" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                                                            <TextBlock Grid.Column="1" Text="{Binding CountText}" FontSize="{DynamicResource FontSmall}" Margin="8,0,0,0" VerticalAlignment="Center" />
                                                                         </Grid>
                                                                     </Panel>
                                                                 </Button>
@@ -1015,9 +1015,9 @@
                                                 <Grid ColumnDefinitions="Auto,*">
                                                     <Image Source="{Binding PreviewImage}" IsVisible="{Binding HasPreviewImage}" Width="64" Height="64" Margin="0,0,8,0" Stretch="UniformToFill" VerticalAlignment="Top" />
                                                     <StackPanel Grid.Column="1" Spacing="1">
-                                                        <TextBlock Text="{Binding PreviewHost}" FontSize="11" Opacity="0.75" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding PreviewHost}" FontSize="{DynamicResource FontCaption}" Opacity="0.75" TextTrimming="CharacterEllipsis" />
                                                         <TextBlock Text="{Binding PreviewTitle}" FontWeight="SemiBold" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                                                        <TextBlock Text="{Binding PreviewDescription}" IsVisible="{Binding HasPreviewDescription}" FontSize="12" Opacity="0.85" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{Binding PreviewDescription}" IsVisible="{Binding HasPreviewDescription}" FontSize="{DynamicResource FontSmall}" Opacity="0.85" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -1041,9 +1041,9 @@
                                                         <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding ShowEmoji}">
                                                             <TextBlock Text="{Binding EmojiText}" IsVisible="{Binding ShowEmojiText}" FontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, Twemoji Mozilla" VerticalAlignment="Center" />
                                                             <Image Source="{Binding Picture}" IsVisible="{Binding ShowPicture}" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
-                                                            <TextBlock Text="{Binding CountText}" IsVisible="{Binding ShowCount}" FontSize="12" VerticalAlignment="Center" />
+                                                            <TextBlock Text="{Binding CountText}" IsVisible="{Binding ShowCount}" FontSize="{DynamicResource FontSmall}" VerticalAlignment="Center" />
                                                         </StackPanel>
-                                                        <TextBlock Text="{Binding MoreText}" IsVisible="{Binding IsMore}" FontSize="12" VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding MoreText}" IsVisible="{Binding IsMore}" FontSize="{DynamicResource FontSmall}" VerticalAlignment="Center" />
                                                     </Panel>
                                                 </Button>
                                             </DataTemplate>
@@ -1104,7 +1104,7 @@
 
                     <StackPanel x:Name="EmptyPanel" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="6" MaxWidth="360">
                         <Image Source="avares://Yaparr.Desktop/Assets/yaparr.png" Width="96" Height="96" HorizontalAlignment="Center" />
-                        <TextBlock Text="No conversation open" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                        <TextBlock Text="No conversation open" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,8,0,0" />
                         <TextBlock Classes="muted" TextAlignment="Center" TextWrapping="Wrap"
                                    Text="Create a room, join one with an invite, or open a direct chat to begin." />
                     </StackPanel>
@@ -1115,7 +1115,7 @@
 
                     <!-- Back to the newest message, when the list is scrolled up; it counts what came in meanwhile (MainWindow.Reading.cs). -->
                     <Button x:Name="JumpToLatestButton" Grid.Row="1" Classes="primary" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,24,12"
-                            CornerRadius="16" Padding="12,6" IsVisible="False" Click="JumpToLatest_Click"
+                            CornerRadius="{DynamicResource RadiusLg}" Padding="12,6" IsVisible="False" Click="JumpToLatest_Click"
                             AutomationProperties.Name="Jump to the newest message" ToolTip.Tip="Jump to the newest message (Ctrl+End)">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <Path Data="M8,3 V13 M3.5,8.5 L8,13 L12.5,8.5" Stroke="White" StrokeThickness="1.8" StrokeLineCap="Round" StrokeJoin="Round"
@@ -1132,18 +1132,18 @@
                     <!-- Who is typing here, at the bottom left of the messages; the line keeps its height so the messages do not jump. -->
                     <TextBlock x:Name="TypingLine" x:DataType="local:ConversationVm" Text="{Binding TypingText}" Classes="small" Foreground="{DynamicResource Accent}" FontStyle="Italic"
                                Height="18" Margin="16,2,14,0" MaxLines="1" TextTrimming="CharacterEllipsis" IsHitTestVisible="False" />
-                    <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="12" Background="{DynamicResource BubbleOther}">
+                    <Border x:Name="ReplyBar" IsVisible="False" Margin="14,4,14,0" Padding="12,6,6,6" CornerRadius="{DynamicResource RadiusLg}" Background="{DynamicResource BubbleOther}">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Padding="8,2" Background="Transparent" VerticalAlignment="Center"
                                     ToolTip.Tip="Cancel the reply (Esc)" Click="CancelReply_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
                             <StackPanel>
-                                <TextBlock x:Name="ReplyBarTitle" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock x:Name="ReplyBarText" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="ReplyBarTitle" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <TextBlock x:Name="ReplyBarText" FontSize="{DynamicResource FontSmall}" Opacity="0.8" TextTrimming="CharacterEllipsis" />
                             </StackPanel>
                         </DockPanel>
                     </Border>
                     <!-- A picture or file, waiting for Send. -->
-                    <Border x:Name="PasteBar" IsVisible="False" Margin="14,4,14,0" Padding="8" CornerRadius="12" Background="{DynamicResource BubbleOther}" HorizontalAlignment="Left">
+                    <Border x:Name="PasteBar" IsVisible="False" Margin="14,4,14,0" Padding="8" CornerRadius="{DynamicResource RadiusLg}" Background="{DynamicResource BubbleOther}" HorizontalAlignment="Left">
                         <StackPanel Orientation="Horizontal" Spacing="4">
                             <Image x:Name="PastePreview" MaxHeight="120" MaxWidth="320" Stretch="Uniform" StretchDirection="DownOnly" />
                             <StackPanel x:Name="PasteFile" Orientation="Horizontal" Spacing="8" Margin="4,0" VerticalAlignment="Center">
@@ -1155,16 +1155,16 @@
                         </StackPanel>
                     </Border>
                     <Popup x:Name="ReactionPopup" Placement="Pointer" IsLightDismissEnabled="True">
-                        <Border Padding="8" CornerRadius="12" Width="380" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <Border Padding="8" CornerRadius="{DynamicResource RadiusLg}" Width="380" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                             <StackPanel Spacing="6">
                                 <WrapPanel x:Name="QuickRow" Width="342" HorizontalAlignment="Left" />
                                 <TextBox x:Name="EmojiSearch" Watermark="Search emoji" MaxLength="40" />
                                 <StackPanel x:Name="EmojiTabs" Orientation="Horizontal" HorizontalAlignment="Left" />
                                 <!-- from the message box only: your own emoji, and the room's -->
                                 <StackPanel x:Name="CustomTabs" Orientation="Horizontal" Spacing="4" IsVisible="False">
-                                    <Button x:Name="MyEmojiTab" Content="My emoji" Padding="10,3" CornerRadius="14" Click="MyEmoji_Click" />
-                                    <Button x:Name="RoomEmojiTab" Content="This room" Padding="10,3" CornerRadius="14" Click="RoomEmoji_Click" />
-                                    <Button x:Name="AddEmojiButton" Content="Add…" Padding="10,3" CornerRadius="14" IsVisible="False" Click="AddEmoji_Click" ToolTip.Tip="Make an emoji from a small picture" />
+                                    <Button x:Name="MyEmojiTab" Content="My emoji" Padding="10,3" CornerRadius="{DynamicResource RadiusLg}" Click="MyEmoji_Click" />
+                                    <Button x:Name="RoomEmojiTab" Content="This room" Padding="10,3" CornerRadius="{DynamicResource RadiusLg}" Click="RoomEmoji_Click" />
+                                    <Button x:Name="AddEmojiButton" Content="Add…" Padding="10,3" CornerRadius="{DynamicResource RadiusLg}" IsVisible="False" Click="AddEmoji_Click" ToolTip.Tip="Make an emoji from a small picture" />
                                 </StackPanel>
                                 <TextBlock x:Name="EmojiTitle" Classes="muted small" Margin="4,0,0,0" />
                                 <ScrollViewer x:Name="EmojiScroll" MaxHeight="230" HorizontalScrollBarVisibility="Disabled">
@@ -1174,15 +1174,15 @@
                         </Border>
                     </Popup>
                     <Popup x:Name="ShelfPopup" PlacementTarget="{Binding #PlusButton}" Placement="TopEdgeAlignedLeft" IsLightDismissEnabled="True" Closed="ShelfPopup_Closed">
-                        <Border Padding="8" CornerRadius="12" Width="372" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <Border Padding="8" CornerRadius="{DynamicResource RadiusLg}" Width="372" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                             <DockPanel>
                                 <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto,Auto" Margin="4,0,0,6">
                                     <StackPanel x:Name="ShelfTabs" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                        <Button x:Name="ShelfMineTab" Content="My shelf" Classes="primary" Padding="10,3" CornerRadius="14" Click="ShelfMine_Click" />
-                                        <Button x:Name="ShelfRoomTab" Content="This room" Padding="10,3" CornerRadius="14" Click="ShelfRoom_Click" />
+                                        <Button x:Name="ShelfMineTab" Content="My shelf" Classes="primary" Padding="10,3" CornerRadius="{DynamicResource RadiusLg}" Click="ShelfMine_Click" />
+                                        <Button x:Name="ShelfRoomTab" Content="This room" Padding="10,3" CornerRadius="{DynamicResource RadiusLg}" Click="ShelfRoom_Click" />
                                     </StackPanel>
                                     <TextBlock x:Name="ShelfCount" Grid.Column="1" Classes="muted small" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                    <Button x:Name="ShelfAddButton" Grid.Column="2" Content="Add…" Padding="10,3" CornerRadius="14" Click="ShelfAdd_Click" />
+                                    <Button x:Name="ShelfAddButton" Grid.Column="2" Content="Add…" Padding="10,3" CornerRadius="{DynamicResource RadiusLg}" Click="ShelfAdd_Click" />
                                 </Grid>
                                 <TextBlock x:Name="ShelfEmpty" DockPanel.Dock="Top" Classes="muted" TextWrapping="Wrap" Margin="4,6,4,10" IsVisible="False"
                                            Text="Nothing here yet. Right-click a picture in a chat and choose Add to my GIF shelf." />
@@ -1193,13 +1193,13 @@
                         </Border>
                     </Popup>
                     <Popup x:Name="EmojiSuggestPopup" PlacementTarget="{Binding #InputBox}" Placement="TopEdgeAlignedLeft" IsLightDismissEnabled="False">
-                        <Border Padding="4" CornerRadius="10" MinWidth="260" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <Border Padding="4" CornerRadius="{DynamicResource RadiusMd}" MinWidth="260" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                             <ListBox x:Name="EmojiSuggestList" Classes="flat" MaxHeight="230" DoubleTapped="EmojiSuggest_DoubleTapped">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="local:EmojiSuggestion">
                                         <StackPanel Orientation="Horizontal" Spacing="10">
                                             <Image Source="{Binding Image}" IsVisible="{Binding HasImage}" Width="22" Height="22" Stretch="Uniform" VerticalAlignment="Center" />
-                                            <TextBlock Text="{Binding Emoji}" IsVisible="{Binding !HasImage}" FontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, Twemoji Mozilla, Segoe UI Symbol" FontSize="18" VerticalAlignment="Center" />
+                                            <TextBlock Text="{Binding Emoji}" IsVisible="{Binding !HasImage}" FontFamily="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, Twemoji Mozilla, Segoe UI Symbol" FontSize="{DynamicResource FontTitle}" VerticalAlignment="Center" />
                                             <TextBlock Text="{Binding Code}" VerticalAlignment="Center" />
                                         </StackPanel>
                                     </DataTemplate>
@@ -1208,7 +1208,7 @@
                         </Border>
                     </Popup>
                     <Popup x:Name="MentionPopup" PlacementTarget="{Binding #InputBox}" Placement="TopEdgeAlignedLeft" IsLightDismissEnabled="False">
-                        <Border Padding="4" CornerRadius="10" MinWidth="220" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <Border Padding="4" CornerRadius="{DynamicResource RadiusMd}" MinWidth="220" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                             <ListBox x:Name="MentionList" Classes="flat" MaxHeight="190" DoubleTapped="MentionList_DoubleTapped">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="local:MentionChoice">
@@ -1219,7 +1219,7 @@
                         </Border>
                     </Popup>
                     <Popup x:Name="PlusPopup" PlacementTarget="{Binding #PlusButton}" Placement="TopEdgeAlignedLeft" IsLightDismissEnabled="True">
-                        <Border Padding="6" CornerRadius="14" MinWidth="210" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                        <Border Padding="6" CornerRadius="{DynamicResource RadiusLg}" MinWidth="210" Background="{DynamicResource SurfaceRaised}" BoxShadow="{DynamicResource ElevationHigh}" Margin="12" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                             <Border.Styles>
                                 <Style Selector="Button.pick">
                                     <Setter Property="Background" Value="Transparent" />
@@ -1229,7 +1229,7 @@
                                     <Setter Property="Height" Value="38" />
                                     <Setter Property="VerticalContentAlignment" Value="Center" />
                                     <Setter Property="BorderThickness" Value="0" />
-                                    <Setter Property="CornerRadius" Value="8" />
+                                    <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
                                 </Style>
                             </Border.Styles>
                             <StackPanel>
@@ -1240,16 +1240,16 @@
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M4,1.5 H9.5 L12.5,4.5 V14.5 H4 Z M9.5,1.5 V4.5 H12.5" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="File" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="ShelfButton" Classes="pick" Click="Shelf_Click" ToolTip.Tip="Your GIF shelf">
-                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="GIF" FontSize="11" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="GIF shelf" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="GIF" FontSize="{DynamicResource FontCaption}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="GIF shelf" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="ComposerEmojiButton" Classes="pick" Click="ComposerEmoji_Click" ToolTip.Tip="Emoji (or type : and a name, like :thumbs_up:)">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M8,1.5 A6.5,6.5 0 1 0 8,14.5 A6.5,6.5 0 1 0 8,1.5 M5.5,9.5 Q8,12.5 10.5,9.5 M5.8,6 V6.6 M10.2,6 V6.6" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Emoji" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="ChessButton" Classes="pick" Click="Chess_Click" ToolTip.Tip="Start a game of chess in this chat">
-                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="&#x265F;&#xFE0E;" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Chess" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="&#x265F;&#xFE0E;" FontSize="{DynamicResource FontTitle}" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Chess" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="ScrabbleButton" Classes="pick" Click="Scrabble_Click" ToolTip.Tip="Start a game of Scrabble in this chat">
-                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="Aa" FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Scrabble" VerticalAlignment="Center" /></Grid>
+                                    <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><TextBlock Text="Aa" FontSize="{DynamicResource FontBody}" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Scrabble" VerticalAlignment="Center" /></Grid>
                                 </Button>
                                 <Button x:Name="WhiteboardButton" Classes="pick" Click="Whiteboard_Click" ToolTip.Tip="Start a whiteboard everyone in this chat can draw on">
                                     <Grid ColumnDefinitions="32,*" VerticalAlignment="Center"><Path Data="M2,13 C4,5 6,5 8,9 C10,13 12,12 14,4" Stroke="{DynamicResource Ink}" StrokeThickness="1.5" StrokeLineCap="Round" StrokeJoin="Round" MaxWidth="16" MaxHeight="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" /><TextBlock Grid.Column="1" Text="Whiteboard" VerticalAlignment="Center" /></Grid>
@@ -1260,16 +1260,16 @@
                             </StackPanel>
                         </Border>
                     </Popup>
-                    <Border Margin="14,4,14,14" Padding="14,2,6,2" CornerRadius="22"
+                    <Border Margin="14,4,14,14" Padding="14,2,6,2" CornerRadius="{DynamicResource RadiusXl}"
                             Background="{DynamicResource AppBg}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
                         <DockPanel>
-                            <Button x:Name="SendButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Send" Classes="primary" CornerRadius="18" Padding="18,7"
+                            <Button x:Name="SendButton" DockPanel.Dock="Right" VerticalAlignment="Center" Content="Send" Classes="primary" CornerRadius="{DynamicResource RadiusLg}" Padding="18,7"
                                     Margin="6,4,0,4" IsEnabled="False" Click="Send_Click" />
-                            <Button x:Name="PlusButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="+" FontSize="22" Width="36" Height="36" Padding="0,0,0,2" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
+                            <Button x:Name="PlusButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Content="+" FontSize="{DynamicResource FontHeading}" Width="36" Height="36" Padding="0,0,0,2" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="{DynamicResource RadiusPill}"
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Add a picture, file, GIF, emoji or poll" AutomationProperties.Name="Add to the message" Click="Plus_Click" />
-                            <Button x:Name="TimerButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" FontSize="16" Height="36" MinWidth="36" Padding="6,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18"
+                            <Button x:Name="TimerButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" FontSize="{DynamicResource FontTitle}" Height="36" MinWidth="36" Padding="6,0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="{DynamicResource RadiusLg}"
                                     Background="Transparent" IsEnabled="False" ToolTip.Tip="Disappearing messages: off" AutomationProperties.Name="Disappearing messages timer" Click="Timer_Click" />
-<Button x:Name="FormatHelpButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="18" Content="Aa" FontSize="13" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
+<Button x:Name="FormatHelpButton" DockPanel.Dock="Left" VerticalAlignment="Bottom" Width="36" Height="36" Padding="0" HorizontalContentAlignment="Center" VerticalContentAlignment="Center" Margin="0,4,6,4" CornerRadius="{DynamicResource RadiusPill}" Content="Aa" FontSize="{DynamicResource FontSecondary}" FontWeight="SemiBold" Background="Transparent" ToolTip.Tip="Text formatting" AutomationProperties.Name="Text formatting">
 <Button.Flyout><Flyout Placement="TopEdgeAlignedLeft">
 <StackPanel Spacing="8" Width="380">
 <StackPanel.Styles>
@@ -1309,7 +1309,7 @@
             <Border x:Name="PeoplePanel" Grid.Row="0" Classes="card" Margin="0,0,0,8" IsVisible="False">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="16,14,14,8">
-                        <TextBlock x:Name="PeopleHeader" Text="People" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock x:Name="PeopleHeader" Text="People" FontWeight="SemiBold" FontSize="{DynamicResource FontBody}" />
                         <TextBlock x:Name="PeopleCount" Grid.Column="1" Classes="muted small" VerticalAlignment="Center" />
                     </Grid>
                     <Border x:Name="SharerPanel" DockPanel.Dock="Bottom" IsVisible="False" />
@@ -1346,12 +1346,12 @@
                                             <TextBlock Text="{Binding TipSeen}" IsVisible="{Binding HasTipSeen}" Opacity="0.7" />
                                             <TextBlock Text="{Binding SecurityTitle}" IsVisible="{Binding HasSecurity}" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,5,0,0" />
                                             <TextBlock Text="{Binding SecurityDetail}" IsVisible="{Binding HasSecurity}" TextWrapping="Wrap" Opacity="0.7" />
-                                            <TextBlock Text="{Binding IdLines}" FontFamily="Consolas,Menlo,monospace" FontSize="11" Opacity="0.6" Margin="0,5,0,0" />
+                                            <TextBlock Text="{Binding IdLines}" FontFamily="Consolas,Menlo,monospace" FontSize="{DynamicResource FontCaption}" Opacity="0.6" Margin="0,5,0,0" />
                                         </StackPanel>
                                     </ToolTip.Tip>
                                     <Grid Width="36" Height="36">
                                         <Border Classes="avatar" Classes.offline="{Binding !Online}" Background="{Binding Avatar}">
-                                            <TextBlock Text="{Binding Initial}" FontSize="14" />
+                                            <TextBlock Text="{Binding Initial}" FontSize="{DynamicResource FontBody}" />
                                         </Border>
                                         <Ellipse Classes="dot" Classes.online="{Binding Online}" Classes.warn="{Binding Warn}"
                                                  Width="11" Height="11" HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -1384,7 +1384,7 @@
             <Border x:Name="FriendsPanel" Grid.Row="1" Classes="card" Margin="0,0,0,8">
                 <DockPanel>
                     <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="16,14,14,8">
-                        <TextBlock Text="Friends" FontWeight="SemiBold" FontSize="15" />
+                        <TextBlock Text="Friends" FontWeight="SemiBold" FontSize="{DynamicResource FontBody}" />
                         <TextBlock x:Name="FriendsCount" Grid.Column="1" Classes="muted small" VerticalAlignment="Center" />
                     </Grid>
                     <TextBlock x:Name="FriendsEmpty" DockPanel.Dock="Top" Classes="muted small" TextWrapping="Wrap" Margin="16,2,16,10"
@@ -1403,7 +1403,7 @@
                                 <Grid ColumnDefinitions="Auto,*">
                                     <Grid Width="32" Height="32">
                                         <Border Classes="avatar" Classes.offline="{Binding !Online}" Background="{Binding Avatar}">
-                                            <TextBlock Text="{Binding Initial}" FontSize="13" />
+                                            <TextBlock Text="{Binding Initial}" FontSize="{DynamicResource FontSecondary}" />
                                         </Border>
                                         <Ellipse Classes="dot" Classes.online="{Binding Online}" IsVisible="{Binding IsFriend}"
                                                  Width="10" Height="10" HorizontalAlignment="Right" VerticalAlignment="Bottom"
@@ -1421,10 +1421,10 @@
             </Border>
                 <!-- Connection state as icons, under both cards; colour says how it is going and the details are in each one's tooltip. A click on one opens the Network settings. -->
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="16" Margin="0,0,0,8" HorizontalAlignment="Center">
-                    <StackPanel Spacing="2"><ContentControl x:Name="PeersIcon" AutomationProperties.Name="Connected people" Foreground="{DynamicResource Muted}"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M7.5,2.92 A2.92,2.92 0 1,0 7.5,8.75 A2.92,2.92 0 1,0 7.5,2.92 M2.08,17.08 V15.83 A4.17,4.17 0 0,1 6.25,11.67 H8.75 A4.17,4.17 0 0,1 12.92,15.83 V17.08 M13.33,3.33 A2.92,2.92 0 0,1 13.33,8.92 M15.42,11.92 A4.17,4.17 0 0,1 17.92,15.83 V17.08" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /><TextBlock x:Name="PeersCount" FontSize="14" Text="0" Foreground="{Binding $parent[ContentControl].Foreground}" VerticalAlignment="Center" /></StackPanel></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="People" /></StackPanel>
-                    <StackPanel Spacing="2"><ContentControl x:Name="NetworkIcon" AutomationProperties.Name="Network" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M2.5,10 H17.5 M10,2.5 A3.75,7.5 0 0,1 10,17.5 A3.75,7.5 0 0,1 10,2.5" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="Network" /></StackPanel>
-                    <StackPanel Spacing="2"><ContentControl x:Name="VpnIcon" AutomationProperties.Name="VPN" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M5.42,9.17 H14.58 A1.25,1.25 0 0,1 15.83,10.42 V16.25 A1.25,1.25 0 0,1 14.58,17.5 H5.42 A1.25,1.25 0 0,1 4.17,16.25 V10.42 A1.25,1.25 0 0,1 5.42,9.17 Z M6.67,9.17 V6.25 A3.33,3.33 0 0,1 13.33,6.25 V9.17" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="VPN" /></StackPanel>
-                    <StackPanel Spacing="2"><ContentControl x:Name="InfoIcon" AutomationProperties.Name="Version" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M10,9.17 V13.75 M10,6.33 V6.42" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="10" HorizontalAlignment="Center" IsHitTestVisible="False" Text="Version" /></StackPanel>
+                    <StackPanel Spacing="2"><ContentControl x:Name="PeersIcon" AutomationProperties.Name="Connected people" Foreground="{DynamicResource Muted}"><StackPanel Orientation="Horizontal" Spacing="6"><Path Classes="ic" Data="M7.5,2.92 A2.92,2.92 0 1,0 7.5,8.75 A2.92,2.92 0 1,0 7.5,2.92 M2.08,17.08 V15.83 A4.17,4.17 0 0,1 6.25,11.67 H8.75 A4.17,4.17 0 0,1 12.92,15.83 V17.08 M13.33,3.33 A2.92,2.92 0 0,1 13.33,8.92 M15.42,11.92 A4.17,4.17 0 0,1 17.92,15.83 V17.08" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /><TextBlock x:Name="PeersCount" FontSize="{DynamicResource FontBody}" Text="0" Foreground="{Binding $parent[ContentControl].Foreground}" VerticalAlignment="Center" /></StackPanel></ContentControl><TextBlock Classes="muted" FontSize="{DynamicResource FontMicro}" HorizontalAlignment="Center" IsHitTestVisible="False" Text="People" /></StackPanel>
+                    <StackPanel Spacing="2"><ContentControl x:Name="NetworkIcon" AutomationProperties.Name="Network" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M2.5,10 H17.5 M10,2.5 A3.75,7.5 0 0,1 10,17.5 A3.75,7.5 0 0,1 10,2.5" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="{DynamicResource FontMicro}" HorizontalAlignment="Center" IsHitTestVisible="False" Text="Network" /></StackPanel>
+                    <StackPanel Spacing="2"><ContentControl x:Name="VpnIcon" AutomationProperties.Name="VPN" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M5.42,9.17 H14.58 A1.25,1.25 0 0,1 15.83,10.42 V16.25 A1.25,1.25 0 0,1 14.58,17.5 H5.42 A1.25,1.25 0 0,1 4.17,16.25 V10.42 A1.25,1.25 0 0,1 5.42,9.17 Z M6.67,9.17 V6.25 A3.33,3.33 0 0,1 13.33,6.25 V9.17" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="{DynamicResource FontMicro}" HorizontalAlignment="Center" IsHitTestVisible="False" Text="VPN" /></StackPanel>
+                    <StackPanel Spacing="2"><ContentControl x:Name="InfoIcon" AutomationProperties.Name="Version" Foreground="{DynamicResource Muted}"><Path Classes="ic" Data="M10,2.5 A7.5,7.5 0 1,0 10,17.5 A7.5,7.5 0 1,0 10,2.5 M10,9.17 V13.75 M10,6.33 V6.42" Width="20" Height="20" MaxWidth="20" MaxHeight="20" Stretch="None" StrokeThickness="1.6" Stroke="{Binding $parent[ContentControl].Foreground}" /></ContentControl><TextBlock Classes="muted" FontSize="{DynamicResource FontMicro}" HorizontalAlignment="Center" IsHitTestVisible="False" Text="Version" /></StackPanel>
                 </StackPanel>
             </Grid>
         </Grid>
@@ -1437,9 +1437,9 @@
             AutomationProperties.Name="Notifications" ToolTip.Tip="Notifications: messages you may have missed (Ctrl+Shift+N)" Click="Notifications_Click">
         <Grid>
             <Path Classes="ic" Data="M3.5,11 H12.5 L11.5,9.5 V6.5 A3.5,3.5 0 0 0 4.5,6.5 V9.5 Z M6.5,13 H9.5" Stroke="{DynamicResource Muted}" MaxWidth="18" MaxHeight="18" HorizontalAlignment="Center" VerticalAlignment="Center" />
-            <Border x:Name="NotificationsBadge" IsVisible="False" Background="{DynamicResource Accent}" CornerRadius="8" MinWidth="16" Height="16" Padding="4,0"
+            <Border x:Name="NotificationsBadge" IsVisible="False" Background="{DynamicResource Accent}" CornerRadius="{DynamicResource RadiusMd}" MinWidth="16" Height="16" Padding="4,0"
                     HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,-6,0">
-                <TextBlock x:Name="NotificationsBadgeText" Foreground="White" FontSize="10" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <TextBlock x:Name="NotificationsBadgeText" Foreground="White" FontSize="{DynamicResource FontMicro}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
         </Grid>
     </Button>
@@ -1456,14 +1456,14 @@
 
     <!-- The settings: sections on the left, the section's controls on the right, over the window. Escape, the cross or a click outside closes it. -->
     <!-- Room settings: the room's name, key and GIF shelf, in a panel over the window like the settings. -->
-    <Border x:Name="RoomSettingsOverlay" IsVisible="False" Background="#D8000000" Padding="24" Focusable="True"
+    <Border x:Name="RoomSettingsOverlay" IsVisible="False" Background="{DynamicResource ScrimStrong}" Padding="24" Focusable="True"
             AutomationProperties.Name="Room settings"
             PointerPressed="RoomSettingsOverlay_PointerPressed" KeyDown="RoomSettingsOverlay_KeyDown">
         <Border Classes="card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MaxWidth="780" MaxHeight="760" Padding="0"
                 KeyboardNavigation.TabNavigation="Cycle">
             <Grid RowDefinitions="Auto,*" ColumnDefinitions="200,*">
                 <StackPanel Margin="18,14,0,10" VerticalAlignment="Center">
-                    <TextBlock Text="Room settings" FontSize="17" FontWeight="SemiBold" />
+                    <TextBlock Text="Room settings" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" />
                     <TextBlock x:Name="RoomSettingsName" Classes="muted small" TextTrimming="CharacterEllipsis" />
                 </StackPanel>
                 <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,8,12,0"
@@ -1478,13 +1478,13 @@
                 <ScrollViewer Grid.Row="1" Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <Panel Margin="18,4,18,18">
                         <StackPanel x:Name="RoomSectionName" Spacing="10">
-                            <TextBlock Text="Name" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Name" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBox x:Name="RoomNameBox" MaxLength="60" KeyDown="RoomNameBox_KeyDown" TextChanged="RoomNameBox_TextChanged" AutomationProperties.Name="Room name" />
                             <Button x:Name="RoomNameSave" Content="Save" Classes="primary" HorizontalAlignment="Left" IsEnabled="False" Click="RoomNameSave_Click" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Only you see this name. Other people in the room keep their own names for it." />
                         </StackPanel>
                         <StackPanel x:Name="RoomSectionKey" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Room key" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Room key" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock x:Name="RoomKeyNone" Classes="muted" TextWrapping="Wrap" IsVisible="False" Text="This room has no key to share." />
                             <StackPanel x:Name="RoomKeyShown" Spacing="10">
                                 <SelectableTextBlock x:Name="RoomKeyText" Classes="mono" TextWrapping="Wrap" />
@@ -1504,9 +1504,9 @@
                         </StackPanel>
                         <StackPanel x:Name="RoomSectionShelf" Spacing="10" IsVisible="False">
                             <Grid ColumnDefinitions="*,Auto,Auto">
-                                <TextBlock Text="GIF shelf" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text="GIF shelf" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                 <TextBlock x:Name="RoomShelfCount" Grid.Column="1" Classes="muted small" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                <Button Grid.Column="2" Content="Add…" Padding="10,3" CornerRadius="14" Click="RoomShelfAdd_Click" />
+                                <Button Grid.Column="2" Content="Add…" Padding="10,3" CornerRadius="{DynamicResource RadiusLg}" Click="RoomShelfAdd_Click" />
                             </Grid>
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
                                        Text="Pictures every member can send from the GIF button." />
@@ -1516,7 +1516,7 @@
                             <WrapPanel x:Name="RoomShelfGrid" />
                         </StackPanel>
                         <StackPanel x:Name="RoomSectionSounds" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Soundboard" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Soundboard" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
                                        Text="Short sounds everyone can play into a voice call." />
                                        <local:LearnMoreLink Topic="soundboard" Text="Learn more about the soundboard" Foreground="{DynamicResource Accent}" />
@@ -1528,8 +1528,8 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate x:DataType="local:SoundVm">
                                         <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
-                                            <Border Width="36" Height="36" CornerRadius="10" Margin="0,0,10,0" VerticalAlignment="Center" Background="{Binding TintBack}">
-                                                <TextBlock Text="{Binding Initial}" Foreground="{Binding Tint}" FontSize="17" FontWeight="Bold"
+                                            <Border Width="36" Height="36" CornerRadius="{DynamicResource RadiusMd}" Margin="0,0,10,0" VerticalAlignment="Center" Background="{Binding TintBack}">
+                                                <TextBlock Text="{Binding Initial}" Foreground="{Binding Tint}" FontSize="{DynamicResource FontTitle}" FontWeight="Bold"
                                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Border>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -1552,13 +1552,13 @@
         </Border>
     </Border>
 
-    <Border x:Name="SettingsOverlay" IsVisible="False" Background="#D8000000" Padding="24" Focusable="True"
+    <Border x:Name="SettingsOverlay" IsVisible="False" Background="{DynamicResource ScrimStrong}" Padding="24" Focusable="True"
             AutomationProperties.Name="Settings" SizeChanged="SettingsOverlay_SizeChanged"
             PointerPressed="SettingsOverlay_PointerPressed" KeyDown="SettingsOverlay_KeyDown">
         <Border Classes="card" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" MaxWidth="780" MaxHeight="960" Padding="0"
                 KeyboardNavigation.TabNavigation="Cycle">
             <Grid x:Name="SettingsGrid" RowDefinitions="Auto,Auto,*" ColumnDefinitions="200,*">
-                <TextBlock Text="Settings" FontSize="17" FontWeight="SemiBold" Margin="18,14,0,10" VerticalAlignment="Center" />
+                <TextBlock Text="Settings" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" Margin="18,14,0,10" VerticalAlignment="Center" />
                 <Button Grid.Column="1" Classes="ghost" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,8,12,0"
                         AutomationProperties.Name="Close settings" ToolTip.Tip="Close (Esc)" Click="CloseSettings_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
                 <!-- In a narrow window the list of sections is this drop-down instead. -->
@@ -1595,7 +1595,7 @@
                 <ScrollViewer x:Name="SettingsPage" Grid.Row="2" Grid.Column="1" VerticalScrollBarVisibility="Auto">
                     <Panel Margin="18,4,18,18">
                         <StackPanel x:Name="SectionAccount" Spacing="10">
-                            <TextBlock Text="Account" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Account" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="One person can use Yaparr on several computers. Your name, rooms and blocks carry over to a linked device." />
                             <Border Classes="details" Padding="10,8">
                                 <StackPanel Spacing="4">
@@ -1637,7 +1637,7 @@
                                        Text="To keep your account in step on Yaparr Cloud, and set up another device from it, see Yaparr Cloud." />
                         </StackPanel>
                         <StackPanel x:Name="SectionPrivacy" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Privacy &amp; security" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Privacy &amp; security" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Text="Typing" FontWeight="SemiBold" Margin="0,4,0,0" />
                             <CheckBox x:Name="TypingItem" Content="Show when people are typing, and let them see when I am" />
                             <TextBlock Classes="muted small" TextWrapping="Wrap"
@@ -1687,7 +1687,7 @@
                             </ItemsControl>
                         </StackPanel>
                         <StackPanel x:Name="SectionGeneral" Spacing="10" IsVisible="False">
-                            <TextBlock Text="General" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="General" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Text="Appearance" FontWeight="SemiBold" Margin="0,4,0,0" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="The colours Yaparr uses on this computer." />
                             <StackPanel Spacing="6" Margin="0,4,0,0">
@@ -1709,7 +1709,7 @@
                                        Text="Calls and messages still reach you, and its icon brings the window back. Turned off, closing the window quits Yaparr." />
                         </StackPanel>
                         <StackPanel x:Name="SectionNotifications" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Notifications" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Notifications" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <CheckBox x:Name="SoundsItem" Content="Play sounds" />
                             <CheckBox x:Name="FlashItem" Content="Flash the taskbar button" />
                             <CheckBox x:Name="TaskbarCountItem" Content="Show the unread count on the taskbar" />
@@ -1720,11 +1720,11 @@
                             <TextBlock Classes="muted small" TextWrapping="Wrap" Text="Each sound plays when it is picked." />
                         </StackPanel>
                         <StackPanel x:Name="SectionVoice" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Voice &amp; audio" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Voice &amp; audio" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <local:VoiceSettingsView x:Name="VoiceView" />
                         </StackPanel>
                         <StackPanel x:Name="SectionJellyfin" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Jellyfin" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Jellyfin" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="Connect your own Jellyfin server to find a film or a show to watch with your friends. Yaparr talks to your server from this computer only: nothing about it goes to Yaparr or to the people in a room." />
                             <StackPanel x:Name="JellyfinSignedOutPanel" Spacing="8">
                                 <TextBlock Text="Server address" Classes="muted" />
@@ -1755,9 +1755,9 @@
                             <TextBlock Classes="muted small" TextWrapping="Wrap" Text="The sign-in token is kept on this computer, sealed like your other secrets, and is not part of a backup. A server whose certificate does not check out is refused." />
                         </StackPanel>
                         <StackPanel x:Name="SectionNetwork" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Network" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Network" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="If people cannot reach you, this shows why. A VPN or a TURN relay, under Network in the list, can help." />
-                            <Border x:Name="GatewayBanner" IsVisible="False" CornerRadius="6" Padding="10,8" BorderThickness="1" BorderBrush="{DynamicResource Good}">
+                            <Border x:Name="GatewayBanner" IsVisible="False" CornerRadius="{DynamicResource RadiusSm}" Padding="10,8" BorderThickness="1" BorderBrush="{DynamicResource Good}">
                                 <StackPanel Spacing="2">
                                     <TextBlock x:Name="GatewayBannerTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
                                     <TextBlock x:Name="GatewayBannerText" Classes="muted" TextWrapping="Wrap" />
@@ -1778,15 +1778,15 @@
                                        Text="Needs you to be signed in to Yaparr Cloud. Passes Yaparr's traffic on through it when this network blocks UDP: enough for messages and voice, not for screen sharing." />
                         </StackPanel>
                         <StackPanel x:Name="SectionVpn" Spacing="10" IsVisible="False">
-                            <TextBlock Text="VPN" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="VPN" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <local:VpnView x:Name="VpnPanel" />
                         </StackPanel>
                         <StackPanel x:Name="SectionTurn" Spacing="10" IsVisible="False">
-                            <TextBlock Text="TURN relay" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="TURN relay" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <local:TurnView x:Name="TurnPanel" />
                         </StackPanel>
                         <StackPanel x:Name="SectionCloud" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Yaparr Cloud" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Yaparr Cloud" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Classes="muted" TextWrapping="Wrap"
                                        Text="Optional. Keeps your account in step on your computers and phones." />
                                        <local:LearnMoreLink Topic="cloud" Text="Learn more about Yaparr Cloud" Foreground="{DynamicResource Accent}" />
@@ -1810,18 +1810,18 @@
                                     <Button x:Name="ServerSignOutButton" Content="Sign out" Click="ServerSignOut_Click" />
                                 </WrapPanel>
                                 <CheckBox x:Name="LeaveForAbsentCheck" Content="Leave messages for people who are away" Margin="0,6,0,0" Click="LeaveForAbsent_Click" />
-                                <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                                <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}"
                                            Text="Leaves a locked copy for people who are away." />
                                            <local:LearnMoreLink Topic="cloud-away" Text="Learn more about messages for people who are away" Foreground="{DynamicResource Accent}" />
-                                <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="12"
+                                <TextBlock Classes="muted" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}"
                                            Text="Syncs by itself when something changes, and once a day for your message history." />
                                            <local:LearnMoreLink Topic="cloud-sync" Text="Learn more about syncing" Foreground="{DynamicResource Accent}" />
-                                <TextBlock x:Name="AutoBackupStatus" Classes="muted" TextWrapping="Wrap" FontSize="12" />
+                                <TextBlock x:Name="AutoBackupStatus" Classes="muted" TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" />
                             </StackPanel>
                             <TextBlock x:Name="ServerStatus" Classes="muted" TextWrapping="Wrap" IsVisible="False" />
                         </StackPanel>
                         <StackPanel x:Name="SectionDiagnostics" Spacing="10" IsVisible="False">
-                            <TextBlock Text="Diagnostics" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="Diagnostics" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock Classes="muted" TextWrapping="Wrap" Text="What to send, or copy, when something goes wrong." />
                             <StackPanel x:Name="LogReportSettings" Spacing="6" IsVisible="False">
                                 <CheckBox x:Name="SendLogsBox" Content="Send logs to the developer automatically" />
@@ -1836,7 +1836,7 @@
                             <Button Content="Open log folder" Click="OpenLogFolder_Click" />
                         </StackPanel>
                         <StackPanel x:Name="SectionAbout" Spacing="10" IsVisible="False">
-                            <TextBlock Text="About" FontSize="15" FontWeight="SemiBold" />
+                            <TextBlock Text="About" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" />
                             <TextBlock x:Name="AboutText" TextWrapping="Wrap" />
                             <CheckBox x:Name="UpdateCheckItem" Content="Look for new versions when Yaparr starts and every few hours"
                                       ToolTip.Tip="This contacts GitHub, which sees the address Yaparr connects from. Help, then Check for updates, still works." />
@@ -1849,7 +1849,7 @@
     </Border>
 
     <!-- The soundboard over the window, like the settings. Escape, the cross or a click outside puts it away; Pop out moves it to a window of its own. -->
-    <Border x:Name="SoundboardOverlay" IsVisible="False" Background="#D8000000" Padding="24" Focusable="True"
+    <Border x:Name="SoundboardOverlay" IsVisible="False" Background="{DynamicResource ScrimStrong}" Padding="24" Focusable="True"
             AutomationProperties.Name="Soundboard"
             PointerPressed="SoundboardOverlay_PointerPressed" KeyDown="SoundboardOverlay_KeyDown">
         <Border Classes="card" x:Name="SoundboardHost" HorizontalAlignment="Stretch" VerticalAlignment="Center" MaxWidth="760" MaxHeight="760"
@@ -1857,14 +1857,14 @@
     </Border>
 
     <!-- The notifications over the window: what was worth one while you were elsewhere, newest first. Escape, the cross or a click outside puts it away. -->
-    <Border x:Name="NotificationsOverlay" IsVisible="False" Background="#D8000000" Padding="24" Focusable="True"
+    <Border x:Name="NotificationsOverlay" IsVisible="False" Background="{DynamicResource ScrimStrong}" Padding="24" Focusable="True"
             AutomationProperties.Name="Notifications"
             PointerPressed="NotificationsOverlay_PointerPressed" KeyDown="NotificationsOverlay_KeyDown">
         <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Stretch" Width="520" MaxWidth="560" MaxHeight="720" Padding="0"
                 KeyboardNavigation.TabNavigation="Cycle">
             <Grid RowDefinitions="Auto,*">
                 <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="18,12,12,8">
-                    <TextBlock Text="Notifications" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <TextBlock Text="Notifications" FontSize="{DynamicResource FontTitle}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <Button x:Name="NotificationsMarkAll" Grid.Column="1" Classes="ghost" Margin="0,0,8,0" Content="Mark all seen" Click="NotificationsMarkAll_Click" />
                     <Button x:Name="NotificationsClear" Grid.Column="2" Classes="ghost" Margin="0,0,8,0" Content="Clear" Click="NotificationsClear_Click" />
                     <Button Grid.Column="3" Classes="ghost" AutomationProperties.Name="Close notifications" ToolTip.Tip="Close (Esc)" Click="CloseNotifications_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
@@ -1885,7 +1885,7 @@
                                         </StackPanel>
                                     </StackPanel>
                                     <TextBlock Grid.Column="2" Text="{Binding TimeText}" Classes="muted small" Margin="8,2,4,0" VerticalAlignment="Top" />
-                                    <Button Grid.Column="3" Classes="ghost" FontSize="10" Width="26" Height="26" Padding="0" VerticalAlignment="Top"
+                                    <Button Grid.Column="3" Classes="ghost" FontSize="{DynamicResource FontMicro}" Width="26" Height="26" Padding="0" VerticalAlignment="Top"
                                             Tag="{Binding Id}" AutomationProperties.Name="Remove" ToolTip.Tip="Remove from the list" Click="NotificationRemove_Click"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
                                 </Grid>
                             </DataTemplate>
@@ -1899,7 +1899,7 @@
     </Border>
 
     <!-- Search over the window: the messages this device holds, in every room and chat or in one (in:), newest first. A click goes to the message. Escape, the cross or a click outside puts it away. -->
-    <Border x:Name="SearchOverlay" IsVisible="False" Background="#D8000000" Padding="24" Focusable="True"
+    <Border x:Name="SearchOverlay" IsVisible="False" Background="{DynamicResource ScrimStrong}" Padding="24" Focusable="True"
             AutomationProperties.Name="Search messages"
             PointerPressed="SearchOverlay_PointerPressed" KeyDown="SearchOverlay_KeyDown">
         <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,36,0,0" Width="560" MaxWidth="600" MaxHeight="620" Padding="0"
@@ -1917,7 +1917,7 @@
             <Grid RowDefinitions="Auto,Auto,*">
                 <Grid ColumnDefinitions="Auto,*,Auto" Margin="18,10,12,10">
                     <Path Classes="ic" Data="M7,2.5 A4.5,4.5 0 1 0 7,11.5 A4.5,4.5 0 1 0 7,2.5 M10.4,10.4 L13.5,13.5" Stroke="{DynamicResource Muted}" MaxWidth="18" MaxHeight="18" />
-                    <TextBox x:Name="SearchBox" Grid.Column="1" Classes="bare" Margin="6,0,6,0" MinHeight="36" FontSize="16" VerticalContentAlignment="Center"
+                    <TextBox x:Name="SearchBox" Grid.Column="1" Classes="bare" Margin="6,0,6,0" MinHeight="36" FontSize="{DynamicResource FontTitle}" VerticalContentAlignment="Center"
                              PlaceholderText="Search messages: words, from:name, in:room, after:2026-01-31"
                              TextChanged="SearchBox_TextChanged" AutomationProperties.Name="Search" />
                     <Button Grid.Column="2" Classes="ghost" Width="28" Height="28" Padding="0" BorderThickness="0" AutomationProperties.Name="Close search" ToolTip.Tip="Close (Esc)" Click="CloseSearch_Click"><Path Classes="ic" Data="M3.5,3.5 L12.5,12.5 M12.5,3.5 L3.5,12.5" MaxWidth="12" MaxHeight="12" Stroke="{DynamicResource Muted}" /></Button>
@@ -1946,7 +1946,7 @@
 
     <!-- A picture from the chat shown large over everything else. A click or Escape closes it. -->
     <!-- The wheel zooms at the pointer, a drag moves a zoomed picture about, Left and Right go to the other pictures of the chat. -->
-    <Panel x:Name="PictureOverlay" IsVisible="False" Background="#D8000000" Focusable="True" ClipToBounds="True"
+    <Panel x:Name="PictureOverlay" IsVisible="False" Background="{DynamicResource ScrimStrong}" Focusable="True" ClipToBounds="True"
            PointerPressed="PictureOverlay_PointerPressed" PointerMoved="PictureOverlay_PointerMoved"
            PointerReleased="PictureOverlay_PointerReleased" PointerWheelChanged="PictureOverlay_PointerWheelChanged" KeyDown="PictureOverlay_KeyDown">
         <Border x:Name="PictureFrame" Padding="32">
@@ -1960,8 +1960,8 @@
                 ToolTip.Tip="Next picture (Right)" Click="PictureNext_Click">
             <Path Data="M6,3 L11,8 L6,13" />
         </Button>
-        <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Padding="10,4" CornerRadius="10" Background="#99000000" IsHitTestVisible="False">
-            <TextBlock x:Name="PictureCaption" Foreground="White" FontSize="12" />
+        <Border HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,10" Padding="10,4" CornerRadius="{DynamicResource RadiusMd}" Background="{DynamicResource Scrim}" IsHitTestVisible="False">
+            <TextBlock x:Name="PictureCaption" Foreground="White" FontSize="{DynamicResource FontSmall}" />
         </Border>
     </Panel>
 
@@ -1970,7 +1970,7 @@
         <Border.Transitions><Transitions><DoubleTransition Property="Opacity" Duration="0:0:0.22" Easing="CubicEaseOut" /></Transitions></Border.Transitions>
         <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="14">
             <Image Source="avares://Yaparr.Desktop/Assets/yaparr.png" Width="88" Height="88" HorizontalAlignment="Center" />
-            <TextBlock Text="Yaparr" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+            <TextBlock Text="Yaparr" FontSize="{DynamicResource FontHeading}" FontWeight="SemiBold" HorizontalAlignment="Center" />
             <Path Classes="spinner" Data="M 12,2 A 10,10 0 1 1 2,12" Stroke="{DynamicResource Accent}" StrokeThickness="2.5" StrokeLineCap="Round"
                   Width="24" Height="24" Margin="0,6,0,0" HorizontalAlignment="Center"><Path.RenderTransform><RotateTransform /></Path.RenderTransform></Path>
         </StackPanel>

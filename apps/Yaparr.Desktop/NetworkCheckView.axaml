@@ -3,12 +3,12 @@
              xmlns:local="using:Yaparr.Desktop"
              x:Class="Yaparr.Desktop.NetworkCheckView">
     <StackPanel Spacing="4">
-        <TextBlock x:Name="SummaryText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Text="Checking…" />
+        <TextBlock x:Name="SummaryText" FontSize="{DynamicResource FontBody}" FontWeight="SemiBold" TextWrapping="Wrap" Text="Checking…" />
         <ItemsControl x:Name="Items" Margin="0,8,0,0">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="local:NetworkCheckRow">
                     <DockPanel Margin="0,0,0,10">
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontWeight="Bold" Width="22" FontSize="15" />
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontWeight="Bold" Width="22" FontSize="{DynamicResource FontBody}" />
                         <StackPanel>
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
                             <TextBlock Text="{Binding Detail}" Foreground="DimGray" TextWrapping="Wrap" />

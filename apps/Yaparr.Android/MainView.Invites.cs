@@ -87,7 +87,7 @@ public partial class MainView
         }
         foreach (var person in people)
         {
-            var box = new Avalonia.Controls.CheckBox { Content = person.Name, FontSize = 17, MinHeight = 48, Margin = new Avalonia.Thickness(16, 0) };
+            var box = new Avalonia.Controls.CheckBox { Content = person.Name, FontSize = 16, MinHeight = 48, Margin = new Avalonia.Thickness(16, 0) };
             box.IsCheckedChanged += (_, _) => Update();
             boxes.Add(box);
             ActionList.Children.Add(box);
