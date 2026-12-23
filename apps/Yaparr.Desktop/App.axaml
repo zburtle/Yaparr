@@ -104,7 +104,7 @@
         <!-- Buttons: rounded, with an accent style for the main action. -->
         <Style Selector="Button">
             <Setter Property="CornerRadius" Value="{DynamicResource RadiusMd}" />
-            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="Padding" Value="16,7" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="Background" Value="{DynamicResource Hover}" />
             <Setter Property="BorderBrush" Value="{DynamicResource Line}" />

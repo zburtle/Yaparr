@@ -7,7 +7,7 @@
         <ItemsControl x:Name="Items" Margin="0,8,0,0">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="local:NetworkCheckRow">
-                    <DockPanel Margin="0,0,0,10">
+                    <DockPanel Margin="0,0,0,12">
                         <TextBlock DockPanel.Dock="Left" Text="{Binding Glyph}" Foreground="{Binding Brush}" FontWeight="Bold" Width="22" FontSize="{DynamicResource FontBody}" />
                         <StackPanel>
                             <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />

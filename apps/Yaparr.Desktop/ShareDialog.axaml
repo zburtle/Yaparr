@@ -11,7 +11,7 @@
             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Border x:Name="Card" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="2" CornerRadius="{DynamicResource RadiusLg}" Padding="14,12" Cursor="Hand">
+                    <Border x:Name="Card" Background="{DynamicResource Surface}" BorderBrush="{DynamicResource Line}" BorderThickness="2" CornerRadius="{DynamicResource RadiusLg}" Padding="16,12" Cursor="Hand">
                         <ContentPresenter Content="{TemplateBinding Content}" />
                     </Border>
                 </ControlTemplate>
@@ -28,14 +28,14 @@
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="LetterSpacing" Value="0.6" />
             <Setter Property="Foreground" Value="{DynamicResource Muted}" />
-            <Setter Property="Margin" Value="0,10,0,0" />
+            <Setter Property="Margin" Value="0,12,0,0" />
         </Style>
         <Style Selector="TextBlock.section.first">
             <Setter Property="Margin" Value="0" />
         </Style>
     </Window.Styles>
-    <StackPanel Margin="22,20,22,18" Spacing="14">
-        <StackPanel Orientation="Horizontal" Spacing="14">
+    <StackPanel Margin="22,20,22,16" Spacing="16">
+        <StackPanel Orientation="Horizontal" Spacing="16">
             <Border Width="48" Height="48" CornerRadius="{DynamicResource RadiusLg}" Background="{DynamicResource Accent}">
                 <Panel><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" MaxWidth="24" MaxHeight="24" Stroke="White" x:Name="HeadScreen" /><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,3.5 H14 V12.5 H2 Z M6.5,6 L10.5,8 L6.5,10 Z" MaxWidth="24" MaxHeight="24" Stroke="White" x:Name="HeadFilm" IsVisible="False" /></Panel>
             </Border>
@@ -47,13 +47,13 @@
 
         <!-- Shown when a Jellyfin server is signed in (see OfferFilm). -->
         <Grid x:Name="SourceCards" ColumnDefinitions="*,*" IsVisible="False">
-            <RadioButton x:Name="ScreenCard" Classes="source" GroupName="source" IsChecked="True" Margin="0,0,6,0" AutomationProperties.Name="Share a screen or a window">
+            <RadioButton x:Name="ScreenCard" Classes="source" GroupName="source" IsChecked="True" Margin="0,0,8,0" AutomationProperties.Name="Share a screen or a window">
                 <StackPanel Spacing="2">
                     <StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,3 H14 V11 H2 Z M6,14 H10 M8,11 V14" MaxWidth="16" MaxHeight="16" /><TextBlock Text="Screen or window" FontWeight="SemiBold" /></StackPanel>
                     <TextBlock Classes="muted small" Text="Your monitor or one program" />
                 </StackPanel>
             </RadioButton>
-            <RadioButton x:Name="FilmCard" Grid.Column="1" Classes="source" GroupName="source" Margin="6,0,0,0" AutomationProperties.Name="Play a film from Jellyfin">
+            <RadioButton x:Name="FilmCard" Grid.Column="1" Classes="source" GroupName="source" Margin="8,0,0,0" AutomationProperties.Name="Play a film from Jellyfin">
                 <StackPanel Spacing="2">
                     <StackPanel Orientation="Horizontal" Spacing="8"><Path VerticalAlignment="Center" HorizontalAlignment="Center" Classes="ic" Data="M2,3.5 H14 V12.5 H2 Z M6.5,6 L10.5,8 L6.5,10 Z" MaxWidth="16" MaxHeight="16" /><TextBlock Text="Jellyfin" FontWeight="SemiBold" /></StackPanel>
                     <TextBlock x:Name="FilmCardText" Classes="muted small" Text="A film or show from your server" TextTrimming="CharacterEllipsis" />
@@ -61,7 +61,7 @@
             </RadioButton>
         </Grid>
 
-        <Border x:Name="ScreenPanel" Classes="card" Padding="16,14">
+        <Border x:Name="ScreenPanel" Classes="card" Padding="16,16">
             <StackPanel Spacing="4">
                 <TextBlock Classes="section first" Text="WHAT TO SHARE" />
                 <ComboBox x:Name="WhatBox" HorizontalAlignment="Stretch" />
@@ -82,14 +82,14 @@
                 <CheckBox x:Name="AdaptBox" IsChecked="True" Margin="0,8,0,0" Content="Lower the quality when viewers cannot keep up" />
                 <TextBlock x:Name="AdaptHint" Classes="muted small" TextWrapping="Wrap"
                            Text="Sends a lower bitrate while most of the room is losing frames." />
-                <TextBlock x:Name="SoundNote" Classes="muted small" TextWrapping="Wrap" Margin="0,6,0,0"
+                <TextBlock x:Name="SoundNote" Classes="muted small" TextWrapping="Wrap" Margin="0,8,0,0"
                            Text="The sound is shared too, except Yaparr's own." />
                 <ComboBox x:Name="SoundBox" HorizontalAlignment="Stretch" IsVisible="False" DropDownOpened="SoundBox_DropDownOpened" />
             </StackPanel>
         </Border>
 
         <!-- The Jellyfin side: what to watch (filled in by ShareDialog.Film.cs). -->
-        <Border x:Name="FilmPanel" Classes="card" Padding="16,14" IsVisible="False">
+        <Border x:Name="FilmPanel" Classes="card" Padding="16,16" IsVisible="False">
             <StackPanel x:Name="FilmBody" Spacing="8" />
         </Border>
 
