@@ -140,7 +140,19 @@ public sealed unsafe class InProcessEncoder : IDisposable
     /// <summary>The size of one picture handed to <see cref="Encode(ReadOnlySpan{byte}, bool, Action{byte[], bool})"/>: NV12, so 12 bits a pixel.</summary>
     public int PictureBytes => Width * Height * 3 / 2;
 
-    private bool _onCard;
+    private bool _onCard, _aimsForQuality;
+
+    /// <summary>
+    /// The quality a screen share aims for with this encoder, or null where it aims for its bitrate. Chosen on two real clips on a page of text (RTX 3060, PSNR): with
+    /// at most 4 Mbit/s it looked better than aiming for 4 Mbit/s did and sent less where the picture was easy; with at most 8 it sent about half for an easy
+    /// picture, about 1 dB below aiming for 8. Only NVIDIA's encoders: the others have not been tried.
+    /// </summary>
+    public static int? QualityFor(ScreenCodec codec, HardwareEncoder? card) => (codec, card) switch
+    {
+        (ScreenCodec.H265, HardwareEncoder.Nvenc) => 32,
+        (ScreenCodec.H264, HardwareEncoder.Nvenc) => 32,
+        _ => null,
+    };
 
     /// <summary>Pictures are read from the graphics card (see <see cref="InProcessCapture.OnCard"/>), not handed over as bytes.</summary>
     public bool OnCard => _onCard;
@@ -222,10 +234,17 @@ public sealed unsafe class InProcessEncoder : IDisposable
             _context->max_b_frames = 0;
             var settings = EncoderOptions(codec, Card);
             foreach (var (option, value) in settings) SetOption(option, value);
+            _aimsForQuality = options.Quality != null && QualityFor(codec, Card) != null;
+            if (_aimsForQuality)
+            {
+                SetOption("rc", "vbr");
+                SetOption("cq", options.Quality!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                _context->bit_rate = 0;   // no bitrate to reach: what the picture needs at that quality, up to the maximum rate
+            }
             Check(ffmpeg.avcodec_open2(_context, encoder, null), $"starting the encoder {name}");
             if (codec == ScreenCodec.Av1) StartTemporalDelimiters();
             _description = $"{name} {width}x{height} at {options.Fps} fps, {options.Kbps} kbit/s (at most {options.Kbps * _maxRateMultiple:0}, buffer {options.Kbps * _bufferSeconds:0}), "
-                           + $"a key frame every {_context->gop_size} pictures, options {string.Join(' ', settings.Select(o => o.Name + "=" + o.Value))}"
+                           + $"a key frame every {_context->gop_size} pictures, {(_aimsForQuality ? $"aiming for quality {options.Quality} within that, " : "")}options {string.Join(' ', settings.Select(o => o.Name + "=" + o.Value))}"
                            + (_onCard ? "; pictures read from the graphics card (Direct3D 11)" : "") + cardNote + $"; libraries {FfmpegLibraries.Describe()}";
             if (!_onCard)
             {
@@ -408,7 +427,7 @@ public sealed unsafe class InProcessEncoder : IDisposable
         if (_context == null) throw new ObjectDisposedException(nameof(InProcessEncoder));
         if (!LiveBitrate) throw new NotSupportedException("This encoder cannot be given a new bitrate while it runs.");
         if (kbps < 50) throw new ArgumentOutOfRangeException(nameof(kbps));
-        _context->bit_rate = kbps * 1000L;
+        _context->bit_rate = _aimsForQuality ? 0 : kbps * 1000L;
         _context->rc_max_rate = (long)(kbps * 1000.0 * _maxRateMultiple);
         _context->rc_buffer_size = (int)(kbps * 1000.0 * _bufferSeconds);
         Kbps = kbps;

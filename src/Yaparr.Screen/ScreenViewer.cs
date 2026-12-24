@@ -304,7 +304,8 @@ public sealed class ScreenViewer : IDisposable
             if (Volatile.Read(ref _queued) > MaxQueuedFrames) _waitForKey = true;
             if (_waitForKey)
             {
-                if (!isKey) { Interlocked.Increment(ref _owner._dropped); return; }
+                // Key frames can be ten seconds apart, so one is asked for rather than waited for.
+                if (!isKey) { Interlocked.Increment(ref _owner._dropped); _owner._view.AskForKey(); return; }
                 _waitForKey = false;
             }
             Interlocked.Increment(ref _queued);

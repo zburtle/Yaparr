@@ -291,11 +291,17 @@ public sealed class MediaSource : IDisposable
 public interface IMediaFrameSource
 {
     event Action<MediaFrame>? FrameReceived;
+
+    /// <summary>The watcher cannot go on from what it has (it fell behind, say) and needs a key frame. Nothing where the source cannot make one.</summary>
+    void AskForKey() { }
 }
 
 /// <summary>Watching a stream someone shares with the room. Dispose it to stop.</summary>
 public sealed class MediaView : IDisposable, IMediaFrameSource
 {
+    /// <summary>Asks for a key frame: of whoever above us has one, or of the sharer. At most once a second, however often it is called.</summary>
+    public void AskForKey() => _node.RequestKeyFrame(_group);
+
     private readonly ChatNode _node;
     private readonly MediaGroup _group;
     private readonly object _gate = new();

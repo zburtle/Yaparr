@@ -196,11 +196,17 @@ public sealed class ScreenOptions
         BufferSeconds = BufferSeconds, MaxRateMultiple = MaxRateMultiple,
     };
 
-    /// <summary>The same options with key frames this far apart.</summary>
-    public ScreenOptions WithKeyFrameSeconds(double seconds) => new()
+    /// <summary>
+    /// The quality the encoder is to aim for (NVIDIA's constant quality level: the lower, the finer), with <see cref="Kbps"/> as the most it may use; null to aim
+    /// for the bitrate. Only NVIDIA's encoders take it (see <see cref="InProcessEncoder.QualityFor"/>).
+    /// </summary>
+    public int? Quality { get; init; }
+
+    /// <summary>The same options with key frames this far apart, and aiming for <paramref name="quality"/> when one is given.</summary>
+    public ScreenOptions WithKeyFrameSeconds(double seconds, int? quality = null) => new()
     {
         Display = Display, WindowHandle = WindowHandle, Portal = Portal, Camera = Camera, BlurBackground = BlurBackground, Fps = Fps, MaxWidth = MaxWidth, MaxHeight = MaxHeight, Kbps = Kbps,
-        KeyFrameSeconds = seconds, Codec = Codec, Encoder = Encoder, ShareSound = ShareSound, SoundProgram = SoundProgram, ShowCursor = ShowCursor,
+        KeyFrameSeconds = seconds, Quality = quality ?? Quality, Codec = Codec, Encoder = Encoder, ShareSound = ShareSound, SoundProgram = SoundProgram, ShowCursor = ShowCursor,
         X11Display = X11Display, CaptureOnCard = CaptureOnCard, InProcessAsked = InProcessAsked, AdaptQuality = AdaptQuality,
         BufferSeconds = BufferSeconds, MaxRateMultiple = MaxRateMultiple,
     };
