@@ -46,6 +46,30 @@ public class LowStreamTests(Xunit.Abstractions.ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task A_share_nobody_watches_is_all_but_paused_and_takes_up_when_someone_comes()
+    {
+        if (!OperatingSystem.IsWindows() || !FfmpegLibraries.IsAvailable) return;
+        if (Displays.List().FirstOrDefault() is not { } display) return;
+        var options = new ScreenOptions { Display = display, X11Display = null, Fps = 30, Kbps = 3000, KeyFrameSeconds = 1 };
+        using var c = await MediaTreeTests.Cluster.StartAsync(2, fanout: 2, rootFanout: 2);
+        using var sharer = ScreenSharer.Start(c.Root, c.Rooms[0], "Test screen", options);
+        sharer.PauseWhenUnwatched = true;
+        try { await TestUtil.WaitFor(() => sharer.Frames >= 2 && sharer.Idle, 30_000); }
+        catch (TimeoutException) { output.WriteLine(sharer.Describe()); throw; }
+
+        await Task.Delay(1500);
+        long before = sharer.Frames;
+        await Task.Delay(3000);
+        Assert.InRange(sharer.Frames - before, 1, 6);
+
+        using var view = c.Nodes[1].WatchMedia(c.Rooms[1], sharer.Source.Info.Id);
+        int received = 0;
+        view.FrameReceived += _ => Interlocked.Increment(ref received);
+        await TestUtil.WaitFor(() => Volatile.Read(ref received) >= 30, 30_000);
+        Assert.False(sharer.Idle);
+    }
+
+    [Fact]
     public async Task A_real_share_encodes_its_lower_stream_only_while_someone_watches_it()
     {
         if (!OperatingSystem.IsWindows() || !FfmpegLibraries.IsAvailable) return;

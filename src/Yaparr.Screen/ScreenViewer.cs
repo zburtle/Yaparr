@@ -24,8 +24,9 @@ public sealed record PreviewSize(int MaxWidth, int MaxHeight, int Fps = 1)
     }
 }
 
-/// <summary>One decoded picture: <paramref name="Bgra"/> holds width x height x 4 bytes, blue first. Give it back with <see cref="ScreenViewer.Return"/> when done.</summary>
-public sealed record Picture(int Width, int Height, byte[] Bgra);
+/// <summary>One decoded picture: <paramref name="Bgra"/> holds width x height x 4 bytes, blue first. Give it back with <see cref="ScreenViewer.Return"/> when done.
+/// <paramref name="Unseen"/>: it was not converted (see <see cref="ScreenViewer.Unseen"/>), so what <paramref name="Bgra"/> holds is not to be drawn.</summary>
+public sealed record Picture(int Width, int Height, byte[] Bgra, bool Unseen = false);
 
 /// <summary>
 /// Shows a shared screen: the frames that arrive through the stream tree are decoded inside this program with FFmpeg's libraries (<see cref="InProcessDecoder"/>),
@@ -53,8 +54,9 @@ public sealed class ScreenViewer : IDisposable
 
     /// <summary>
     /// The decoder hands over NV12 and the picture is converted to BGRA here, with vector instructions, which costs less than the library doing it.
-    /// <paramref name="gpuDecode"/>: decode H.264 on the graphics card (Windows: Direct3D 11; Linux: NVDEC, then VA-API) while that works. Off by default for a watch:
-    /// on the machines measured (issue #100) it did not use less processor time than decoding in software. A preview of every frame (<see cref="PreviewSize.KeyFramesOnly"/>
+    /// <paramref name="gpuDecode"/>: decode H.264 on the graphics card while that works (Windows: Direct3D 12, then the processor; Linux: NVDEC, then VA-API). On Windows
+    /// the app watches this way: fetching the pictures back through Direct3D 12 costs less than decoding them on the processor, while through Direct3D 11 it costs
+    /// several times more (which is why a watch never steps down to it). A preview of every frame (<see cref="PreviewSize.KeyFramesOnly"/>
     /// false) decodes on the card where it can (Direct3D 12 on Windows, scaled there; NVDEC or VA-API on Linux). Nothing is started until the first key frame arrives; a decoder that cannot start raises <see cref="Failed"/>.
     /// </summary>
     public ScreenViewer(IMediaFrameSource view, bool gpuDecode = false, PreviewSize? preview = null)
@@ -62,7 +64,7 @@ public sealed class ScreenViewer : IDisposable
         _preview = preview;
         _view = view;
         bool card = preview == null ? gpuDecode : !preview.KeyFramesOnly;
-        _device = card ? InProcessDecoder.FirstCard(preferD3d12: preview != null) : DecodeDevice.Processor;
+        _device = card ? InProcessDecoder.FirstCard(preferD3d12: true) : DecodeDevice.Processor;
         // A program that ended in the middle of decoding, twice in a row, decodes on the processor (a driver is the likeliest cause) until a decoder ends well,
         // unless the card was asked for in so many words (see InProcessDecodeGuard).
         if (_device != DecodeDevice.Processor && !InProcessSettings.CardDecodeAsked && !InProcessDecodeGuard.Allowed)
@@ -92,6 +94,13 @@ public sealed class ScreenViewer : IDisposable
     }
 
     public event Action<Picture>? PictureReceived;
+
+    /// <summary>
+    /// Set while nobody can see the pictures (the window is minimized, say). Every frame is still decoded, since the next needs it, and every picture still raised,
+    /// so that what is counted stays true; but it is not converted, and <see cref="Picture.Unseen"/> says there is nothing in it to draw.
+    /// </summary>
+    public bool Unseen { get => _unseen; set => _unseen = value; }
+    private volatile bool _unseen;
 
     /// <summary>The decoder stopped for a reason other than being disposed (or could not start).</summary>
     public event Action<Exception>? Failed;
@@ -227,7 +236,8 @@ public sealed class ScreenViewer : IDisposable
     {
         string said = why.Length > 120 ? why[..120] : why;
         _fallbackNote = (_fallbackNote == null ? "" : _fallbackNote + "; ") + InProcessDecoder.Name(_device) + " did not work" + (said.Length > 0 ? ": " + said : "");
-        _device = InProcessDecoder.NextDown(_device);
+        // For a watch Direct3D 11 is dearer than the processor, so it is not a step down from 12. A preview scales on the card, which keeps 11 worth it there.
+        _device = _preview == null && _device == DecodeDevice.D3d12 ? DecodeDevice.Processor : InProcessDecoder.NextDown(_device);
         _errors.Clear();   // what the next one says is about the next one
     }
 
@@ -339,9 +349,10 @@ public sealed class ScreenViewer : IDisposable
         private void Show(ReadOnlySpan<byte> nv12, int width, int height)
         {
             var picture = _owner.Rent(width * height * 4);
-            Nv12.ToBgra(nv12, width, height, picture);
+            bool unseen = _owner.Unseen;
+            if (!unseen) Nv12.ToBgra(nv12, width, height, picture);
             Interlocked.Increment(ref _owner._pictures);
-            _owner.PictureReceived?.Invoke(new Picture(width, height, picture));
+            _owner.PictureReceived?.Invoke(new Picture(width, height, picture, unseen));
         }
 
         /// <summary>Stops: the thread leaves its loop (after the frame it is in, if any) and frees the decoder.</summary>

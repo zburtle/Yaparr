@@ -72,7 +72,6 @@ public sealed class SharePreviewView : UserControl
         _sharer = sharer;
         _decoderCpuDone = default;
         _decoderKind = null;
-        sharer.FrameEncoded += OnEncoded;
         IsVisible = true;
         SetKind(wholeMonitor);
         SetExpanded(!wholeMonitor);
@@ -89,9 +88,8 @@ public sealed class SharePreviewView : UserControl
 
     public void Detach()
     {
-        if (_sharer != null) _sharer.FrameEncoded -= OnEncoded;
-        _sharer = null;
         Close();
+        _sharer = null;
         IsVisible = false;
     }
 
@@ -125,6 +123,8 @@ public sealed class SharePreviewView : UserControl
             viewer.Failed += ex => Dispatcher.UIThread.Post(() => { _waiting.Text = "The preview stopped: " + ex.Message; _waiting.IsVisible = true; });
             _viewer = viewer;
             _frames = frames;
+            // Listened to only while open: a share that nobody watches, here or in the room, is all but paused (see ScreenSharer.Idle).
+            _sharer.FrameEncoded += OnEncoded;
         }
         catch (Exception ex) when (ex is FileNotFoundException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
@@ -134,6 +134,7 @@ public sealed class SharePreviewView : UserControl
 
     private void Close()
     {
+        if (_sharer != null) _sharer.FrameEncoded -= OnEncoded;
         _frames = null;
         var viewer = _viewer;
         _viewer = null;

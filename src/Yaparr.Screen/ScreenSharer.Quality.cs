@@ -144,6 +144,15 @@ public sealed partial class ScreenSharer
                 Note?.Invoke("starting the encoder again for what the viewers can play");
                 _levelRestart = true;
             }
+            // Left out on purpose while nobody watches, so there is no rate to judge; what was counted before would not compare either.
+            if (Idle)
+            {
+                _linkWindow.Clear();
+                _lastWantedAt = 0;
+                _low?.Tick(now, 0, 0);
+                _qualityNote = "nobody is watching: one picture a second is sent";
+                return;
+            }
             var status = _source.Status;
             var room = _source.Room;
             // The sharer's own link over the last ten seconds: the share of what it sent that it sent again (packets, counted from the bytes), and what it dropped.

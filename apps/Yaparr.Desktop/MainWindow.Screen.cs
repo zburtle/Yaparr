@@ -163,6 +163,7 @@ public partial class MainWindow
         {
             var what = options.Portal?.IsWindow ?? options.WindowHandle != null ? "window" : "screen";
             var sharer = ScreenSharer.Start(_node, room, $"{_settings.DisplayName}'s {what}", options);
+            sharer.PauseWhenUnwatched = true;   // one picture a second while nobody watches and no preview is open
             _log.Write($"sharing your {what}: {options.Fps} fps, {options.Kbps} kbit/s, up to {options.MaxWidth}x{options.MaxHeight}, a key frame every {options.KeyFrameSeconds:0.##} s, "
                        + $"asked for: {options.Codec}{(options.Encoder is { } asked ? " on " + asked : "")}{(options.CaptureOnCard ? ", pictures kept on the card where the encoder can read them there" : ", pictures copied to memory")}, "
                        + $"{(options.ShareSound ? "with sound" : "no sound")}, {(options.ShowCursor ? "with" : "without")} the pointer, FFmpeg's libraries {FfmpegLibraries.Describe()}");
