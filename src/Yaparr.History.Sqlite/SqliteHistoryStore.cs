@@ -11,7 +11,7 @@ namespace Yaparr.History.Sqlite;
 /// </summary>
 public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHistoryStore, ISearchableHistory, IDisposable
 {
-    private const int Version = 6, Chunk = 400;
+    private const int Version = 7, Chunk = 400;
 
     static SqliteHistoryStore() => SQLitePCL.Batteries_V2.Init();
 
@@ -37,6 +37,7 @@ public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHisto
             // Reading anything fails here when the file is not a database, or the key is not its key.
             Scalar("SELECT count(*) FROM sqlite_master");
             Migrate();
+            if (path != null) WriteAhead();
         }
         catch
         {
@@ -56,8 +57,19 @@ public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHisto
         {
             log?.Invoke($"the history database could not be opened ({ex.Message}); keeping it aside and starting a new one");
             File.Move(path, path + ".unreadable", overwrite: true);
+            // What was written beside the file belongs to it, never to the new one.
+            foreach (var suffix in new[] { "-journal", "-wal", "-shm" })
+                if (File.Exists(path + suffix)) File.Move(path + suffix, path + ".unreadable" + suffix, overwrite: true);
             return new SqliteHistoryStore(path, key);
         }
+    }
+
+    // A write is added to a log beside the database and folded in later, which costs a fraction of rewriting the database's own pages for every message.
+    // It is kept in the file, so this changes it once. While another connection holds the file it cannot be changed; the next opening does it.
+    private void WriteAhead()
+    {
+        try { Exec("PRAGMA journal_mode = WAL"); }
+        catch (SqliteException ex) when (HistoryHealth.IsPassing(ex)) { }
     }
 
     private void Migrate()
@@ -88,6 +100,11 @@ public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHisto
         // Version 5: the same two for direct messages.
         if (Convert.ToInt64(Scalar("SELECT count(*) FROM pragma_table_info('direct') WHERE name = 'pq'")) == 0)
             Exec("ALTER TABLE direct ADD COLUMN pq TEXT NOT NULL DEFAULT ''; ALTER TABLE direct ADD COLUMN unverified INTEGER NOT NULL DEFAULT 0;");
+        // Version 7: the messages with a disappearing timer, apart from the rest. They are looked for every half minute, which read every message without this.
+        Exec("""
+            CREATE INDEX IF NOT EXISTS direct_timed ON direct(peer, ts) WHERE target IS NULL AND body LIKE '%"d":%';
+            CREATE INDEX IF NOT EXISTS messages_timed ON messages(room, ts) WHERE target IS NULL AND body LIKE '%"d":%';
+            """);
         // Version 6: the search index (see SearchIndex), made from the messages held and kept up to date by triggers from then on.
         SearchIndex.Create(_db);
         Exec($"PRAGMA user_version = {Version}");
@@ -296,12 +313,34 @@ public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHisto
         }
     }
 
-    public IReadOnlyList<StoredMessage> Newest(string roomKey, int perChannel) =>
-        Query($"""
-            SELECT {Columns} FROM (
-                SELECT {Columns}, ROW_NUMBER() OVER (PARTITION BY chan ORDER BY ts DESC, key DESC) AS n
-                FROM messages WHERE room = $r AND target IS NULL) WHERE n <= $n
-            """, c => { c.Parameters.AddWithValue("$r", roomKey); c.Parameters.AddWithValue("$n", perChannel); });
+    public IReadOnlyList<StoredMessage> Newest(string roomKey, int perChannel)
+    {
+        // A channel at a time, each read from the end of its own part of the index. Numbering the rows of the whole room read all of it.
+        lock (_gate)
+        {
+            var all = new List<StoredMessage>();
+            foreach (var channel in Channels(roomKey)) all.AddRange(Before(roomKey, channel, long.MaxValue, "", perChannel));
+            return all;
+        }
+    }
+
+    // The channels that have messages, found by stepping from each to the next in the index, however many messages each holds.
+    private List<string> Channels(string roomKey)
+    {
+        using var cmd = _db.CreateCommand();
+        cmd.CommandText = """
+            WITH RECURSIVE c(chan) AS (
+                SELECT min(chan) FROM messages WHERE room = $r AND target IS NULL
+                UNION ALL
+                SELECT (SELECT min(chan) FROM messages WHERE room = $r AND target IS NULL AND chan > c.chan) FROM c WHERE c.chan IS NOT NULL)
+            SELECT chan FROM c WHERE chan IS NOT NULL
+            """;
+        cmd.Parameters.AddWithValue("$r", roomKey);
+        using var reader = cmd.ExecuteReader();
+        var channels = new List<string>();
+        while (reader.Read()) channels.Add(reader.GetString(0));
+        return channels;
+    }
 
     public IReadOnlyList<StoredMessage> Before(string roomKey, string? channel, long ts, string key, int count) =>
         Query($"""
@@ -411,6 +450,10 @@ public sealed partial class SqliteHistoryStore : IChatHistoryStore, IDirectHisto
         }
         // Writers wait while the copy is made.
         lock (_gate) _db.BackupDatabase(target);
+        // The copy says it has a log beside it, as the database does; it is to be one file wherever it is taken.
+        using var single = target.CreateCommand();
+        single.CommandText = "PRAGMA journal_mode = DELETE";
+        single.ExecuteNonQuery();
     }
 
     // ---- direct messages ----

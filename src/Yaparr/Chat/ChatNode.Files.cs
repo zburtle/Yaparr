@@ -147,10 +147,16 @@ public sealed partial class ChatNode
         var live = LiveSoundHashes();
         foreach (var hash in hashes)
         {
-            if (live.Contains(hash) || _directHistory.Mentions(hash) || _histories.Values.Any(h => h.Mentions(hash))) continue;
+            if (live.Contains(hash) || HistoryMentions(hash)) continue;
             _blobs.Delete(hash);
         }
     }
+
+    // A store answers for every room and conversation it keeps, so the one they share is asked once. Without one, each has its own, in memory.
+    private bool HistoryMentions(string text) =>
+        _options.HistoryStore is { } store
+            ? store.Mentions(text) || (store is not IDirectHistoryStore && _directHistory.Mentions(text))
+            : _directHistory.Mentions(text) || _histories.Values.Any(h => h.Mentions(text));
 
     private void RaiseAttachment(string hash, AttachmentState state, long received, long total) =>
         AttachmentChanged?.Invoke(new AttachmentUpdate(hash, state, received, total));

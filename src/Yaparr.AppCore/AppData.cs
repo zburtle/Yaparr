@@ -553,7 +553,7 @@ public sealed class AppData
             var name = Path.GetFileName(relative);
             if (inHistory && name.StartsWith(databaseName + "-", StringComparison.OrdinalIgnoreCase)) continue;
             // A damaged file set aside by the check at startup is not part of the profile.
-            if (name.EndsWith(".damaged", StringComparison.OrdinalIgnoreCase)) continue;
+            if (name.Contains(".damaged", StringComparison.OrdinalIgnoreCase)) continue;
             if (relative.StartsWith("attachments/", StringComparison.OrdinalIgnoreCase) && DateTime.UtcNow - File.GetLastWriteTimeUtc(file) > BackupAttachmentAge) continue;
             var sourcePath = file;
             if (inHistory && string.Equals(name, databaseName, StringComparison.OrdinalIgnoreCase) && _historySnapshot != null)
