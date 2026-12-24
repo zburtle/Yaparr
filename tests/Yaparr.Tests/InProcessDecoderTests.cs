@@ -143,6 +143,35 @@ public class InProcessDecoderTests
         }
     }
 
+    [Fact]
+    public void A_still_picture_takes_far_less_when_quality_is_aimed_for_than_when_the_bitrate_is()
+    {
+        if (!OperatingSystem.IsWindows() || !FfmpegLibraries.IsAvailable) return;
+        const int width = 1280, height = 720;
+        long Sent(int? quality)
+        {
+            var options = new ScreenOptions { Fps = 30, Kbps = 4000, KeyFrameSeconds = 2 }.WithKeyFrameSeconds(2, quality);
+            InProcessEncoder encoder;
+            try { encoder = new InProcessEncoder(width, height, options, HardwareEncoder.Nvenc); }
+            catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException) { return 0; }   // no NVENC here
+            using (encoder)
+            {
+                var random = new Random(3);
+                var picture = new byte[encoder.PictureBytes];
+                for (int i = 0; i < width * height; i++) picture[i] = (byte)(random.Next(6) == 0 ? 30 : 230);   // fine detail, as text has
+                Array.Fill(picture, (byte)128, width * height, picture.Length - width * height);
+                long bytes = 0;
+                for (int n = 0; n < 120; n++) encoder.Encode(picture, false, (frame, _) => bytes += frame.Length);
+                return bytes;
+            }
+        }
+        long byBitrate = Sent(null);
+        if (byBitrate == 0) return;
+        long byQuality = Sent(InProcessEncoder.QualityFor(ScreenCodec.H264, HardwareEncoder.Nvenc));
+        _out.WriteLine($"aiming for the bitrate {byBitrate / 1024} KB, for quality {byQuality / 1024} KB");
+        Assert.True(byQuality < byBitrate * 3 / 4, $"{byQuality} against {byBitrate}");
+    }
+
     private static string TempMark() => Path.Combine(Path.GetTempPath(), "yaparr-dec-guard-" + Guid.NewGuid().ToString("N"), "mark.txt");
 
     [Fact]

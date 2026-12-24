@@ -150,7 +150,7 @@ internal sealed class ScreenDecoder : IDisposable
                     Failed?.Invoke(ScreenFeatures.H265Off + " Ask the person sharing to pick H.264 or AV1.");
                 }
                 if (_codec == null) continue;                // nothing to start from yet
-                if (_waitForKey && !isKey) continue;
+                if (_waitForKey && !isKey) { _frames.AskForKey(); continue; }   // key frames can be ten seconds apart
                 if (isKey) _waitForKey = false;
                 Feed(data, isKey);
                 Drain(info);

@@ -264,6 +264,22 @@ public sealed partial class ScreenSharer : IDisposable
     /// <summary>How far apart key frames are while the screen is still.</summary>
     public const double StillKeySeconds = 10;
 
+    /// <summary>
+    /// Set to have the encoder aim for a picture quality instead of its bitrate, where it can (<see cref="InProcessEncoder.QualityFor"/>): the app does, for a screen
+    /// or a window. The bitrate chosen is then the most that is sent, and an easy picture takes less. Key frames are <see cref="StillKeySeconds"/> apart, moving or
+    /// not: at a set quality they are what costs most, and a viewer that needs one asks. Taken up when a capture is next built.
+    /// </summary>
+    public bool AimForQuality { get => _aimForQuality; set => _aimForQuality = value; }
+    private volatile bool _aimForQuality;
+
+    // The run's options as the encoder is to have them, and whether this loop asks for key frames at the usual spacing while the screen moves.
+    private (ScreenOptions Encoding, bool Stretch) Encoding(ScreenOptions run, ScreenCodec codec, HardwareEncoder? kind)
+    {
+        if (run.Camera != null) return (run, false);
+        if (AimForQuality && InProcessEncoder.QualityFor(codec, kind) is { } quality) return (run.WithKeyFrameSeconds(StillKeySeconds, quality), false);
+        return LongKeysWhenStill ? (run.WithKeyFrameSeconds(StillKeySeconds), true) : (run, false);
+    }
+
     // Whether the picture in hand is left out. On the encoding thread.
     private bool LeaveOut()
     {
@@ -596,8 +612,8 @@ public sealed partial class ScreenSharer : IDisposable
         catch (Exception ex) when (!ct.IsCancellationRequested) { throw CaptureFailed(capture.EndedBecause ?? ex.Message); }
         InProcessEncoder encoder;
         // With long keys the encoder's own spacing is the long one, and this loop asks for them at the usual spacing while the screen moves.
-        bool stretch = LongKeysWhenStill && run.Camera == null;
-        try { encoder = new InProcessEncoder(capture.Width, capture.Height, stretch ? run.WithKeyFrameSeconds(StillKeySeconds) : run, capture, codec, kind); }
+        var (encoding, stretch) = Encoding(run, codec, kind);
+        try { encoder = new InProcessEncoder(capture.Width, capture.Height, encoding, capture, codec, kind); }
         catch (Exception) { throw; }   // no such encoder to use, or it will not read pictures from the card: the next way is tried
         using var disposeEncoder = encoder;
         _picture = (capture.Width, capture.Height);
@@ -748,8 +764,8 @@ public sealed partial class ScreenSharer : IDisposable
         _lastArguments = "gst-launch-1.0 " + string.Join(' ', PortalPipeline.GstArguments(portal.Stream, 0, run, nv12: true)) + "  (encoded in this program)";
 
         InProcessEncoder encoder;
-        bool stretch = LongKeysWhenStill;
-        try { encoder = new InProcessEncoder(size.Width, size.Height, stretch ? run.WithKeyFrameSeconds(StillKeySeconds) : run, null, codec, kind); }
+        var (encoding, stretch) = Encoding(run, codec, kind);
+        try { encoder = new InProcessEncoder(size.Width, size.Height, encoding, null, codec, kind); }
         catch (Exception) { throw; }   // no such encoder to use: the next way of encoding is tried
         using var disposeEncoder = encoder;
         using var pipe = new System.IO.Pipes.AnonymousPipeServerStream(System.IO.Pipes.PipeDirection.Out);
