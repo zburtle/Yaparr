@@ -136,6 +136,9 @@ internal sealed class Wire
 
     /// <summary>In a hello: this device reads messages compressed with Brotli (see <see cref="ChatNode"/>). Absent from older versions, who are sent them as they were.</summary>
     public bool? Zp { get; set; }
+
+    /// <summary>In a hello: takes two voice frames in one packet (see <see cref="Yaparr.Voice.VoicePacket"/>).</summary>
+    public bool? Vp { get; set; }
     public int Deg { get; set; }
 
     /// <summary>Whether the sender's connection is good enough to relay for the other members of a room. Absent from older versions.</summary>

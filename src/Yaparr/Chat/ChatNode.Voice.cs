@@ -250,6 +250,21 @@ public sealed partial class ChatNode
         return result;
     }
 
+    /// <summary>Set to false to stand in for a version that does not take two voice frames in a packet (tests). Before connecting.</summary>
+    internal bool PairedVoice { get; set; } = true;
+
+    /// <summary>
+    /// Whether a voice packet may carry two frames: it goes straight to each person, and each of them takes that. Not along the tree of a big channel, where those
+    /// further down are not people we have heard a hello from.
+    /// </summary>
+    internal bool VoiceMayPair(ChatRoom room)
+    {
+        if (!PairedVoice || AttachedVoiceGroup(room) != null) return false;
+        foreach (var id in ActiveVoiceOthers(room, includeDeafened: false))
+            if (_peers.TryGetValue(id, out var peer) && !peer.TakesVoicePairs) return false;
+        return true;
+    }
+
     internal void SendVoicePacket(ChatRoom room, ReadOnlySpan<byte> packet)
     {
         // In a big channel the audio goes up the tree, which passes it on; until we are in it, straight to each person.

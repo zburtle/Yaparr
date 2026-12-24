@@ -196,6 +196,15 @@ public sealed class ScreenOptions
         BufferSeconds = BufferSeconds, MaxRateMultiple = MaxRateMultiple,
     };
 
+    /// <summary>The same options with key frames this far apart.</summary>
+    public ScreenOptions WithKeyFrameSeconds(double seconds) => new()
+    {
+        Display = Display, WindowHandle = WindowHandle, Portal = Portal, Camera = Camera, BlurBackground = BlurBackground, Fps = Fps, MaxWidth = MaxWidth, MaxHeight = MaxHeight, Kbps = Kbps,
+        KeyFrameSeconds = seconds, Codec = Codec, Encoder = Encoder, ShareSound = ShareSound, SoundProgram = SoundProgram, ShowCursor = ShowCursor,
+        X11Display = X11Display, CaptureOnCard = CaptureOnCard, InProcessAsked = InProcessAsked, AdaptQuality = AdaptQuality,
+        BufferSeconds = BufferSeconds, MaxRateMultiple = MaxRateMultiple,
+    };
+
     /// <summary>The same options for another monitor or window: everything else (quality, codec, sound) stays.</summary>
     public ScreenOptions Retarget(Display? display, long? windowHandle) => new()
     {

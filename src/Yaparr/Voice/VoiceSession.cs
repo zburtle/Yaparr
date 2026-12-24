@@ -406,7 +406,7 @@ public sealed class VoiceSession : IDisposable
 
     private async Task EncodeLoopAsync()
     {
-        var buffer = new byte[VoicePacket.HeaderSize + 400];
+        var buffer = new byte[VoicePacket.HeaderSize + 2 + 800];
         var opus = new byte[400];
         try
         {
@@ -429,6 +429,7 @@ public sealed class VoiceSession : IDisposable
 
                 if (!transmit)
                 {
+                    Flush(buffer);
                     if (_sending) { _sending = false; SpeakingChanged?.Invoke(_node.Id, false); }
                     _preRoll.Enqueue(captured);
                     while (_preRoll.Count > PreRollFrames) _preRoll.Dequeue();
@@ -455,9 +456,44 @@ public sealed class VoiceSession : IDisposable
         int wanted = _bitrateKbps;
         if (wanted != _appliedBitrateKbps) { _encoder.Bitrate = wanted * 1000; _appliedBitrateKbps = wanted; }
         int length = _encoder.Encode(captured.Samples, FrameSamples, opus, opus.Length);
-        int total = VoicePacket.Write(buffer, _tag, _seq++, _timestamp, marker, opus.AsSpan(0, length), captured.Level);
+        // Someone who takes only single frames may have come since the first was held: it goes on its own then.
+        bool pair = _node.VoiceMayPair(_room);
+        if (!pair) Flush(buffer);
+        if (_held is { } held)
+        {
+            _held = null;
+            // The pair says it is speech when either frame is, and as loud as the louder.
+            int total = VoicePacket.WritePair(buffer, _tag, _seq, _timestamp, held.Marker, held.Opus, opus.AsSpan(0, length), Louder(held.Level, captured.Level));
+            _seq += 2;
+            _timestamp += FrameSamples * 2;
+            _node.SendVoicePacket(_room, buffer.AsSpan(0, total));
+        }
+        else if (pair) _held = new Held(opus.AsSpan(0, length).ToArray(), marker, captured.Level);
+        else SendOne(buffer, opus.AsSpan(0, length), marker, captured.Level);
+    }
+
+    // The frame waiting for a second one to share its packet goes alone when no more is coming (only on the encoding thread).
+    private void Flush(byte[] buffer)
+    {
+        if (_held is not { } held) return;
+        _held = null;
+        SendOne(buffer, held.Opus, held.Marker, held.Level);
+    }
+
+    private void SendOne(byte[] buffer, ReadOnlySpan<byte> opus, bool marker, byte level)
+    {
+        int total = VoicePacket.Write(buffer, _tag, _seq++, _timestamp, marker, opus, level);
         _timestamp += FrameSamples;
         _node.SendVoicePacket(_room, buffer.AsSpan(0, total));
+    }
+
+    private sealed record Held(byte[] Opus, bool Marker, byte Level);
+    private Held? _held;
+
+    private static byte Louder(byte a, byte b)
+    {
+        bool sa = VoicePacket.TryDecodeLevel(a, out float da, out bool pa), sb = VoicePacket.TryDecodeLevel(b, out float db, out bool pb);
+        return sa && sb ? VoicePacket.EncodeLevel(Math.Max(da, db), pa || pb) : sa ? a : b;
     }
 
     private static float Rms(float[] frame)
@@ -473,7 +509,18 @@ public sealed class VoiceSession : IDisposable
     {
         if (_disposed || !VoicePacket.TryParse(packet, out var tag, out var seq, out _, out var timestamp, out var opus) || tag != _tag) return;
         bool signal = VoicePacket.TryDecodeLevel(timestamp, out float dbfs, out bool speech);
-        Remote(from).Enqueue(seq, opus, signal, dbfs, speech);
+        var remote = Remote(from);
+        if (!VoicePacket.IsPair(packet))
+        {
+            remote.Paired = false;
+            remote.Enqueue(seq, opus, signal, dbfs, speech);
+        }
+        else if (VoicePacket.TrySplit(packet, opus, out var first, out var second))
+        {
+            remote.Paired = true;
+            remote.Enqueue(seq, first, signal, dbfs, speech);
+            remote.Enqueue((ushort)(seq + 1), second, signal, dbfs, speech);
+        }
     }
 
     /// <summary>Fills <paramref name="output"/> with what everyone else is saying (mono, 48 kHz). Silence when nobody is.</summary>

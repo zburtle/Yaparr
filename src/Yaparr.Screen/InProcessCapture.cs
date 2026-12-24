@@ -594,6 +594,24 @@ public sealed unsafe class CapturedPicture : IDisposable
     /// <summary>Another reference to the same picture (not a copy of its pixels), to be disposed on its own.</summary>
     public CapturedPicture Clone() => new(ffmpeg.av_frame_clone(Frame));
 
+    /// <summary>
+    /// Whether this is the picture <paramref name="other"/> is. The capture repeats a picture while the screen does not change: on the graphics card the very
+    /// same one, and copied to memory a new one with the same bytes. Another picture on the card is taken to differ (it cannot be read from here).
+    /// </summary>
+    public bool SameAs(CapturedPicture other)
+    {
+        AVFrame* a = Frame, b = other.Frame;
+        if (a->width != b->width || a->height != b->height) return false;
+        if (a->data[0] == b->data[0] && a->data[1] == b->data[1]) return true;
+        if (a->hw_frames_ctx != null || b->hw_frames_ctx != null) return false;
+        // NV12: a plane of brightness, then one of colour at half the height.
+        for (uint plane = 0; plane < 2; plane++)
+            for (int y = 0, rows = plane == 0 ? a->height : a->height / 2; y < rows; y++)
+                if (!new ReadOnlySpan<byte>(a->data[plane] + y * a->linesize[plane], a->width)
+                        .SequenceEqual(new ReadOnlySpan<byte>(b->data[plane] + y * b->linesize[plane], b->width))) return false;
+        return true;
+    }
+
     public void Dispose()
     {
         if (Frame == null) return;

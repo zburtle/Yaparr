@@ -326,6 +326,7 @@ public sealed partial class ChatNode : IDisposable
         public volatile bool TakesContentPq;
         public volatile bool TakesVoiceBeats;
         public volatile bool TakesCompressed;
+        public volatile bool TakesVoicePairs;
 
         private TokenBucket? _voice;
         /// <summary>Set once voice packets over the limit have been logged.</summary>
@@ -2118,7 +2119,7 @@ public sealed partial class ChatNode : IDisposable
         CountConnectionMade(conn, previous?.Connection);
         if (_candidates.TryGetValue(conn.RemoteEndPoint.ToString(), out var dialed)) { dialed.Failures = 0; dialed.NextDial = 0; }
         // The hello must be the first thing on the connection, so send it before anyone can find the state and write to it.
-        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Sym = HasStrictRouter ? true : null, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Vb = ShortVoiceStates ? true : null, Zp = CompressMessages ? true : null, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
+        Send(conn, new Wire { Type = Wire.Hello, Name = DisplayName, Deg = People(_peers.Values) + (isNew ? 1 : 0), Rly = IsRelayCapable, Sym = HasStrictRouter ? true : null, Dec = (int)ScreenDecodes, Wake = _wakeAddress, Fr = IsFriend(state) && !conn.IsRelayed ? FriendRelayOffer?.ToString() : null, Cld = MailboxEnabled ? true : null, Sg = true, Vb = ShortVoiceStates ? true : null, Zp = CompressMessages ? true : null, Vp = PairedVoice ? true : null, Cmp = true, Ctl = true, Rooms = _rooms.Values.Select(r => RefTo(r, state)).ToArray() });
         _peers[state.Id] = state;
         CloseIfSilent(state);
         foreach (var room in _rooms.Values)
@@ -2231,6 +2232,7 @@ public sealed partial class ChatNode : IDisposable
                 peer.TakesContentPq = wire.Sg == true;
                 peer.TakesVoiceBeats = wire.Vb == true;
                 peer.TakesCompressed = wire.Zp == true;
+                peer.TakesVoicePairs = wire.Vp == true;
                 peer.Companion = wire.Cmp == true;
                 peer.Controllable = wire.Ctl == true;
                 peer.WakeUrl = CleanWake(wire.Wake);
