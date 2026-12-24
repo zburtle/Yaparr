@@ -60,6 +60,8 @@ being able to forge or alter it. Catch-up messages arrive via `MessageReceived` 
 `Timestamp`). Newcomers also receive recent history (the window); set
 `SyncHistory = false` to disable. One-to-one chats are not synced with other people. Direct messages are kept in the same database (`dm-*.jsonl` files from earlier versions are brought over too), a chat opens with its newest 100 messages (`DirectChat.History`) and earlier ones are read with `DirectChat.GetEarlierHistory(beforeId, count)`; what your own devices swap with each other is the same kind of window as a room's.
 
+The database uses SQLite's write-ahead log, so `history.db-wal` and `history.db-shm` lie beside it while it is open and belong to it: whatever moves the database moves them too, and a profile backup takes a copy made by the database instead (one file). Messages with a disappearing timer have an index of their own (`messages_timed`, `direct_timed`), so looking for expired ones every half minute does not read the whole history (schema version 7).
+
 ## Disappearing messages
 
 A message can carry a timer (1 hour, 1 day or 1 week, `Disappearing.Timers`): `room.SendAsync(text, channelId, replyTo, disappearAfter: TimeSpan.FromDays(1))`. The timer is written into the envelope header (`d`, in seconds) of the signed text (`MessageEnvelope.Wrap`), so the author's signature covers it: nobody can lengthen it, shorten it or add one to someone else's message, and a version from before this shows the words and keeps them. Any other number in the header is no timer. The message expires at its signed time plus the timer (`Disappearing.ExpiresAt`); reactions never carry a timer, but they go with the message they are on.

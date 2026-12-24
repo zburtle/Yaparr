@@ -184,6 +184,53 @@ public class HistoryStoreTests : IDisposable
         Assert.Single(old.Find(Room, new[] { SignedMessage.Key(m) }));
     }
 
+    [Theory, MemberData(nameof(Kinds))]
+    public void The_newest_of_each_channel_are_given_and_no_reactions(string kind)
+    {
+        using var store = new Disposing(Make(kind));
+        var channels = new[] { null, "0000000000000001", "0000000000000002" };
+        for (int i = 0; i < 12; i++) Add(store.Store, Say($"m{i}", 1000 + i, channels[i % 3]));
+        var reaction = Say(MessageEnvelope.WrapReaction(SignedMessage.Key(Say("m11", 1011, channels[2])), "\U0001F44D", on: true), 5000, channels[2]);
+        Add(store.Store, reaction);
+
+        Assert.Equal(new[] { "m6", "m7", "m8", "m9", "m10", "m11" }, store.Store.Newest(Room, 2).OrderBy(m => m.Ts).Select(m => m.Text));
+        Assert.Empty(store.Store.Newest("nowhere", 2));
+    }
+
+    [Fact]
+    public void A_database_from_before_is_given_its_indexes_and_writes_ahead()
+    {
+        var path = Path.Combine(_dir, "older.db");
+        using (var store = new SqliteHistoryStore(path, Key)) Add(store, Say("kept", 1000));
+        Run(path, "DROP INDEX messages_timed", "DROP INDEX direct_timed", "PRAGMA journal_mode = DELETE", "PRAGMA user_version = 6");
+
+        using (var store = new SqliteHistoryStore(path, Key)) Assert.Single(store.Newest(Room, 5));
+
+        Assert.Equal("wal", Run(path, "PRAGMA journal_mode"));
+        // The look for expired messages goes through the index of those with a timer, not through every message.
+        Assert.Contains("messages_timed", Run(path, "EXPLAIN QUERY PLAN SELECT key FROM messages WHERE room = 'r' AND target IS NULL AND ts <= 5 AND body LIKE '%\"d\":%'"));
+        Assert.Contains("direct_timed", Run(path, "EXPLAIN QUERY PLAN SELECT key FROM direct WHERE peer = 'p' AND target IS NULL AND ts <= 5 AND body LIKE '%\"d\":%'"));
+    }
+
+    // Runs statements on the file by itself, and gives the last one's first row as text.
+    private static string Run(string path, params string[] statements)
+    {
+        using var db = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={path};Pooling=False");
+        db.Open();
+        db.CreateFunction("search_text", (string? text) => text ?? "");
+        using var cmd = db.CreateCommand();
+        cmd.CommandText = $"PRAGMA key = \"x'{Convert.ToHexString(Key)}'\"";
+        cmd.ExecuteNonQuery();
+        var last = "";
+        foreach (var statement in statements)
+        {
+            cmd.CommandText = statement;
+            using var reader = cmd.ExecuteReader();
+            last = reader.Read() ? string.Join(" ", Enumerable.Range(0, reader.FieldCount).Select(i => reader.GetValue(i).ToString())) : "";
+        }
+        return last;
+    }
+
     // Closes a database store at the end of a test (the one in memory has nothing to close).
     private sealed class Disposing(IChatHistoryStore store) : IDisposable
     {
