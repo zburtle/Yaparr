@@ -103,6 +103,46 @@ public class InProcessDecoderTests
         Assert.All(seen.Skip(10), Assert.False);
     }
 
+    [Fact]
+    public async Task A_picture_shown_small_is_made_small_on_the_card()
+    {
+        if (!OperatingSystem.IsWindows() || !FfmpegLibraries.IsAvailable) return;
+        const int width = 1280, height = 720;
+        InProcessEncoder encoder;
+        try { encoder = new InProcessEncoder(width, height, new ScreenOptions { Fps = 30, Kbps = 4000, KeyFrameSeconds = 1 }); }
+        catch (Exception ex) when (ex is InvalidOperationException or PlatformNotSupportedException) { return; }   // no NVENC here
+        using (encoder)
+        {
+            var frames = new PreviewTests.Frames();
+            var shown = new System.Collections.Concurrent.ConcurrentQueue<(int W, int H)>();
+            using var viewer = new ScreenViewer(frames, gpuDecode: true) { ShowAt = (640, 400) };
+            viewer.PictureReceived += p => { shown.Enqueue((p.Width, p.Height)); viewer.Return(p); };
+
+            var picture = new byte[encoder.PictureBytes];
+            async Task Send(int count)
+            {
+                for (int n = 0; n < count; n++)
+                {
+                    Array.Fill(picture, (byte)(60 + n), 0, width * height);
+                    Array.Fill(picture, (byte)128, width * height, picture.Length - width * height);
+                    encoder.Encode(picture, false, (frame, isKey) => frames.Push(frame, isKey));
+                    await Task.Delay(10);
+                }
+            }
+            await Send(30);
+            await TestUtil.WaitFor(() => shown.Count >= 25, 10_000);
+            if (!viewer.DecoderKind.Contains("Direct3D 12") || !viewer.GpuDecoding) return;   // no card that does this here
+            Assert.Equal((640, 360), shown.Last());
+
+            // Shown about as large as it is: the whole picture again.
+            viewer.ShowAt = (1200, 700);
+            int before = shown.Count;
+            await Send(30);
+            await TestUtil.WaitFor(() => shown.Count >= before + 25, 10_000);
+            Assert.Equal((width, height), shown.Last());
+        }
+    }
+
     private static string TempMark() => Path.Combine(Path.GetTempPath(), "yaparr-dec-guard-" + Guid.NewGuid().ToString("N"), "mark.txt");
 
     [Fact]
@@ -205,7 +245,8 @@ public class InProcessDecoderTests
                 Assert.All(shown, s => Assert.Equal((width, height), s));
             }
             Assert.Equal("on the processor", viewer.DecoderKind);
-            Assert.True(viewer.DecoderCpu > TimeSpan.Zero);
+            // Not above zero: Windows counts a thread's time in steps of 15.6 ms, and so few pictures can fall between them.
+            Assert.True(viewer.DecoderCpu >= TimeSpan.Zero);
             _out.WriteLine($"{viewer.DecoderKind}; decoding took {viewer.DecoderCpu.TotalMilliseconds:0} ms for {shown.Count} pictures");
         }
     }

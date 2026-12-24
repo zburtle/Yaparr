@@ -100,6 +100,21 @@ public sealed class ScreenViewer : IDisposable
     /// so that what is counted stays true; but it is not converted, and <see cref="Picture.Unseen"/> says there is nothing in it to draw.
     /// </summary>
     public bool Unseen { get => _unseen; set => _unseen = value; }
+
+    /// <summary>
+    /// The size, in the screen's own pixels, of the space a watch is shown in, or null to get the pictures as sent. A picture much larger than it is then scaled
+    /// to fit on the graphics card before it is copied back, so that only what is seen is copied, converted and drawn. Where the card cannot do that, the pictures
+    /// come as sent.
+    /// </summary>
+    public (int Width, int Height)? ShowAt { get { lock (_gate) return _showAt; } set { lock (_gate) _showAt = value; } }
+    private (int Width, int Height)? _showAt;
+
+    // The box to decode into: none when the picture would hardly shrink (the screen's own scaling does that as well), or when the card cannot.
+    private (int Width, int Height) Box(int width, int height, InProcessDecoder decoder)
+    {
+        if (ShowAt is not { Width: > 0, Height: > 0 } shown || !decoder.CanScaleOnCard) return default;
+        return new PreviewSize(shown.Width, shown.Height).Fit(width, height).Width < width * 0.85 ? shown : default;
+    }
     private volatile bool _unseen;
 
     /// <summary>The decoder stopped for a reason other than being disposed (or could not start).</summary>
@@ -309,7 +324,8 @@ public sealed class ScreenViewer : IDisposable
                     // The processor time of this thread (decoding, scaling, converting), not the time it took: waiting for the card, or for the processor while a
                     // game has it, made the figure several times too big. Where the thread's time cannot be read, the time it took.
                     long started = ThreadCpuTime.Now(), startedAt = Stopwatch.GetTimestamp();
-                    bool ok = _decoder.Decode(frame, maxWidth, maxHeight, (nv12, w, h) =>
+                    var (boxWidth, boxHeight) = _preview == null ? _owner.Box(Width, Height, _decoder) : (maxWidth, maxHeight);
+                    bool ok = _decoder.Decode(frame, boxWidth, boxHeight, (nv12, w, h) =>
                     {
                         _onCard = _decoder.LastOnCard;
                         Interlocked.Increment(ref _pictures);

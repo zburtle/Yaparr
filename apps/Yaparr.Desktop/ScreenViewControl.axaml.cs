@@ -372,9 +372,28 @@ public partial class ScreenViewControl : UserControl
     {
         if (IsEnded || _playout.IsEmpty) { _playout.Reset(); _draw.Stop(); return; }
         if (!_playout.TryDraw(Environment.TickCount64, out var picture)) return;
-        if (_viewer != null) _viewer.Unseen = !CanBeSeen();
+        if (_viewer != null)
+        {
+            _viewer.Unseen = !CanBeSeen();
+            _viewer.ShowAt = SpaceForPicture();
+        }
         Show(picture);
         _viewer?.Return(picture);
+    }
+
+    private (int Width, int Height)? _space, _spaceSettled;
+    private long _spaceSince;
+
+    // The picture's space in the screen's own pixels, once it has held still for half a second (a window being dragged larger would have the card's scaling built
+    // again at every step).
+    private (int Width, int Height)? SpaceForPicture()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } top) return _spaceSettled;
+        var space = ((int)Math.Ceiling(Picture.Bounds.Width * top.RenderScaling), (int)Math.Ceiling(Picture.Bounds.Height * top.RenderScaling));
+        long now = Environment.TickCount64;
+        if (space != _space) { _space = space; _spaceSince = now; }
+        else if (now - _spaceSince >= 500) _spaceSettled = space;
+        return _spaceSettled;
     }
 
     // Minimized, hidden to the tray, or not on screen at all (another chat is open).
