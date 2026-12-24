@@ -557,7 +557,8 @@ public partial class ScreenViewControl : UserControl
         if (lone != _saidLone) { _saidLone = lone; Struggling.IsVisible = lone; OnlyOneStrugglingChanged?.Invoke(lone); }
         // A small figure over the picture: how many pictures a second are really drawn.
         FpsBadge.IsVisible = _shown > 0 && !_connectionLost;
-        FpsText.Text = $"{shownFps:0} fps";
+        // A still screen sends about one picture a second (see StillRest), which as a figure would look like a fault.
+        FpsText.Text = arriveFps is > 0 and < 2.5 ? "Still" : $"{shownFps:0} fps";
         ConsiderSwitch(now);
         Info.Text = $"{_name}{(_watched == WatchedStream.Low ? " (lower stream)" : "")}  -  {_shown} pictures, {_view.FramesLost} lost, {st.Recovered} packets recovered, {_playout.Late} late"
             + $"\nArriving {arriveFps:0.0}/s at {kbps:0} kbit/s, drawn {shownFps:0.0}/s, decoder queue {_viewer?.DecodeQueue ?? 0}, playout delay {delayMs} ms"

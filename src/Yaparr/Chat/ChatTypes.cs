@@ -308,6 +308,8 @@ internal sealed class WirePeer
     public bool? Cld { get; set; }
     /// <summary>In links: this member takes <see cref="Wire.VoiceBeat"/> (see <see cref="Wire.Vb"/>).</summary>
     public bool? Vb { get; set; }
+    /// <summary>In links: this member takes two voice frames in a packet (see <see cref="Wire.Vp"/>).</summary>
+    public bool? Vp { get; set; }
     /// <summary>The peer's router is strict (see <see cref="Wire.Sym"/>), as it told the member that introduces it.</summary>
     public bool? Sym { get; set; }
 }

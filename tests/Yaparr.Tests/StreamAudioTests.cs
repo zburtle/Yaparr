@@ -41,6 +41,7 @@ public class StreamAudioTests
             right = Math.Sqrt(right / (tail.Length / 2));
             Assert.True(left > 0.2, $"the left channel should carry the tone but its level is {left:0.000}");
             Assert.True(right < 0.05, $"the right channel should stay silent but its level is {right:0.000}");
+            Assert.InRange(sender.Packets, 1, t / 960 / StreamAudioSender.FramesPerPacket + 5);
         }
         finally { foreach (var v in views) v.Dispose(); }
     }

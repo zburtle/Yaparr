@@ -68,6 +68,9 @@ public sealed class ViewerQualityMeter
     /// <summary>The share of the pictures sent below which a viewer is in trouble.</summary>
     public const double ShownLimit = 0.90;
 
+    /// <summary>Fewer pictures than this not shown are no trouble yet, whatever share they are: a still screen sends one a second, and one lost in ten seconds is not a bad link.</summary>
+    public const long MinNotShown = 3;
+
     /// <summary>How many packets have to arrive over the window, with no picture shown, for the stream to count as there but stalled (a share sends dozens a second).</summary>
     public const long MinPacketsOfAStalledStream = 20;
 
@@ -95,7 +98,7 @@ public sealed class ViewerQualityMeter
                 _sample = packets >= MinPacketsOfAStalledStream ? new ViewerQualitySample(true, true, 0, true) : ViewerQualitySample.Unknown;
                 return;
             }
-            bool troubled = shown < sent * ShownLimit || totals.DecoderDropped - first.Counters.DecoderDropped >= 5;
+            bool troubled = (shown < sent * ShownLimit && notShown >= MinNotShown) || totals.DecoderDropped - first.Counters.DecoderDropped >= 5;
             bool lossy = totals.GaveUp - first.Counters.GaveUp >= 10;
             _sample = new ViewerQualitySample(true, troubled, shown / seconds, lossy);
         }

@@ -209,15 +209,16 @@ public sealed unsafe class InProcessEncoder : IDisposable
         string name = Card is { } c ? HardwareEncoders.Name(codec, c) : "libvpx";
         var encoder = ffmpeg.avcodec_find_encoder_by_name(name);
         if (encoder == null) throw new PlatformNotSupportedException($"These FFmpeg libraries have no {name} encoder.");
-        _context = ffmpeg.avcodec_alloc_context3(encoder);
-        try
+        string cardNote = "";
+        var settings = EncoderOptions(codec, Card);
+        void Prepare()
         {
+            _context = ffmpeg.avcodec_alloc_context3(encoder);
             _context->width = width;
             _context->height = height;
             _context->time_base = new AVRational { num = 1, den = options.Fps };
             _context->framerate = new AVRational { num = options.Fps, den = 1 };
             _onCard = capture is { OnCard: true } && ReadsFromCard(codec, Card);
-            string cardNote = "";
             if (_onCard)
             {
                 _context->pix_fmt = AVPixelFormat.AV_PIX_FMT_D3D11;
@@ -232,7 +233,6 @@ public sealed unsafe class InProcessEncoder : IDisposable
             _context->rc_buffer_size = (int)(options.Kbps * 1000.0 * _bufferSeconds);
             _context->gop_size = Math.Max(1, (int)Math.Round(options.Fps * options.KeyFrameSeconds));
             _context->max_b_frames = 0;
-            var settings = EncoderOptions(codec, Card);
             foreach (var (option, value) in settings) SetOption(option, value);
             _aimsForQuality = options.Quality != null && QualityFor(codec, Card) != null;
             if (_aimsForQuality)
@@ -241,7 +241,20 @@ public sealed unsafe class InProcessEncoder : IDisposable
                 SetOption("cq", options.Quality!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 _context->bit_rate = 0;   // no bitrate to reach: what the picture needs at that quality, up to the maximum rate
             }
-            Check(ffmpeg.avcodec_open2(_context, encoder, null), $"starting the encoder {name}");
+        }
+        try
+        {
+            Prepare();
+            int opened = ffmpeg.avcodec_open2(_context, encoder, null);
+            if (opened < 0 && settings.Any(o => o.Name == TemporalAq))
+            {
+                // Cards from before about 2016 do not have it and refuse to start with it.
+                settings = settings.Where(o => o.Name != TemporalAq).ToArray();
+                fixed (AVCodecContext** refused = &_context) ffmpeg.avcodec_free_context(refused);
+                Prepare();
+                opened = ffmpeg.avcodec_open2(_context, encoder, null);
+            }
+            Check(opened, $"starting the encoder {name}");
             if (codec == ScreenCodec.Av1) StartTemporalDelimiters();
             _description = $"{name} {width}x{height} at {options.Fps} fps, {options.Kbps} kbit/s (at most {options.Kbps * _maxRateMultiple:0}, buffer {options.Kbps * _bufferSeconds:0}), "
                            + $"a key frame every {_context->gop_size} pictures, {(_aimsForQuality ? $"aiming for quality {options.Quality} within that, " : "")}options {string.Join(' ', settings.Select(o => o.Name + "=" + o.Value))}"
@@ -269,7 +282,8 @@ public sealed unsafe class InProcessEncoder : IDisposable
     /// <summary>
     /// The options of each encoder, by FFmpeg's own names: what the command line gave it (<c>-preset p4</c> and so on). Low latency, no B-frames, every key frame an IDR
     /// picture that repeats the parameter sets, and for H.264 a delimiter in front of each picture. Variable rate: a fixed rate would fill a still screen with padding.
-    /// NVIDIA's encoder also hands each packet back as soon as it is made (by default it holds two pictures back).
+    /// NVIDIA's encoder also hands each packet back as soon as it is made (by default it holds two pictures back), and spends more on what stays the same from picture to
+    /// picture (<c>temporal-aq</c>), which costs nothing and measured 0.4 (H.265) to 0.7 dB (H.264) better at the same bitrate; a card without it does without.
     /// </summary>
     public static (string Name, string Value)[] EncoderOptions(ScreenCodec codec, HardwareEncoder? card) => (codec, card) switch
     {
@@ -282,7 +296,7 @@ public sealed unsafe class InProcessEncoder : IDisposable
         (ScreenCodec.H265, HardwareEncoder.VideoToolbox) => new[] { ("realtime", "1"), ("prio_speed", "1"), ("allow_sw", "0"), ("profile", "main") },
         (ScreenCodec.H264, HardwareEncoder.Vaapi) => new[] { ("profile", "high"), ("aud", "1"), ("async_depth", "1") },
         // H.265: the same low latency settings as for H.264, by the names the HEVC encoders use. Only graphics cards encode it here.
-        (ScreenCodec.H265, HardwareEncoder.Nvenc) => new[] { ("preset", "p4"), ("tune", "ll"), ("rc", "vbr"), ("rc-lookahead", "0"), ("profile", "main"), ("forced-idr", "1"), ("aud", "1"), ("zerolatency", "1"), ("delay", "0") },
+        (ScreenCodec.H265, HardwareEncoder.Nvenc) => new[] { ("preset", "p4"), ("tune", "ll"), ("rc", "vbr"), ("rc-lookahead", "0"), ("profile", "main"), ("forced-idr", "1"), ("aud", "1"), ("zerolatency", "1"), ("temporal-aq", "1"), ("delay", "0") },
         (ScreenCodec.H265, HardwareEncoder.Amf) => new[] { ("usage", "ultralowlatency"), ("quality", "speed"), ("rc", "vbr_latency"), ("profile", "main"), ("forced_idr", "1"), ("aud", "1"), ("header_insertion_mode", "idr"), ("async_depth", "1") },
         (ScreenCodec.H265, HardwareEncoder.Qsv) => new[] { ("preset", "veryfast"), ("scenario", "displayremoting"), ("async_depth", "1"), ("profile", "main"), ("forced_idr", "1"), ("aud", "1") },
         (ScreenCodec.H265, HardwareEncoder.Vaapi) => new[] { ("profile", "main"), ("aud", "1"), ("async_depth", "1") },
@@ -292,6 +306,8 @@ public sealed unsafe class InProcessEncoder : IDisposable
         (ScreenCodec.Av1, HardwareEncoder.Vaapi) => new[] { ("profile", "main") },
         _ => throw new ArgumentException($"There is no encoder for {codec}."),
     };
+
+    private const string TemporalAq = "temporal-aq";
 
     private static AVFrame* Picture(AVPixelFormat format, int width, int height)
     {

@@ -374,6 +374,9 @@ public class VoiceTreeTests
             Assert.Single(groups, g => g.IsRoot);
             Assert.All(groups, g => Assert.True(g.Children.Count <= 3));
 
+            // Everyone takes two frames in a packet, those a member only knows from the others' links included.
+            await TestUtil.WaitFor(() => Enumerable.Range(0, n).All(i => nodes[i].VoiceMayPair(rooms[i])), 20_000);
+
             // One person talks; the rest listen at different places in the tree.
             int speaker = groups.FindIndex(g => !g.IsRoot && g.Children.Count == 0);
             var listeners = Enumerable.Range(0, n).Where(i => i != speaker).ToList();
@@ -399,6 +402,42 @@ public class VoiceTreeTests
                 Assert.True(loud >= 50, $"listener {i} heard only {loud} loud frames");
             }
             Assert.True(groups.Sum(g => g.Forwarded) > 0, "the audio should have been passed on by members of the tree");
+        }
+        finally
+        {
+            foreach (var s in sessions) s.Dispose();
+            foreach (var node in nodes) node.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task One_frame_goes_in_a_packet_while_someone_in_the_voice_tree_does_not_take_two()
+    {
+        const int n = 7;
+        var hub = new InMemoryDiscoveryHub();
+        var nodes = new List<ChatNode>();
+        var rooms = new List<ChatRoom>();
+        var sessions = new List<VoiceSession>();
+        try
+        {
+            for (int i = 0; i < n; i++)
+            {
+                nodes.Add(TestUtil.NewNode(hub, "p" + i, media: new MediaOptions
+                {
+                    Maintenance = TimeSpan.FromMilliseconds(200), EdgeTimeout = TimeSpan.FromMilliseconds(1500), Announce = TimeSpan.FromSeconds(2),
+                    VoiceThreshold = 6, VoiceRootFanout = 3, Fanout = 2, VoiceRankDelay = TimeSpan.FromMilliseconds(300),
+                }));
+                nodes[i].PairedVoice = i != n - 1;
+            }
+            foreach (var node in nodes) rooms.Add(await node.JoinRoomAsync("mixed"));
+            foreach (var room in rooms) sessions.Add(room.JoinVoice());
+            await TestUtil.WaitFor(() => rooms.All(r => r.VoiceParticipants.Count == n), 30_000);
+            await TestUtil.WaitFor(() => OneVoiceTree(rooms), 40_000);
+            Assert.All(Enumerable.Range(0, n), i => Assert.False(nodes[i].VoiceMayPair(rooms[i])));
+
+            // They leave, and it is only the ones who take it.
+            sessions[^1].Dispose();
+            await TestUtil.WaitFor(() => Enumerable.Range(0, n - 1).All(i => nodes[i].VoiceMayPair(rooms[i])), 20_000);
         }
         finally
         {

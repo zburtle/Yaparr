@@ -401,6 +401,7 @@ public sealed class PeerConnection : IDisposable
                     var pace = Watch ?? _options;
                     if (now - _lastReceived > pace.IdleTimeout.TotalMilliseconds) { timeout = "went silent"; break; }
                     if (_channels.Values.Any(c => c.OldestUnackedAge(now) > _options.UnackedTimeout.TotalMilliseconds)) { timeout = "did not acknowledge our data"; break; }
+                    foreach (var (id, ch) in _channels) if (ch.ConfirmationOwed) SendAckLocked(id, ch);
                     PumpLocked(now);
                     if (Proxied && now - _lastProbed >= ProxiedPingMs)
                     {
@@ -685,14 +686,14 @@ public sealed class PeerConnection : IDisposable
                     post.Add(() => CloseCore(notifyPeer: false, "sent a message that is too large"));
                     break;
                 }
-                SendAckLocked(ch, channel.Expected);
+                if (channel.ShouldConfirm) SendAckLocked(ch, channel);
                 foreach (var msg in delivered) post.Add(() => DataReceived?.Invoke(this, ch, msg, true));
                 break;
             }
             case FrameAck when frame.Length >= 6:
                 if (_channels.TryGetValue(frame[1], out var acked))
                 {
-                    if (acked.OnAck(BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(2)), now) is { } sample) NoteRoundTrip(sample);
+                    if (acked.OnAck(BinaryPrimitives.ReadUInt32BigEndian(frame.AsSpan(2)), now, frame.AsSpan(6)) is { } sample) NoteRoundTrip(sample);
                     PumpLocked(now);
                 }
                 break;
@@ -726,11 +727,15 @@ public sealed class PeerConnection : IDisposable
         }
     }
 
-    private void SendAckLocked(byte channel, uint next)
+    // An older version reads the first six bytes and leaves the rest.
+    private void SendAckLocked(byte id, ReliableChannel channel)
     {
-        var frame = new byte[6];
-        frame[0] = FrameAck; frame[1] = channel;
-        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(2), next);
+        var beyond = channel.WriteBeyond();
+        var frame = new byte[6 + beyond.Length];
+        frame[0] = FrameAck; frame[1] = id;
+        BinaryPrimitives.WriteUInt32BigEndian(frame.AsSpan(2), channel.Expected);
+        beyond.CopyTo(frame.AsSpan(6));
+        channel.Confirmed();
         SendFrameLocked(frame);
     }
 
