@@ -24,8 +24,18 @@ the stream is announced like a voice beacon, signed by the sharer.
   member below did, and still count the lost one's place as taken: a member told there is no room asks again at once
   for a few seconds, still ruling out the one it lost. Someone placed under a member that does not answer within
   `MediaEdgeTimeout` gives up on it and asks again.
-- **What is protected.** Packets are encrypted hop by hop like everything else. In a `signed` stream the sharer signs every
-  packet and a member passing it on cannot change it or add to it; the viewers check. Forwarders see the content, as they
+- **What is protected.** Packets are encrypted hop by hop like everything else. In a `signed` stream a member passing it on
+  cannot change it or add to it: everything is checked against the sharer's signature, by each member before it uses a packet
+  or passes it on.
+- **One signature for many packets.** A frame of several packets goes as a list, signed by the sharer, followed by the
+  packets without signatures: the list gives each one's fingerprint (half its SHA-256) under its number, so each is still
+  checked on its own. A packet that comes before its list waits for it (512 at most, for two seconds), and a lost list is
+  asked for like any lost packet. A list holds up to about sixty; the sound of a screen and other single packets are signed
+  one by one as before. Signing and checking a 6 Mbit/s share at 60 frames a second went from about 11% and 9% of a
+  processor core (Ryzen 5 7600X) to under 1% each.
+- **Earlier versions cannot watch.** Such a stream is announced under a signature of its own (`Lists`, context
+  `yaparr-media-v3`), which a version from before cannot check, so it does not show the share at all, and does not pass the
+  announcement on. This version still watches what an earlier one shares. Forwarders see the content, as they
   are viewers themselves. Each member forwards at most `MediaBytesPerSecond` (about 3 Mbit/s) for others.
 - **Using it.** `node.StartMedia(room, kind, name, kbps: 1000)` returns a `MediaSource`; `room.MediaGroups` lists what is
   shared; `node.WatchMedia(room, id)` returns a `MediaView`. For small things use `Send` and the `Received` event, one

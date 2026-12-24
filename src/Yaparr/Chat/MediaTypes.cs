@@ -7,7 +7,10 @@ namespace Yaparr.Chat;
 
 /// <summary>A signed statement by the root of a media group that it exists (or has ended).</summary>
 /// <param name="Chan">The voice channel the sharer was in, or null (the first one, or a stream that belongs to no channel).</param>
-public sealed record StoredMedia(string From, string Pub, string Group, string Kind, string Name, long Ts, bool Active, int Fanout, bool Signed, bool Upstream, int Kbps, string Sig, string? Chan = null);
+public sealed record StoredMedia(string From, string Pub, string Group, string Kind, string Name, long Ts, bool Active, int Fanout, bool Signed, bool Upstream, int Kbps, string Sig, string? Chan = null,
+    // A signed one-way stream whose sharer signs a list of its packets in place of each packet (see MediaWire). Signed under a context of its own, so that a
+    // version from before cannot check the announcement and does not take up a stream it could not watch.
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] bool? Lists = null);
 
 /// <summary>
 /// A stream shared with a room, such as a screen or a large voice channel. It reaches the viewers through a tree
@@ -47,10 +50,11 @@ internal static class SignedMedia
     private static readonly TimeSpan MaxFutureSkew = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan MaxAge = TimeSpan.FromMinutes(5);
 
-    public static StoredMedia Create(PeerIdentity identity, string roomKey, string kind, string group, string name, long timestamp, bool active, int fanout, bool signed, bool upstream, int kbps, string? channel = null)
+    public static StoredMedia Create(PeerIdentity identity, string roomKey, string kind, string group, string name, long timestamp, bool active, int fanout, bool signed, bool upstream, int kbps, string? channel = null, bool lists = false)
     {
         var unsigned = new StoredMedia(identity.Id.Value, Convert.ToBase64String(identity.PublicKey), group, kind,
-            name.Length <= MaxName ? name : name[..MaxName], timestamp, active, fanout, signed, upstream, kbps, "", string.IsNullOrEmpty(channel) ? null : channel);
+            name.Length <= MaxName ? name : name[..MaxName], timestamp, active, fanout, signed, upstream, kbps, "", string.IsNullOrEmpty(channel) ? null : channel,
+            lists && signed && !upstream ? true : null);
         return unsigned with { Sig = Convert.ToBase64String(identity.Sign(Payload(roomKey, unsigned))) };
     }
 
@@ -75,9 +79,10 @@ internal static class SignedMedia
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, Encoding.UTF8, leaveOpen: true))
         {
-            w.Write(m.Chan == null ? "yaparr-media-v1" : "yaparr-media-v2"); w.Write(roomKey); w.Write(m.From); w.Write(m.Group); w.Write(m.Kind); w.Write(m.Name);
+            w.Write(m.Lists == true ? "yaparr-media-v3" : m.Chan == null ? "yaparr-media-v1" : "yaparr-media-v2"); w.Write(roomKey); w.Write(m.From); w.Write(m.Group); w.Write(m.Kind); w.Write(m.Name);
             w.Write(m.Ts); w.Write(m.Active); w.Write(m.Fanout); w.Write(m.Signed); w.Write(m.Upstream); w.Write(m.Kbps);
-            if (m.Chan != null) w.Write(m.Chan);
+            if (m.Lists == true) w.Write(m.Chan ?? "");
+            else if (m.Chan != null) w.Write(m.Chan);
         }
         return ms.ToArray();
     }
@@ -118,6 +123,52 @@ internal static class MediaWire
     /// <summary>Set on a packet given again from a cache: the receiver may have seen its number before and should use it anyway.</summary>
     public const byte ReplayFlag = 0x40;
 
+    // In a stream that signs lists (see StoredMedia.Lists) there are two more kinds of packet. A list is a packet of its own version: it says how many packets
+    // follow it, numbered straight after it, and gives the fingerprint of each, under the sharer's signature. A listed packet carries ListedFlag and no
+    // signature: it is taken when its fingerprint is the one a list gave for its number. So each packet is still checked before it is used or passed on, and
+    // one signature does for up to fifty-odd of them. A packet sent on its own (the sound, a probe) is signed as before.
+    private const byte ListVersion = 2, ListedFlag = 0x80;
+    public const int FingerprintSize = 16;
+
+    public static int PerList => (MaxPayload(true) - 2) / FingerprintSize;
+
+    public static bool IsList(ReadOnlySpan<byte> d) => (d[0] & VersionMask) == ListVersion;
+    public static bool IsListed(ReadOnlySpan<byte> d) => (d[0] & ListedFlag) != 0;
+
+    /// <summary>A packet that a list will vouch for. It does not say in its header that it begins a key frame: the list before it does.</summary>
+    public static byte[] PackListed(uint tag, ulong origin, uint seq, byte hops, ReadOnlySpan<byte> payload)
+    {
+        var packet = Pack(tag, origin, seq, hops, false, payload, null);
+        packet[0] |= ListedFlag;
+        return packet;
+    }
+
+    /// <summary>The list for <paramref name="packets"/>, which are numbered from the one after <paramref name="seq"/>.</summary>
+    public static byte[] PackList(uint tag, ulong origin, uint seq, byte hops, bool key, IReadOnlyList<byte[]> packets, PeerIdentity signer)
+    {
+        var payload = new byte[2 + packets.Count * FingerprintSize];
+        BinaryPrimitives.WriteUInt16BigEndian(payload, (ushort)packets.Count);
+        for (int i = 0; i < packets.Count; i++)
+            BinaryPrimitives.WriteUInt128BigEndian(payload.AsSpan(2 + i * FingerprintSize), Fingerprint(packets[i]));
+        var packet = new byte[HeaderSize + payload.Length + SignatureSize];
+        packet[0] = (byte)(ListVersion | (key ? KeyFlag : 0));
+        BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(1), tag);
+        BinaryPrimitives.WriteUInt64BigEndian(packet.AsSpan(5), origin);
+        BinaryPrimitives.WriteUInt32BigEndian(packet.AsSpan(13), seq);
+        packet[17] = hops;
+        payload.CopyTo(packet.AsSpan(HeaderSize));
+        signer.Sign(SignedBytes(packet.AsSpan(0, HeaderSize + payload.Length))).CopyTo(packet.AsSpan(HeaderSize + payload.Length));
+        return packet;
+    }
+
+    /// <summary>Half of the SHA-256 of what a signature would cover: the packet without what changes on the way.</summary>
+    public static UInt128 Fingerprint(ReadOnlySpan<byte> packet)
+    {
+        Span<byte> hash = stackalloc byte[32];
+        System.Security.Cryptography.SHA256.HashData(SignedBytes(packet), hash);
+        return BinaryPrimitives.ReadUInt128BigEndian(hash);
+    }
+
     public static int MaxPayload(bool signed) => PeerConnection.MaxRelayablePayload - HeaderSize - (signed ? SignatureSize : 0);
 
     public static ulong Origin8(PeerId id) => BinaryPrimitives.ReadUInt64BigEndian(Convert.FromHexString(id.Value.AsSpan(0, 16)));
@@ -140,7 +191,7 @@ internal static class MediaWire
     public static bool TryParseHeader(ReadOnlySpan<byte> d, out uint tag, out ulong origin, out uint seq, out byte hops, out bool key, out bool replay)
     {
         tag = 0; origin = 0; seq = 0; hops = 0; key = false; replay = false;
-        if (d.Length <= HeaderSize || (d[0] & VersionMask) != Version) return false;
+        if (d.Length <= HeaderSize || (d[0] & VersionMask) is not (Version or ListVersion)) return false;
         key = (d[0] & KeyFlag) != 0;
         replay = (d[0] & ReplayFlag) != 0;
         tag = BinaryPrimitives.ReadUInt32BigEndian(d[1..]);
