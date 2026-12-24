@@ -209,7 +209,10 @@ public sealed unsafe class InProcessDecoder : IDisposable
         finally { if (LastOnCard) ffmpeg.av_frame_unref(_downloaded); }
     }
 
-    /// <summary>Whether the last preview picture was scaled on the card (only the small picture copied back).</summary>
+    /// <summary>Whether a smaller size asked for would be made on the card: the last picture came from it, and its scaling has not failed.</summary>
+    public bool CanScaleOnCard => LastOnCard && Device is DecodeDevice.D3d12 or DecodeDevice.Vaapi && !_cardScaleFailed;
+
+    /// <summary>Whether the last smaller picture was scaled on the card (only the small picture copied back).</summary>
     public bool ScaledOnCard { get; private set; }
 
     // The picture through the card's scaling (scale_d3d12, scale_vaapi) and hwdownload: false (and never tried again) when the graph cannot be made or fails.

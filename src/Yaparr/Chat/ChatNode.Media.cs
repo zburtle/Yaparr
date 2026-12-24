@@ -28,6 +28,10 @@ internal sealed class MediaGroup
     public StoredMedia Ann = null!;
     public MediaGroupInfo Info = null!;
     public byte[] RootPub = Array.Empty<byte>();
+
+    /// <summary>Checks the packets of a signed stream, with <see cref="RootPub"/> read once (made at the first packet).</summary>
+    public Yaparr.Identity.PublicKeyCheck RootCheck => _rootCheck ??= new(RootPub);
+    private volatile Yaparr.Identity.PublicKeyCheck? _rootCheck;
     public int RootFanout;
 
     /// <summary>Root only: the number of places was not chosen by the caller, so a connection that can carry more copies than the default uses them (up to <see cref="UploadPlan.MaxFanout"/>).</summary>
@@ -1595,7 +1599,7 @@ public sealed partial class ChatNode
         if (g.Info.Signed)
         {
             var signed = MediaWire.SignedBytes(span[..(span.Length - tail)]);
-            if (!PeerIdentity.Verify(g.RootPub, signed, span[^tail..])) return;
+            if (!g.RootCheck.Verify(signed, span[^tail..])) return;
         }
 
         lock (g.Gate)
