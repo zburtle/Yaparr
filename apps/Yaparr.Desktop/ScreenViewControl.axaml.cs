@@ -63,7 +63,7 @@ public partial class ScreenViewControl : UserControl
         _openLow = openLow;
         _openMain = openMain;
         _lowAvailable = lowAvailable;
-        _viewer = new ScreenViewer(view);
+        _viewer = new ScreenViewer(view, gpuDecode: OperatingSystem.IsWindows());
         // How this picture is doing, judged over ten seconds and sent up the tree with the others' (see ViewerQualityMeter), so that the sharer can tell
         // a room that struggles from one viewer that does.
         view.QualityProvider = () => _quality.Sample;
@@ -87,7 +87,7 @@ public partial class ScreenViewControl : UserControl
     public ScreenViewControl(string name, IMediaFrameSource frames) : this()
     {
         _name = name;
-        _viewer = new ScreenViewer(frames);
+        _viewer = new ScreenViewer(frames, gpuDecode: OperatingSystem.IsWindows());
         StopButton.Content = "Stop Stream";   // there is no setting it aside: closing this view ends the film
         _viewer.PictureReceived += OnPicture;
         _viewer.Failed += ex =>
@@ -372,12 +372,21 @@ public partial class ScreenViewControl : UserControl
     {
         if (IsEnded || _playout.IsEmpty) { _playout.Reset(); _draw.Stop(); return; }
         if (!_playout.TryDraw(Environment.TickCount64, out var picture)) return;
+        if (_viewer != null) _viewer.Unseen = !CanBeSeen();
         Show(picture);
         _viewer?.Return(picture);
     }
 
+    // Minimized, hidden to the tray, or not on screen at all (another chat is open).
+    private bool CanBeSeen() =>
+        TopLevel.GetTopLevel(this) is Window { IsVisible: true } window && window.WindowState != WindowState.Minimized && IsEffectivelyVisible;
+
     private void Show(Picture picture)
     {
+        _shown++;
+        var (change, seconds) = _interruptions.PictureShown(Environment.TickCount64);
+        if (change == InterruptionChange.Resumed) { Interrupted.IsVisible = false; StreamResumed?.Invoke(seconds); }
+        if (picture.Unseen) return;
         if (_bitmap == null || _bitmap.PixelSize.Width != picture.Width || _bitmap.PixelSize.Height != picture.Height)
         {
             _bitmap = new WriteableBitmap(new PixelSize(picture.Width, picture.Height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Opaque);
@@ -393,9 +402,6 @@ public partial class ScreenViewControl : UserControl
         }
         Picture.InvalidateVisual();
         Waiting.IsVisible = false;
-        _shown++;
-        var (change, seconds) = _interruptions.PictureShown(Environment.TickCount64);
-        if (change == InterruptionChange.Resumed) { Interrupted.IsVisible = false; StreamResumed?.Invoke(seconds); }
     }
 
     // ---- the lower stream (issue #254) -------------------------------------------------------------------------------------------------
@@ -443,7 +449,7 @@ public partial class ScreenViewControl : UserControl
         try { view = to == WatchedStream.Low ? _openLow!() : _openMain!(); }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { return; }
         if (view == null) return;
-        var viewer = new ScreenViewer(view);
+        var viewer = new ScreenViewer(view, gpuDecode: OperatingSystem.IsWindows());
         lock (_switchGate) _switching = (to, view, viewer, Environment.TickCount64);
         viewer.PictureReceived += picture =>
         {

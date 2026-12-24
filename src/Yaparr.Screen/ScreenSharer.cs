@@ -239,6 +239,36 @@ public sealed partial class ScreenSharer : IDisposable
 
     public MediaSource Source => _source;
 
+    /// <summary>Set to pause the share while it is <see cref="Idle"/>: the app does. Off, every picture is encoded whether anyone watches or not.</summary>
+    public bool PauseWhenUnwatched { get => _pauseWhenUnwatched; set => _pauseWhenUnwatched = value; }
+    private volatile bool _pauseWhenUnwatched;
+
+    /// <summary>
+    /// <see cref="PauseWhenUnwatched"/> is set, nobody in the room is watching, the lower stream included (a viewer moved to it no longer watches the main one), and nothing here listens to <see cref="FrameEncoded"/>. One picture a second is then encoded, a key frame, so that whoever
+    /// comes has a current one to start from, and the rest are left out. A sharer on its own used the card (or the processor) for pictures that went nowhere.
+    /// </summary>
+    public bool Idle => PauseWhenUnwatched && FrameEncoded == null && !_source.HasViewers && !(_low is { Viewers: > 0 });
+
+    private const int IdleEveryMs = 1000;
+    private long _idleSentAt;
+    private bool _wasIdle;
+
+    // Whether the picture in hand is left out. On the encoding thread.
+    private bool LeaveOut()
+    {
+        if (!Idle)
+        {
+            if (_wasIdle) { _wasIdle = false; _pacer.RequestOwn(); }   // whoever has just come starts at this one
+            return false;
+        }
+        _wasIdle = true;
+        long now = Environment.TickCount64;
+        if (now - _idleSentAt < IdleEveryMs) return true;
+        _idleSentAt = now;
+        _pacer.RequestOwn();
+        return false;
+    }
+
     /// <summary>
     /// Each frame just before it is sent to the room (raised on the thread that sends, so a handler has to be quick), for a preview of what
     /// viewers get: give them to a <see cref="ScreenViewer"/> through a <see cref="LocalFrames"/>. Nothing is done with them when nobody listens.
@@ -604,6 +634,7 @@ public sealed partial class ScreenSharer : IDisposable
                 if (capture.EndedBecause != null) break;
                 _stats.Repeated();
             }
+            if (LeaveOut()) continue;
             bool force = _pacer.ShouldForce(Environment.TickCount64);
             ready.Clear();
             ApplyPendingBitrate(encoder);
@@ -721,6 +752,7 @@ public sealed partial class ScreenSharer : IDisposable
                 try { await reader.ReadExactlyAsync(buffer, ct).ConfigureAwait(false); }
                 catch (EndOfStreamException) { break; }
                 _stats.Waited(Stopwatch.GetElapsedTime(waitStart).Ticks, TimeSpan.FromMilliseconds(FrameBudgetMs).Ticks);
+                if (LeaveOut()) continue;   // still read, so that GStreamer is not held up
                 bool force = _pacer.ShouldForce(Environment.TickCount64);
                 ready.Clear();
                 ApplyPendingBitrate(encoder);

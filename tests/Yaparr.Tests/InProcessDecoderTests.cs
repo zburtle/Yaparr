@@ -81,6 +81,28 @@ public class InProcessDecoderTests
         Assert.Equal(clip.Count, pictures);   // the clip starts with a key frame, so it decodes after the bad one
     }
 
+    [Fact]
+    public async Task A_viewer_nobody_can_see_decodes_on_and_leaves_the_pictures_unconverted()
+    {
+        if (!FfmpegLibraries.IsAvailable || !InProcessDecoder.IsAvailable(ScreenCodec.Vp8)) return;
+        var clip = VpEightClip(320, 180, 20);
+        if (clip == null) return;
+        var frames = new LocalFrames();
+        using var viewer = new ScreenViewer(frames) { Unseen = true };
+        var seen = new System.Collections.Concurrent.ConcurrentQueue<bool>();
+        viewer.PictureReceived += p => { seen.Enqueue(p.Unseen); viewer.Return(p); };
+
+        for (int i = 0; i < 10; i++) frames.Push(clip[i], i == 0);
+        await TestUtil.WaitFor(() => seen.Count == 10, 15_000);
+        Assert.All(seen, Assert.True);
+
+        // Seen again: the next frame is converted, with no key frame needed, since every one before it was decoded.
+        viewer.Unseen = false;
+        for (int i = 10; i < 20; i++) frames.Push(clip[i], false);
+        await TestUtil.WaitFor(() => seen.Count == 20, 15_000);
+        Assert.All(seen.Skip(10), Assert.False);
+    }
+
     private static string TempMark() => Path.Combine(Path.GetTempPath(), "yaparr-dec-guard-" + Guid.NewGuid().ToString("N"), "mark.txt");
 
     [Fact]

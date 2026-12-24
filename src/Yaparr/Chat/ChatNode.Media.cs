@@ -236,6 +236,9 @@ public sealed class MediaSource : IDisposable
     /// <summary>Everyone who is watching now, however far down the tree they sit, as far as the reports up the tree have said.</summary>
     public IReadOnlyList<PeerId> Viewers => _node.ViewersOf(_group);
 
+    /// <summary>Whether <see cref="Viewers"/> has anyone in it, without making the list (asked for every picture).</summary>
+    public bool HasViewers { get { lock (_group.Gate) return _group.Children.Count > 0 || _group.Map.Count > 0; } }
+
     /// <summary>What everyone watching this stream, or asking to, can play (see <see cref="VideoFormats"/>); all of it when nobody is.</summary>
     public VideoFormats ViewersDecode => _node.ViewersDecode(_group);
 
