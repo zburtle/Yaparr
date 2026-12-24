@@ -33,6 +33,12 @@ public sealed class StreamAudioSender : IDisposable
 
     public long Packets { get; private set; }
 
+    private const int SilentBeforeStopping = 25, FramesPerKeepalive = 50;
+    private const float Silence = 1e-4f;   // 80 dB below full scale
+    private int _silent;
+
+    private static bool IsSilent(ReadOnlySpan<float> samples) => !samples.ContainsAnyExceptInRange(-Silence, Silence);
+
     /// <summary>Gives the sender sound to send: interleaved left and right samples (-1 to 1), in chunks of any size.</summary>
     public void Push(ReadOnlySpan<float> samples)
     {
@@ -44,6 +50,10 @@ public sealed class StreamAudioSender : IDisposable
             samples = samples[n..];
             if (_fill < _frame.Length) continue;
             _fill = 0;
+            // Nothing playing: nothing is sent (each packet costs far more in wrapping and signature than a few bytes of silence), but for one a second, so
+            // that the stream is not taken for dead. Not until it has been silent half a second, so that a pause between words is left as it is.
+            _silent = IsSilent(_frame) ? _silent + 1 : 0;
+            if (_silent > SilentBeforeStopping && (_silent - SilentBeforeStopping) % FramesPerKeepalive != 0) continue;
             int length = _encoder.Encode(_frame, FrameSamples, _packet.AsSpan(2), _packet.Length - 2);
             BinaryPrimitives.WriteUInt16BigEndian(_packet, _seq++);
             _source.Send(_packet.AsSpan(0, 2 + length));

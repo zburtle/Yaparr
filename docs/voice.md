@@ -42,6 +42,10 @@ The sound of a shared screen and the soundboard are not leveled (the soundboard 
 
 `tools/Yaparr.VoiceProbe` is for choosing the settings from real voices: `record` listens to your microphone for 40 seconds and saves a file on your computer (nothing is sent anywhere), and `analyze` runs a recording through the app's noise removal and the leveller with several settings, printing the loudness of your speech and pauses, how far the gain moves, how much the noise in pauses is lifted, and how a quieter or louder microphone would come out.
 
+## Two frames to a packet
+
+Where voice goes straight to each person and each of them takes it (their hello says `Vp`), a packet carries two 20 ms frames: half as many packets, so about 12 kbit/s less wrapping for each person you send to. It adds 20 ms before a frame leaves, and the receiver holds one more frame back, since packets arrive half as often. A lost packet loses two frames: the next one's error correction brings back the second, and the first is made up. Through the tree of a big channel, and to earlier versions, a packet carries one frame as before.
+
 ## What a packet says about the audio
 
 A voice packet is a header (version and marker, 1 byte; room tag, 4; sequence, 2; timestamp, 4) and an Opus frame. Receivers never used the timestamp, and senders always counted it in steps of 960 from 0, so its low six bits were always zero. The low byte now holds what RFC 6464 calls the client-to-mixer audio level: bit 0 set (so a packet from an older version has none), bits 1 to 6 the loudness of the frame (RMS) in steps of 2 dB below full scale, bit 7 set when the sender takes the frame for speech (`SpeechDetector`: well above the followed noise floor). It is judged on the audio that is sent, after echo cancellation, noise suppression and automatic volume, and on every frame, including those the voice activation holds back. Older versions ignore it, so there is no new packet version and both directions keep working in a mixed call.

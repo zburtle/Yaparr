@@ -4,7 +4,9 @@ using Yaparr.Identity;
 namespace Yaparr.Voice;
 
 /// <summary>
-/// The header of a voice packet: version and marker (1 byte), room tag (4), sequence (2) and a timestamp (4), then the Opus frame.
+/// The header of a voice packet: version and marker (1 byte), room tag (4), sequence (2) and a timestamp (4), then the Opus frame. With <c>PairFlag</c> set in the
+/// first byte there are two frames of 20 ms, the first behind its length (2 bytes); the sequence number is the first's and the second's is the next. Half as many
+/// packets carry half as much wrapping. Sent only to those whose hello says they take it, since an earlier version drops such a packet.
 /// Receivers do not use the timestamp, and senders have always counted it in steps of 960 from 0, so its low six bits are always
 /// zero. The low byte now carries what RFC 6464 calls the client-to-mixer audio level, so that whoever passes a packet on, or has to
 /// choose whose voices to decode, can tell who is talking and how loudly without decoding: bit 0 set (never so in the old
@@ -15,7 +17,7 @@ internal static class VoicePacket
 {
     public const int HeaderSize = 11;
     public const byte Version = 1;
-    private const byte MarkerFlag = 0x80;
+    private const byte MarkerFlag = 0x80, PairFlag = 0x40;
 
     /// <param name="level">The byte made by <see cref="EncodeLevel"/>, or 0 for none.</param>
     public static int Write(Span<byte> dst, uint roomTag, ushort seq, uint timestamp, bool marker, ReadOnlySpan<byte> opus, byte level = 0)
@@ -28,13 +30,38 @@ internal static class VoicePacket
         return HeaderSize + opus.Length;
     }
 
+    /// <summary>A packet of two frames; the arguments are as for <see cref="Write"/>, with <paramref name="seq"/> and the rest said of the first.</summary>
+    public static int WritePair(Span<byte> dst, uint roomTag, ushort seq, uint timestamp, bool marker, ReadOnlySpan<byte> first, ReadOnlySpan<byte> second, byte level = 0)
+    {
+        Write(dst, roomTag, seq, timestamp, marker, default, level);
+        dst[0] |= PairFlag;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16BigEndian(dst[HeaderSize..], (ushort)first.Length);
+        first.CopyTo(dst[(HeaderSize + 2)..]);
+        second.CopyTo(dst[(HeaderSize + 2 + first.Length)..]);
+        return HeaderSize + 2 + first.Length + second.Length;
+    }
+
+    /// <summary>The two frames of a packet that has two; false for a packet of one (or one that is not whole), whose <paramref name="payload"/> is the frame.</summary>
+    public static bool TrySplit(ReadOnlySpan<byte> packet, ReadOnlySpan<byte> payload, out ReadOnlySpan<byte> first, out ReadOnlySpan<byte> second)
+    {
+        first = second = default;
+        if ((packet[0] & PairFlag) == 0 || payload.Length < 2) return false;
+        int length = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(payload);
+        if (length == 0 || 2 + length >= payload.Length) return false;
+        first = payload.Slice(2, length);
+        second = payload[(2 + length)..];
+        return true;
+    }
+
+    public static bool IsPair(ReadOnlySpan<byte> packet) => (packet[0] & PairFlag) != 0;
+
     public static bool TryParse(ReadOnlySpan<byte> src, out uint roomTag, out ushort seq, out bool marker, out ReadOnlySpan<byte> opus) =>
         TryParse(src, out roomTag, out seq, out marker, out _, out opus);
 
     public static bool TryParse(ReadOnlySpan<byte> src, out uint roomTag, out ushort seq, out bool marker, out uint timestamp, out ReadOnlySpan<byte> opus)
     {
         roomTag = 0; seq = 0; marker = false; timestamp = 0; opus = default;
-        if (src.Length <= HeaderSize || (src[0] & 0x7F) != Version) return false;
+        if (src.Length <= HeaderSize || (src[0] & ~(MarkerFlag | PairFlag)) != Version) return false;
         marker = (src[0] & MarkerFlag) != 0;
         roomTag = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(src[1..]);
         seq = System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(src[5..]);
@@ -125,6 +152,11 @@ internal sealed class RemoteVoice : IDisposable
     public int Lost { get; private set; }
     public int Underruns { get; private set; }
     public int Received { get; private set; }
+
+    /// <summary>Set while this person's packets carry two frames: one more is then held back, since they arrive half as often.</summary>
+    public bool Paired { get; set; }
+
+    private int Floor => Paired ? _minTarget + 1 : _minTarget;
 
     /// <summary>How much audio is held back to ride out uneven arrival, in milliseconds. It grows when the network is rough.</summary>
     public int BufferMs { get { lock (_gate) return _target * 20; } }
@@ -229,7 +261,7 @@ internal sealed class RemoteVoice : IDisposable
     {
         if (!_playing)
         {
-            if (_packets.Count < _target) return false;
+            if (_packets.Count < Math.Max(_target, Floor)) return false;
             _playing = true;
             _expected = _first;
             _silent = 0;
@@ -284,7 +316,8 @@ internal sealed class RemoteVoice : IDisposable
 
     private void RelaxTarget(long nowMs)
     {
-        if (_target > _minTarget && nowMs - _lastUnderrunAt > 8000 && nowMs - _lastRaisedAt > 8000)
+        if (_target < Floor) _target = Floor;
+        if (_target > Floor && nowMs - _lastUnderrunAt > 8000 && nowMs - _lastRaisedAt > 8000)
         {
             _target--;
             _lastRaisedAt = nowMs;

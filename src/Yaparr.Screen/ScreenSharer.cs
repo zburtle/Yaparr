@@ -253,6 +253,17 @@ public sealed partial class ScreenSharer : IDisposable
     private long _idleSentAt;
     private bool _wasIdle;
 
+    /// <summary>
+    /// Set to space key frames out to <see cref="StillKeySeconds"/> while the screen is all but still (see <see cref="MotionMeter"/>): the app does. A key frame
+    /// every couple of seconds was most of what a still screen sent. A viewer that loses packets asks for one and is answered at once, so what the spacing saves
+    /// costs little. Taken up when a capture is next built.
+    /// </summary>
+    public bool LongKeysWhenStill { get => _longKeysWhenStill; set => _longKeysWhenStill = value; }
+    private volatile bool _longKeysWhenStill;
+
+    /// <summary>How far apart key frames are while the screen is still.</summary>
+    public const double StillKeySeconds = 10;
+
     // Whether the picture in hand is left out. On the encoding thread.
     private bool LeaveOut()
     {
@@ -584,7 +595,9 @@ public sealed partial class ScreenSharer : IDisposable
         try { await capture.WaitForFirstAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(false); }
         catch (Exception ex) when (!ct.IsCancellationRequested) { throw CaptureFailed(capture.EndedBecause ?? ex.Message); }
         InProcessEncoder encoder;
-        try { encoder = new InProcessEncoder(capture.Width, capture.Height, run, capture, codec, kind); }
+        // With long keys the encoder's own spacing is the long one, and this loop asks for them at the usual spacing while the screen moves.
+        bool stretch = LongKeysWhenStill && run.Camera == null;
+        try { encoder = new InProcessEncoder(capture.Width, capture.Height, stretch ? run.WithKeyFrameSeconds(StillKeySeconds) : run, capture, codec, kind); }
         catch (Exception) { throw; }   // no such encoder to use, or it will not read pictures from the card: the next way is tried
         using var disposeEncoder = encoder;
         _picture = (capture.Width, capture.Height);
@@ -600,7 +613,11 @@ public sealed partial class ScreenSharer : IDisposable
         long due = Stopwatch.GetTimestamp(), lastArrival = 0, startedAtMs = Environment.TickCount64;
         bool started = false;
         var ready = new List<(byte[] Frame, bool Key)>(2);
-        void Collect(byte[] frame, bool key) => ready.Add((frame, key));
+        long lastKeyMs = 0;
+        void Collect(byte[] frame, bool key) { ready.Add((frame, key)); if (key) lastKeyMs = Environment.TickCount64; }
+        var motion = new MotionMeter();
+        CapturedPicture? before = null;
+        using var disposeBefore = new Disposer(() => before?.Dispose());
         // A window that changes size is followed: the capture and the encoder are built again for the new size (see WindowSizeWatch). Windows only; x11grab
         // stops by itself when a window changes size, and is started again below.
         var windowWatch = run.WindowHandle != null && OperatingSystem.IsWindows() ? new WindowSizeWatch(windowBuiltFor, Environment.TickCount64) : null;
@@ -634,8 +651,15 @@ public sealed partial class ScreenSharer : IDisposable
                 if (capture.EndedBecause != null) break;
                 _stats.Repeated();
             }
+            bool moving = false;
+            if (stretch)
+            {
+                moving = motion.Note(before == null || !picture.SameAs(before), Environment.TickCount64);
+                before?.Dispose();
+                before = picture.Clone();
+            }
             if (LeaveOut()) continue;
-            bool force = _pacer.ShouldForce(Environment.TickCount64);
+            bool force = _pacer.ShouldForce(Environment.TickCount64) || (moving && Environment.TickCount64 - lastKeyMs >= run.KeyFrameSeconds * 1000);
             ready.Clear();
             ApplyPendingBitrate(encoder);
             long encodeStart = Stopwatch.GetTimestamp();
@@ -724,7 +748,8 @@ public sealed partial class ScreenSharer : IDisposable
         _lastArguments = "gst-launch-1.0 " + string.Join(' ', PortalPipeline.GstArguments(portal.Stream, 0, run, nv12: true)) + "  (encoded in this program)";
 
         InProcessEncoder encoder;
-        try { encoder = new InProcessEncoder(size.Width, size.Height, run, null, codec, kind); }
+        bool stretch = LongKeysWhenStill;
+        try { encoder = new InProcessEncoder(size.Width, size.Height, stretch ? run.WithKeyFrameSeconds(StillKeySeconds) : run, null, codec, kind); }
         catch (Exception) { throw; }   // no such encoder to use: the next way of encoding is tried
         using var disposeEncoder = encoder;
         using var pipe = new System.IO.Pipes.AnonymousPipeServerStream(System.IO.Pipes.PipeDirection.Out);
@@ -743,7 +768,10 @@ public sealed partial class ScreenSharer : IDisposable
         var buffer = new byte[encoder.PictureBytes];
         bool started = false;
         var ready = new List<(byte[] Frame, bool Key)>(2);
-        void Collect(byte[] frame, bool key) => ready.Add((frame, key));
+        long lastKeyMs = 0;
+        void Collect(byte[] frame, bool key) { ready.Add((frame, key)); if (key) lastKeyMs = Environment.TickCount64; }
+        var motion = new MotionMeter();
+        var before = stretch ? new byte[encoder.PictureBytes] : Array.Empty<byte>();
         try
         {
             while (!_levelRestart && !_switch)
@@ -752,8 +780,15 @@ public sealed partial class ScreenSharer : IDisposable
                 try { await reader.ReadExactlyAsync(buffer, ct).ConfigureAwait(false); }
                 catch (EndOfStreamException) { break; }
                 _stats.Waited(Stopwatch.GetElapsedTime(waitStart).Ticks, TimeSpan.FromMilliseconds(FrameBudgetMs).Ticks);
+                bool moving = false;
+                if (stretch)
+                {
+                    bool changed = !buffer.AsSpan().SequenceEqual(before);
+                    moving = motion.Note(changed, Environment.TickCount64);
+                    if (changed) buffer.CopyTo(before, 0);
+                }
                 if (LeaveOut()) continue;   // still read, so that GStreamer is not held up
-                bool force = _pacer.ShouldForce(Environment.TickCount64);
+                bool force = _pacer.ShouldForce(Environment.TickCount64) || (moving && Environment.TickCount64 - lastKeyMs >= run.KeyFrameSeconds * 1000);
                 ready.Clear();
                 ApplyPendingBitrate(encoder);
                 long encodeStart = Stopwatch.GetTimestamp();
@@ -880,5 +915,10 @@ public sealed partial class ScreenSharer : IDisposable
         _source.KeyFrameRequested -= _onKeyRequested;
         _source.Dispose();
         _cts.Dispose();
+    }
+
+    private sealed class Disposer(Action done) : IDisposable
+    {
+        public void Dispose() => done();
     }
 }
