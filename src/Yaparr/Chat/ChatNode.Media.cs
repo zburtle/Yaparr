@@ -29,6 +29,10 @@ internal sealed class MediaGroup
     public MediaGroupInfo Info = null!;
     public byte[] RootPub = Array.Empty<byte>();
 
+    /// <summary>The sharer signs lists of packets (see <see cref="StoredMedia.Lists"/>), and what they have said.</summary>
+    public bool Listed => Ann.Lists == true && Info.Signed && !Info.Upstream;
+    public readonly PacketLists Lists = new();
+
     /// <summary>Checks the packets of a signed stream, with <see cref="RootPub"/> read once (made at the first packet).</summary>
     public Yaparr.Identity.PublicKeyCheck RootCheck => _rootCheck ??= new(RootPub);
     private volatile Yaparr.Identity.PublicKeyCheck? _rootCheck;
@@ -164,8 +168,11 @@ public sealed class MediaSource : IDisposable
     public async Task SendFrameAsync(ReadOnlyMemory<byte> frame, bool isKey, CancellationToken ct = default)
     {
         if (frame.Length == 0 || frame.Length > Fragments.MaxFrameBytes) throw new ArgumentException("A frame is between 1 byte and 4 MB.", nameof(frame));
-        int count = Fragments.Count(frame.Length, MaxPayload);
-        int per = MaxPayload - Fragments.HeaderSize;
+        // A frame of several packets in a stream that signs lists: the packets carry no signature of their own, so each holds that much more.
+        bool listed = _group.Listed && Fragments.Count(frame.Length, MaxPayload) > 1;
+        int room = listed ? MediaWire.MaxPayload(false) : MaxPayload;
+        int count = Fragments.Count(frame.Length, room);
+        int per = room - Fragments.HeaderSize;
         uint id = Interlocked.Increment(ref _frameId);
         // Fast enough for a key frame to go out in a fraction of a second, slow enough not to overflow the buffers on the way or to fill a
         // home connection's queue, where a burst makes voice packets wait behind it.
@@ -175,16 +182,37 @@ public sealed class MediaSource : IDisposable
         double rate = UploadPlan.FramePaceBytesPerSecond(_node.MeasuredUploadBytesPerSecond, kbps, copies);
         long started = System.Diagnostics.Stopwatch.GetTimestamp();
         long sent = 0;
-        for (int i = 0; i < count; i++)
+        byte[] Fragment(int i) => Fragments.Pack(id, i, count, isKey, frame.Slice(i * per, Math.Min(per, frame.Length - i * per)).Span);
+        // Nobody to send to (nobody is watching): nothing goes on the wire, so there is nothing to space out, and waiting would only hold the frame sender back (each frame
+        // took most of the time between two pictures, and any stall then built a backlog that was thrown away). The packets are still made, for the cache a new viewer starts from.
+        async ValueTask Pace(int bytes)
         {
-            var piece = frame.Slice(i * per, Math.Min(per, frame.Length - i * per));
-            _node.PublishMedia(_group, Fragments.Pack(id, i, count, isKey, piece.Span), isKey && i == 0);
-            sent += piece.Length + MediaWire.HeaderSize + Fragments.HeaderSize;
-            // Nobody to send to (nobody is watching): nothing goes on the wire, so there is nothing to space out, and waiting would only hold the frame sender back (each frame
-            // took most of the time between two pictures, and any stall then built a backlog that was thrown away). The packets are still made, for the cache a new viewer starts from.
-            if (copies == 0) continue;
+            Volatile.Write(ref _lastSendAt, Environment.TickCount64);   // no probe in the middle of a frame
+            sent += bytes;
+            if (copies == 0) return;
             double ahead = sent * 1000.0 / rate - System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             if (ahead > 2) await Task.Delay((int)ahead, ct).ConfigureAwait(false);
+        }
+        if (listed)
+        {
+            for (int from = 0; from < count; from += MediaWire.PerList)
+            {
+                var payloads = Enumerable.Range(from, Math.Min(MediaWire.PerList, count - from)).Select(Fragment).ToList();
+                foreach (var (packet, seq, key) in _node.PackListed(_group, payloads, isKey && from == 0))
+                {
+                    _node.PublishPacket(_group, packet, seq, key);
+                    await Pace(packet.Length).ConfigureAwait(false);
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var piece = Fragment(i);
+                _node.PublishMedia(_group, piece, isKey && i == 0);
+                await Pace(piece.Length + MediaWire.HeaderSize).ConfigureAwait(false);
+            }
         }
         ArmProbe();
     }
@@ -461,7 +489,7 @@ public sealed partial class ChatNode
     private MediaGroup CreateRootGroup(ChatRoom room, string kind, string name, bool signed, bool upstream, int fanout, int kbps, string? channel = null)
     {
         var id = Convert.ToHexString(RandomNumberGenerator.GetBytes(8)).ToLowerInvariant();
-        var ann = SignedMedia.Create(_identity, room.Key, kind, id, name, NextTimestamp(), active: true, Math.Clamp(fanout, 1, 64), signed, upstream, Math.Clamp(kbps, 0, 100_000), channel);
+        var ann = SignedMedia.Create(_identity, room.Key, kind, id, name, NextTimestamp(), active: true, Math.Clamp(fanout, 1, 64), signed, upstream, Math.Clamp(kbps, 0, 100_000), channel, lists: ListedStreams);
         var g = AddMediaGroup(room, ann) ?? throw new InvalidOperationException("Could not start the stream; try again.");
         lock (g.Gate) { g.IsRoot = true; g.Joined = upstream; }
         SendMediaAnnounce(room, g, active: true);
@@ -490,7 +518,7 @@ public sealed partial class ChatNode
 
     private void SendMediaAnnounce(ChatRoom room, MediaGroup g, bool active)
     {
-        var ann = SignedMedia.Create(_identity, room.Key, g.Info.Kind, g.Id, g.Info.Name, NextTimestamp(), active, g.RootFanout, g.Info.Signed, g.Info.Upstream, g.Info.Kbps, g.Info.Channel);
+        var ann = SignedMedia.Create(_identity, room.Key, g.Info.Kind, g.Id, g.Info.Name, NextTimestamp(), active, g.RootFanout, g.Info.Signed, g.Info.Upstream, g.Info.Kbps, g.Info.Channel, lists: g.Listed);
         lock (g.Gate) { g.Ann = ann; g.LastAnnouncedAt = g.AnnSeenAt = Environment.TickCount64; }
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire { Type = Wire.Media, Room = RefTo(room, member), Ann = new[] { ann } });
@@ -1442,6 +1470,31 @@ public sealed partial class ChatNode
         uint seq;
         lock (g.Gate) seq = ++g.Seq;
         var packet = MediaWire.Pack(g.Tag, MediaWire.Origin8(Id), seq, MediaWire.DefaultHops, isKey, payload, g.Info.Signed ? _identity : null);
+        PublishPacket(g, packet, seq, isKey);
+    }
+
+    /// <summary>Set to false to sign every packet of the streams started after, as a version from before lists did (tests).</summary>
+    internal bool ListedStreams { get; set; } = true;
+
+    /// <summary>
+    /// The packets for one list of a stream that signs lists: the list first, then the packets it vouches for, numbered after it. The caller sends them in
+    /// this order with <see cref="PublishPacket"/>. <paramref name="isKey"/>: they begin a key frame.
+    /// </summary>
+    internal List<(byte[] Packet, uint Seq, bool Key)> PackListed(MediaGroup g, IReadOnlyList<byte[]> payloads, bool isKey)
+    {
+        uint first;
+        lock (g.Gate) { first = g.Seq + 1; g.Seq += (uint)payloads.Count + 1; }
+        var origin = MediaWire.Origin8(Id);
+        var packets = new List<byte[]>(payloads.Count);
+        for (int i = 0; i < payloads.Count; i++)
+            packets.Add(MediaWire.PackListed(g.Tag, origin, first + 1 + (uint)i, MediaWire.DefaultHops, payloads[i]));
+        var all = new List<(byte[], uint, bool)> { (MediaWire.PackList(g.Tag, origin, first, MediaWire.DefaultHops, isKey, packets, _identity), first, isKey) };
+        for (int i = 0; i < packets.Count; i++) all.Add((packets[i], first + 1 + (uint)i, false));
+        return all;
+    }
+
+    internal void PublishPacket(MediaGroup g, byte[] packet, uint seq, bool isKey)
+    {
         Remember(g, packet, seq, isKey);
         StoreRecent(g, seq, packet);
         SendToNeighbours(g, packet, except: null, charge: false);
@@ -1586,7 +1639,9 @@ public sealed partial class ChatNode
         if (!MediaWire.TryParseHeader(span, out var tag, out var origin, out var seq, out var hops, out var isKey, out var isReplay)) return;
         if (!_mediaByTag.TryGetValue(tag, out var g)) return;
 
-        int tail = g.Info.Signed ? MediaWire.SignatureSize : 0;
+        bool isList = MediaWire.IsList(span), listed = MediaWire.IsListed(span);
+        if ((isList || listed) && !g.Listed) return;
+        int tail = g.Info.Signed && !listed ? MediaWire.SignatureSize : 0;
         if (span.Length <= MediaWire.HeaderSize + tail) return;
         bool oneWay = !g.Info.Upstream;
         lock (g.Gate)
@@ -1596,11 +1651,38 @@ public sealed partial class ChatNode
             if (oneWay && origin != MediaWire.Origin8(g.Info.Root)) return;
         }
         if (!AdmitMedia(g, from, span.Length)) return;
-        if (g.Info.Signed)
+        if (listed)
+        {
+            // Only from above: what waits for its list is kept, and there is room for only so much of it.
+            lock (g.Gate) if (g.Parent != from) return;
+            switch (g.Lists.Offer(seq, span, Environment.TickCount64))
+            {
+                case PacketLists.Verdict.Bad: return;
+                case PacketLists.Verdict.Held:
+                    // Counted as come, so that a list that was lost shows as a gap and is asked for.
+                    if (!isReplay) TrackSeq(g, seq);
+                    return;
+            }
+        }
+        else if (g.Info.Signed)
         {
             var signed = MediaWire.SignedBytes(span[..(span.Length - tail)]);
             if (!g.RootCheck.Verify(signed, span[^tail..])) return;
         }
+
+        TakeMedia(g, from, data.ToArray(), tail, track: true);
+        if (!isList) return;
+        // What had come before this list and was waiting for it. It follows the list, here and to those below.
+        foreach (var held in g.Lists.Take(seq, span[MediaWire.HeaderSize..^tail], Environment.TickCount64))
+            TakeMedia(g, from, held, 0, track: false);
+    }
+
+    // A packet that has been found to be the sharer's (in a signed stream): kept, handed to whoever watches here, and passed on. <paramref name="packet"/> is this
+    // method's to keep. <paramref name="track"/>: its number has not been counted yet (one that waited for its list was counted when it came).
+    private void TakeMedia(MediaGroup g, PeerId from, byte[] packet, int tail, bool track)
+    {
+        if (!MediaWire.TryParseHeader(packet, out _, out var origin, out var seq, out var hops, out var isKey, out var isReplay)) return;
+        bool isList = MediaWire.IsList(packet);
 
         lock (g.Gate)
         {
@@ -1610,7 +1692,6 @@ public sealed partial class ChatNode
             else if (g.Children.TryGetValue(from, out var child)) child.HeardAt = Environment.TickCount64;
         }
 
-        var packet = data.ToArray();
         // What we keep for others is the packet as it was first sent, not as it happened to reach us.
         if (isReplay)
         {
@@ -1628,12 +1709,12 @@ public sealed partial class ChatNode
         }
         Remember(g, packet, seq, isKey);
         StoreRecent(g, seq, packet);
-        if (!g.Info.Upstream && !isReplay) TrackSeq(g, seq);
+        if (!g.Info.Upstream && !isReplay && track) TrackSeq(g, seq);
 
         Action<MediaPacket>? deliver;
         bool joined;
         lock (g.Gate) { deliver = g.Deliver; joined = g.Joined; }
-        if (joined && deliver != null && ResolveMediaOrigin(g, origin) is { } who && who != Id && !IsBlocked(who))
+        if (!isList && joined && deliver != null && ResolveMediaOrigin(g, origin) is { } who && who != Id && !IsBlocked(who))
         {
             var payload = new ReadOnlyMemory<byte>(packet, MediaWire.HeaderSize, packet.Length - MediaWire.HeaderSize - tail);
             lock (g.Gate) g.Delivered++;
