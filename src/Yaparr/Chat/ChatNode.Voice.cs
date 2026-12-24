@@ -254,14 +254,19 @@ public sealed partial class ChatNode
     internal bool PairedVoice { get; set; } = true;
 
     /// <summary>
-    /// Whether a voice packet may carry two frames: it goes straight to each person, and each of them takes that. Not along the tree of a big channel, where those
-    /// further down are not people we have heard a hello from.
+    /// Whether a voice packet may carry two frames: everyone it is for takes that. Straight to each person, those are people whose hello we have heard. Along the tree of
+    /// a big channel some are not, and then it has to be said of them by someone who has (in their links); not known counts as no. Whoever passes a packet on does not
+    /// look inside, so those are not asked, but in a tree they are in the call too.
     /// </summary>
     internal bool VoiceMayPair(ChatRoom room)
     {
-        if (!PairedVoice || AttachedVoiceGroup(room) != null) return false;
-        foreach (var id in ActiveVoiceOthers(room, includeDeafened: false))
-            if (_peers.TryGetValue(id, out var peer) && !peer.TakesVoicePairs) return false;
+        if (!PairedVoice) return false;
+        bool tree = AttachedVoiceGroup(room) != null;
+        foreach (var id in ActiveVoiceOthers(room, includeDeafened: tree))
+        {
+            if (_peers.TryGetValue(id, out var peer)) { if (!peer.TakesVoicePairs) return false; }
+            else if (tree && !room.MemberStates.Values.Any(m => m.LinkTakesVoicePairs(room.Key, id.Value))) return false;
+        }
         return true;
     }
 

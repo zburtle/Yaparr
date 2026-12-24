@@ -44,7 +44,7 @@ The sound of a shared screen and the soundboard are not leveled (the soundboard 
 
 ## Two frames to a packet
 
-Where voice goes straight to each person and each of them takes it (their hello says `Vp`), a packet carries two 20 ms frames: half as many packets, so about 12 kbit/s less wrapping for each person you send to. It adds 20 ms before a frame leaves, and the receiver holds one more frame back, since packets arrive half as often. A lost packet loses two frames: the next one's error correction brings back the second, and the first is made up. Through the tree of a big channel, and to earlier versions, a packet carries one frame as before.
+Where voice goes straight to each person and each of them takes it (their hello says `Vp`), a packet carries two 20 ms frames: half as many packets, so about 12 kbit/s less wrapping for each person you send to. It adds 20 ms before a frame leaves, and the receiver holds one more frame back, since packets arrive half as often. A lost packet loses two frames: the next one's error correction brings back the second, and the first is made up. Through the tree of a big channel it is the same once everyone in the call takes it (about 17 kbit/s of wrapping for each copy instead of 34): of those a device is not connected to, it knows from the others' links, which say `Vp` for each member. While one person in the call is on an earlier version, or it is not known, a packet carries one frame as before.
 
 ## What a packet says about the audio
 

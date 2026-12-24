@@ -16,6 +16,14 @@ public sealed class PlayoutClock
     private const double MinIntervalMs = 4, MaxIntervalMs = 200;
     private readonly Queue<long> _arrivals = new();
     private double _intervalMs = 33;
+    private long _last;
+    private bool _resumed;
+
+    /// <summary>Longer than this between two pictures is a pause (a still screen sends about one a second), not a pace.</summary>
+    private const long PauseMs = 500;
+
+    /// <summary>After a pause, how much has to have come before the pace is worked out again.</summary>
+    private const long ResumeMs = 250;
 
     /// <summary>The time between two pictures, in milliseconds. Starts at 33 (30 pictures a second) until enough have come to tell.</summary>
     public double IntervalMs { get { lock (_arrivals) return _intervalMs; } }
@@ -25,12 +33,16 @@ public sealed class PlayoutClock
     {
         lock (_arrivals)
         {
+            // What comes after a pause has the pace it had before. Measured across the pause it would look far slower, and the first second of movement would stutter.
+            if (_arrivals.Count > 0 && nowMs - _last > PauseMs) { _arrivals.Clear(); _resumed = true; }
+            _last = nowMs;
             _arrivals.Enqueue(nowMs);
             while (_arrivals.Count > 2 && nowMs - _arrivals.Peek() > Window.TotalMilliseconds) _arrivals.Dequeue();
             // Too few pictures in the window (a slow stream, or one that has just begun or resumed) say nothing yet: the last pace stands.
             if (_arrivals.Count < MinPictures) return;
             long oldest = _arrivals.Peek();
-            if (nowMs <= oldest) return;
+            if (nowMs <= oldest || (_resumed && nowMs - oldest < ResumeMs)) return;
+            _resumed = false;
             _intervalMs = Math.Clamp((nowMs - oldest) / (double)(_arrivals.Count - 1), MinIntervalMs, MaxIntervalMs);
         }
     }

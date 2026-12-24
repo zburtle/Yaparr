@@ -59,3 +59,23 @@ and use the chat channel (or its own reliable channel) for call signalling. The 
 ## Finding peers quickly
 
 The first lookup on the DHT used to dominate the time to connect. The node is ready as soon as 16 nodes are known instead of waiting for every seed to answer or time out (35 to 120 ms instead of 3.3 s with a node cache), and a node gets only as long as four round trips to answer (600 ms to 1.5 s, was always 1.5 s) with 10 queries at once (was 6). Measured against the real network, six cold starts each: median first search 3.1 and 4.3 s, against 5.7 to 6.9 s before. Still bounded by the network: about half of the nodes asked never answer.
+
+## Reliable channels
+
+Files, history and chat go over `ReliableChannel`: segments of up to 1000 bytes, a window of 64 of them (256 for files on a direct path), confirmed by the number of the first one missing.
+
+- **What came beyond that** follows in the same confirmation, one bit a segment. An older version does not read past the number, so both ways still work. A segment that three later ones have overtaken is sent again at once, and only that one. From an older version the same number three times over says the same about the one it names.
+- **How long to wait** for a confirmation follows the measured round trip (one and a half times it and 50 ms, at least 300 ms). Before the first figure only the oldest four are tried again after 300 ms and the rest wait a second, so that a connection of 350 ms there and back is not sent everything twice.
+- **Fewer confirmations**: one for every four segments in the middle of a message, at once at its end or when something is missing, and within 100 ms if the sender stops in between.
+
+Simulated with 4 MB, a window of 256 and 10 Mbit/s, before and after (sent as a multiple of the file, and time):
+
+| Round trip | Lost | Before | After |
+|---|---|---|---|
+| 40 ms | 0% | 1.34x, 4.1 s | 1.01x, 3.4 s |
+| 40 ms | 1% | 1.81x, 7.7 s | 1.01x, 3.5 s |
+| 40 ms | 3% | 2.28x, 12.2 s | 1.04x, 3.7 s |
+| 350 ms | 0% | 2.10x, 10.6 s | 1.01x, 5.7 s |
+| 350 ms | 1% | 2.17x, 11.0 s | 1.02x, 6.5 s |
+
+To an older version it sends less than before, but on a link that is both far and lossy it can take up to about a third longer.

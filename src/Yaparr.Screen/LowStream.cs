@@ -152,6 +152,9 @@ public sealed class LowStream : IDisposable
         }
     }
 
+    /// <summary>A viewer waits for a key frame of this stream, so it wants the next picture even when the screen has not changed (see <see cref="StillRest"/>).</summary>
+    public bool NeedsPicture => _source != null && (_keyAsked || !_started) && Viewers > 0;
+
     /// <summary>A picture of the share, as the share's loop encodes it (in memory or on the card). Called on the share's loop; returns quickly when nobody watches.</summary>
     public void Offer(CapturedPicture picture)
     {

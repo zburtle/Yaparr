@@ -27,7 +27,7 @@ public sealed class CallQualityLog
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(60) };
     private readonly Dictionary<PeerId, VoiceQuality> _before = new();
     private VoiceSession? _watched;
-    private long _frames, _bytes, _resent, _dropped, _at, _refused;
+    private long _frames, _bytes, _resent, _dropped, _at, _refused, _leftOut;
     private (double FpsSeconds, double Seconds) _wantedBefore;
     private ShareFigures _figures;
     private TimeSpan _appCpu, _captureCpu, _gcPause, _previewBefore;
@@ -117,6 +117,7 @@ public sealed class CallQualityLog
             (_frames, _bytes, _resent, _dropped, _at) = sharer == null ? (0, 0, 0, 0, Environment.TickCount64)
                 : (sharer.Frames, sharer.Bytes, sharer.Source.Status.Retransmitted, sharer.Source.Status.Dropped, Environment.TickCount64);
             _refused = sharer?.Source.Status.RepairsRefused ?? 0;
+            _leftOut = sharer?.LeftOut ?? 0;
             _wantedBefore = sharer?.WantedFpsTotals ?? default;
             sharer?.TakeLongestGapMs();
             if (sharer != null)
@@ -169,7 +170,10 @@ public sealed class CallQualityLog
             // More pictures than were asked for means the capture is handing over a burst (the encoder then sends many times the bitrate). An encoder
             // that is over the time it has for a picture more than one time in fifty cannot keep up.
             bool slow = interval.Encodes > 0 && interval.OverBudget * 50 > interval.Encodes;
-            bool bad = fps < wanted * 0.8 || fps > wanted * 1.5 || gap > 3000.0 / wanted || resent > 50 || dropped > 0 || slow;
+            // A still screen's repeats are left out on purpose: they count as sent on time.
+            long leftOut = sharer.LeftOut - _leftOut;
+            _leftOut = sharer.LeftOut;
+            bool bad = fps + leftOut / seconds < wanted * 0.8 || fps > wanted * 1.5 || gap > 3000.0 / wanted || resent > 50 || dropped > 0 || slow;
             long refused = status.RepairsRefused - _refused;
             _refused = status.RepairsRefused;
             (_frames, _bytes, _resent, _dropped, _at) = (frames, bytes, status.Retransmitted, status.Dropped, now);
@@ -177,7 +181,7 @@ public sealed class CallQualityLog
             if (bad) problem = true;
             var paths = status.Children.Select(c => c.Short + " " + (_node()?.GetLink(c).ToString() ?? "path unknown")).ToList();
             _log.Write(new SharingMinute(fps, wanted, kbps, ScreenCodecs.Describe(sharer.Codec, sharer.Encoder), true, sharer.PictureSize, interval, maxima, sharer.FrameBudgetMs,
-                gap, resent, dropped, sharer.Source.Viewers.Count, paths, appPercent, capturePercent, process.WorkingSet64 / (1024 * 1024), gcDelta, paused, card, bad, previewPercent, previewKind, sharer.Options.Portal == null, sharer.CaptureOnCard, sharer.QualityNote, refused, fullCollections).Describe());
+                gap, resent, dropped, sharer.Source.Viewers.Count, paths, appPercent, capturePercent, process.WorkingSet64 / (1024 * 1024), gcDelta, paused, card, bad, previewPercent, previewKind, sharer.Options.Portal == null, sharer.CaptureOnCard, sharer.QualityNote, refused, fullCollections, leftOut / seconds).Describe());
         }
 
         foreach (var watch in _watches().ToList())
@@ -197,7 +201,7 @@ public sealed class CallQualityLog
             // A frame lost or late now and then is not a problem (the viewer's own verdict, in the line, is what says whether the picture is good): more than one in
             // twenty is, as is a viewer that judged itself in trouble.
             long frames = (long)Math.Round(arriving * seconds);
-            bool bad = !now.Attached || dropped > 0 || (lost + late) * 20 > frames + lost || now.DecodeQueue > 5 || drawn < 10 || (arriving > 0 && drawn < arriving * 0.6) || (now.Judged.Known && now.Judged.Troubled);
+            bool bad = !now.Attached || dropped > 0 || (lost + late) * 20 > frames + lost || now.DecodeQueue > 5 || (drawn < 10 && arriving >= 10) || arriving < 0.5 || (arriving > 0 && drawn < arriving * 0.6) || (now.Judged.Known && now.Judged.Troubled);
             // Written every minute while watching, with or without trouble, so that a good minute can be set beside a bad one.
             if (bad) problem = true;
             var packets = now with

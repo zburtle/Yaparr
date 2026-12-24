@@ -429,9 +429,10 @@ public sealed partial class ChatNode : IDisposable
                 return true;
             }
         }
-        private readonly Dictionary<string, HashSet<string>> _beatLinks = new();
-        public void SetLinks(string roomKey, Dictionary<string, string> links, HashSet<string>? takeBeats = null) { lock (_gate) { _links[roomKey] = links; _beatLinks[roomKey] = takeBeats ?? new(); } }
-        public void ClearLinks(string roomKey) { lock (_gate) { _links.Remove(roomKey); _beatLinks.Remove(roomKey); } }
+        private readonly Dictionary<string, HashSet<string>> _beatLinks = new(), _pairLinks = new();
+        public void SetLinks(string roomKey, Dictionary<string, string> links, HashSet<string>? takeBeats = null, HashSet<string>? takePairs = null) { lock (_gate) { _links[roomKey] = links; _beatLinks[roomKey] = takeBeats ?? new(); _pairLinks[roomKey] = takePairs ?? new(); } }
+        public void ClearLinks(string roomKey) { lock (_gate) { _links.Remove(roomKey); _beatLinks.Remove(roomKey); _pairLinks.Remove(roomKey); } }
+        public bool LinkTakesVoicePairs(string roomKey, string id) { lock (_gate) return _pairLinks.TryGetValue(roomKey, out var l) && l.Contains(id); }
         public bool LinkTakesVoiceBeats(string roomKey, string id) { lock (_gate) return _beatLinks.TryGetValue(roomKey, out var l) && l.Contains(id); }
         public Dictionary<string, string> Links(string roomKey)
         {
@@ -1824,7 +1825,7 @@ public sealed partial class ChatNode : IDisposable
     private void SendLinks(ChatRoom room)
     {
         var direct = room.MemberStates.Values
-            .Select(s => new WirePeer { Id = s.Id.Value, Name = s.Name, Cld = _cloudDevices.ContainsKey(s.Id.Value) ? true : null, Vb = s.TakesVoiceBeats ? true : null })
+            .Select(s => new WirePeer { Id = s.Id.Value, Name = s.Name, Cld = _cloudDevices.ContainsKey(s.Id.Value) ? true : null, Vb = s.TakesVoiceBeats ? true : null, Vp = s.TakesVoicePairs ? true : null })
             .ToArray();
         foreach (var member in room.MemberStates.Values)
             Send(member.Connection, new Wire
@@ -2392,15 +2393,16 @@ public sealed partial class ChatNode : IDisposable
             case Wire.Links when wire.Room != null && wire.Peers != null
                                  && ResolveRoom(peer, wire.Room) is { } linkRoom && linkRoom.MemberStates.ContainsKey(peer.Id):
                 var links = new Dictionary<string, string>();
-                var takeBeats = new HashSet<string>();
+                var (takeBeats, takePairs) = (new HashSet<string>(), new HashSet<string>());
                 foreach (var p in wire.Peers.Take(256))
                     if (IsValidPeerId(p.Id) && p.Id != peer.Id.Value)
                     {
                         if (p.Cld == true) NoteCloudDevice(new PeerId(p.Id), true);
                         if (p.Vb == true) takeBeats.Add(p.Id);
+                        if (p.Vp == true) takePairs.Add(p.Id);
                         links[p.Id] = string.IsNullOrWhiteSpace(p.Name) ? new PeerId(p.Id).Short : p.Name.Length > 64 ? p.Name[..64] : p.Name;
                     }
-                peer.SetLinks(linkRoom.Key, links, takeBeats);
+                peer.SetLinks(linkRoom.Key, links, takeBeats, takePairs);
                 if (wire.Deg > 0) peer.Degree = wire.Deg;
                 RefreshIndirect(linkRoom);
                 break;

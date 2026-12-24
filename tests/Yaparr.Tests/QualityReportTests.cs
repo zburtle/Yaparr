@@ -30,6 +30,16 @@ public class QualityReportTests
     }
 
     [Fact]
+    public void Two_lost_pictures_of_a_still_screen_are_no_trouble_but_most_of_them_are()
+    {
+        var meter = new ViewerQualityMeter();
+        long now = 0; var totals = Totals(0);
+        Run(meter, ref now, ref totals, 8, 1);
+        Assert.False(Run(meter, ref now, ref totals, 2, 0, 1).Troubled);
+        Assert.True(Run(meter, ref now, ref totals, 4, 0, 1).Troubled);
+    }
+
+    [Fact]
     public void A_picture_stream_that_arrives_whole_is_not_trouble_and_its_rate_is_the_rate_shown()
     {
         var meter = new ViewerQualityMeter();

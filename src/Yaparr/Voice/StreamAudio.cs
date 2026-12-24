@@ -6,8 +6,9 @@ using Yaparr.Chat;
 namespace Yaparr.Voice;
 
 /// <summary>
-/// The sound that goes with a shared screen, sent as a stream of its own (stereo, 48 kHz, Opus, 20 ms to a packet). It is a
+/// The sound that goes with a shared screen, sent as a stream of its own (stereo, 48 kHz, Opus, 20 ms to a frame). It is a
 /// separate stream so that a lost picture never holds the sound back: the viewer hears everything that arrives.
+/// <see cref="FramesPerPacket"/> frames go in one packet, since wrapping and signature are well over a quarter of a packet of one (see <see cref="StreamAudioPacket"/>).
 /// </summary>
 public sealed class StreamAudioSender : IDisposable
 {
@@ -17,9 +18,19 @@ public sealed class StreamAudioSender : IDisposable
     private readonly MediaSource _source;
     private readonly IOpusEncoder _encoder;
     private readonly float[] _frame = new float[FrameSamples * Channels];
-    private readonly byte[] _packet = new byte[2 + 1275];
+    private readonly byte[] _opus = new byte[1275];
+    private readonly object _gate = new();
+    private readonly List<byte[]> _held = new(FramesPerPacket);
+    private readonly Timer _flush;
     private int _fill;
-    private ushort _seq;
+    private ushort _seq;       // of the next frame to be sent, which is the first held
+    private bool _disposed;
+
+    /// <summary>How many frames a packet carries while there is sound: the first of them waits 40 ms for the last, well within what a viewer holds back.</summary>
+    public const int FramesPerPacket = 3;
+
+    // Some captures give nothing at all while nothing plays: what is held then goes out by itself, or the end of a sound would be heard before the next one.
+    private const int FlushAfterMs = 80;
 
     public StreamAudioSender(MediaSource source, int kbps = 96)
     {
@@ -29,6 +40,12 @@ public sealed class StreamAudioSender : IDisposable
         _encoder.Complexity = 5;
         _encoder.UseInbandFEC = true;
         _encoder.PacketLossPercent = 5;
+        _flush = new Timer(_ =>
+        {
+            // On a pool thread, where an exception would end the program: the stream may have ended a moment ago.
+            try { lock (_gate) SendHeld(); }
+            catch (Exception ex) when (ex is InvalidOperationException or ArgumentException) { }
+        });
     }
 
     public long Packets { get; private set; }
@@ -54,14 +71,93 @@ public sealed class StreamAudioSender : IDisposable
             // that the stream is not taken for dead. Not until it has been silent half a second, so that a pause between words is left as it is.
             _silent = IsSilent(_frame) ? _silent + 1 : 0;
             if (_silent > SilentBeforeStopping && (_silent - SilentBeforeStopping) % FramesPerKeepalive != 0) continue;
-            int length = _encoder.Encode(_frame, FrameSamples, _packet.AsSpan(2), _packet.Length - 2);
-            BinaryPrimitives.WriteUInt16BigEndian(_packet, _seq++);
-            _source.Send(_packet.AsSpan(0, 2 + length));
-            Packets++;
+            int length = _encoder.Encode(_frame, FrameSamples, _opus, _opus.Length);
+            lock (_gate)
+            {
+                if (_disposed) return;
+                if (StreamAudioPacket.Size(_held, length) > _source.MaxPayload) SendHeld();
+                _held.Add(_opus[..length]);
+                // From the moment it is silent nothing is held: the next frame may be a second away.
+                if (_held.Count == FramesPerPacket || _silent >= SilentBeforeStopping) SendHeld();
+                else if (_held.Count == 1) _flush.Change(FlushAfterMs, Timeout.Infinite);
+            }
         }
     }
 
-    public void Dispose() { }
+    // Under the gate.
+    private void SendHeld()
+    {
+        if (_disposed || _held.Count == 0) return;
+        _flush.Change(Timeout.Infinite, Timeout.Infinite);
+        var packet = StreamAudioPacket.Write(_seq, _held);
+        _seq += (ushort)_held.Count;
+        _held.Clear();
+        _source.Send(packet);
+        Packets++;
+    }
+
+    public void Dispose()
+    {
+        lock (_gate) _disposed = true;
+        _flush.Dispose();
+    }
+}
+
+/// <summary>
+/// A packet of a shared screen's sound: the number of its first frame (2 bytes), then either that one Opus frame, or a byte that says how many there are, the length of
+/// each but the last (2 bytes each) and the frames. The byte is the count above the two lowest bits, which are both set: an Opus frame never begins so here, since in its first
+/// byte they would say that it is itself made of several, and the encoder is only ever given one at a time.
+/// </summary>
+internal static class StreamAudioPacket
+{
+    private const int Marker = 3;
+    private const int MostFrames = 6;
+
+    /// <summary>How big the packet would be with one more frame of <paramref name="next"/> bytes.</summary>
+    public static int Size(List<byte[]> frames, int next)
+    {
+        int size = 2 + next + (frames.Count == 0 ? 0 : 1 + 2 * frames.Count);
+        foreach (var frame in frames) size += frame.Length;
+        return size;
+    }
+
+    public static byte[] Write(ushort seq, IReadOnlyList<byte[]> frames)
+    {
+        bool several = frames.Count > 1;
+        var packet = new byte[2 + (several ? 1 + 2 * (frames.Count - 1) : 0) + frames.Sum(f => f.Length)];
+        BinaryPrimitives.WriteUInt16BigEndian(packet, seq);
+        int at = 2;
+        if (several)
+        {
+            packet[at++] = (byte)(frames.Count << 2 | Marker);
+            for (int i = 0; i < frames.Count - 1; i++, at += 2) BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(at), (ushort)frames[i].Length);
+        }
+        foreach (var frame in frames) { frame.CopyTo(packet, at); at += frame.Length; }
+        return packet;
+    }
+
+    /// <summary>The frames in a packet and the number of the first; false (and none) for one that is not whole.</summary>
+    public static bool TryRead(ReadOnlyMemory<byte> packet, out ushort seq, out IReadOnlyList<ReadOnlyMemory<byte>> frames)
+    {
+        seq = 0;
+        frames = Array.Empty<ReadOnlyMemory<byte>>();
+        if (packet.Length <= 2) return false;
+        var span = packet.Span;
+        seq = BinaryPrimitives.ReadUInt16BigEndian(span);
+        if ((span[2] & 3) != Marker) { frames = new[] { packet[2..] }; return true; }
+        int count = span[2] >> 2, at = 3 + 2 * (count - 1);
+        if (count is < 2 or > MostFrames || at >= packet.Length) return false;
+        var found = new ReadOnlyMemory<byte>[count];
+        for (int i = 0; i < count; i++)
+        {
+            int length = i < count - 1 ? BinaryPrimitives.ReadUInt16BigEndian(span[(3 + 2 * i)..]) : packet.Length - at;
+            if (length == 0 || at + length > packet.Length) return false;
+            found[i] = packet.Slice(at, length);
+            at += length;
+        }
+        frames = found;
+        return true;
+    }
 }
 
 /// <summary>Plays the sound of a screen someone shares: puts the packets in order, covers for lost ones and holds a little back to ride out jitter.</summary>
@@ -95,9 +191,9 @@ public sealed class StreamAudioReceiver : IDisposable
 
     private void OnPacket(MediaPacket packet)
     {
-        var span = packet.Payload.Span;
-        if (_disposed || span.Length <= 2) return; // the tiny packets that follow a pause carry no sound
-        _remote.Enqueue(BinaryPrimitives.ReadUInt16BigEndian(span), span[2..]);
+        // The tiny packets that follow a pause carry no sound.
+        if (_disposed || !StreamAudioPacket.TryRead(packet.Payload, out ushort seq, out var frames)) return;
+        foreach (var frame in frames) _remote.Enqueue(seq++, frame.Span);
     }
 
     /// <summary>Fills <paramref name="output"/> with interleaved stereo samples (48 kHz). Silence when nothing is arriving.</summary>

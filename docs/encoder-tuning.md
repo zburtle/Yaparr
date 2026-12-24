@@ -71,3 +71,7 @@ Not measured: the VA-API encoder (same options, a card that cannot be tried here
 set YAPARR_FFMPEG_LIBS=<folder with FFmpeg's libraries>
 dotnet run --project tools/Yaparr.EncoderTuning -c Release -- --clips desktop,video,game --buffer 0.25,0.5,1,1.5 --key 1,2,4 --maxrate 1.5 --seconds 12 --csv out.csv
 ```
+
+## Temporal adaptive quantisation
+
+`temporal-aq=1` is on for H.264 and H.265 on NVIDIA's encoder: it spends more on what stays the same from picture to picture. At the same bitrate on the "crew" clip it measured 0.74 dB better for H.264 and 0.37 for H.265 (about 6 to 10% less data for the same picture), and made no difference on "park run", which moves everywhere. AV1 could not be measured (the RTX 3060 does not encode it) and is left as it was. A card without it refuses to start, and the encoder is then opened again without the option. `spatial-aq` and the slower presets (p5 to p7) gained nothing.

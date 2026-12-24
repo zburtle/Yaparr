@@ -52,7 +52,7 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
         [DllImport("gdi32.dll")] private static extern IntPtr CreateSolidBrush(uint colour);
         [DllImport("gdi32.dll")] private static extern bool DeleteObject(IntPtr o);
 
-        private readonly bool _halves, _onTop;
+        private readonly bool _halves, _onTop, _still;
         private const int WS_EX_TOPMOST = 8;
         private const uint WM_DESTROY = 2, WM_PAINT = 0xF, WM_CLOSE = 0x10, WM_TIMER = 0x113, WS_OVERLAPPEDWINDOW = 0xCF0000, WS_VISIBLE = 0x10000000;
         private readonly WndProc _proc;
@@ -61,8 +61,9 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
         public IntPtr Handle { get; private set; }
         public bool Closed { get; private set; }
 
-        public TestWindow(int x, int y, int width, int height, bool halves = false, bool onTop = false)
+        public TestWindow(int x, int y, int width, int height, bool halves = false, bool onTop = false, bool still = false)
         {
+            _still = still;
             _halves = halves;
             _onTop = onTop;
             _proc = Handle_;
@@ -109,10 +110,13 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
             var cls = new WndClass { Size = (uint)Marshal.SizeOf<WndClass>(), Proc = Marshal.GetFunctionPointerForDelegate(_proc), ClassName = "YaparrTestWindow" + Environment.TickCount64, Background = IntPtr.Zero };
             RegisterClassEx(ref cls);
             Handle = CreateWindowEx(_onTop ? WS_EX_TOPMOST : 0, cls.ClassName!, "yaparr-window-test", WS_OVERLAPPEDWINDOW | WS_VISIBLE, x, y, width, height, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
-            SetTimer(Handle, (IntPtr)1, 16, IntPtr.Zero);
+            if (!_still) SetTimer(Handle, (IntPtr)1, 16, IntPtr.Zero);
             _ready.Set();
             while (GetMessage(out var m, IntPtr.Zero, 0, 0) > 0) { TranslateMessage(ref m); DispatchMessage(ref m); }
         }
+
+        /// <summary>Paints it once more, in another colour (a window made <c>still</c> does not on its own).</summary>
+        public void Change() => InvalidateRect(Handle, IntPtr.Zero, false);
 
         public void Close() => PostMessage(Handle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
 
@@ -199,6 +203,45 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
             Assert.Contains("window you were sharing was closed", ended.Message);
         }
         finally { window.Dispose(); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task A_window_that_does_not_change_is_sent_about_once_a_second_until_it_does(bool onCard)
+    {
+        if (!OperatingSystem.IsWindows() || !FfmpegLibraries.IsAvailable) return;
+        using var window = new TestWindow(100, 100, 800, 500, onTop: true, still: true);
+        if (window.Handle == IntPtr.Zero) { output.WriteLine("no window to share"); return; }
+        await Task.Delay(500);
+        using var cluster = await MediaTreeTests.Cluster.StartAsync(2, fanout: 2, rootFanout: 2);
+        using var sharer = ScreenSharer.Start(cluster.Root, cluster.Rooms[0], "Still window", new ScreenOptions
+        {
+            WindowHandle = window.Handle.ToInt64(), X11Display = null, Fps = 30, Kbps = 2000, KeyFrameSeconds = 2, MaxWidth = 1920, MaxHeight = 1080,
+            Codec = ScreenCodec.H264, Encoder = HardwareEncoder.Nvenc, CaptureOnCard = onCard, InProcessAsked = true, ShowCursor = false,
+        });
+        sharer.AimForQuality = sharer.RestWhenStill = true;
+        try { await TestUtil.WaitFor(() => sharer.Frames >= 20, 30_000); }
+        catch (TimeoutException) { output.WriteLine(sharer.Describe()); throw; }
+        if (sharer.Encoder != HardwareEncoder.Nvenc) return;
+        using var view = cluster.Nodes[1].WatchMedia(cluster.Rooms[1], sharer.Source.Info.Id);
+        long seen = 0;
+        view.FrameReceived += _ => Interlocked.Increment(ref seen);
+        await TestUtil.WaitFor(() => Interlocked.Read(ref seen) > 5, 20_000);
+        await Task.Delay(4000);
+
+        long frames = sharer.Frames, leftOut = sharer.LeftOut, bytes = sharer.Bytes;
+        await Task.Delay(5000);
+        output.WriteLine($"still for 5 s: {sharer.Frames - frames} sent, {sharer.LeftOut - leftOut} left out, {sharer.Bytes - bytes} bytes");
+        Assert.InRange(sharer.Frames - frames, 3, 8);
+        Assert.InRange(sharer.LeftOut - leftOut + sharer.Frames - frames, 120, 160);
+
+        // A change is sent as soon as the capture hands it over (which takes it about 0.3 s here, still or not), and then settles for a second.
+        frames = sharer.Frames;
+        window.Change();
+        await Task.Delay(800);
+        output.WriteLine($"0.8 s after a change: {sharer.Frames - frames} sent");
+        Assert.InRange(sharer.Frames - frames, 10, 30);
     }
 
     [Fact]

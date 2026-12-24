@@ -60,6 +60,7 @@ public sealed class SharerStatsView : Border
         this.Bind(BorderBrushProperty, this.GetResourceObservable("Line"));
         _frames = sharer.Frames;
         _bytes = sharer.Bytes;
+        _leftOut = sharer.LeftOut;
         _timer.Tick += (_, _) => Update();
         _timer.Start();
         DetachedFromVisualTree += (_, _) => _timer.Stop();
@@ -67,13 +68,18 @@ public sealed class SharerStatsView : Border
         Update();
     }
 
+    private long _leftOut;
+
     private void Update()
     {
         long now = Environment.TickCount64;
         double seconds = Math.Max(0.1, (now - _at) / 1000.0);
         long frames = _sharer.Frames, bytes = _sharer.Bytes;
         double fps = (frames - _frames) / seconds, kbps = (bytes - _bytes) * 8 / 1000.0 / seconds;
-        (_frames, _bytes, _at) = (frames, bytes, now);
+        // The pictures left out because the screen is still were due too: with them the share is on time.
+        long still = _sharer.LeftOut;
+        double due = fps + (still - _leftOut) / seconds;
+        (_frames, _bytes, _leftOut, _at) = (frames, bytes, still, now);
 
         var status = _sharer.Source.Status;
         long resent = status.Retransmitted - _retransmitted;
@@ -83,12 +89,12 @@ public sealed class SharerStatsView : Border
         // A gap far over the frame time means FFmpeg itself stalled (capture or encoding), whatever the network does.
         int target = _sharer.RunFps;   // lower while adaptive quality has lowered the frame rate
         bool idle = _sharer.Idle;
-        bool behind = !idle && (fps < target * 0.9 || gap > 3000.0 / Math.Max(1, target));
+        bool behind = !idle && (due < target * 0.9 || gap > 3000.0 / Math.Max(1, target));
         bool card = _sharer.Codec is ScreenCodec.H264 or ScreenCodec.Av1 or ScreenCodec.H265 && _sharer.Encoder != null;
         string encoder = card ? $"{HardwareEncoders.Maker(_sharer.Encoder!.Value)} graphics card · {ScreenCodecs.Name(_sharer.Codec)}" : "Processor · VP8";
         _how.Text = encoder;
         _rate.Text = idle ? "Paused until someone watches"
-                          : $"{fps:0} / {target} fps · {(kbps >= 1000 ? $"{kbps / 1000:0.0} Mbit/s" : $"{kbps:0} kbit/s")}";
+                          : $"{(due > fps * 2 ? "Nothing is moving" : $"{fps:0} / {target} fps")} · {(kbps >= 1000 ? $"{kbps / 1000:0.0} Mbit/s" : $"{kbps:0} kbit/s")}";
         _adapt.Text = _sharer.AdaptiveLine ?? "";
         _adapt.IsVisible = _sharer.AdaptiveLine != null;
         // The lower-quality stream (issue #254): started on its own for viewers whose connection could not keep up; only this panel says so.

@@ -40,4 +40,42 @@ public class MotionAndPairTests
         // Cut short, it is refused rather than read past its end.
         Assert.False(VoicePacket.TrySplit(sent[..(VoicePacket.HeaderSize + 4)], sent[VoicePacket.HeaderSize..(VoicePacket.HeaderSize + 4)], out _, out _));
     }
+
+    [Fact]
+    public void A_still_screen_is_sent_for_a_second_and_then_once_a_second_until_it_changes()
+    {
+        var rest = new StillRest();
+        int Sent(long from, long to, long keyAt = 0)
+        {
+            int sent = 0;
+            for (long now = from; now < to; now += 20) if (!rest.CanLeaveOut(changed: now == from, now, keyAt)) sent++;
+            return sent;
+        }
+        Assert.Equal(50, Sent(10_000, 11_000));
+        Assert.Equal(50 + 9, Sent(20_000, 30_000));                   // the change goes out at once and settles again
+        Assert.Equal(50 + 50 + 8, Sent(40_000, 50_000, keyAt: 41_000));   // so does a key frame, which is a rougher picture
+    }
+
+    [Fact]
+    public void Several_frames_of_a_screens_sound_come_out_of_a_packet_as_they_went_in()
+    {
+        var frames = new List<byte[]> { new byte[] { 0xFC, 1, 2 }, new byte[] { 0xFC }, new byte[] { 0xFC, 3 } };
+        var packet = StreamAudioPacket.Write(65534, frames);
+        Assert.Equal(StreamAudioPacket.Size(frames.Take(2).ToList(), 2), packet.Length);
+        Assert.True(StreamAudioPacket.TryRead(packet, out var seq, out var read));
+        Assert.Equal(65534, seq);
+        Assert.Equal(frames, read.Select(f => f.ToArray()));
+
+        // One alone has no more around it than before, and is what an earlier build sent.
+        var single = StreamAudioPacket.Write(7, frames.Take(1).ToList());
+        Assert.Equal(new byte[] { 0, 7, 0xFC, 1, 2 }, single);
+        Assert.True(StreamAudioPacket.TryRead(single, out _, out read));
+        Assert.Single(read);
+
+        // Whatever is cut off or made up is refused rather than read past its end.
+        for (int length = 0; length < packet.Length; length++) StreamAudioPacket.TryRead(packet.AsMemory(0, length), out _, out _);
+        Assert.False(StreamAudioPacket.TryRead(packet.AsMemory(0, 6), out _, out _));
+        Assert.False(StreamAudioPacket.TryRead(new byte[] { 0, 0, 0xFF, 0, 1, 0, 1, 9, 9, 9 }, out _, out _));
+        Assert.False(StreamAudioPacket.TryRead(new byte[] { 0, 0, 0x03, 0 }, out _, out _));
+    }
 }

@@ -118,6 +118,20 @@ public class PlayoutTests
     }
 
     [Fact]
+    public void Movement_after_a_still_screen_is_drawn_at_the_pace_it_had_before()
+    {
+        var clock = new PlayoutClock();
+        long now = 0;
+        for (int i = 0; i < 100; i++) clock.Arrived(now += 16);
+        for (int i = 0; i < 10; i++) clock.Arrived(now += 1000);   // a still screen: one a second
+        for (int i = 0; i < 60; i++)
+        {
+            clock.Arrived(now += 16);
+            Assert.InRange(clock.IntervalMs, 15, 18);
+        }
+    }
+
+    [Fact]
     public void The_pace_stays_within_what_can_be_drawn()
     {
         var clock = new PlayoutClock();

@@ -261,7 +261,7 @@ public static class FfmpegArgs
     /// <summary>The options of <see cref="InProcessEncoder"/> for H.264 on NVIDIA's encoder, as FFmpeg's own names and values (see <see cref="InProcessEncoder.EncoderOptions"/>).</summary>
     public static readonly (string Name, string Value)[] NvencH264Options =
     {
-        ("preset", "p4"), ("tune", "ll"), ("rc", "vbr"), ("rc-lookahead", "0"), ("profile", "high"), ("forced-idr", "1"), ("aud", "1"), ("zerolatency", "1"),
+        ("preset", "p4"), ("tune", "ll"), ("rc", "vbr"), ("rc-lookahead", "0"), ("profile", "high"), ("forced-idr", "1"), ("aud", "1"), ("zerolatency", "1"), ("temporal-aq", "1"),
     };
 
     /// <summary>

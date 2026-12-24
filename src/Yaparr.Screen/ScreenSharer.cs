@@ -280,6 +280,25 @@ public sealed partial class ScreenSharer : IDisposable
         return LongKeysWhenStill ? (run.WithKeyFrameSeconds(StillKeySeconds), true) : (run, false);
     }
 
+    /// <summary>
+    /// Set to leave out most of the pictures of a screen or window that does not change (see <see cref="StillRest"/>): the app does. A camera is never still.
+    /// Taken up when a capture is next built.
+    /// </summary>
+    public bool RestWhenStill { get => _restWhenStill; set => _restWhenStill = value; }
+    private volatile bool _restWhenStill;
+
+    private long _leftOut;
+
+    /// <summary>How many pictures were left out because the screen had not changed. They were due, so a reader that judges the pictures a second counts them in.</summary>
+    public long LeftOut => Interlocked.Read(ref _leftOut);
+
+    // The encoding loop leaves a picture of a still screen out: on time, so it is no gap in what is sent.
+    private void NoteLeftOut()
+    {
+        Interlocked.Increment(ref _leftOut);
+        Interlocked.Exchange(ref _lastFrameTick, Environment.TickCount64);
+    }
+
     // Whether the picture in hand is left out. On the encoding thread.
     private bool LeaveOut()
     {
@@ -632,6 +651,7 @@ public sealed partial class ScreenSharer : IDisposable
         long lastKeyMs = 0;
         void Collect(byte[] frame, bool key) { ready.Add((frame, key)); if (key) lastKeyMs = Environment.TickCount64; }
         var motion = new MotionMeter();
+        var rest = RestWhenStill && run.Camera == null ? new StillRest() : null;
         CapturedPicture? before = null;
         using var disposeBefore = new Disposer(() => before?.Dispose());
         // A window that changes size is followed: the capture and the encoder are built again for the new size (see WindowSizeWatch). Windows only; x11grab
@@ -667,15 +687,22 @@ public sealed partial class ScreenSharer : IDisposable
                 if (capture.EndedBecause != null) break;
                 _stats.Repeated();
             }
-            bool moving = false;
-            if (stretch)
+            bool moving = false, changed = true;
+            if (stretch || rest != null)
             {
-                moving = motion.Note(before == null || !picture.SameAs(before), Environment.TickCount64);
+                changed = before == null || !picture.SameAs(before);
+                moving = motion.Note(changed, Environment.TickCount64) && stretch;
                 before?.Dispose();
                 before = picture.Clone();
             }
             if (LeaveOut()) continue;
             bool force = _pacer.ShouldForce(Environment.TickCount64) || (moving && Environment.TickCount64 - lastKeyMs >= run.KeyFrameSeconds * 1000);
+            if (rest?.CanLeaveOut(changed, Environment.TickCount64, lastKeyMs) == true && !force)
+            {
+                NoteLeftOut();
+                if (_low is { NeedsPicture: true } low) low.Offer(picture);
+                continue;
+            }
             ready.Clear();
             ApplyPendingBitrate(encoder);
             long encodeStart = Stopwatch.GetTimestamp();
@@ -787,7 +814,8 @@ public sealed partial class ScreenSharer : IDisposable
         long lastKeyMs = 0;
         void Collect(byte[] frame, bool key) { ready.Add((frame, key)); if (key) lastKeyMs = Environment.TickCount64; }
         var motion = new MotionMeter();
-        var before = stretch ? new byte[encoder.PictureBytes] : Array.Empty<byte>();
+        var rest = RestWhenStill ? new StillRest() : null;
+        var before = stretch || rest != null ? new byte[encoder.PictureBytes] : Array.Empty<byte>();
         try
         {
             while (!_levelRestart && !_switch)
@@ -796,15 +824,21 @@ public sealed partial class ScreenSharer : IDisposable
                 try { await reader.ReadExactlyAsync(buffer, ct).ConfigureAwait(false); }
                 catch (EndOfStreamException) { break; }
                 _stats.Waited(Stopwatch.GetElapsedTime(waitStart).Ticks, TimeSpan.FromMilliseconds(FrameBudgetMs).Ticks);
-                bool moving = false;
-                if (stretch)
+                bool moving = false, changed = true;
+                if (stretch || rest != null)
                 {
-                    bool changed = !buffer.AsSpan().SequenceEqual(before);
-                    moving = motion.Note(changed, Environment.TickCount64);
+                    changed = !buffer.AsSpan().SequenceEqual(before);
+                    moving = motion.Note(changed, Environment.TickCount64) && stretch;
                     if (changed) buffer.CopyTo(before, 0);
                 }
                 if (LeaveOut()) continue;   // still read, so that GStreamer is not held up
                 bool force = _pacer.ShouldForce(Environment.TickCount64) || (moving && Environment.TickCount64 - lastKeyMs >= run.KeyFrameSeconds * 1000);
+                if (rest?.CanLeaveOut(changed, Environment.TickCount64, lastKeyMs) == true && !force)
+                {
+                    NoteLeftOut();
+                    if (_low is { NeedsPicture: true } low) low.Offer(buffer, size.Width, size.Height);
+                    continue;
+                }
                 ready.Clear();
                 ApplyPendingBitrate(encoder);
                 long encodeStart = Stopwatch.GetTimestamp();

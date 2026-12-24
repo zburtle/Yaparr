@@ -15,7 +15,7 @@ public enum InterruptionChange
 
 /// <summary>
 /// Notices when the picture of a watched screen has stopped for a while although the watch is still going: the sharer restarted, a relay hiccuped, or so many
-/// packets were lost that frames cannot be put together. The sharer sends pictures steadily (a screen that does not change is repeated), so a picture that
+/// packets were lost that frames cannot be put together. The sharer keeps sending pictures (at least one a second of a screen that does not change), so a picture that
 /// does not come for a couple of seconds is an interruption, not a still screen. Pure: the clock is passed in.
 /// </summary>
 public sealed class StreamInterruptionWatch

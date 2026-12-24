@@ -157,7 +157,7 @@ public sealed partial class ScreenSharer
             var room = _source.Room;
             // The sharer's own link over the last ten seconds: the share of what it sent that it sent again (packets, counted from the bytes), and what it dropped.
             var shareFigures = Figures();
-            _linkWindow.Enqueue((now, Interlocked.Read(ref _bytes), status.Retransmitted, status.Dropped, Interlocked.Read(ref _frames), shareFigures.Encodes, shareFigures.OverBudget));
+            _linkWindow.Enqueue((now, Interlocked.Read(ref _bytes), status.Retransmitted, status.Dropped, Interlocked.Read(ref _frames) + LeftOut, shareFigures.Encodes, shareFigures.OverBudget));
             while (_linkWindow.Count > 1 && now - _linkWindow.Peek().At > 10_000) _linkWindow.Dequeue();
             var first = _linkWindow.Peek();
             double packets = Math.Max(1, (Interlocked.Read(ref _bytes) - first.Bytes) / (double)Math.Max(200, _source.MaxPayload));
@@ -165,7 +165,7 @@ public sealed partial class ScreenSharer
             // (fewer than one picture in fifty over its time), the capture or the clock is late, and no quality step will change that.
             double windowSeconds = (now - first.At) / 1000.0;
             bool settled = Volatile.Read(ref _runStartedMs) is > 0 and var startedAt && first.At - startedAt >= 0 && windowSeconds >= 8;
-            double rate = settled ? (Interlocked.Read(ref _frames) - first.Frames) / windowSeconds / Math.Max(1, RunFps) : 1;
+            double rate = settled ? (Interlocked.Read(ref _frames) + LeftOut - first.Frames) / windowSeconds / Math.Max(1, RunFps) : 1;
             long encodedInWindow = shareFigures.Encodes - first.Encodes, overInWindow = shareFigures.OverBudget - first.OverBudget;
             bool behind = settled && rate < 0.9 && overInWindow * 50 <= Math.Max(1, encodedInWindow);
             SenderRate = rate;
