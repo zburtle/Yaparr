@@ -188,7 +188,8 @@ jobs:
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: installer-*
+          # Only this system's: in a run of release-all.yml the others' packages are there too.
+          pattern: installer-{deb,flatpak}-*
           path: installers
           merge-multiple: true
 
