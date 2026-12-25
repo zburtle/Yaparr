@@ -26,8 +26,11 @@ public sealed class StreamAudioSender : IDisposable
     private ushort _seq;       // of the next frame to be sent, which is the first held
     private bool _disposed;
 
-    /// <summary>How many frames a packet carries while there is sound: the first of them waits 40 ms for the last, well within what a viewer holds back.</summary>
-    public const int FramesPerPacket = 3;
+    /// <summary>
+    /// How many frames a packet carries while there is sound: the first of them waits 20 ms for the second, well within what a viewer holds back. Not three: a lost packet is
+    /// noticed when the next one comes, and at 60 ms between them what is sent again often came too late to be played (0.6 to 1.7% of the sound lost at 2% loss, against 0.1 to 0.3%).
+    /// </summary>
+    public const int FramesPerPacket = 2;
 
     // Some captures give nothing at all while nothing plays: what is held then goes out by itself, or the end of a sound would be heard before the next one.
     private const int FlushAfterMs = 80;

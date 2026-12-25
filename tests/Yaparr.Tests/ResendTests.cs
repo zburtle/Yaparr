@@ -50,6 +50,19 @@ public class ResendTests
     }
 
     [Fact]
+    public void A_missing_packet_of_a_screens_sound_is_asked_for_at_once_and_one_of_its_picture_a_moment_later()
+    {
+        using var id = Yaparr.Identity.PeerIdentity.Generate();
+        MediaGroup Group(string kind) => new() { Ann = SignedMedia.Create(id, "room", kind, "g", "g", 1, active: true, 3, signed: true, upstream: false, 96) };
+        MediaGroup sound = Group("screen-audio"), picture = Group("screen");
+        sound.Missing[7] = picture.Missing[7] = 1000;
+        Assert.Contains(7u, ChatNode.SelectAsks(sound, 1000));
+        Assert.DoesNotContain(7u, ChatNode.SelectAsks(sound, 1040));   // the answer has not had time to come
+        Assert.DoesNotContain(7u, ChatNode.SelectAsks(picture, 1000));
+        Assert.Contains(7u, ChatNode.SelectAsks(picture, 1040));
+    }
+
+    [Fact]
     public void Many_missing_packets_are_asked_for_in_batches_of_at_most_thirty_two()
     {
         var g = new MediaGroup();

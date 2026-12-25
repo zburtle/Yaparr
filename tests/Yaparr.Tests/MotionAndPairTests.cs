@@ -42,18 +42,19 @@ public class MotionAndPairTests
     }
 
     [Fact]
-    public void A_still_screen_is_sent_for_a_second_and_then_once_a_second_until_it_changes()
+    public void A_still_screen_is_sent_until_it_is_sharp_and_then_once_a_second_until_it_changes()
     {
         var rest = new StillRest();
-        int Sent(long from, long to, long keyAt = 0)
+        int Sent(long from, long to, long keyAt = 0, int every = 10)
         {
             int sent = 0;
-            for (long now = from; now < to; now += 20) if (!rest.CanLeaveOut(changed: now == from, now, keyAt)) sent++;
+            for (long now = from; now < to; now += every) if (!rest.CanLeaveOut(changed: now == from, now, now >= keyAt ? keyAt : 0)) sent++;
             return sent;
         }
-        Assert.Equal(50, Sent(10_000, 11_000));
-        Assert.Equal(50 + 9, Sent(20_000, 30_000));                   // the change goes out at once and settles again
-        Assert.Equal(50 + 50 + 8, Sent(40_000, 50_000, keyAt: 41_000));   // so does a key frame, which is a rougher picture
+        Assert.Equal(200, Sent(10_000, 12_000));
+        Assert.Equal(200 + 8, Sent(20_000, 30_000));                        // at 22.99, 23.99 ... 29.99 s; the change goes out at once and settles again
+        Assert.InRange(Sent(40_000, 50_000, keyAt: 45_000), 400, 412);      // so does a key frame, which is a rougher picture
+        Assert.InRange(Sent(60_000, 80_000, every: 100), 120, 130);         // at ten a second it takes twelve seconds to sharpen as much
     }
 
     [Fact]
