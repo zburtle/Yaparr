@@ -39,7 +39,8 @@ linux-raw-sys 0.4.13 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT)
 minimal-lexical 0.2.1 (MIT/Apache-2.0)
 once_cell 1.19.0 (MIT OR Apache-2.0)
 rustix 0.38.34 (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT)
-serde 1.0.200 (MIT OR Apache-2.0)
+serde 1.0.230 (MIT OR Apache-2.0)
+serde_core 1.0.230 (MIT OR Apache-2.0)
 thiserror 1.0.59 (MIT OR Apache-2.0)
 tract-core 0.21.4 (MIT OR Apache-2.0)
 tract-data 0.21.4 (MIT OR Apache-2.0)
@@ -141,7 +142,6 @@ cfg-if 1.0.0 (MIT/Apache-2.0)
 filetime 0.2.23 (MIT/Apache-2.0)
 flate2 1.0.30 (MIT OR Apache-2.0)
 rustc-demangle 0.1.23 (MIT/Apache-2.0)
-tar 0.4.40 (MIT/Apache-2.0)
 ------------------------------------------------------------------------------
 
 Copyright (c) 2014 Alex Crichton
@@ -269,7 +269,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-bytes 1.6.0 (MIT)
+bytes 1.12.2 (MIT)
 ------------------------------------------------------------------------------
 
 Copyright (c) 2018 Carl Lerche
@@ -356,7 +356,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ------------------------------------------------------------------------------
-crossbeam-channel 0.5.12 (MIT OR Apache-2.0)
+crossbeam-channel 0.5.17 (MIT OR Apache-2.0)
 crossbeam-utils 0.8.19 (MIT OR Apache-2.0)
 ------------------------------------------------------------------------------
 
@@ -389,7 +389,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
-crossbeam-channel 0.5.12 (MIT OR Apache-2.0)
+crossbeam-channel 0.5.17 (MIT OR Apache-2.0)
 ------------------------------------------------------------------------------
 
 ===============================================================================
@@ -1725,7 +1725,7 @@ See the License for the specific language governing permissions and
 limitations under the License.
 
 ------------------------------------------------------------------------------
-rand 0.8.5 (MIT OR Apache-2.0)
+rand 0.8.8 (MIT OR Apache-2.0)
 rand_chacha 0.3.1 (MIT OR Apache-2.0)
 rand_core 0.6.4 (MIT OR Apache-2.0)
 ------------------------------------------------------------------------------
@@ -1958,6 +1958,36 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+------------------------------------------------------------------------------
+tar 0.4.47 (MIT OR Apache-2.0)
+------------------------------------------------------------------------------
+
+Copyright (c) The tar-rs Project Contributors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
 
 ------------------------------------------------------------------------------
 transpose 0.2.3 (MIT OR Apache-2.0)

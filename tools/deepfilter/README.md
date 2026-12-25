@@ -15,4 +15,9 @@
 
 There is none for macOS and iOS yet. Where there is no library, the setting is not offered (greyed out on the computer, left out on the phone) and RNNoise is used.
 
+An update of `Cargo.lock` does nothing for the apps until the libraries are built again, so do not merge one (from Dependabot, say) without that.
+
+The `tract` packages stay at 0.21.4: from 0.21.7 they need a version of `ndarray` that DeepFilterNet does not compile with. What was fixed in them since
+(GHSA-h668-6x6g-f8r5, GHSA-x5mv-8wgw-29hg) takes a harmful model, and the apps read only the one that comes with them.
+
 After changing a package version, run `python notices.py`, which writes `THIRD-PARTY-NOTICES-DeepFilterNet.txt`.
