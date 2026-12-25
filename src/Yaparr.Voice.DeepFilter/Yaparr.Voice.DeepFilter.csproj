@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Yaparr.Voice.DeepFilter</RootNamespace>
+  </PropertyGroup>
+
+  <!-- The native libraries and the model (model\, see tools/deepfilter/README.md) are not copied from here: a program that uses this imports Yaparr.Voice.DeepFilter.Native.targets (see there why). -->
+  <ItemGroup>
+    <None Remove="native\**" />
+  </ItemGroup>
+
+</Project>

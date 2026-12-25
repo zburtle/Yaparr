@@ -32,6 +32,7 @@
     <None Include="..\..\COPYING" Link="COPYING" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\THIRD-PARTY-NOTICES.txt" Link="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <None Include="..\..\THIRD-PARTY-NOTICES-SkiaSharp.txt" Link="THIRD-PARTY-NOTICES-SkiaSharp.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="..\..\THIRD-PARTY-NOTICES-DeepFilterNet.txt" Link="THIRD-PARTY-NOTICES-DeepFilterNet.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- For trying the in-process encoder (the "in-process encoder" launch profile sets YAPARR_INPROCESS=1): FFmpeg's shared libraries, fetched by
@@ -92,5 +93,7 @@
 
   <!-- RNNoise's native library for the runtime this is built for (Yaparr.Voice.WebRtc uses Yaparr.Voice.Rnnoise). -->
   <Import Project="..\..\src\Yaparr.Voice.Rnnoise\Yaparr.Voice.Rnnoise.Native.targets" />
+  <!-- And DeepFilterNet3's, for advanced noise suppression. -->
+  <Import Project="..\..\src\Yaparr.Voice.DeepFilter\Yaparr.Voice.DeepFilter.Native.targets" />
 
 </Project>

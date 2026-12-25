@@ -22,10 +22,11 @@
         <TextBlock x:Name="ProcessingNote" Classes="muted small" TextWrapping="Wrap" IsVisible="False" />
         <CheckBox x:Name="NoiseRemovalBox" Margin="0,8,0,0" Content="Remove background noise" />
         <TextBlock x:Name="NoiseRemovalNote" Classes="muted small" TextWrapping="Wrap"
-                   Text="Takes fans, typing, traffic and other noise out of your microphone (RNNoise), and voice activation sends only what sounds like speech." />
+                   Text="Takes fans, typing, traffic and other noise out of your microphone, and voice activation sends only what sounds like speech." />
+        <CheckBox x:Name="AdvancedNoiseBox" Margin="24,4,0,0" Content="Advanced noise suppression" />
+        <TextBlock x:Name="AdvancedNoiseNote" Classes="muted small" TextWrapping="Wrap" Margin="24,0,0,0" />
         <CheckBox x:Name="ClickBox" Margin="0,8,0,0" Content="Take out keyboard and mouse clicks" />
-        <TextBlock Classes="muted small" TextWrapping="Wrap"
-                   Text="Turns down most clicks of keys and mouse buttons. Adds about 20 ms of delay." />
+        <TextBlock x:Name="ClickNote" Classes="muted small" TextWrapping="Wrap" />
         <TextBlock Text="Voice quality" FontWeight="SemiBold" Margin="0,8,0,0" />
         <ComboBox x:Name="QualityBox" HorizontalAlignment="Stretch" AutomationProperties.Name="Voice quality" />
         <TextBlock x:Name="QualityNote" Classes="muted small" TextWrapping="Wrap" />

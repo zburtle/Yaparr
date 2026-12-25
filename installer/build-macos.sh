@@ -61,7 +61,7 @@ sips -z 1024 1024 "$png/yaparr-512.png" --out "$iconset/icon_512x512@2x.png" >/d
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/Yaparr.icns"
 rm -rf "${iconset:?}"
 
-cp "$root/LICENSE.txt" "$root/COPYING" "$root/THIRD-PARTY-NOTICES.txt" "$root/THIRD-PARTY-NOTICES-SkiaSharp.txt" "$app/Contents/Resources/"
+cp "$root/LICENSE.txt" "$root/COPYING" "$root/THIRD-PARTY-NOTICES.txt" "$root/THIRD-PARTY-NOTICES-SkiaSharp.txt" "$root/THIRD-PARTY-NOTICES-DeepFilterNet.txt" "$app/Contents/Resources/"
 
 cat > "$app/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

@@ -3,6 +3,7 @@ using Android.Media;
 using Yaparr.AppCore;
 using Yaparr.Chat;
 using Yaparr.Voice;
+using Yaparr.Voice.DeepFilter;
 using Yaparr.Voice.Rnnoise;
 
 namespace Yaparr.AndroidApp;
@@ -18,6 +19,9 @@ internal sealed class VoiceCall : IDisposable
     private readonly AudioFocusRequestClass? _focus;
     private readonly VoiceAudio _devices;
     private RnnoiseVoiceProcessor? _noise;
+
+    // The model of advanced noise suppression is among the package's assets.
+    static VoiceCall() => DeepFilterDenoiser.OpenModel = () => Application.Context.Assets!.Open(DeepFilterDenoiser.ModelFile);
 
     public VoiceSession Session { get; }
 
@@ -84,15 +88,23 @@ internal sealed class VoiceCall : IDisposable
     public void ApplySettings(AppSettings settings)
     {
         Apply(Session, settings);
-        if (settings.VoiceNoiseRemoval == (_noise != null)) return;
-        if (_noise != null)
+        if (settings.VoiceNoiseRemoval && _noise == null)
+        {
+            if (!RnnoiseVoiceProcessor.TryCreate(out _noise, out var error))
+            {
+                Android.Util.Log.Warn("Yaparr", "RNNoise is not available: " + error);
+                return;
+            }
+            _noise!.AdvancedFailed += why => Android.Util.Log.Warn("Yaparr", "Advanced noise suppression is not used: " + why);
+            Session.Processor = _noise;
+        }
+        else if (!settings.VoiceNoiseRemoval && _noise != null)
         {
             Session.Processor = null;
             _noise.Dispose();
             _noise = null;
         }
-        else if (RnnoiseVoiceProcessor.TryCreate(out _noise, out var error)) Session.Processor = _noise;
-        else Android.Util.Log.Warn("Yaparr", "RNNoise is not available: " + error);
+        if (_noise != null) _noise.Advanced = settings.UsesAdvancedNoiseSuppression;
     }
 
     private void OnFocusLost()

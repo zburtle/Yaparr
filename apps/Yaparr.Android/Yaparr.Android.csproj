@@ -77,6 +77,13 @@
     <AndroidNativeLibrary Include="..\..\src\Yaparr.Voice.Rnnoise\native\android-arm64\librnnoise.so" Abi="arm64-v8a" />
     <AndroidNativeLibrary Include="..\..\src\Yaparr.Voice.Rnnoise\native\android-x64\librnnoise.so" Abi="x86_64" />
   </ItemGroup>
+  <!-- DeepFilterNet3, for advanced noise suppression, built by tools/deepfilter. -->
+  <ItemGroup Condition="Exists('..\..\src\Yaparr.Voice.DeepFilter\native\android-arm64\libyaparr_deepfilter.so')">
+    <AndroidNativeLibrary Include="..\..\src\Yaparr.Voice.DeepFilter\native\android-arm64\libyaparr_deepfilter.so" Abi="arm64-v8a" />
+    <AndroidNativeLibrary Include="..\..\src\Yaparr.Voice.DeepFilter\native\android-x64\libyaparr_deepfilter.so" Abi="x86_64" />
+    <!-- An asset is in the package once; inside an assembly it would be there once for each processor. -->
+    <AndroidAsset Include="..\..\src\Yaparr.Voice.DeepFilter\model\DeepFilterNet3_ll_onnx.tar.gz" Link="Assets\DeepFilterNet3_ll_onnx.tar.gz" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.2.2" />

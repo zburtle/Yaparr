@@ -1,0 +1,33 @@
+<Project>
+  <!--
+    The DeepFilterNet3 model and libraries (built by tools/deepfilter), for a program that uses Yaparr.Voice.DeepFilter: import this in the program's project. It works the way
+    Yaparr.Voice.Rnnoise.Native.targets does, and says there why it is not in the library's own project. A runtime whose library has not been built is left out:
+    advanced noise suppression is then not offered there.
+  -->
+  <PropertyGroup>
+    <_DeepFilterNative>$(MSBuildThisFileDirectory)native\</_DeepFilterNative>
+  </PropertyGroup>
+  <ItemGroup>
+    <None Include="$(MSBuildThisFileDirectory)model\DeepFilterNet3_ll_onnx.tar.gz" Link="DeepFilterNet3_ll_onnx.tar.gz" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(_DeepFilterNative)win-x64\yaparr_deepfilter.dll')">
+    <None Condition="'$(RuntimeIdentifier)' == 'win-x64'" Include="$(_DeepFilterNative)win-x64\yaparr_deepfilter.dll" Link="yaparr_deepfilter.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Condition="'$(RuntimeIdentifier)' == ''" Include="$(_DeepFilterNative)win-x64\yaparr_deepfilter.dll" Link="runtimes\win-x64\native\yaparr_deepfilter.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(_DeepFilterNative)linux-x64\libyaparr_deepfilter.so')">
+    <None Condition="'$(RuntimeIdentifier)' == 'linux-x64'" Include="$(_DeepFilterNative)linux-x64\libyaparr_deepfilter.so" Link="libyaparr_deepfilter.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Condition="'$(RuntimeIdentifier)' == ''" Include="$(_DeepFilterNative)linux-x64\libyaparr_deepfilter.so" Link="runtimes\linux-x64\native\libyaparr_deepfilter.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(_DeepFilterNative)linux-arm64\libyaparr_deepfilter.so')">
+    <None Condition="'$(RuntimeIdentifier)' == 'linux-arm64'" Include="$(_DeepFilterNative)linux-arm64\libyaparr_deepfilter.so" Link="libyaparr_deepfilter.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Condition="'$(RuntimeIdentifier)' == ''" Include="$(_DeepFilterNative)linux-arm64\libyaparr_deepfilter.so" Link="runtimes\linux-arm64\native\libyaparr_deepfilter.so" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(_DeepFilterNative)osx-arm64\libyaparr_deepfilter.dylib')">
+    <None Condition="'$(RuntimeIdentifier)' == 'osx-arm64'" Include="$(_DeepFilterNative)osx-arm64\libyaparr_deepfilter.dylib" Link="libyaparr_deepfilter.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Condition="'$(RuntimeIdentifier)' == ''" Include="$(_DeepFilterNative)osx-arm64\libyaparr_deepfilter.dylib" Link="runtimes\osx-arm64\native\libyaparr_deepfilter.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+  <ItemGroup Condition="Exists('$(_DeepFilterNative)osx-x64\libyaparr_deepfilter.dylib')">
+    <None Condition="'$(RuntimeIdentifier)' == 'osx-x64'" Include="$(_DeepFilterNative)osx-x64\libyaparr_deepfilter.dylib" Link="libyaparr_deepfilter.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+    <None Condition="'$(RuntimeIdentifier)' == ''" Include="$(_DeepFilterNative)osx-x64\libyaparr_deepfilter.dylib" Link="runtimes\osx-x64\native\libyaparr_deepfilter.dylib" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

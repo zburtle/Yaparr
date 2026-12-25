@@ -564,7 +564,11 @@
                     </StackPanel>
                     <CheckBox x:Name="AutoVolumeCheck" Content="Even out my microphone (raise a quiet one, lower a loud one)" Click="VoiceSettingChanged" />
                     <CheckBox x:Name="NoiseRemovalCheck" Content="Remove background noise" Click="VoiceSettingChanged" />
-                    <TextBlock Text="Takes fans, typing, traffic and other noise out of your microphone (RNNoise), and sends only what sounds like speech. Echo is taken out by Android itself, as in a phone call." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                    <TextBlock Text="Takes fans, typing, traffic and other noise out of your microphone, and sends only what sounds like speech. Echo is taken out by Android itself, as in a phone call." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                    <StackPanel x:Name="AdvancedNoisePanel" IsVisible="False" Spacing="12" Margin="24,0,0,0">
+                        <CheckBox x:Name="AdvancedNoiseCheck" Content="Advanced noise suppression" Click="VoiceSettingChanged" />
+                        <TextBlock Text="Keeps your voice clearer and takes out more, such as barking and crying. Uses more battery and memory during a call. If this phone is too slow for it, the simpler noise removal takes over." TextWrapping="Wrap" FontSize="{DynamicResource FontSmall}" Foreground="{DynamicResource Muted}" />
+                    </StackPanel>
                         </StackPanel>
                         <StackPanel x:Name="Section_network" Spacing="12" IsVisible="False">
                     <TextBlock Text="Network" FontSize="{DynamicResource FontHeading}" FontWeight="Bold" Foreground="{DynamicResource Ink}" />

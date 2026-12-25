@@ -3,15 +3,15 @@ using Yaparr.Voice.Rnnoise;
 
 namespace Yaparr.Voice.WebRtc;
 
-/// <summary>What to clean from the microphone: the echo of your own speakers, and background noise (with RNNoise).</summary>
-public sealed record VoiceProcessing(bool EchoCancellation = true, bool NoiseRemoval = true)
+/// <summary>What to clean from the microphone: the echo of your own speakers, and background noise (with RNNoise, or with DeepFilterNet3 when advanced; see <see cref="NoiseRemover"/>).</summary>
+public sealed record VoiceProcessing(bool EchoCancellation = true, bool NoiseRemoval = true, bool Advanced = false)
 {
     /// <summary>True when there would be nothing to do, so no processor is needed.</summary>
     public bool IsOff => !EchoCancellation && !NoiseRemoval;
 }
 
 /// <summary>
-/// Echo cancellation from Google's WebRTC audio processing and noise removal by RNNoise (<see cref="RnnoiseDenoiser"/>, which runs on what is
+/// Echo cancellation from Google's WebRTC audio processing and noise removal by RNNoise or DeepFilterNet3 (<see cref="NoiseRemover"/>, which runs on what is
 /// left after the echo is taken out, and also says how likely each frame is speech), for <see cref="VoiceSession.Processor"/>.
 /// It works on 10 ms pieces at 48 kHz mono and is safe to call from the microphone and speaker threads at the same time.
 /// Loading can fail (the native library is missing, or the system is too old for it): use <see cref="TryCreate"/>. RNNoise has a library of its own;
@@ -31,13 +31,18 @@ public sealed class WebRtcVoiceProcessor : IVoiceProcessor
     private bool _disposed;
     private volatile bool _echo;
 
-    // RNNoise. The denoiser is made when it is asked for and let go when it is not; _denoiseGate keeps a change from landing in the middle of a frame.
+    // RNNoise, and DeepFilterNet3 when asked for. The remover is made when it is asked for and let go when it is not; _denoiseGate keeps a change from landing in the middle of a frame.
     private readonly object _denoiseGate = new();
-    private RnnoiseDenoiser? _denoiser;
+    private NoiseRemover? _remover;
     private float? _speech;   // only on the microphone's thread
 
     /// <summary>When noise removal was asked for and RNNoise could not be loaded, why (and noise suppression is WebRTC's); otherwise null.</summary>
     public string? RnnoiseProblem { get; private set; }
+
+    /// <summary>Advanced noise suppression was asked for and is not used (any more), and why; RNNoise cleans instead. Raised on another thread.</summary>
+    public event Action<string>? AdvancedFailed;
+
+    public bool RemovesClicks => Volatile.Read(ref _remover)?.IsAdvancedRunning == true;
 
     /// <summary>How likely the last microphone frame was speech, as RNNoise judged it (the likelier of its two 10 ms pieces); null without RNNoise.</summary>
     public float? SpeechProbability => _speech;
@@ -102,8 +107,14 @@ public sealed class WebRtcVoiceProcessor : IVoiceProcessor
         RnnoiseProblem = settings.NoiseRemoval && !rnnoise ? problem : null;
         lock (_denoiseGate)
         {
-            if (rnnoise && _denoiser == null) _denoiser = new RnnoiseDenoiser();
-            else if (!rnnoise && _denoiser != null) { _denoiser.Dispose(); _denoiser = null; }
+            if (rnnoise && _remover == null)
+            {
+                var remover = new NoiseRemover();
+                remover.AdvancedFailed += why => AdvancedFailed?.Invoke(why);
+                Volatile.Write(ref _remover, remover);
+            }
+            else if (!rnnoise && _remover != null) { _remover.Dispose(); Volatile.Write(ref _remover, null); }
+            if (_remover != null) _remover.Advanced = settings.Advanced;
         }
 
         using var config = new ApmConfig();
@@ -145,7 +156,7 @@ public sealed class WebRtcVoiceProcessor : IVoiceProcessor
                 _captureOut[0].CopyTo(piece);
                 lock (_denoiseGate)
                 {
-                    if (_denoiser is { } denoiser) speech = Math.Max(speech ?? 0, denoiser.Process(piece));
+                    if (_remover is { } remover) speech = Math.Max(speech ?? 0, remover.Process(piece));
                 }
             }
             _speech = speech;
@@ -182,7 +193,7 @@ public sealed class WebRtcVoiceProcessor : IVoiceProcessor
         {
             if (_disposed) return;
             _disposed = true;
-            lock (_denoiseGate) { _denoiser?.Dispose(); _denoiser = null; }
+            lock (_denoiseGate) { _remover?.Dispose(); Volatile.Write(ref _remover, null); }
             _apm.Dispose();
             _stream.Dispose();
         }

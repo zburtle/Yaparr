@@ -199,7 +199,8 @@ public sealed class VoiceSession : IDisposable
 
     /// <summary>
     /// Takes short, sharp clicks (keyboard and mouse) out of your microphone before the processor (echo cancellation and RNNoise)
-    /// sees them; see <see cref="ClickSuppressor"/>. It adds 22 ms of delay to your voice while it is on. Off unless set.
+    /// sees them; see <see cref="ClickSuppressor"/>. It adds 22 ms of delay to your voice while it is on. Left out while the processor takes
+    /// clicks out itself (<see cref="IVoiceProcessor.RemovesClicks"/>). Off unless set.
     /// </summary>
     public bool ClickSuppression
     {
@@ -381,7 +382,7 @@ public sealed class VoiceSession : IDisposable
     {
         _speechProbability = null;
         // Before the processor, so that the clicks are gone before noise removal, echo cancellation and the speech judgement see them.
-        if (_clickSuppression) (_clicks ??= new ClickSuppressor()).Process(frame);
+        if (_clickSuppression && _processor?.RemovesClicks != true) (_clicks ??= new ClickSuppressor()).Process(frame);
         else _clicks = null;
         if (_processor is { } processor)
         {

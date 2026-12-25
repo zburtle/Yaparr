@@ -9,6 +9,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Yaparr\Yaparr.csproj" />
+    <!-- DeepFilterNet3, which NoiseRemover uses for the sound when advanced noise suppression is on. -->
+    <ProjectReference Include="..\Yaparr.Voice.DeepFilter\Yaparr.Voice.DeepFilter.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Yaparr.Tests" />
   </ItemGroup>
 
   <!-- The native libraries are not copied from here: a program that uses this imports Yaparr.Voice.Rnnoise.Native.targets (see there why). -->
