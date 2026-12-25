@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Disney World Dining Vote</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>🏰 Dining Vote</h1>
+    <button id="who" class="pill" hidden></button>
+  </header>
+  <p id="message" role="alert" hidden></p>
+
+  <main>
+    <section id="view-join" hidden>
+      <form id="code-form" class="card" hidden>
+        <h2>Party code</h2>
+        <input name="code" type="password" required autocomplete="current-password" aria-label="Party code">
+        <button class="primary">Enter</button>
+      </form>
+
+      <div id="join">
+        <div class="card" id="existing" hidden>
+          <h2>Who are you?</h2>
+          <div id="people" class="chips"></div>
+        </div>
+        <form id="person-form" class="card">
+          <h2 id="form-title">Join the trip</h2>
+          <label>Your name <input name="name" maxlength="40" required autocomplete="given-name"></label>
+          <div class="row">
+            <label>First day <input name="start" type="date" required></label>
+            <label>Last day <input name="end" type="date" required></label>
+          </div>
+          <button class="primary" id="form-submit">Join</button>
+          <button type="button" id="cancel-edit" hidden>Add someone else</button>
+          <button type="button" id="remove" class="danger" hidden>Remove me from the trip</button>
+        </form>
+      </div>
+    </section>
+
+    <section id="view-vote" hidden>
+      <div class="filters">
+        <input id="search" type="search" placeholder="Search restaurants" aria-label="Search restaurants">
+        <div id="areas" class="chips scroll"></div>
+      </div>
+      <ul id="restaurants" class="list"></ul>
+      <details class="card">
+        <summary>Add a place that's missing</summary>
+        <form id="add-form">
+          <label>Name <input name="name" maxlength="60" required></label>
+          <label>Area <input name="area" maxlength="30" required list="area-list"></label>
+          <datalist id="area-list"></datalist>
+          <fieldset>
+            <legend>Serves</legend>
+            <label><input type="checkbox" name="breakfast"> Breakfast</label>
+            <label><input type="checkbox" name="lunch" checked> Lunch</label>
+            <label><input type="checkbox" name="dinner" checked> Dinner</label>
+          </fieldset>
+          <button class="primary">Add restaurant</button>
+        </form>
+      </details>
+    </section>
+
+    <section id="view-plan" hidden>
+      <div class="card row">
+        <label>Meals to plan per day
+          <select id="max"><option>1</option><option>2</option><option>3</option></select>
+        </label>
+        <label>Show
+          <select id="scope"><option value="all">Everyone</option><option value="me">Only mine</option></select>
+        </label>
+      </div>
+      <div id="alerts"></div>
+      <div id="days"></div>
+    </section>
+  </main>
+
+  <nav>
+    <button data-view="join">👤 Me</button>
+    <button data-view="vote">⭐ Vote</button>
+    <button data-view="plan">📅 Plan <span id="badge" hidden></span></button>
+  </nav>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
