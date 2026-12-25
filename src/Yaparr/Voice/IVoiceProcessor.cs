@@ -22,4 +22,10 @@ public interface IVoiceProcessor : IDisposable
     /// does not open the microphone. Read on the microphone's thread, right after <see cref="ProcessCapture"/>.
     /// </summary>
     float? SpeechProbability => null;
+
+    /// <summary>
+    /// This processor takes keyboard and mouse clicks out itself, so the session leaves its <see cref="ClickSuppressor"/> (and the delay that adds) out,
+    /// whatever <see cref="VoiceSession.ClickSuppression"/> says. Asked before every frame, on the microphone's thread; it may change while running.
+    /// </summary>
+    bool RemovesClicks => false;
 }

@@ -638,6 +638,14 @@ public partial class MainView : UserControl
         VolumeSlider.Value = _settings.VoiceOutputVolume;
         AutoVolumeCheck.IsChecked = _settings.VoiceAutomaticVolume;
         NoiseRemovalCheck.IsChecked = _settings.VoiceNoiseRemoval;
+        // Only where its library loads. The first look loads it, which is not for this thread.
+        Task.Run(() =>
+        {
+            bool available = Yaparr.Voice.DeepFilter.DeepFilterDenoiser.IsAvailable(out _);
+            Dispatcher.UIThread.Post(() => AdvancedNoisePanel.IsVisible = available);
+        });
+        AdvancedNoiseCheck.IsChecked = _settings.UsesAdvancedNoiseSuppression;
+        AdvancedNoiseCheck.IsEnabled = _settings.VoiceNoiseRemoval;
         LinkPreviewCheck.IsChecked = _settings.LinkPreviews;
         TypingCheck.IsChecked = _settings.TypingIndicators;
         RelayCheck.IsChecked = _settings.RelayForOthers;
@@ -958,6 +966,9 @@ public partial class MainView : UserControl
         _settings.VoiceAlwaysOn = AlwaysOnCheck.IsChecked == true;
         _settings.VoiceAutomaticVolume = AutoVolumeCheck.IsChecked == true;
         _settings.VoiceNoiseRemoval = NoiseRemovalCheck.IsChecked == true;
+        AdvancedNoiseCheck.IsEnabled = _settings.VoiceNoiseRemoval;
+        // Only a choice is saved: until there is one, the setting stays as it comes.
+        if (AdvancedNoiseCheck.IsChecked == true != _settings.UsesAdvancedNoiseSuppression) _settings.VoiceAdvancedNoiseSuppression = AdvancedNoiseCheck.IsChecked == true;
         _data.SaveSettings(_settings);
         _session?.ApplyVoiceSettings();
     }

@@ -1,0 +1,23 @@
+[package]
+name = "yaparr_deepfilter"
+version = "1.0.0"
+edition = "2021"
+publish = false
+description = "DeepFilterNet3 behind four C functions, for Yaparr's advanced noise suppression"
+
+[lib]
+name = "yaparr_deepfilter"
+crate-type = ["cdylib"]
+
+[dependencies]
+deep_filter = { git = "https://github.com/Rikorose/DeepFilterNet", rev = "7b14b895fe7fc42cab72b4a4c1e49c982bd6404b", default-features = false, features = ["tract"] }
+ndarray = "0.15"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+
+# Not part of any workspace above this folder.
+[workspace]

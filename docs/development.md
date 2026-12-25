@@ -9,7 +9,8 @@
 | `src/Yaparr` | The library: discovery, transport, chat, voice, media. |
 | `src/Yaparr.Screen` | Screen capture, encoding and decoding with FFmpeg. |
 | `src/Yaparr.Voice.WebRtc` | `WebRtcVoiceProcessor`: echo cancellation, with RNNoise after it. |
-| `src/Yaparr.Voice.Rnnoise` | `RnnoiseDenoiser` and `RnnoiseVoiceProcessor`: RNNoise 0.2 for background noise and judging speech, with its libraries built by `tools/rnnoise`. |
+| `src/Yaparr.Voice.Rnnoise` | `RnnoiseDenoiser` and `RnnoiseVoiceProcessor`: RNNoise 0.2 for background noise and judging speech, with its libraries built by `tools/rnnoise`. `NoiseRemover` switches between it and DeepFilterNet3. |
+| `src/Yaparr.Voice.DeepFilter` | `DeepFilterDenoiser`: DeepFilterNet3 for advanced noise suppression, with its model and its libraries built by `tools/deepfilter`. |
 | `src/Yaparr.AppCore` | What the desktop and Android apps share that has no window in it: the profile folder and settings, read marks, links, picture preparation, voice audio. |
 | `apps/Yaparr.Cli` | A command line chat. |
 | `apps/Yaparr.Desktop` | The desktop app. |

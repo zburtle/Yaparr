@@ -3,6 +3,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Yaparr.Voice;
+using Yaparr.Voice.DeepFilter;
 using Yaparr.Voice.WebRtc;
 
 namespace Yaparr.Desktop;
@@ -21,6 +22,7 @@ public partial class VoiceSettingsView : UserControl
     private bool _loading;
     private string? _pushToTalkKey;
     private bool _choosingKey;
+    private readonly string? _advancedProblem;   // why advanced noise suppression cannot be used here, or null
 
     public VoiceSettingsView()
     {
@@ -40,11 +42,14 @@ public partial class VoiceSettingsView : UserControl
             };
         }
 
+        _advancedProblem = !rnnoise ? "noise removal could not be loaded" : DeepFilterDenoiser.IsAvailable(out var why) ? null : why;
+
         InputBox.SelectionChanged += (_, _) => Commit(devices: true);
         OutputBox.SelectionChanged += (_, _) => Commit(devices: true);
         OutputVolumeBox.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) Commit(); };
         SensitivityBox.PropertyChanged += (_, e) => { if (e.Property == RangeBase.ValueProperty) Commit(); };
-        NoiseRemovalBox.IsCheckedChanged += (_, _) => Commit();
+        NoiseRemovalBox.IsCheckedChanged += (_, _) => { ShowNoise(); Commit(); };
+        AdvancedNoiseBox.IsCheckedChanged += (_, _) => { ShowNoise(); Commit(); };
         ClickBox.IsCheckedChanged += (_, _) => Commit();
         QualityBox.SelectionChanged += (_, _) => { ShowQuality(); Commit(); };
         EchoBox.IsCheckedChanged += (_, _) => Commit();
@@ -93,6 +98,18 @@ public partial class VoiceSettingsView : UserControl
         QualityNote.Text = (Qualities.FirstOrDefault(q => q.Label == QualityBox.SelectedItem as string) ?? Qualities[0]).Note
             + " Each person hears you at the quality you choose; you hear them at theirs.";
 
+    // Advanced noise suppression belongs to noise removal, and takes the clicks out itself.
+    private void ShowNoise()
+    {
+        bool removal = NoiseRemovalBox.IsChecked == true, advanced = removal && AdvancedNoiseBox.IsChecked == true;
+        AdvancedNoiseBox.IsEnabled = removal && _advancedProblem == null;
+        AdvancedNoiseNote.Text = _advancedProblem != null ? "Not available on this system: " + _advancedProblem
+            : "Keeps your voice clearer and takes out more, such as barking and crying. Uses more of the processor and memory during a call. Off uses the simpler noise removal.";
+        ClickBox.IsEnabled = !advanced;
+        ClickNote.Text = advanced ? "Not needed: advanced noise suppression takes the clicks out itself."
+            : "Turns down most clicks of keys and mouse buttons. Adds about 20 ms of delay.";
+    }
+
     // Reads the settings into the controls, and the devices again (they come and go).
     internal void Load()
     {
@@ -108,7 +125,9 @@ public partial class VoiceSettingsView : UserControl
             _pushToTalkKey = _settings.VoicePushToTalkKey;
             PushToTalkSoundBox.IsChecked = _settings.VoicePushToTalkSound;
             NoiseRemovalBox.IsChecked = _settings.VoiceNoiseRemoval;
+            AdvancedNoiseBox.IsChecked = _advancedProblem == null && _settings.UsesAdvancedNoiseSuppression;
             ClickBox.IsChecked = _settings.VoiceClickSuppression;
+            ShowNoise();
             QualityBox.SelectedItem = Qualities.First(q => q.Kbps == VoiceSession.NormalizeBitrate(_settings.VoiceBitrateKbps)).Label;
             ShowQuality();
             EchoBox.IsChecked = _settings.VoiceEchoCancellation;
@@ -141,6 +160,9 @@ public partial class VoiceSettingsView : UserControl
         _settings.VoiceLevelSpeakers = LevelSpeakersBox.IsChecked == true;
         _settings.VoiceAutomaticVolume = AutomaticVolumeBox.IsChecked == true;
         _settings.VoiceNoiseRemoval = NoiseRemovalBox.IsChecked == true;
+        // Only a choice is saved: until there is one, the setting stays as it comes.
+        if (_advancedProblem == null && AdvancedNoiseBox.IsChecked == true != _settings.UsesAdvancedNoiseSuppression)
+            _settings.VoiceAdvancedNoiseSuppression = AdvancedNoiseBox.IsChecked == true;
         _settings.VoiceClickSuppression = ClickBox.IsChecked == true;
         _settings.VoiceBitrateKbps = (Qualities.FirstOrDefault(q => q.Label == QualityBox.SelectedItem as string) ?? Qualities[0]).Kbps;
         _settings.VoiceSensitivity = (int)SensitivityBox.Value;

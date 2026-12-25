@@ -221,7 +221,7 @@ public partial class MainWindow
         SetPushToTalkHeld(e is Avalonia.Input.PointerPressedEventArgs);
     }
 
-    private VoiceProcessing ProcessingSettings => new(_settings.VoiceEchoCancellation, _settings.VoiceNoiseRemoval);
+    private VoiceProcessing ProcessingSettings => new(_settings.VoiceEchoCancellation, _settings.VoiceNoiseRemoval, _settings.UsesAdvancedNoiseSuppression);
 
     // Echo cancellation and noise removal on the microphone. If WebRTC's library cannot load here (on Linux it needs glibc 2.38 or newer),
     // RNNoise still takes the noise out on its own; if neither can, voice works without them.
@@ -244,8 +244,9 @@ public partial class MainWindow
         if (WebRtcVoiceProcessor.TryCreate(wanted, out var processor, out var error))
         {
             _processor = processor;
+            processor!.AdvancedFailed += OnAdvancedNoiseFailed;
             session.Processor = processor;
-            WarnIfRnnoiseMissing(processor!);
+            WarnIfRnnoiseMissing(processor);
             return;
         }
         if (!_processingWarned)
@@ -261,13 +262,18 @@ public partial class MainWindow
             StatusText.Text = "Echo cancellation is not available on this system, so your microphone is sent as it is.";
             return;
         }
-        if (_rnnoiseOnly == null && !RnnoiseVoiceProcessor.TryCreate(out _rnnoiseOnly, out var rnnoiseError))
+        if (_rnnoiseOnly == null)
         {
-            session.Processor = null;
-            _log.Write("RNNoise is not available: " + rnnoiseError);
-            StatusText.Text = "Echo cancellation and noise removal are not available on this system, so your microphone is sent as it is.";
-            return;
+            if (!RnnoiseVoiceProcessor.TryCreate(out _rnnoiseOnly, out var rnnoiseError))
+            {
+                session.Processor = null;
+                _log.Write("RNNoise is not available: " + rnnoiseError);
+                StatusText.Text = "Echo cancellation and noise removal are not available on this system, so your microphone is sent as it is.";
+                return;
+            }
+            _rnnoiseOnly!.AdvancedFailed += OnAdvancedNoiseFailed;
         }
+        _rnnoiseOnly.Advanced = wanted.Advanced;
         session.Processor = _rnnoiseOnly;
     }
 
@@ -289,6 +295,13 @@ public partial class MainWindow
     }
 
     private bool _rnnoiseWarned;
+
+    // DeepFilterNet cannot start, broke or is too slow here: the call goes on with RNNoise, and the log says why.
+    private void OnAdvancedNoiseFailed(string why) => Dispatcher.UIThread.Post(() =>
+    {
+        _log.Write("advanced noise suppression is not used: " + why);
+        StatusText.Text = "Advanced noise suppression is off for this call: " + why + ". The simpler noise removal is used instead.";
+    });
 
     private void JoinVoice_Click(object? sender, RoutedEventArgs e)
     {

@@ -14,6 +14,7 @@ on:
       - 'src/Yaparr/**'
       - 'src/Yaparr.AppCore/**'
       - 'src/Yaparr.Screen/**'
+      - 'src/Yaparr.Voice.DeepFilter/**'
       - 'src/Yaparr.Voice.Rnnoise/**'
       - 'Directory.Build.props'
       - '.github/workflows/android.yml'

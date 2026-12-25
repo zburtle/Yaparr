@@ -118,7 +118,15 @@ public sealed class AppSettings
     /// </summary>
     public bool VoiceNoiseRemoval { get; set; } = true;
     /// <summary>
-    /// Take short, sharp clicks (keyboard and mouse) out of your microphone, before noise removal. Adds 22 ms of delay to your voice. The computer
+    /// "Advanced noise suppression": take the noise out with DeepFilterNet3 in place of RNNoise and the click remover, when <see cref="VoiceNoiseRemoval"/> is on.
+    /// Null until someone chooses: it is then on for a computer and off for a phone, where it would cost battery (<see cref="UsesAdvancedNoiseSuppression"/>).
+    /// </summary>
+    public bool? VoiceAdvancedNoiseSuppression { get; set; }
+    [JsonIgnore]
+    public bool UsesAdvancedNoiseSuppression => VoiceAdvancedNoiseSuppression ?? !(OperatingSystem.IsAndroid() || OperatingSystem.IsIOS());
+    /// <summary>
+    /// Take short, sharp clicks (keyboard and mouse) out of your microphone, before noise removal. Adds 22 ms of delay to your voice. Not used while advanced
+    /// noise suppression is, which takes them out itself. The computer
     /// app. On by default, for everyone: it is saved under a new name, because every older settings file says false whether or not anyone chose that.
     /// </summary>
     [JsonPropertyName("VoiceClickRemoval")]

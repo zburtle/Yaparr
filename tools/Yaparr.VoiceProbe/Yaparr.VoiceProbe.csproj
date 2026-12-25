@@ -16,5 +16,7 @@
 
   <!-- RNNoise's native library for the runtime this is built for (Yaparr.Voice.WebRtc uses Yaparr.Voice.Rnnoise). -->
   <Import Project="..\..\src\Yaparr.Voice.Rnnoise\Yaparr.Voice.Rnnoise.Native.targets" />
+  <!-- And DeepFilterNet3's, for advanced noise suppression. -->
+  <Import Project="..\..\src\Yaparr.Voice.DeepFilter\Yaparr.Voice.DeepFilter.Native.targets" />
 
 </Project>

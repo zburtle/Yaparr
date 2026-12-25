@@ -15,6 +15,31 @@ Every room has a voice channel you can join and leave whenever you like, with no
 
 **Remove background noise** (`AppSettings.VoiceNoiseRemoval`, on by default on the computer and the phone) runs RNNoise 0.2, Xiph.Org's small neural network trained on speech, on every 10 ms of the microphone (`Yaparr.Voice.Rnnoise`: `RnnoiseDenoiser`, one stream each, and `RnnoiseVoiceProcessor`, RNNoise alone as the processor). On the computer it runs inside `WebRtcVoiceProcessor` after the echo is taken out (`VoiceProcessing.NoiseRemoval`); where WebRTC's library cannot load, the app uses `RnnoiseVoiceProcessor` on its own, so noise is still taken out without echo cancellation. On the phone, which has Android's own echo cancellation, `RnnoiseVoiceProcessor` runs after it. Where RNNoise cannot load, the computer falls back to WebRTC's own noise suppression (`WebRtcVoiceProcessor.RnnoiseProblem` says why) and the phone to Android's.
 
+### Advanced noise suppression
+
+**Advanced noise suppression** (`AppSettings.VoiceAdvancedNoiseSuppression`; until someone chooses, on for a computer and off for a phone) has DeepFilterNet3's low-delay model clean the sound in place of RNNoise and the click remover. `NoiseRemover` in `Yaparr.Voice.Rnnoise` does the switching, for both processors:
+
+- Reading the model takes about half a second, so it happens in the background; RNNoise cleans until it is ready.
+- RNNoise still says what is speech, from the cleaned sound.
+- While DeepFilterNet3 runs, the processor says `RemovesClicks`, and the session leaves `ClickSuppressor` and its 22 ms out.
+- When it cannot start, fails, or takes over 60% of the time there is for three seconds running, RNNoise takes over for the rest of the call. `AdvancedFailed` says why; the computer app shows it and logs it.
+
+Measured on 48 clips of real speech (VoiceBank) with typing, mouse clicks, a vacuum cleaner, a washing machine, barking and crying (ESC-50) mixed in, as loud as the voice or 10 dB below:
+
+| | RNNoise and the click remover | Advanced |
+|---|---|---|
+| Closeness to the clean voice (SI-SDR) | 9.4 dB | 16.7 dB |
+| Delay from the cleaning | 42 ms | 10 ms |
+| Frames with speech judged as speech | 98.8% | 97.2% |
+| Crying alone that would open the microphone | 56% | 4% |
+| Barking alone that would open the microphone | 19% | 0% |
+| One core of a Ryzen 5 7600X | 0.5% | 13% |
+| Memory during a call | a few MB | about 90 MB |
+
+DeepFilterNet3 may have been trained on some of the same recordings, which would flatter it. It has not been measured on a phone. It reads some 40 MB of weights for every 10 ms, so what slows it down is memory: several at once on one computer slow each other a lot. The model and the libraries are described in `tools/deepfilter/README.md`.
+
+### RNNoise and the click remover
+
 It replaced a choice of two noise suppressors (WebRTC's, called Yaparr Custom, with four strengths, and an older RNNoise). Their settings (`VoiceNoiseSuppressor`, `VoiceNoiseSuppression`) are ignored, and everyone starts with noise removal on.
 
 RNNoise turns typing down but lets the sharp start of a loud key or mouse button through, so the click remover is back next to it. `ClickSuppressor` (`VoiceSession.ClickSuppression`, `AppSettings.VoiceClickSuppression`, "Take out keyboard and mouse clicks" in the computer's voice settings, on by default there) runs before the processor on 1 ms blocks. It takes something for a click when the part above 3 kHz jumps, most of the sound is up there (a voice is mostly below), it stands out from the 20 ms before, and it has died down 15 ms later (a consonant runs on into its vowel); that stretch is turned down by 30 dB. Because it runs first, RNNoise and its speech judgement see the microphone with the clicks already gone. It adds 22 ms of delay to your voice while on. On recordings it was not tuned on (mouse clicks and typing from ESC-50, read speech from Mini LibriSpeech) it turned down 78% of mouse clicks and 56% of keystrokes by at least 15 dB, and clipped about 0.2% of the speech, around a dozen very short cuts a minute. Typing while someone talks has not been measured.

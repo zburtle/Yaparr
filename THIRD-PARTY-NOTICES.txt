@@ -156,6 +156,13 @@ modification, are permitted provided that the following conditions are met:
     without specific prior written permission.
 
 
+Advanced noise suppression: DeepFilterNet3
+------------------------------------------------------------------------------
+DeepFilterNet3 with its low-delay model, by Hendrik Schröter (see tools/deepfilter)
+License: MIT or Apache 2.0; used under MIT. Its text, and those of the Rust packages the
+library is built from, are in THIRD-PARTY-NOTICES-DeepFilterNet.txt, next to this file.
+
+
 Background noise removal: RNNoise
 ------------------------------------------------------------------------------
 RNNoise 0.2, built from the release with its model (see tools/rnnoise)
