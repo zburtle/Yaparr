@@ -220,7 +220,7 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
             WindowHandle = window.Handle.ToInt64(), X11Display = null, Fps = 30, Kbps = 2000, KeyFrameSeconds = 2, MaxWidth = 1920, MaxHeight = 1080,
             Codec = ScreenCodec.H264, Encoder = HardwareEncoder.Nvenc, CaptureOnCard = onCard, InProcessAsked = true, ShowCursor = false,
         });
-        sharer.AimForQuality = sharer.RestWhenStill = true;
+        sharer.LongKeysWhenStill = sharer.RestWhenStill = true;
         try { await TestUtil.WaitFor(() => sharer.Frames >= 20, 30_000); }
         catch (TimeoutException) { output.WriteLine(sharer.Describe()); throw; }
         if (sharer.Encoder != HardwareEncoder.Nvenc) return;
@@ -228,7 +228,7 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
         long seen = 0;
         view.FrameReceived += _ => Interlocked.Increment(ref seen);
         await TestUtil.WaitFor(() => Interlocked.Read(ref seen) > 5, 20_000);
-        await Task.Delay(4000);
+        await Task.Delay(6000);   // 120 pictures at 30 a second, and some
 
         long frames = sharer.Frames, leftOut = sharer.LeftOut, bytes = sharer.Bytes;
         await Task.Delay(5000);
@@ -236,7 +236,7 @@ public class InProcessWindowTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.InRange(sharer.Frames - frames, 3, 8);
         Assert.InRange(sharer.LeftOut - leftOut + sharer.Frames - frames, 120, 160);
 
-        // A change is sent as soon as the capture hands it over (which takes it about 0.3 s here, still or not), and then settles for a second.
+        // A change is sent as soon as the capture hands it over (which takes it about 0.3 s here, still or not), and then settles.
         frames = sharer.Frames;
         window.Change();
         await Task.Delay(800);

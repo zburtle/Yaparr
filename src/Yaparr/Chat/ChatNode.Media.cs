@@ -82,6 +82,11 @@ internal sealed class MediaGroup
     public readonly Dictionary<uint, byte[]> Recent = new();
     public readonly Queue<(uint Seq, long At)> RecentOrder = new();
     public bool SeenAny, NackRunning;
+    /// <summary>
+    /// How long a packet may be missing before it is asked for. In a picture the packets come close together and may overtake one another. Those of a screen's sound are sent
+    /// 20 ms or more apart, so one that is overtaken is as good as lost; it is also noticed that much later and is soon due to be played, so it is asked for at once.
+    /// </summary>
+    public int AskAfterMs => Ann?.Kind == "screen-audio" ? 0 : 30;
     public uint HighestSeq;
     public readonly Dictionary<uint, long> Missing = new();
     public readonly Dictionary<uint, long> Asked = new();
@@ -1026,7 +1031,7 @@ public sealed partial class ChatNode
     /// <summary>The missing packets to ask the parent for now (at most 32), noting that they were asked for. Call with the group's lock held.</summary>
     internal static List<uint> SelectAsks(MediaGroup g, long now)
     {
-        var want = g.Missing.Where(kv => now - kv.Value >= 30 && g.AskCount.GetValueOrDefault(kv.Key) < MaxAsks
+        var want = g.Missing.Where(kv => now - kv.Value >= g.AskAfterMs && g.AskCount.GetValueOrDefault(kv.Key) < MaxAsks
                                          && now - g.Asked.GetValueOrDefault(kv.Key) >= 80 << Math.Max(0, g.AskCount.GetValueOrDefault(kv.Key) - 1)).Select(kv => kv.Key).Take(32).ToList();
         foreach (var seq in want) { g.Asked[seq] = now; g.AskCount[seq] = g.AskCount.GetValueOrDefault(seq) + 1; }
         return want;
@@ -1045,7 +1050,7 @@ public sealed partial class ChatNode
             {
                 for (int round = 0; ; round++)
                 {
-                    await Task.Delay(40, _cts.Token).ConfigureAwait(false);
+                    if (round > 0 || g.AskAfterMs > 0) await Task.Delay(40, _cts.Token).ConfigureAwait(false);
                     List<uint> want;
                     PeerId? parent;
                     lock (g.Gate)

@@ -256,7 +256,7 @@ public sealed partial class ScreenSharer : IDisposable
     /// <summary>
     /// Set to space key frames out to <see cref="StillKeySeconds"/> while the screen is all but still (see <see cref="MotionMeter"/>): the app does. A key frame
     /// every couple of seconds was most of what a still screen sent. A viewer that loses packets asks for one and is answered at once, so what the spacing saves
-    /// costs little. Taken up when a capture is next built.
+    /// costs little. On NVIDIA's encoder they are that far apart while it moves as well. Taken up when a capture is next built.
     /// </summary>
     public bool LongKeysWhenStill { get => _longKeysWhenStill; set => _longKeysWhenStill = value; }
     private volatile bool _longKeysWhenStill;
@@ -264,20 +264,13 @@ public sealed partial class ScreenSharer : IDisposable
     /// <summary>How far apart key frames are while the screen is still.</summary>
     public const double StillKeySeconds = 10;
 
-    /// <summary>
-    /// Set to have the encoder aim for a picture quality instead of its bitrate, where it can (<see cref="InProcessEncoder.QualityFor"/>): the app does, for a screen
-    /// or a window. The bitrate chosen is then the most that is sent, and an easy picture takes less. Key frames are <see cref="StillKeySeconds"/> apart, moving or
-    /// not: at a set quality they are what costs most, and a viewer that needs one asks. Taken up when a capture is next built.
-    /// </summary>
-    public bool AimForQuality { get => _aimForQuality; set => _aimForQuality = value; }
-    private volatile bool _aimForQuality;
-
     // The run's options as the encoder is to have them, and whether this loop asks for key frames at the usual spacing while the screen moves.
     private (ScreenOptions Encoding, bool Stretch) Encoding(ScreenOptions run, ScreenCodec codec, HardwareEncoder? kind)
     {
         if (run.Camera != null) return (run, false);
-        if (AimForQuality && InProcessEncoder.QualityFor(codec, kind) is { } quality) return (run.WithKeyFrameSeconds(StillKeySeconds, quality), false);
-        return LongKeysWhenStill ? (run.WithKeyFrameSeconds(StillKeySeconds), true) : (run, false);
+        if (!LongKeysWhenStill) return (run, false);
+        // On NVIDIA's encoder moving or not: at the same bitrate it looks as good or a little better, and text beside a film does not turn rough every two seconds.
+        return (run.WithKeyFrameSeconds(StillKeySeconds), kind != HardwareEncoder.Nvenc || codec == ScreenCodec.Vp8);
     }
 
     /// <summary>
