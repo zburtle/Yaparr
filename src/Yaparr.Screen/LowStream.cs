@@ -256,7 +256,7 @@ public sealed class LowStream : IDisposable
         _codec = codec;
         _card = codec == ScreenCodec.Vp8 ? null : mainCard;
         if (width < 16 || height < 16) return null;
-        var options = new ScreenOptions { Fps = level.Fps, Kbps = level.Kbps, MaxWidth = level.MaxWidth, MaxHeight = level.MaxHeight, KeyFrameSeconds = _mainOptions().KeyFrameSeconds, X11Display = null };
+        var options = new ScreenOptions { Fps = level.Fps, Kbps = level.Kbps, MaxWidth = level.MaxWidth, MaxHeight = level.MaxHeight, KeyFrameSeconds = _mainOptions().KeyFrameSeconds, Camera = _mainOptions().Camera, X11Display = null };
         _encoder = new InProcessEncoder(width, height, options, null, codec, _card);
         if (_source is { } source) source.EffectiveKbps = level.Kbps;
         _started = false;

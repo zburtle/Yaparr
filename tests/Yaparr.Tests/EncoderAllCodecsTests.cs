@@ -25,8 +25,44 @@ public class EncoderAllCodecsTests(Xunit.Abstractions.ITestOutputHelper output)
         Assert.Contains("header_insertion_mode=frame", Of(ScreenCodec.Av1, HardwareEncoder.Amf));
         Assert.Contains("profile=main", Of(ScreenCodec.Av1, HardwareEncoder.Vaapi));
         // VP8 in software: realtime, nothing held back, every frame decodable on its own after a loss
-        Assert.Equal("deadline=realtime cpu-used=6 lag-in-frames=0 auto-alt-ref=0 error-resilient=1 threads=4", Of(ScreenCodec.Vp8, null));
+        Assert.Equal("deadline=realtime cpu-used=6 lag-in-frames=0 auto-alt-ref=0 error-resilient=1 threads=4 screen-content-mode=1", Of(ScreenCodec.Vp8, null));
+        Assert.Contains(("screen-content-mode", "0"), InProcessEncoder.EncoderOptions(ScreenCodec.Vp8, null, camera: true));   // a camera is not a screen
         Assert.Equal(Of(ScreenCodec.Vp8, null), Of(ScreenCodec.Vp8, HardwareEncoder.Nvenc));   // a card is not used for VP8
+    }
+
+    [Fact]
+    public void A_picture_on_AMDs_encoder_is_waited_for_less_than_a_frame_long()
+    {
+        Assert.Equal(12, InProcessEncoder.LongestWaitMs(30));
+        Assert.Equal(10, InProcessEncoder.LongestWaitMs(60));
+        for (int fps = 1; fps <= 60; fps++) Assert.InRange(InProcessEncoder.LongestWaitMs(fps), 1, 1000 / fps - 1);
+    }
+
+    [Theory]
+    [InlineData(ScreenCodec.H264)]
+    [InlineData(ScreenCodec.H265)]
+    public void AMDs_encoder_hands_each_picture_back_before_the_next_one_is_given(ScreenCodec codec)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        InProcessEncoder encoder;
+        try { encoder = new InProcessEncoder(640, 360, new ScreenOptions { Fps = 30, Kbps = 1000 }, null, codec, HardwareEncoder.Amf); }
+        catch (Exception ex) when (ex is PlatformNotSupportedException or InvalidOperationException) { output.WriteLine("No AMD encoder here: " + ex.Message); return; }
+        using (encoder)
+        {
+            var picture = new byte[encoder.PictureBytes];
+            int atOnce = 0;
+            for (int i = 0; i < 40; i++)
+            {
+                Array.Fill(picture, (byte)(40 + i * 4));
+                // Every fifth is asked to be a key frame, which tells a picture from the one before it.
+                bool key = i % 5 == 0;
+                var came = new List<bool>();
+                encoder.Encode(picture, key, (_, isKey) => came.Add(isKey));
+                if (came.Count == 1 && came[0] == key) atOnce++;
+            }
+            output.WriteLine($"{codec}: {atOnce} of 40 pictures came back in the same call");
+            Assert.True(atOnce >= 36, $"only {atOnce} of 40 pictures came back in the same call");
+        }
     }
 
     [Fact]

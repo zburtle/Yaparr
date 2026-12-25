@@ -74,4 +74,16 @@ dotnet run --project tools/Yaparr.EncoderTuning -c Release -- --clips desktop,vi
 
 ## Temporal adaptive quantisation
 
-`temporal-aq=1` is on for H.264 and H.265 on NVIDIA's encoder: it spends more on what stays the same from picture to picture. At the same bitrate on the "crew" clip it measured 0.74 dB better for H.264 and 0.37 for H.265 (about 6 to 10% less data for the same picture), and made no difference on "park run", which moves everywhere. AV1 could not be measured (the RTX 3060 does not encode it) and is left as it was. A card without it refuses to start, and the encoder is then opened again without the option. `spatial-aq` and the slower presets (p5 to p7) gained nothing.
+`temporal-aq=1` is on for H.264 and H.265 on NVIDIA's encoder: it spends more on what stays the same from picture to picture. At the same bitrate on the "crew" clip it measured 0.74 dB better for H.264 and 0.37 for H.265 (about 6 to 10% less data for the same picture), and made no difference on "park run", which moves everywhere. Measured again in December 2026 with key frames 10 seconds apart it is not a clear gain: 0.2 to 0.8 dB better on a page with a 60 fps clip in it, 0.3 to 0.5 dB worse where each picture is shown twice (a 30 fps video in a 60 fps share), and no difference where everything moves. It stays on. AV1 could not be measured (the RTX 3060 does not encode it) and is left as it was. A card without it refuses to start, and the encoder is then opened again without the option. `spatial-aq` and the slower presets (p5 to p7) gained nothing.
+
+## A whole frame of delay on AMD's encoder
+
+FFmpeg keeps the newest picture of `h264_amf`, `hevc_amf` and `av1_amf` until the next one is handed over ("too soon to poll" in `amfenc.c`), unless the encoder is opened with `AV_CODEC_FLAG_LOW_DELAY`. `InProcessEncoder` sets the flag for AMD, and asks again every millisecond for the picture it just handed over, for at most 60% of a frame and never over 12 ms. Time from a picture handed over to its packet, H.264 at 60 fps on the graphics built into a Ryzen processor: 17.0 to 1.8 ms at 1280x720, 17.5 to 3.7 ms at 1920x1080. The picture quality and the data stayed the same. NVIDIA's encoder takes 1.4 to 3.8 ms, with the flag or without.
+
+## Other settings that were tried
+
+December 2026, 1280x720 at 2.5 and 6 Mbit/s on an RTX 3060, H.264 and H.265, on a page with a clip in it, a detailed film and a scrolling page:
+
+- **NVIDIA**: the presets p5 to p7, both two-pass modes, 10 bits, more reference pictures, weighted prediction and a buffer of 1 second gained nothing that matters. `spatial-aq` made the text beside a clip 1 to 5 dB worse.
+- **AMD** (built-in graphics, H.264 at 4 Mbit/s): `quality=quality` gained 0.1 to 0.3 dB, lost 0.3 dB on a scrolling page and took twice as long. `vbaq` and the high quality usages were worse.
+- **VP8**: `screen-content-mode=1` took 22% less data for typing (228 to 179 kbit/s) and was the same or slightly better otherwise, so it is on for a screen or window and off for a camera.
