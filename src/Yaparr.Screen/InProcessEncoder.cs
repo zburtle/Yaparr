@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 using FFmpeg.AutoGen;
@@ -129,6 +130,8 @@ public sealed unsafe class InProcessEncoder : IDisposable
     private AVPacket* _packet;
     private AVBSFContext* _filter;   // AV1: a temporal delimiter in front of every picture, as the IVF writer of the command line put there
     private long _pts;
+    private int _longestWaitMs;
+    private readonly Stopwatch _waited = new();
 
     public int Width { get; }
     public int Height { get; }
@@ -198,7 +201,7 @@ public sealed unsafe class InProcessEncoder : IDisposable
         var encoder = ffmpeg.avcodec_find_encoder_by_name(name);
         if (encoder == null) throw new PlatformNotSupportedException($"These FFmpeg libraries have no {name} encoder.");
         string cardNote = "";
-        var settings = EncoderOptions(codec, Card);
+        var settings = EncoderOptions(codec, Card, camera: options.Camera != null);
         void Prepare()
         {
             _context = ffmpeg.avcodec_alloc_context3(encoder);
@@ -221,6 +224,9 @@ public sealed unsafe class InProcessEncoder : IDisposable
             _context->rc_buffer_size = (int)(options.Kbps * 1000.0 * _bufferSeconds);
             _context->gop_size = Math.Max(1, (int)Math.Round(options.Fps * options.KeyFrameSeconds));
             _context->max_b_frames = 0;
+            // Without this flag FFmpeg keeps AMD's newest picture until the next one is handed over, which is a whole frame of delay.
+            if (Card == HardwareEncoder.Amf) _context->flags |= ffmpeg.AV_CODEC_FLAG_LOW_DELAY;
+            _longestWaitMs = LongestWaitMs(options.Fps);
             foreach (var (option, value) in settings) SetOption(option, value);
         }
         try
@@ -264,11 +270,12 @@ public sealed unsafe class InProcessEncoder : IDisposable
     /// The options of each encoder, by FFmpeg's own names: what the command line gave it (<c>-preset p4</c> and so on). Low latency, no B-frames, every key frame an IDR
     /// picture that repeats the parameter sets, and for H.264 a delimiter in front of each picture. Variable rate: a fixed rate would fill a still screen with padding.
     /// NVIDIA's encoder also hands each packet back as soon as it is made (by default it holds two pictures back), and spends more on what stays the same from picture to
-    /// picture (<c>temporal-aq</c>), which costs nothing and measured 0.4 (H.265) to 0.7 dB (H.264) better at the same bitrate; a card without it does without.
+    /// picture (<c>temporal-aq</c>): better or worse by up to 0.8 dB depending on the footage (docs/encoder-tuning.md); a card without it does without.
+    /// VP8 is told that it is given a screen (<c>screen-content-mode</c>), unless it is a <paramref name="camera"/>.
     /// </summary>
-    public static (string Name, string Value)[] EncoderOptions(ScreenCodec codec, HardwareEncoder? card) => (codec, card) switch
+    public static (string Name, string Value)[] EncoderOptions(ScreenCodec codec, HardwareEncoder? card, bool camera = false) => (codec, card) switch
     {
-        (ScreenCodec.Vp8, _) or (_, null) => new[] { ("deadline", "realtime"), ("cpu-used", "6"), ("lag-in-frames", "0"), ("auto-alt-ref", "0"), ("error-resilient", "1"), ("threads", "4") },
+        (ScreenCodec.Vp8, _) or (_, null) => new[] { ("deadline", "realtime"), ("cpu-used", "6"), ("lag-in-frames", "0"), ("auto-alt-ref", "0"), ("error-resilient", "1"), ("threads", "4"), ("screen-content-mode", camera ? "0" : "1") },
         (ScreenCodec.H264, HardwareEncoder.Nvenc) => FfmpegArgs.NvencH264Options.Append(("delay", "0")).ToArray(),
         (ScreenCodec.H264, HardwareEncoder.Amf) => new[] { ("usage", "ultralowlatency"), ("quality", "speed"), ("rc", "vbr_latency"), ("profile", "high"), ("forced_idr", "1"), ("aud", "1"), ("async_depth", "1") },
         (ScreenCodec.H264, HardwareEncoder.Qsv) => new[] { ("preset", "veryfast"), ("scenario", "displayremoting"), ("async_depth", "1"), ("profile", "high"), ("forced_idr", "1"), ("aud", "1") },
@@ -430,13 +437,24 @@ public sealed unsafe class InProcessEncoder : IDisposable
         Kbps = kbps;
     }
 
+    /// <summary>
+    /// How long a picture given to AMD's encoder is waited for before the share goes on without it (it then comes out with the next one): most of the time to the next
+    /// picture, so that a card that is slow or busy does not hold up the capture.
+    /// </summary>
+    internal static int LongestWaitMs(int fps) => Math.Clamp(600 / Math.Max(1, fps), 1, 12);
+
     private void ReceivePackets(Action<byte[], bool> output)
     {
+        // AMD's encoder works beside this thread and may not be done when it is first asked; the others hand the packet back in the same call.
+        bool waiting = Card == HardwareEncoder.Amf;
+        if (waiting) _waited.Restart();
         while (true)
         {
             int result = ffmpeg.avcodec_receive_packet(_context, _packet);
+            if (waiting && result == ffmpeg.AVERROR(ffmpeg.EAGAIN) && _waited.ElapsedMilliseconds < _longestWaitMs) { Thread.Sleep(1); continue; }
             if (result == ffmpeg.AVERROR(ffmpeg.EAGAIN) || result == ffmpeg.AVERROR_EOF) return;
             Check(result, "reading an encoded picture");
+            if (_packet->pts >= _pts - 1) waiting = false;   // the picture just handed over
             if (_filter == null)
             {
                 try { output(new ReadOnlySpan<byte>(_packet->data, _packet->size).ToArray(), (_packet->flags & ffmpeg.AV_PKT_FLAG_KEY) != 0); }
