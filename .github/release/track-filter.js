@@ -5,7 +5,7 @@
 // hold up the others. Without this, a commit that only changes the Android app would make a new Windows release, and the other way round. The track
 // decides which commits count by the files each one changed:
 //
-//   android  the Android app, the library and the shared layer it is built from, and its page in the documentation
+//   android  the Android app, the library and the other projects it is built from, and its page in the documentation
 //   windows, linux, macos  everything except what is only for the Android app or only for one of the other systems
 //
 // A commit that changes more than one counts for each of them. A commit that counts for neither (a change to the website, say) makes no release.
@@ -25,8 +25,10 @@ const SYSTEM_ONLY = {
   linux: [/^installer\/build-(deb|flatpak)\.sh$/, /^installer\/publish-flatpak-repo\.sh$/, /^installer\/flatpak\//, /^\.github\/release\/linux\.json$/],
   macos: [/^installer\/build-macos\.sh$/, /^docs\/macos-parity\.md$/, /^\.github\/release\/macos\.json$/],
 };
-// What the Android app is built from, besides its own folder.
-const ANDROID_USES = [/^src\/Yaparr\//, /^src\/Yaparr\.AppCore\//, /^Directory\.Build\.props$/, /^\.github\/release\/android\.json$/];
+// What the Android app is built from, besides its own folder: the projects it references, directly or through another one, and the files it packages.
+// Add a project here when Yaparr.Android.csproj starts to use it, or a change to it alone makes no Android release.
+const ANDROID_USES = [/^src\/Yaparr(\.(AppCore|History\.Sqlite|Plugins|Plugins\.Avalonia|Screen|Voice\.DeepFilter|Voice\.Rnnoise))?\//,
+  /^apps\/Yaparr\.Desktop\/yaparr\.release\.json$/, /^Directory\.Build\.props$/, /^\.github\/release\/android\.json$/];
 
 function filesOf(hash) {
   // -m: for a merge commit, the files against each parent; --root: a first commit has no parent.
